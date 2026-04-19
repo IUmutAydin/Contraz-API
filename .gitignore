@@ -1,0 +1,79 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### Secrets & Environment ###
+.env
+.env.local
+.env.*.local
+**/application-dev.yml
+credentials.json
+*.pem
+*.p12
+*.jks
+*.keystore
+
+### OS ###
+.DS_Store
+Thumbs.db
+desktop.ini
+
+### Logs ###
+*.log
+logs/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Node ###
+node_modules/
+
+### Package files ###
+*.jar
+*.war
+*.ear
+!mvnw
+!mvnw.cmd
+
+### Temporary & cache ###
+*.swp
+*.swo
+*.tmp
+*.bak
+*.cache
+
+### Docker volumes ###
+postgres-data/
+redis-data/
+
+### Application specific ###
+application-prod.yml
+application-*.local.yml
