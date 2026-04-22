@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS role (
+    role_id    INTEGER  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name       VARCHAR(255) UNIQUE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE,
+    deleted    BOOLEAN                  NOT NULL DEFAULT false
+);

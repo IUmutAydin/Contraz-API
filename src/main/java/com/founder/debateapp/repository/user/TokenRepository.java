@@ -3,7 +3,9 @@ package com.founder.debateapp.repository.user;
 import com.founder.debateapp.entity.user.Token;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Optional;
+
 public interface TokenRepository extends JpaRepository<Token, Integer> {
 
-    Token findByToken(String token);
+    Optional<Token> findByToken(String token);
 }
