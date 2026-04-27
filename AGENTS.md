@@ -1,24 +1,42 @@
 # AGENTS.md — Debate App Project Rules
 
-> Bu dosya AI agent'ların projeyle çalışırken uyması gereken kuralları ve mevcut projenin
-> gerçek durumunu tanımlar. Roadmap'teki hedeflerle mevcut implementasyon arasında
-> farklar olabilir — her zaman **gerçek kodu** baz al.
+> This file defines the rules AI agents must follow when working with the project and
+> describes the actual state of the codebase. There may be differences between the roadmap
+> goals and the current implementation — always base decisions on **actual code**.
 
-## Proje Özeti
+## Project Overview
 
-Spring Boot 4.0.5 (Java 21) REST API. Kullanıcı kayıt olur, JWT ile authenticate olur,
-tartışma odalarına katılır. Dil: **Türkçe** — agent Türkçe iletişim kurmalı.
+Spring Boot 4.0.5 (Java 21) REST API. Users register, authenticate via JWT, and
+participate in debate rooms. The long-term vision is an **X-like social platform** built on
+a debate-first model — with communities, spaces, posts, and real-time chat.
+
+**Language: Turkish** — agents should respond in Turkish.
+
+### Architecture Vision
+
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| **Transactional / Source of Truth** | PostgreSQL 17 | Normalized relational data: users, debates, participants, winners, friendships, outbox events |
+| **Read Replica / Document Store** | MongoDB 8 | Read-optimized projections, badge/leaderboard data, debate session history, space/community chat |
+| **Cache** | Redis 7 | Session cache, rate limiting (not yet active) |
+| **Sync Mechanism** | Transactional Outbox + Scheduled Poller | PostgreSQL outbox tables → MongoDB projections |
+
+**Sync Strategy:** Every write goes to PostgreSQL first. An outbox table captures the event.
+A scheduled/transactional outbox processor reads pending events and writes projections to MongoDB.
+MongoDB is NOT a passive backup — it stores domain-specific documents (badges, leaderboards, chat history)
+that are queried independently.
 
 ## Tech Stack
 
-| Teknoloji | Versiyon | Kullanım |
+| Technology | Version | Usage |
 |-----------|----------|----------|
 | Spring Boot | 4.0.5 | Framework |
-| Java | 21 | Dil |
+| Java | 21 | Language |
 | Maven | — | Build |
-| PostgreSQL | 17 | Primary DB |
-| Flyway | managed | DB Migration (dev + prod) |
-| Redis | 7 | Cache (henüz kullanılmıyor) |
+| PostgreSQL | 17 | Primary DB (transactional) |
+| MongoDB | 8 | Secondary DB (read-optimized, documents) |
+| Flyway | managed | DB Migration (dev + prod) — PostgreSQL only |
+| Redis | 7 | Cache (not yet active) |
 | Spring Security | 6+ | JWT auth |
 | JJWT | 0.12.6 | Token generate/validate |
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
@@ -27,16 +45,16 @@ tartışma odalarına katılır. Dil: **Türkçe** — agent Türkçe iletişim 
 | Thymeleaf | managed | Email templates |
 | SpringDoc OpenAPI | 3.0.2 | Swagger UI |
 
-## Geliştirme Komutları
+## Development Commands
 
 ```bash
 ./mvnw clean package -DskipTests          # Build
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev  # Dev server (port 8088)
 ./mvnw test                                # Test
-docker compose up -d                        # PostgreSQL + Redis + MailDev
+docker compose up -d                        # PostgreSQL + Redis + MongoDB + MailDev
 ```
 
-## Proje Yapısı (Gerçek Durum)
+## Project Structure (Current State)
 
 ```
 src/main/java/com/founder/debateapp/
@@ -49,16 +67,16 @@ src/main/java/com/founder/debateapp/
 ├── dto/
 │   ├── request/
 │   │   ├── auth/                          # AuthenticationRequest, RegistrationRequest
-│   │   └── user/                          # UserUpdateRequest, UserPatchRequest, PasswordChangeRequest (KULLANILMIYOR)
+│   │   └── user/                          # UserUpdateRequest, UserPatchRequest, PasswordChangeRequest (UNUSED)
 │   └── response/
-│       ├── auth/AuthenticationResponse    # Sadece token alanı
+│       ├── auth/AuthenticationResponse    # Only token field
 │       └── user/UserResponse              # id, firstName, lastName, email, birthDate, enabled, createdAt
 ├── entity/
 │   ├── BaseEntity.java                    # createdAt, updatedAt, deleted (@MappedSuperclass)
 │   ├── role/Role.java                     # id, name, users (ManyToMany)
 │   └── user/
 │       ├── User.java                      # implements UserDetails, Integer id, tokens (OneToMany)
-│       └── Token.java                     # Aktivasyon kodu (refresh token DEĞİL), LocalDateTime
+│       └── Token.java                     # Activation code (NOT refresh token), LocalDateTime
 ├── mapper/
 │   └── UserMapper.java                    # MapStruct: toUser, toResponse, updateFromRequest, patchFromRequest
 ├── repository/
@@ -75,108 +93,119 @@ src/main/java/com/founder/debateapp/
 │   ├── auth/AuthenticationService.java    # register, authenticate, activate
 │   ├── email/EmailService.java            # Thymeleaf + JavaMailSender
 │   └── user/UserService.java              # getProfile, updateProfile, patchProfile, delete (soft)
-├── exception/                             # BOŞ — henüz implement edilmedi
-└── util/                                  # BOŞ — henüz implement edilmedi
+├── exception/                             # EMPTY — not yet implemented
+└── util/                                  # EMPTY — not yet implemented
 ```
 
-## Mimari Kurallar
+## Architecture Rules
 
-### Katmanlı Mimari
+### Layered Architecture
 ```
 Controller → Service → Repository
                 ↓
              Mapper (DTO ↔ Entity)
 ```
-- Controller **asla** repository'ye doğrudan erişmez
-- Controller **asla** entity'yi expose etmez (her zaman DTO)
-- Service katmanı business logic içerir, mapper'ı kullanır
+- Controller **never** accesses repository directly
+- Controller **never** exposes entities (always use DTOs)
+- Service layer contains business logic, uses mapper
 
 ### DTO Pattern
-- Request DTO'lar: Java `record`, Jakarta Validation ile
-- Response DTO'lar: Java `record`
-- Entity ↔ DTO dönüşümü: **MapStruct** (`UserMapper`)
-- Asla entity'yi direkt response olarak döndürme
+- Request DTOs: Java `record`, with Jakarta Validation
+- Response DTOs: Java `record`
+- Entity ↔ DTO conversion: **MapStruct** (`UserMapper`)
+- Never return entity directly as response
 
-### Mapping Kuralları
-- `@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)` — BaseEntity alanları otomatik ignore
-- `nullValuePropertyMappingStrategy = IGNORE` — PATCH için null alanlar atlanır
-- Password **asla** mapper'dan geçmez — her zaman service'te encode edilir
-- Email değişikliği **ayrı akış** — mapper'da ignore edilir
+### Mapping Rules
+- `@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)` — BaseEntity fields auto-ignored
+- `nullValuePropertyMappingStrategy = IGNORE` — null fields skipped for PATCH
+- Password **never** passes through mapper — always encoded in service
+- Email change is a **separate flow** — ignored in mapper
 
 ### Auth Pattern
-- `@AuthenticationPrincipal User currentUser` — JWT'den gelen user
-- `/me` endpoint'leri — kullanıcı ID path'te yok, token'dan çözülür
-- Public: `/auth/**`, Swagger yolları — diğer her şey authenticated
+- `@AuthenticationPrincipal User currentUser` — user from JWT
+- `/me` endpoints — no user ID in path, resolved from token
+- Public: `/auth/**`, Swagger paths — everything else requires authentication
 
-### Entity Kuralları
+### Entity Rules
 - `BaseEntity` → `createdAt` (Instant), `updatedAt` (Instant), `deleted` (boolean)
-- ID: `Integer` + `GenerationType.IDENTITY` (UUID değil)
-- Soft delete: `deleted = true`, hard delete YOK
-- `@Builder.Default` ile collection alanları initialize edilmeli (`new ArrayList<>()`)
-- Timestamp'ler: `Instant` (Token entity hariç — o `LocalDateTime` kullanıyor)
+- ID: `Integer` + `GenerationType.IDENTITY` (not UUID)
+- Soft delete: `deleted = true`, no hard delete
+- `@Builder.Default` to initialize collection fields (`new ArrayList<>()`)
+- Timestamps: `Instant` (except Token entity — uses `LocalDateTime`)
 
-### Exception Handling (Henüz Yok — Implement Edilecek)
-- Custom exception'lar `RuntimeException` extend eder
-- `@RestControllerAdvice` ile global handler
-- `ApiResponse<T>` wrapper DTO (henüz oluşturulmadı)
-- Servisler `IllegalStateException` fırlatıyor — custom exception'lara çevrilecek
+### Exception Handling (Not Yet Implemented)
+- Custom exceptions extend `RuntimeException`
+- Global handler via `@RestControllerAdvice`
+- `ApiResponse<T>` wrapper DTO (not yet created)
+- Services throw `IllegalStateException` — to be converted to custom exceptions
 
-## API Endpoint'leri (Mevcut)
+### PostgreSQL ↔ MongoDB Sync Pattern (To Be Implemented)
+- Every write operation goes to PostgreSQL first
+- Outbox tables capture change events within the same transaction
+- A scheduled processor polls outbox tables and writes projections to MongoDB
+- Outbox table structure: `id`, `aggregate_type`, `aggregate_id`, `event_type`, `payload` (JSONB), `created_at`, `processed` (boolean)
+- MongoDB stores: read-optimized user profiles, badges, leaderboards, debate session transcripts, space/community chat history
+- MongoDB collections are NOT mirrors — they are independently shaped for their query patterns
+
+## API Endpoints (Current)
 
 Base path: `/api/v1` (context-path)
 
-| Method | Path | Auth | Açıklama |
-|--------|------|------|----------|
-| POST | `/auth/register` | Public | Kayıt ol, aktivasyon maili gönderilir |
-| POST | `/auth/authenticate` | Public | Login, JWT döner |
-| GET | `/auth/activate-account?token=` | Public | Hesabı aktifleştir (6 haneli kod) |
-| GET | `/user/me` | JWT | Profilini görüntüle |
-| PUT | `/user/me` | JWT | Tam profil güncelleme |
-| PATCH | `/user/me` | JWT | Kısmi profil güncelleme |
-| DELETE | `/user/me` | JWT | Hesabı soft-delete et |
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/auth/register` | Public | Register, activation email sent |
+| POST | `/auth/authenticate` | Public | Login, returns JWT |
+| GET | `/auth/activate-account?token=` | Public | Activate account (6-digit code) |
+| GET | `/user/me` | JWT | View profile |
+| PUT | `/user/me` | JWT | Full profile update |
+| PATCH | `/user/me` | JWT | Partial profile update |
+| DELETE | `/user/me` | JWT | Soft-delete account |
 
-## Config
+## Configuration
 
-| Dosya | Port | DB | Profil |
-|-------|------|----|--------|
+| File | Port | DB | Profile |
+|------|------|----|----|
 | application.yml | 8088 | — | dev (active) |
-| application-dev.yml | — | localhost:5432/debate_app | ddl-auto: validate, flyway: enabled |
+| application-dev.yml | — | localhost:5432/debate_app, ddl-auto: create-drop | flyway: enabled |
 | application-prod.yml | — | env vars | ddl-auto: validate, flyway: enabled |
 
-JWT dev secret: `u+qgOC7/7sHM+Ogi/g7Jl42YHAqB7ZXKhr56E5SE654=` (Base64 format — DÜZELTİLDİ)
+JWT dev secret: `u+qgOC7/7sHM+Ogi/g7Jl42YHAqB7ZXKhr56E5SE654=` (Base64 format — FIXED)
 
-## Bilinen Buglar ve Teknik Borç
+## Known Bugs & Technical Debt
 
-| # | Sorun | Dosya | Öncelik |
-|---|-------|-------|---------|
-| 1 | ~~JWT secret Base64 değil~~ | ~~application-dev.yml~~ | DÜZELTİLDİ |
-| 2 | Disabled user login yapabilir (enabled check yok) | AuthenticationService.authenticate() | YÜKSEK |
-| 3 | activate() mantığı ters: `isAfter` yerine `isBefore` olmalı | AuthenticationService.java:116 | YÜKSEK |
-| 4 | Duplicate email kontrolü yok (DB constraint'e bağımlı) | AuthenticationService.register() | ORTA |
-| 5 | Global exception handler yok | exception/ (boş) | ORTA |
-| 6 | ApiResponse wrapper yok | — | ORTA |
-| 7 | CORS disabled | SecurityConfig.java | DÜŞÜK |
-| 8 | Redis config class yok | config/ | DÜŞÜK |
-| 9 | BCrypt strength 10 (roadmap 12 diyor) | BeanConfig.java | DÜŞÜK |
-| 10 | Email template 15 dk diyor, kod 10 dk set ediyor | activate_account.html | DÜŞÜK |
-| 11 | PasswordChangeRequest DTO var ama kullanılmıyor | dto/request/user/ | TEMİZLİK |
-| 12 | ~~spring-boot-devtools pom.xml'de 2 kez~~ | ~~pom.xml~~ | DÜZELTİLDİ |
+| # | Issue | File | Priority |
+|---|-------|------|----------|
+| 1 | ~~JWT secret not Base64~~ | ~~application-dev.yml~~ | FIXED |
+| 2 | Disabled user can login (no enabled check) | AuthenticationService.authenticate() | HIGH |
+| 3 | activate() logic inverted: `isAfter` should be `isBefore` | AuthenticationService.java:116 | HIGH |
+| 4 | No duplicate email check (relies on DB constraint) | AuthenticationService.register() | MEDIUM |
+| 5 | No global exception handler | exception/ (empty) | MEDIUM |
+| 6 | No ApiResponse wrapper | — | MEDIUM |
+| 7 | CORS disabled | SecurityConfig.java | LOW |
+| 8 | No Redis config class | config/ | LOW |
+| 9 | BCrypt strength 10 (roadmap says 12) | BeanConfig.java | LOW |
+| 10 | Email template says 15 min, code sets 10 min | activate_account.html | LOW |
+| 11 | PasswordChangeRequest DTO exists but unused | dto/request/user/ | CLEANUP |
+| 12 | ~~spring-boot-devtools listed twice in pom.xml~~ | ~~pom.xml~~ | FIXED |
 
-## Roadmap (Güncel Durum)
+## Roadmap (Current Status)
 
 ### Phase 0 — Infrastructure
 - [x] Spring Boot project scaffold
 - [x] Dockerfile (multi-stage build)
-- [x] docker-compose.yml (PostgreSQL + Redis + MailDev)
+- [x] docker-compose.yml (PostgreSQL + Redis + MongoDB + MailDev)
 - [x] application.yml with profiles
 - [x] Redis dependency in pom.xml
 - [x] Flyway dependency in pom.xml (spring-boot-starter-flyway + flyway-database-postgresql)
+- [x] MongoDB container in docker-compose.yml
+- [ ] spring-boot-starter-data-mongodb dependency in pom.xml
+- [ ] MongoDB config class
 - [ ] Redis config class
-- [ ] CORS config (şu an disabled)
+- [ ] CORS config (currently disabled)
 - [ ] Global exception handler + ApiResponse wrapper
 - [ ] .env.example
 
-### Phase 1 — Authentication (KISMEN TAMAMLANMIŞ)
+### Phase 1 — Authentication (PARTIALLY COMPLETE)
 - [x] User entity + UserRepository
 - [x] JwtService (generate + validate)
 - [x] JwtFilter (OncePerRequestFilter)
@@ -187,32 +216,58 @@ JWT dev secret: `u+qgOC7/7sHM+Ogi/g7Jl42YHAqB7ZXKhr56E5SE654=` (Base64 format �
 - [x] Auth DTOs
 - [x] Email activation flow
 - [ ] RefreshToken entity + repository
-- [ ] Refresh token mekanizması
+- [ ] Refresh token mechanism
 - [ ] Logout endpoint
 - [ ] Rate limiting
-- [ ] Auth test'leri
+- [ ] Auth tests
 
-### Phase 2 — User Profile (KISMEN TAMAMLANMIŞ)
+### Phase 2 — User Profile (PARTIALLY COMPLETE)
 - [x] UserController (GET/PUT/PATCH/DELETE /me)
 - [x] UserService (profile CRUD + soft delete)
 - [x] UserMapper (MapStruct — create, update, patch, response)
 - [x] User DTOs (UserUpdateRequest, UserPatchRequest, UserResponse)
 - [ ] Password change endpoint + service
-- [ ] Email değişikliği akışı
+- [ ] Email change flow
 - [ ] Password reset via email
-- [ ] User test'leri
+- [ ] User tests
+- [ ] User outbox table + MongoDB sync
 
-### Phase 3 — Debate Core (BAŞLANMADI)
-### Phase 4 — Real-Time Debate (BAŞLANMADI)
-### Phase 5 — Media & AWS S3 (BAŞLANMADI)
-### Phase 6 — Notifications & Polish (BAŞLANMADI)
+### Phase 3 — Debate Core (NOT STARTED)
+- [ ] Debate schema design (PostgreSQL)
+- [ ] Debate entity, Topic entity, DebateParticipant entity
+- [ ] Vote entity, Tag entities
+- [ ] Outbox tables for debate events
+- [ ] Debate CRUD endpoints
+- [ ] Debate service layer
+- [ ] Debate DTOs + Mapper
 
-## Agent İletişim Kuralları
+### Phase 4 — Real-Time Debate (NOT STARTED)
+- [ ] WebSocket / SSE infrastructure
+- [ ] Live debate session management
+- [ ] Real-time vote streaming
+- [ ] Timer and turn management
 
-1. **Dil:** Türkçe yanıt ver
-2. **Kısalık:** Gereksiz açıklama yapma, direkt çözüm üret
-3. **Doğrulama:** Her değişiklikten sonra `./mvnw clean package -DskipTests` çalıştır
-4. **Convention uyumu:** Mevcut kodun stilini takip et — record DTO, Lombok, constructor injection
-5. **Sormadan:** Yeni dependency ekleme, büyük mimari değişiklik yapma
-6. **Roadmap kontrolü:** Yeni özellik eklerken yukarıdaki tabloya bak — zaten yapılmış mı?
-7. **Bug bilinci:** Yukarıdaki bilinen buglar listesini dikkate al
+### Phase 5 — Spaces & Communities (NOT STARTED)
+- [ ] Space entity (X-like spaces for live audio/video debate rooms)
+- [ ] Community entity (topic-based groups)
+- [ ] Membership and role management
+- [ ] Space chat history (MongoDB)
+
+### Phase 6 — Social Features (NOT STARTED)
+- [ ] Post entity (X-like posts/replies)
+- [ ] Friendship / Follow system
+- [ ] Notification system
+- [ ] Badge and leaderboard system (MongoDB)
+
+### Phase 7 — Media & AWS S3 (NOT STARTED)
+### Phase 8 — Notifications & Polish (NOT STARTED)
+
+## Agent Communication Rules
+
+1. **Language:** Respond in Turkish
+2. **Brevity:** No unnecessary explanation, produce solutions directly
+3. **Verification:** Run `./mvnw clean package -DskipTests` after every change
+4. **Convention compliance:** Follow existing code style — record DTO, Lombok, constructor injection
+5. **No surprises:** Do not add new dependencies or make major architectural changes without asking
+6. **Roadmap awareness:** Check the table above before adding features — is it already done?
+7. **Bug awareness:** Take the known bugs list into account

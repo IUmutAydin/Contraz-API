@@ -1,11 +1,13 @@
 package com.founder.debateapp.controller.user;
 
-import com.founder.debateapp.dto.request.user.UserPatchRequest;
-import com.founder.debateapp.dto.request.user.UserUpdateRequest;
+import com.founder.debateapp.dto.request.user.*;
 import com.founder.debateapp.dto.response.user.UserResponse;
+import com.founder.debateapp.entity.user.TokenType;
 import com.founder.debateapp.entity.user.User;
+import com.founder.debateapp.service.auth.AuthenticationService;
 import com.founder.debateapp.service.user.UserService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+    private final AuthenticationService authService;
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getProfile(@AuthenticationPrincipal User currentUser) {
@@ -45,5 +48,40 @@ public class UserController {
     public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal User currentUser) {
         userService.delete(currentUser.getId());
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/me/change-email")
+    public ResponseEntity<Void> requestEmailChange(
+            @AuthenticationPrincipal User currentUser,
+            @RequestBody @Valid EmailChangeRequest request
+    ) throws MessagingException {
+        authService.requestEmailChange(currentUser.getId(), request);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/me/confirm-email")
+    public ResponseEntity<UserResponse> confirmEmailChange(
+            @AuthenticationPrincipal User currentUser,
+            @RequestBody @Valid EmailChangeConfirmRequest request
+    ) {
+        return ResponseEntity.ok(authService.confirmEmailChange(currentUser.getId(), request));
+    }
+
+    @PostMapping("/me/change-password")
+    public ResponseEntity<Void> requestPasswordChange(
+            @AuthenticationPrincipal User currentUser,
+            @RequestBody @Valid PasswordChangeRequest request
+    ) throws MessagingException {
+        authService.requestPasswordChange(currentUser.getId(), request);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/me/confirm-password")
+    public ResponseEntity<Void> confirmPasswordChange(
+            @AuthenticationPrincipal User currentUser,
+            @RequestBody @Valid PasswordChangeConfirmRequest request
+    ) {
+        authService.confirmPasswordChange(currentUser.getId(), request);
+        return ResponseEntity.ok().build();
     }
 }

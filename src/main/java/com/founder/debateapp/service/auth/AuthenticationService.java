@@ -2,31 +2,42 @@ package com.founder.debateapp.service.auth;
 
 import com.founder.debateapp.dto.request.auth.AuthenticationRequest;
 import com.founder.debateapp.dto.request.auth.RegistrationRequest;
+import com.founder.debateapp.dto.request.user.EmailChangeConfirmRequest;
+import com.founder.debateapp.dto.request.user.EmailChangeRequest;
+import com.founder.debateapp.dto.request.user.PasswordChangeConfirmRequest;
+import com.founder.debateapp.dto.request.user.PasswordChangeRequest;
 import com.founder.debateapp.dto.response.auth.AuthenticationResponse;
+import com.founder.debateapp.dto.response.user.UserResponse;
 import com.founder.debateapp.entity.user.Token;
+import com.founder.debateapp.entity.user.TokenStatus;
+import com.founder.debateapp.entity.user.TokenType;
 import com.founder.debateapp.entity.user.User;
+import com.founder.debateapp.exception.error.AccountAlreadyActivatedException;
 import com.founder.debateapp.exception.error.ActivationTokenException;
-import com.founder.debateapp.exception.error.OperationNotPermittedException;
+import com.founder.debateapp.exception.error.IncorrectPasswordException;
+import com.founder.debateapp.exception.error.PasswordMismatchException;
+import com.founder.debateapp.exception.error.UserAlreadyExistsException;
+import com.founder.debateapp.exception.error.UserNotFoundException;
 import com.founder.debateapp.mapper.UserMapper;
 import com.founder.debateapp.repository.role.RoleRepository;
 import com.founder.debateapp.repository.user.TokenRepository;
 import com.founder.debateapp.repository.user.UserRepository;
 import com.founder.debateapp.security.JwtService;
 import com.founder.debateapp.service.email.EmailService;
-import com.founder.debateapp.service.email.EmailTemplateName;
 import jakarta.mail.MessagingException;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
+import static com.founder.debateapp.entity.user.TokenType.*;
 
 @Service
 @RequiredArgsConstructor
@@ -40,10 +51,11 @@ public class AuthenticationService {
     private final EmailService emailService;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwt;
-
+    
+    @Transactional(rollbackFor = MessagingException.class)
     public void register(RegistrationRequest request) throws MessagingException {
         if (userRepository.findByEmail(request.email()).isPresent()) {
-            throw new OperationNotPermittedException("Email is already registered");
+            throw new UserAlreadyExistsException("Email is already registered");
         }
 
         var userRole = roleRepository.findByName("USER")
@@ -56,45 +68,32 @@ public class AuthenticationService {
         user.setRoles(List.of(userRole));
 
         userRepository.save(user);
-        sendValidationEmail(user);
+        generateAndSendToken(user, ACTIVATE_ACCOUNT);
     }
 
-    private void sendValidationEmail(User user) throws MessagingException {
-        var newToken = generateAndSaveActivationToken(user);
+    @Transactional
+    public void activate(String code) {
+        var token = validateToken(code, ACTIVATE_ACCOUNT);
 
-        emailService.sendEmail(
-                user.getEmail(),
-                user.getFirstName(),
-                EmailTemplateName.ACTIVATE_ACCOUNT,
-                newToken,
-                "Account Activation"
-        );
-    }
+        var user = token.getUser();
+        user.setEnabled(true);
+        userRepository.save(user);
 
-    private String generateAndSaveActivationToken(User user) {
-        String generatedToken = generateActivationCode(6);
-       
-        var token = Token.builder()
-                .token(generatedToken)
-                .createdAt(LocalDateTime.now())
-                .expiresAt(LocalDateTime.now().plusMinutes(10))
-                .user(user)
-                .build();
-
+        token.setStatus(TokenStatus.USED);
+        token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
-
-        return generatedToken;
     }
 
-    private String generateActivationCode(int length) {
-        StringBuilder codeBuilder = new StringBuilder();
-        var sr = new SecureRandom();
+    @Transactional(rollbackFor = MessagingException.class)
+    public void resendActivation(String email) throws MessagingException {
+        var user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-        for (int i = 0; i < length; i++) {
-            codeBuilder.append(Integer.toString(sr.nextInt(0, 10)));
+        if (user.isEnabled()) {
+            throw new AccountAlreadyActivatedException("Account is already activated");
         }
 
-        return codeBuilder.toString();
+        generateAndSendToken(user, ACTIVATE_ACCOUNT);
     }
 
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
@@ -114,33 +113,124 @@ public class AuthenticationService {
         return new AuthenticationResponse(jwtToken);
     }
 
-    @Transactional
-    public void activate(String token) throws MessagingException {
-        var newToken = tokenRepository.findByToken(token)
-                .orElseThrow(() -> new ActivationTokenException("Invalid token"));
+    @Transactional(rollbackFor = MessagingException.class)
+    public void requestEmailChange(Integer userId, EmailChangeRequest request) throws MessagingException {
+        var user = findUserById(userId);
 
-        if (newToken.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new ActivationTokenException("Token has expired");
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new IncorrectPasswordException("Current password is incorrect");
         }
-
-        var user = newToken.getUser();
-
-        user.setEnabled(true);
-        userRepository.save(user);
-
-        newToken.setValidatedAt(LocalDateTime.now());
-        tokenRepository.save(newToken);
+        
+        generateAndSendToken(user, EMAIL_CHANGE);
     }
 
     @Transactional
-    public void resendActivation(String email) throws MessagingException {
-        var user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+    public UserResponse confirmEmailChange(Integer userId, EmailChangeConfirmRequest request) {
+        var token = validateToken(request.code(), EMAIL_CHANGE);
 
-        if (user.isEnabled()) {
-            throw new OperationNotPermittedException("Account is already activated");
+        if (!token.getUser().getId().equals(userId)) {
+            throw new ActivationTokenException("Verification code does not belong to this user");
         }
 
-        sendValidationEmail(user);
+        if (userRepository.findByEmail(request.newEmail()).isPresent()) {
+            throw new UserAlreadyExistsException("Email is already in use");
+        }
+
+        var user = token.getUser();
+        user.setEmail(request.newEmail());
+        userRepository.save(user);
+
+        token.setStatus(TokenStatus.USED);
+        token.setValidatedAt(LocalDateTime.now());
+        tokenRepository.save(token);
+
+        return userMapper.toResponse(user);
+    }
+
+    @Transactional(rollbackFor = MessagingException.class)
+    public void requestPasswordChange(Integer userId, PasswordChangeRequest request) throws MessagingException {
+        var user = findUserById(userId);
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new IncorrectPasswordException("Current password is incorrect");
+        }
+
+        generateAndSendToken(user, PASSWORD_CHANGE);
+    }
+
+    @Transactional
+    public void confirmPasswordChange(Integer userId, PasswordChangeConfirmRequest request) {
+        var token = validateToken(request.code(), PASSWORD_CHANGE);
+        
+        if (passwordEncoder.matches(request.newPassword(), token.getUser().getPassword())) {
+            throw new PasswordMismatchException("New password cannot be the same as the current password");
+        }
+
+        if (!token.getUser().getId().equals(userId)) {
+            throw new ActivationTokenException("Verification code does not belong to this user");
+        }
+
+        var user = token.getUser();
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+
+        token.setStatus(TokenStatus.USED);
+        token.setValidatedAt(LocalDateTime.now());
+        tokenRepository.save(token);
+    }
+
+    private String generateAndSendToken(User user, TokenType type) throws MessagingException {
+        revokeExistingToken(user.getId());
+        
+        String code = generateActivationCode(6);
+        var token = Token.builder()
+                .token(code)
+                .type(type)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+        tokenRepository.save(token);
+
+
+        emailService.sendEmail(user.getEmail(), user.getFirstName(), type.getEmailTemplate(), code);
+        return code;
+    }
+
+    private Token validateToken(String code, TokenType expectedType) {
+        var token = tokenRepository.findByTokenAndTypeAndStatus(code, expectedType, TokenStatus.PENDING)
+                .orElseThrow(() -> new ActivationTokenException("Invalid verification code"));
+
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
+            token.setStatus(TokenStatus.EXPIRED);
+            tokenRepository.save(token);
+            throw new ActivationTokenException("Verification code has expired");
+        }
+
+        return token;
+    }
+
+    private void revokeExistingToken(Integer userId) {
+        tokenRepository.findByUserIdAndStatus(userId, TokenStatus.PENDING)
+                .ifPresent(t -> {
+                    t.setStatus(TokenStatus.REVOKED);
+                    tokenRepository.save(t);
+                });
+    }
+
+    private String generateActivationCode(int length) {
+        StringBuilder codeBuilder = new StringBuilder();
+        var sr = new SecureRandom();
+
+        for (int i = 0; i < length; i++) {
+            codeBuilder.append(Integer.toString(sr.nextInt(0, 10)));
+        }
+
+        return codeBuilder.toString();
+    }
+
+    private User findUserById(Integer id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
     }
 }

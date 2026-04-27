@@ -20,6 +20,10 @@ public enum BusinessErrorCodes {
     ACTIVATION_TOKEN_EXPIRED(306, BAD_REQUEST, "Activation token has expired"),
     USER_NOT_FOUND(307, BAD_REQUEST, "User not found"),
     DUPLICATE_EMAIL(308, BAD_REQUEST, "Email is already registered"),
+    USER_ALREADY_EXISTS(309, BAD_REQUEST, "User already exists"),
+    ACCOUNT_ALREADY_ACTIVATED(310, BAD_REQUEST, "Account is already activated"),
+    PASSWORD_MISMATCH(311, BAD_REQUEST, "Password confirmation does not match"),
+    INCORRECT_PASSWORD(312, BAD_REQUEST, "Current password is incorrect"),
     ;
 
     @Getter

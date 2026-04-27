@@ -29,6 +29,7 @@ public class User extends BaseEntity implements UserDetails {
 
     private String firstName;
     private String lastName;
+    private String userName;
     private LocalDate birthDate;
     @Column(unique = true)
     private String email;

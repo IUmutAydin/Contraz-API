@@ -6,7 +6,8 @@ import com.founder.debateapp.dto.response.user.UserResponse;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.mapper.UserMapper;
 import com.founder.debateapp.repository.user.UserRepository;
-import jakarta.transaction.Transactional;
+import com.founder.debateapp.exception.error.UserNotFoundException;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +24,7 @@ public class UserService {
 
     public User findById(Integer id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new IllegalStateException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
     }
 
     public User findByEmail(String email) {
@@ -52,6 +53,13 @@ public class UserService {
 
     @Transactional
     public void delete(Integer id) {
+        var user = findById(id);
+        user.setDeleted(true);
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public void deletePermanently(Integer id) {
         var user = findById(id);
         user.setDeleted(true);
         userRepository.save(user);

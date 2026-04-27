@@ -25,8 +25,7 @@ public class EmailService {
     public void sendEmail(String to,
                           String username,
                           EmailTemplateName emailTemplate,
-                          String activationCode,
-                          String subject
+                          String activationCode
     ) throws MessagingException {
         String templateName;
         if (emailTemplate == null)
@@ -51,7 +50,7 @@ public class EmailService {
 
         messageHelper.setFrom("idrisumutaydin@gmail.com");
         messageHelper.setTo(to);
-        messageHelper.setSubject(subject);
+        messageHelper.setSubject(emailTemplate.getSubject());
 
         String template = templateEngine.process(templateName, context);
 
