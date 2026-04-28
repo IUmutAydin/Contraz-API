@@ -38,6 +38,22 @@ CREATE TYPE participant_status AS ENUM (
 CREATE TYPE result_type AS ENUM (
     'WINNER', 'DRAW', 'CANCELLED', 'NO_CONTEST'
 );
+
+CREATE TYPE aggregate_type AS ENUM (
+    'USER', 'PROFILE', 'DEBATE', 'PARTICIPANT', 'VOTE', 'RESULT', 'ARGUMENT', 'REACTION', 'CHAT'
+);
+
+CREATE TYPE event_type AS ENUM (
+    'USER_CREATED', 'USER_UPDATED', 'USER_DELETED',
+    'PROFILE_CREATED', 'PROFILE_UPDATED',
+    'DEBATE_CREATED', 'DEBATE_UPDATED', 'DEBATE_STARTED', 'DEBATE_COMPLETED', 'DEBATE_CANCELLED',
+    'PARTICIPANT_INVITED', 'PARTICIPANT_ACCEPTED', 'PARTICIPANT_LEFT', 'PARTICIPANT_JOINED', 'PARTICIPANT_REJOINED',
+    'VOTE_CAST',
+    'RESULT_DECIDED',
+    'ARGUMENT_ADDED', 'ARGUMENT_UPDATED',
+    'REACTION_ADDED',
+    'CHAT_MESSAGE_SENT', 'CHAT_MESSAGE_EDITED', 'CHAT_MESSAGE_DELETED'
+);
 ```
 
 ---
@@ -612,9 +628,9 @@ Generic transactional outbox for PostgreSQL → MongoDB sync.
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | event_id | BIGINT | PK, GENERATED ALWAYS AS IDENTITY | |
-| aggregate_type | VARCHAR(50) | NOT NULL | e.g. 'DEBATE', 'VOTE', 'USER' |
+| aggregate_type | aggregate_type | NOT NULL | e.g. 'DEBATE', 'VOTE', 'USER' |
 | aggregate_id | VARCHAR(50) | NOT NULL | Entity PK as string |
-| event_type | VARCHAR(50) | NOT NULL | e.g. 'DEBATE_CREATED' |
+| event_type | event_type | NOT NULL | e.g. 'DEBATE_CREATED' |
 | payload | JSONB | NOT NULL | Full event payload |
 | created_at | TIMESTAMPTZ | NOT NULL DEFAULT now() | |
 | processed | BOOLEAN | NOT NULL DEFAULT false | |
@@ -623,12 +639,12 @@ Generic transactional outbox for PostgreSQL → MongoDB sync.
 ```sql
 CREATE TABLE IF NOT EXISTS outbox_events (
     event_id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    aggregate_type VARCHAR(50)  NOT NULL,
-    aggregate_id   VARCHAR(50)  NOT NULL,
-    event_type     VARCHAR(50)  NOT NULL,
-    payload        JSONB        NOT NULL,
-    created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    processed      BOOLEAN      NOT NULL DEFAULT false,
+    aggregate_type aggregate_type NOT NULL,
+    aggregate_id   VARCHAR(50)    NOT NULL,
+    event_type     event_type     NOT NULL,
+    payload        JSONB          NOT NULL,
+    created_at     TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    processed      BOOLEAN        NOT NULL DEFAULT false,
     processed_at   TIMESTAMPTZ
 );
 ```
@@ -682,7 +698,9 @@ src/main/java/com/founder/debateapp/entity/
 │   ├── Vote.java                          # votes table
 │   └── DebateOutcome.java                 # debate_outcomes table
 └── outbox/
-    └── OutboxEvent.java                   # outbox_events table
+    ├── OutboxEvent.java                   # outbox_events table
+    ├── AggregateType.java                 # aggregate_type enum
+    └── EventType.java                     # event_type enum
 ```
 
 ### Entity Relationships
