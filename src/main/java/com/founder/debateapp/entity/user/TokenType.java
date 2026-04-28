@@ -1,6 +1,6 @@
 package com.founder.debateapp.entity.user;
 
-import com.founder.debateapp.service.email.EmailTemplateName;
+import com.founder.debateapp.service.core.email.EmailTemplateName;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 

@@ -1,4 +1,4 @@
-package com.founder.debateapp.service.auth;
+package com.founder.debateapp.service.core.auth;
 
 import com.founder.debateapp.dto.request.auth.AuthenticationRequest;
 import com.founder.debateapp.dto.request.auth.RegistrationRequest;
@@ -23,7 +23,7 @@ import com.founder.debateapp.repository.role.RoleRepository;
 import com.founder.debateapp.repository.user.TokenRepository;
 import com.founder.debateapp.repository.user.UserRepository;
 import com.founder.debateapp.security.JwtService;
-import com.founder.debateapp.service.email.EmailService;
+import com.founder.debateapp.service.core.email.EmailService;
 import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;

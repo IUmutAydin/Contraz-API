@@ -3,7 +3,7 @@ package com.founder.debateapp.controller.auth;
 import com.founder.debateapp.dto.request.auth.AuthenticationRequest;
 import com.founder.debateapp.dto.request.auth.RegistrationRequest;
 import com.founder.debateapp.dto.response.auth.AuthenticationResponse;
-import com.founder.debateapp.service.auth.AuthenticationService;
+import com.founder.debateapp.service.core.auth.AuthenticationService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;

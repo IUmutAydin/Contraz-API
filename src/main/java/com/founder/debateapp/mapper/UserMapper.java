@@ -5,6 +5,10 @@ import com.founder.debateapp.dto.request.user.UserPatchRequest;
 import com.founder.debateapp.dto.request.user.UserUpdateRequest;
 import com.founder.debateapp.dto.response.user.UserResponse;
 import com.founder.debateapp.entity.user.User;
+import com.founder.debateapp.dto.request.user.UserProfilePatchRequest;
+import com.founder.debateapp.dto.request.user.UserProfileUpdateRequest;
+import com.founder.debateapp.dto.response.user.UserProfileResponse;
+import com.founder.debateapp.entity.user.UserProfile;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -39,4 +43,18 @@ public interface UserMapper {
     @Mapping(target = "tokens", ignore = true)
     @Mapping(target = "email", ignore = true)
     void patchFromRequest(UserPatchRequest request, @MappingTarget User user);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    UserProfile toProfileEntity(UserProfileUpdateRequest request);
+
+    UserProfileResponse toProfileResponse(UserProfile profile);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    void updateProfileFromRequest(UserProfileUpdateRequest request, @MappingTarget UserProfile profile);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "user", ignore = true)
+    void patchProfileFromRequest(UserProfilePatchRequest request, @MappingTarget UserProfile profile);
 }

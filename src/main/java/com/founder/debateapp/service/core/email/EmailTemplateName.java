@@ -1,4 +1,4 @@
-package com.founder.debateapp.service.email;
+package com.founder.debateapp.service.core.email;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

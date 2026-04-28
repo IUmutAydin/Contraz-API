@@ -1,11 +1,12 @@
 package com.founder.debateapp.controller.user;
 
 import com.founder.debateapp.dto.request.user.*;
+import com.founder.debateapp.dto.response.user.UserProfileResponse;
 import com.founder.debateapp.dto.response.user.UserResponse;
 import com.founder.debateapp.entity.user.TokenType;
 import com.founder.debateapp.entity.user.User;
-import com.founder.debateapp.service.auth.AuthenticationService;
-import com.founder.debateapp.service.user.UserService;
+import com.founder.debateapp.service.core.auth.AuthenticationService;
+import com.founder.debateapp.service.core.user.UserService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;
@@ -25,7 +26,7 @@ public class UserController {
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getProfile(@AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(userService.getProfile(currentUser.getId()));
+        return ResponseEntity.ok(userService.getUser(currentUser.getId()));
     }
 
     @PutMapping("/me")
@@ -33,7 +34,7 @@ public class UserController {
             @AuthenticationPrincipal User currentUser,
             @RequestBody @Valid UserUpdateRequest request
     ) {
-        return ResponseEntity.ok(userService.updateProfile(currentUser.getId(), request));
+        return ResponseEntity.ok(userService.updateUser(currentUser.getId(), request));
     }
 
     @PatchMapping("/me")
@@ -41,7 +42,7 @@ public class UserController {
             @AuthenticationPrincipal User currentUser,
             @RequestBody @Valid UserPatchRequest request
     ) {
-        return ResponseEntity.ok(userService.patchProfile(currentUser.getId(), request));
+        return ResponseEntity.ok(userService.patchUser(currentUser.getId(), request));
     }
 
     @DeleteMapping("/me")
@@ -83,5 +84,26 @@ public class UserController {
     ) {
         authService.confirmPasswordChange(currentUser.getId(), request);
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/me/profile")
+    public ResponseEntity<UserProfileResponse> getUserProfile(@AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userService.getProfile(currentUser.getId()));
+    }
+
+    @PutMapping("/me/profile")
+    public ResponseEntity<UserProfileResponse> updateUserProfile(
+            @AuthenticationPrincipal User currentUser,
+            @RequestBody @Valid UserProfileUpdateRequest request
+    ) {
+        return ResponseEntity.ok(userService.updateProfile(currentUser.getId(), request));
+    }
+
+    @PatchMapping("/me/profile")
+    public ResponseEntity<UserProfileResponse> patchUserProfile(
+            @AuthenticationPrincipal User currentUser,
+            @RequestBody @Valid UserProfilePatchRequest request
+    ) {
+        return ResponseEntity.ok(userService.patchProfile(currentUser.getId(), request));
     }
 }
