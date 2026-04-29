@@ -46,8 +46,16 @@ public class UserController {
     }
 
     @DeleteMapping("/me")
-    public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal User currentUser) {
-        userService.delete(currentUser.getId());
+    public ResponseEntity<Void> deleteAccount(
+            @AuthenticationPrincipal User currentUser,
+            @RequestParam(defaultValue = "false") boolean permanent,
+            @RequestBody @Valid DeleteAccountRequest request
+    ) {
+        if (permanent) {
+            userService.deletePermanently(currentUser.getId(), request.password());
+        } else {
+            userService.delete(currentUser.getId());
+        }
         return ResponseEntity.noContent().build();
     }
 

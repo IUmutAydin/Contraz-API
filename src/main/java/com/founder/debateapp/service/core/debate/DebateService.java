@@ -7,16 +7,13 @@ import com.founder.debateapp.entity.debate.Debate;
 import com.founder.debateapp.entity.debate.Tag;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.entity.outbox.OutboxEvent;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.mapper.DebateMapper;
+import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
-import com.founder.debateapp.repository.outbox.OutboxEventRepository;
-import com.founder.debateapp.service.sync.event.DebateCreatedEvent;
-import com.founder.debateapp.service.sync.event.DebateUpdatedEvent;
+import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,9 +27,9 @@ public class DebateService {
 
     private final DebateRepository debateRepository;
     private final TagRepository tagRepository;
-    private final OutboxEventRepository outboxEventRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final OutboxHelper outboxHelper;
     private final DebateMapper debateMapper;
+    private final EventMapper eventMapper;
 
     @Transactional
     public DebateResponse create(DebateCreateRequest request, User currentUser) {
@@ -46,13 +43,8 @@ public class DebateService {
 
         debateRepository.save(debate);
 
-        var payload = new DebateCreatedEvent(
-                debate.getId(), debate.getTitle(), debate.getSlug(), debate.getTopic(),
-                currentUser.getId(), debate.getStatus().name(), debate.getFormat().name(),
-                debate.getVisibility().name(), debate.getLanguage(), debate.getMaxParticipants()
-        );
-        saveOutbox(AggregateType.DEBATE, String.valueOf(debate.getId()), EventType.DEBATE_CREATED, payload);
-        eventPublisher.publishEvent(payload);
+        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_CREATED,
+                eventMapper.toDebateCreatedEvent(debate));
 
         return debateMapper.toResponse(debate);
     }
@@ -76,12 +68,8 @@ public class DebateService {
 
         debateRepository.save(debate);
 
-        var payload = new DebateUpdatedEvent(
-                debate.getId(), debate.getTitle(), debate.getSlug(), debate.getTopic(),
-                debate.getStatus().name(), debate.getFormat().name(), debate.getVisibility().name()
-        );
-        saveOutbox(AggregateType.DEBATE, String.valueOf(debate.getId()), EventType.DEBATE_UPDATED, payload);
-        eventPublisher.publishEvent(payload);
+        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_UPDATED,
+                eventMapper.toDebateUpdatedEvent(debate));
 
         return debateMapper.toResponse(debate);
     }
@@ -119,16 +107,5 @@ public class DebateService {
                 .replaceAll("[^a-z0-9\\s-]", "")
                 .replaceAll("\\s+", "-")
                 .replaceAll("-+", "-");
-    }
-
-    private void saveOutbox(AggregateType aggregateType, String aggregateId,
-                            EventType eventType, Object payload) {
-        outboxEventRepository.save(OutboxEvent.builder()
-                .aggregateType(aggregateType)
-                .aggregateId(aggregateId)
-                .eventType(eventType)
-                .payload(payload)
-                .processed(false)
-                .build());
     }
 }

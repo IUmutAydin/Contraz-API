@@ -21,20 +21,20 @@ public class OutboxEvent {
     @Column(name = "event_id")
     private Long id;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "aggregate_type", nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "aggregate_type", nullable = false, columnDefinition = "aggregate_type")
     private AggregateType aggregateType;
 
     @Column(name = "aggregate_id", nullable = false, length = 50)
     private String aggregateId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "event_type", nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "event_type", nullable = false, columnDefinition = "event_type")
     private EventType eventType;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "payload", nullable = false, columnDefinition = "jsonb")
-    private Object payload;
+    private String payload;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;

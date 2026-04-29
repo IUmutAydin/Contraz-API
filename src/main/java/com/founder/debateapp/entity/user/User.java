@@ -29,7 +29,12 @@ public class User extends BaseEntity implements UserDetails {
 
     private String firstName;
     private String lastName;
+    @Column(name = "username")
     private String userName;
+
+    public String getUserNameField() {
+        return userName;
+    }
     private LocalDate birthDate;
     @Column(unique = true)
     private String email;
@@ -44,7 +49,7 @@ public class User extends BaseEntity implements UserDetails {
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Token> tokens;
 
-    @OneToOne(mappedBy = "user", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "user", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private UserProfile profile;
 
     @Override

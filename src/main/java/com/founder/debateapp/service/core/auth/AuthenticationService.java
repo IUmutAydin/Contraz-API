@@ -12,18 +12,24 @@ import com.founder.debateapp.entity.user.Token;
 import com.founder.debateapp.entity.user.TokenStatus;
 import com.founder.debateapp.entity.user.TokenType;
 import com.founder.debateapp.entity.user.User;
+import com.founder.debateapp.entity.user.UserProfile;
+import com.founder.debateapp.entity.outbox.AggregateType;
+import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.exception.error.AccountAlreadyActivatedException;
 import com.founder.debateapp.exception.error.ActivationTokenException;
 import com.founder.debateapp.exception.error.IncorrectPasswordException;
 import com.founder.debateapp.exception.error.PasswordMismatchException;
 import com.founder.debateapp.exception.error.UserAlreadyExistsException;
 import com.founder.debateapp.exception.error.UserNotFoundException;
+import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.mapper.UserMapper;
 import com.founder.debateapp.repository.role.RoleRepository;
 import com.founder.debateapp.repository.user.TokenRepository;
+import com.founder.debateapp.repository.user.UserProfileRepository;
 import com.founder.debateapp.repository.user.UserRepository;
 import com.founder.debateapp.security.JwtService;
 import com.founder.debateapp.service.core.email.EmailService;
+import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import jakarta.mail.MessagingException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -44,6 +50,7 @@ import static com.founder.debateapp.entity.user.TokenType.*;
 public class AuthenticationService {
 
     private final UserMapper userMapper;
+    private final EventMapper eventMapper;
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
@@ -51,11 +58,17 @@ public class AuthenticationService {
     private final EmailService emailService;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwt;
+    private final OutboxHelper outboxHelper;
+    private final UserProfileRepository userProfileRepository;
     
     @Transactional(rollbackFor = MessagingException.class)
     public void register(RegistrationRequest request) throws MessagingException {
         if (userRepository.findByEmail(request.email()).isPresent()) {
             throw new UserAlreadyExistsException("Email is already registered");
+        }
+
+        if (userRepository.findByUserName(request.userName()).isPresent()) {
+            throw new UserAlreadyExistsException("Username is already taken");
         }
 
         var userRole = roleRepository.findByName("USER")
@@ -68,7 +81,13 @@ public class AuthenticationService {
         user.setRoles(List.of(userRole));
 
         userRepository.save(user);
+
+        userProfileRepository.save(UserProfile.builder().user(user).build());
+
         generateAndSendToken(user, ACTIVATE_ACCOUNT);
+
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_CREATED,
+                eventMapper.toUserCreatedEvent(user));
     }
 
     @Transactional
@@ -82,6 +101,9 @@ public class AuthenticationService {
         token.setStatus(TokenStatus.USED);
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
+
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_UPDATED,
+                eventMapper.toUserUpdatedEvent(user));
     }
 
     @Transactional(rollbackFor = MessagingException.class)
@@ -144,6 +166,9 @@ public class AuthenticationService {
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_UPDATED,
+                eventMapper.toUserUpdatedEvent(user));
+
         return userMapper.toResponse(user);
     }
 
@@ -177,6 +202,9 @@ public class AuthenticationService {
         token.setStatus(TokenStatus.USED);
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
+
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_UPDATED,
+                eventMapper.toUserUpdatedEvent(user));
     }
 
     private String generateAndSendToken(User user, TokenType type) throws MessagingException {

@@ -16,7 +16,7 @@ import java.time.Instant;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class OutboxSyncListener {
+public class UserSyncListener {
 
     private final MongoUserProfileRepository userProfileRepository;
     private final OutboxEventRepository outboxRepository;
@@ -31,7 +31,7 @@ public class OutboxSyncListener {
                     .lastName(event.lastName())
                     .userName(event.userName())
                     .email(event.email())
-                    .enabled(true)
+                    .enabled(event.enabled())
                     .build());
             markProcessed(String.valueOf(event.userId()), AggregateType.USER);
         } catch (Exception e) {
@@ -44,16 +44,38 @@ public class OutboxSyncListener {
     public void handleUserUpdated(UserUpdatedEvent event) {
         try {
             var doc = userProfileRepository.findByUserId(event.userId());
-            if (doc != null) {
-                doc.setFirstName(event.firstName());
-                doc.setLastName(event.lastName());
-                doc.setUserName(event.userName());
-                doc.setEmail(event.email());
-                userProfileRepository.save(doc);
+            if (doc == null) {
+                log.warn("UserProfileDocument not found for userId={}, skipping update", event.userId());
+                markProcessed(String.valueOf(event.userId()), AggregateType.USER);
+                return;
             }
+            doc.setFirstName(event.firstName());
+            doc.setLastName(event.lastName());
+            doc.setUserName(event.userName());
+            doc.setEmail(event.email());
+            doc.setEnabled(event.enabled());
+            userProfileRepository.save(doc);
             markProcessed(String.valueOf(event.userId()), AggregateType.USER);
         } catch (Exception e) {
             log.error("Failed to sync UserUpdatedEvent for userId={}", event.userId(), e);
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @org.springframework.scheduling.annotation.Async
+    public void handleUserSoftDeleted(UserSoftDeletedEvent event) {
+        try {
+            var doc = userProfileRepository.findByUserId(event.userId());
+            if (doc == null) {
+                log.warn("UserProfileDocument not found for userId={}, skipping soft delete", event.userId());
+                markProcessed(String.valueOf(event.userId()), AggregateType.USER);
+                return;
+            }
+            doc.setEnabled(false);
+            userProfileRepository.save(doc);
+            markProcessed(String.valueOf(event.userId()), AggregateType.USER);
+        } catch (Exception e) {
+            log.error("Failed to sync UserSoftDeletedEvent for userId={}", event.userId(), e);
         }
     }
 
@@ -63,8 +85,9 @@ public class OutboxSyncListener {
         try {
             var doc = userProfileRepository.findByUserId(event.userId());
             if (doc != null) {
-                doc.setEnabled(false);
-                userProfileRepository.save(doc);
+                userProfileRepository.delete(doc);
+            } else {
+                log.warn("UserProfileDocument not found for userId={}, skipping delete", event.userId());
             }
             markProcessed(String.valueOf(event.userId()), AggregateType.USER);
         } catch (Exception e) {
@@ -95,13 +118,16 @@ public class OutboxSyncListener {
     public void handleProfileUpdated(ProfileUpdatedEvent event) {
         try {
             var doc = userProfileRepository.findByUserId(event.userId());
-            if (doc != null) {
-                doc.setBio(event.bio());
-                doc.setEducation(event.education());
-                doc.setProfilePictureUrl(event.profilePictureUrl());
-                doc.setLocation(event.location());
-                userProfileRepository.save(doc);
+            if (doc == null) {
+                log.warn("UserProfileDocument not found for userId={}, skipping profile update", event.userId());
+                markProcessed(String.valueOf(event.userId()), AggregateType.PROFILE);
+                return;
             }
+            doc.setBio(event.bio());
+            doc.setEducation(event.education());
+            doc.setProfilePictureUrl(event.profilePictureUrl());
+            doc.setLocation(event.location());
+            userProfileRepository.save(doc);
             markProcessed(String.valueOf(event.userId()), AggregateType.PROFILE);
         } catch (Exception e) {
             log.error("Failed to sync ProfileUpdatedEvent for userId={}", event.userId(), e);

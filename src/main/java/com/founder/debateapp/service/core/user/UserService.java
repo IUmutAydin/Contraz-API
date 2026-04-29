@@ -8,10 +8,16 @@ import com.founder.debateapp.dto.response.user.UserProfileResponse;
 import com.founder.debateapp.dto.response.user.UserResponse;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.entity.user.UserProfile;
+import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.mapper.UserMapper;
 import com.founder.debateapp.repository.user.UserProfileRepository;
 import com.founder.debateapp.repository.user.UserRepository;
+import com.founder.debateapp.entity.outbox.AggregateType;
+import com.founder.debateapp.entity.outbox.EventType;
+import com.founder.debateapp.exception.error.IncorrectPasswordException;
 import com.founder.debateapp.exception.error.UserNotFoundException;
+import com.founder.debateapp.service.sync.outbox.OutboxHelper;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,6 +29,9 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final UserMapper userMapper;
+    private final EventMapper eventMapper;
+    private final OutboxHelper outboxHelper;
+    private final PasswordEncoder passwordEncoder;
 
     public void save(User user) {
         userRepository.save(user);
@@ -46,6 +55,10 @@ public class UserService {
         var user = findById(userId);
         userMapper.updateFromRequest(request, user);
         userRepository.save(user);
+
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_UPDATED,
+                eventMapper.toUserUpdatedEvent(user));
+
         return userMapper.toResponse(user);
     }
 
@@ -54,6 +67,10 @@ public class UserService {
         var user = findById(userId);
         userMapper.patchFromRequest(request, user);
         userRepository.save(user);
+
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_UPDATED,
+                eventMapper.toUserUpdatedEvent(user));
+
         return userMapper.toResponse(user);
     }
 
@@ -62,37 +79,60 @@ public class UserService {
         var user = findById(id);
         user.setDeleted(true);
         userRepository.save(user);
+
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_SOFT_DELETED,
+                eventMapper.toUserSoftDeletedEvent(user));
     }
 
     @Transactional
-    public void deletePermanently(Integer id) {
+    public void deletePermanently(Integer id, String password) {
         var user = findById(id);
-        user.setDeleted(true);
-        userRepository.save(user);
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new IncorrectPasswordException("Password is incorrect");
+        }
+        userRepository.delete(user);
+
+        outboxHelper.publishAndSave(AggregateType.USER, user.getId(), EventType.USER_DELETED,
+                eventMapper.toUserDeletedEvent(user));
     }
 
     public UserProfileResponse getProfile(Integer userId) {
-        return userMapper.toProfileResponse(findProfileByUserId(userId));
+        findById(userId);
+        return userMapper.toProfileResponse(findOrCreateProfile(userId));
     }
 
     @Transactional
     public UserProfileResponse updateProfile(Integer userId, UserProfileUpdateRequest request) {
-        var profile = findProfileByUserId(userId);
+        findById(userId);
+        var profile = findOrCreateProfile(userId);
         userMapper.updateProfileFromRequest(request, profile);
         userProfileRepository.save(profile);
+
+        outboxHelper.publishAndSave(AggregateType.PROFILE, userId, EventType.PROFILE_UPDATED,
+                eventMapper.toProfileUpdatedEvent(profile));
+
         return userMapper.toProfileResponse(profile);
     }
 
     @Transactional
     public UserProfileResponse patchProfile(Integer userId, UserProfilePatchRequest request) {
-        var profile = findProfileByUserId(userId);
+        findById(userId);
+        var profile = findOrCreateProfile(userId);
         userMapper.patchProfileFromRequest(request, profile);
         userProfileRepository.save(profile);
+
+        outboxHelper.publishAndSave(AggregateType.PROFILE, userId, EventType.PROFILE_UPDATED,
+                eventMapper.toProfileUpdatedEvent(profile));
+
         return userMapper.toProfileResponse(profile);
     }
 
-    private UserProfile findProfileByUserId(Integer userId) {
+    private UserProfile findOrCreateProfile(Integer userId) {
         return userProfileRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("Profile not found"));
+                .orElseGet(() -> {
+                    var user = findById(userId);
+                    var profile = UserProfile.builder().user(user).build();
+                    return userProfileRepository.save(profile);
+                });
     }
 }

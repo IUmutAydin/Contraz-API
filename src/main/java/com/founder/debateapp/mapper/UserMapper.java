@@ -27,6 +27,7 @@ public interface UserMapper {
     @Mapping(target = "tokens", ignore = true)
     User toUser(RegistrationRequest request);
 
+    @Mapping(target = "userName", expression = "java(user.getUserNameField())")
     UserResponse toResponse(User user);
 
     @Mapping(target = "password", ignore = true)

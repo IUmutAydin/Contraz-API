@@ -1,0 +1,40 @@
+package com.founder.debateapp.mapper;
+
+import com.founder.debateapp.entity.debate.Debate;
+import com.founder.debateapp.entity.user.User;
+import com.founder.debateapp.entity.user.UserProfile;
+import com.founder.debateapp.service.sync.event.*;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
+
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
+public interface EventMapper {
+
+    @Mapping(source = "id", target = "userId")
+    @Mapping(target = "userName", expression = "java(user.getUserNameField())")
+    UserCreatedEvent toUserCreatedEvent(User user);
+
+    @Mapping(source = "id", target = "userId")
+    @Mapping(target = "userName", expression = "java(user.getUserNameField())")
+    UserUpdatedEvent toUserUpdatedEvent(User user);
+
+    @Mapping(source = "id", target = "userId")
+    UserSoftDeletedEvent toUserSoftDeletedEvent(User user);
+
+    @Mapping(source = "id", target = "userId")
+    UserDeletedEvent toUserDeletedEvent(User user);
+
+    @Mapping(source = "user.id", target = "userId")
+    ProfileCreatedEvent toProfileCreatedEvent(UserProfile profile);
+
+    @Mapping(source = "user.id", target = "userId")
+    ProfileUpdatedEvent toProfileUpdatedEvent(UserProfile profile);
+
+    @Mapping(source = "id", target = "debateId")
+    @Mapping(source = "creator.id", target = "creatorId")
+    DebateCreatedEvent toDebateCreatedEvent(Debate debate);
+
+    @Mapping(source = "id", target = "debateId")
+    DebateUpdatedEvent toDebateUpdatedEvent(Debate debate);
+}

@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS debates (
+    debate_id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title              VARCHAR(500)       NOT NULL,
+    slug               VARCHAR(500)       NOT NULL,
+    description        TEXT,
+    topic              VARCHAR(255),
+    creator_id         INTEGER            NOT NULL REFERENCES users(user_id),
+    status             debate_status      NOT NULL DEFAULT 'DRAFT',
+    format             debate_format      NOT NULL DEFAULT 'ONE_VS_ONE',
+    visibility         debate_visibility  NOT NULL DEFAULT 'PUBLIC',
+    language           VARCHAR(5)         NOT NULL DEFAULT 'tr',
+    max_participants   INTEGER            NOT NULL DEFAULT 2,
+    min_upvotes_to_win INTEGER,
+    scheduled_at       TIMESTAMPTZ,
+    started_at         TIMESTAMPTZ,
+    ended_at           TIMESTAMPTZ,
+    duration_minutes   INTEGER,
+    cover_image_url    VARCHAR(500),
+    rules              TEXT,
+    created_at         TIMESTAMPTZ        NOT NULL,
+    updated_at         TIMESTAMPTZ,
+    deleted            BOOLEAN            NOT NULL DEFAULT false,
+
+    CONSTRAINT uq_debates_slug UNIQUE (slug)
+);
