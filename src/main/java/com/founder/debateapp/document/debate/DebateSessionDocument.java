@@ -19,8 +19,9 @@ import java.util.List;
 @AllArgsConstructor
 @Document(collection = "debate_sessions")
 @CompoundIndex(name = "idx_status_createdAt", def = "{'status': 1, 'createdAt': -1}")
+@CompoundIndex(name = "idx_visibility_status_createdAt", def = "{'visibility': 1, 'status': 1, 'createdAt': -1}")
 @CompoundIndex(name = "idx_creator_userId", def = "{'creator.userId': 1}")
-@CompoundIndex(name = "idx_tags", def = "{'tags': 1}")
+@CompoundIndex(name = "idx_tags_status", def = "{'tags': 1, 'status': 1}")
 public class DebateSessionDocument {
 
     @org.springframework.data.annotation.Id
@@ -28,6 +29,13 @@ public class DebateSessionDocument {
 
     @Indexed(unique = true)
     private Integer debateId;
+
+    private String title;
+    private String slug;
+    private String description;
+    private String coverImageUrl;
+    private String rules;
+    private Integer minUpvotesToWin;
 
     private String topic;
 
@@ -44,6 +52,9 @@ public class DebateSessionDocument {
     private Instant startedAt;
     private Instant endedAt;
     private Integer durationMinutes;
+
+    @Builder.Default
+    private boolean deleted = false;
 
     @CreatedDate
     private Instant createdAt;

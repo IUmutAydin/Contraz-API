@@ -14,7 +14,6 @@ public class MessageItem {
     private String messageId;
     private UserEmbed user;
     private String content;
-    private String type;
     private String replyTo;
     private Instant createdAt;
     private Instant editedAt;

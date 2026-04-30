@@ -17,8 +17,6 @@ public class ArgumentItem {
     private String side;
     private String content;
     private String mediaUrl;
-    private Integer sequenceOrder;
-    private String turnPosition;
     private Instant createdAt;
     private Instant updatedAt;
 }

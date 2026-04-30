@@ -45,6 +45,7 @@ public class OutboxProcessor {
         EVENT_CLASS_MAP.put(EventType.PARTICIPANT_INVITED, ParticipantInvitedEvent.class);
         EVENT_CLASS_MAP.put(EventType.PARTICIPANT_ACCEPTED, ParticipantAcceptedEvent.class);
         EVENT_CLASS_MAP.put(EventType.PARTICIPANT_LEFT, ParticipantLeftEvent.class);
+        EVENT_CLASS_MAP.put(EventType.PARTICIPANT_JOINED, ParticipantJoinedEvent.class);
         EVENT_CLASS_MAP.put(EventType.VOTE_CAST, VoteCastEvent.class);
     }
 

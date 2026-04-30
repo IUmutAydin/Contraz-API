@@ -1,12 +1,16 @@
 package com.founder.debateapp.mapper;
 
 import com.founder.debateapp.entity.debate.Debate;
+import com.founder.debateapp.entity.debate.DebateParticipant;
+import com.founder.debateapp.entity.debate.Vote;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.entity.user.UserProfile;
 import com.founder.debateapp.service.sync.event.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
+
+import java.util.List;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface EventMapper {
@@ -33,8 +37,50 @@ public interface EventMapper {
 
     @Mapping(source = "id", target = "debateId")
     @Mapping(source = "creator.id", target = "creatorId")
+    @Mapping(source = "creator.firstName", target = "creatorFirstName")
+    @Mapping(source = "creator.lastName", target = "creatorLastName")
+    @Mapping(target = "creatorUserName", expression = "java(debate.getCreator().getUserNameField())")
+    @Mapping(target = "tags", expression = "java(debate.getTags().stream().map(t -> t.getName()).toList())")
     DebateCreatedEvent toDebateCreatedEvent(Debate debate);
 
     @Mapping(source = "id", target = "debateId")
+    @Mapping(target = "tags", expression = "java(debate.getTags().stream().map(t -> t.getName()).toList())")
     DebateUpdatedEvent toDebateUpdatedEvent(Debate debate);
+
+    @Mapping(source = "id", target = "debateId")
+    DebateCancelledEvent toDebateCancelledEvent(Debate debate);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
+    ParticipantInvitedEvent toParticipantInvitedEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
+    ParticipantAcceptedEvent toParticipantAcceptedEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    ParticipantLeftEvent toParticipantLeftEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
+    ParticipantJoinedEvent toParticipantJoinedEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "voteId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "voter.id", target = "voterId")
+    VoteCastEvent toVoteCastEvent(Vote vote);
 }

@@ -19,7 +19,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "debate_participants")
-@CompoundIndex(name = "idx_session_debateId", def = "{'session.debateId': 1}")
+@CompoundIndex(name = "idx_debateId_userId_status", def = "{'session.debateId': 1, 'participants.user.userId': 1, 'participants.status': 1}")
+@CompoundIndex(name = "idx_debateId_createdAt", def = "{'session.debateId': 1, 'participants.createdAt': 1}")
 public class DebateParticipantDocument {
 
     @org.springframework.data.annotation.Id
