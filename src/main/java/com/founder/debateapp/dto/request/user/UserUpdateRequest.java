@@ -1,6 +1,5 @@
 package com.founder.debateapp.dto.request.user;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -15,9 +14,9 @@ public record UserUpdateRequest(
         @Size(min = 2, max = 50, message = "Last name must be between 2 and 50 characters")
         String lastName,
 
-        @NotBlank(message = "Email cannot be empty")
-        @Email(message = "Invalid email format")
-        String email,
+        @NotBlank(message = "Username cannot be empty")
+        @Size(min = 3, max = 30, message = "Username must be between 3 and 30 characters")
+        String userName,
 
         LocalDate birthDate
 ) {}

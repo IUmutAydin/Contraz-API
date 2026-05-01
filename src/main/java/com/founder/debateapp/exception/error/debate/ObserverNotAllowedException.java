@@ -1,0 +1,10 @@
+package com.founder.debateapp.exception.error.debate;
+
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
+
+public class ObserverNotAllowedException extends DebateException {
+
+    public ObserverNotAllowedException() {
+        super(BusinessErrorCodes.OBSERVER_NOT_ALLOWED);
+    }
+}

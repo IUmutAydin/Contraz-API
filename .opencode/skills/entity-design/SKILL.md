@@ -6,6 +6,14 @@ description: Create new JPA entities or modify existing ones following project c
 ## When to use
 When you need to create a new entity class or modify fields/relationships on an existing entity.
 
+## Prerequisites
+Before creating or modifying an entity, **always read the schema design first**:
+
+1. `docs/debate-core-schema.md` — PostgreSQL table definitions, ENUM types, column constraints, and entity relationships.
+2. If the entity has a MongoDB counterpart, also check the MongoDB document structure in the same file (Section 2) and follow `.opencode/skills/document-design/SKILL.md` for the Document class.
+
+Never create an entity based solely on assumptions — the schema doc is the source of truth.
+
 ## Rules
 
 ### Base Requirements

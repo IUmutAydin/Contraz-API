@@ -109,45 +109,13 @@ CREATE TABLE IF NOT EXISTS table_name (
 
 ### 3. Ask about indexing
 
-After writing the table creation SQL, **ask the user** which columns should be indexed. Present the table's columns as options so the user can choose.
+Indexing decisions are handled by the **postgresql-indexing** skill. After writing the table creation SQL, inform the user:
 
-Example prompt to user:
 ```
-Tablo oluşturuldu. Şu kolonlar üzerinde index oluşturmak ister misin?
-- user_id (FK, sorgu performansı için önerilir)
-- email (UNIQUE, login lookup)
-- enabled (filtreleme)
-- (composite) deleted + enabled
-
-Index istemiyorsan "hayır" de.
+Tablo oluşturuldu. Index önerileri için postgresql-indexing skill'ini kullanabilirsin.
 ```
 
-**Index syntax:**
-
-```sql
--- Single column index
-CREATE INDEX IF NOT EXISTS idx_table_column ON table(column);
-
--- Unique index
-CREATE UNIQUE INDEX IF NOT EXISTS idx_table_column ON table(column);
-
--- Composite index
-CREATE INDEX IF NOT EXISTS idx_table_col1_col2 ON table(col1, col2);
-```
-
-**Index naming convention:** `idx_<table>_<column(s)>`
-
-**Common scenarios (for reference — only apply what user requests):**
-
-| Scenario | Index Type | Reason |
-|----------|-----------|--------|
-| Foreign key column | B-tree (default) | Join/query performance |
-| Unique business field | Unique | Uniqueness + lookup |
-| Soft-delete + status filter | Composite | Filtered queries |
-| Text search | GIN (PostgreSQL) | Full-text search |
-| JSON column | GIN | JSONB queries |
-
-Indexes go in the **same migration file** after `CREATE TABLE`, or in a **separate migration** for existing tables.
+Do NOT add indexes to the table creation migration. Indexes should be proposed and applied via a separate migration after user approval.
 
 ### 4. Data Seeding (optional — only when explicitly requested)
 
