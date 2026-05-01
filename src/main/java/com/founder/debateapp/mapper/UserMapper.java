@@ -49,6 +49,7 @@ public interface UserMapper {
     @Mapping(target = "user", ignore = true)
     UserProfile toProfileEntity(UserProfileUpdateRequest request);
 
+    @Mapping(target = "userId", source = "user.id")
     UserProfileResponse toProfileResponse(UserProfile profile);
 
     @Mapping(target = "id", ignore = true)

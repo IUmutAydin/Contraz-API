@@ -136,12 +136,6 @@ public class ChatService {
             if (!participantDocumentService.isInvited(debateId, userId)) {
                 throw new DebateAccessDeniedException();
             }
-            return;
-        }
-        if ("PRIVATE".equals(visibility)) {
-            if (!participantDocumentService.isParticipant(debateId, userId)) {
-                throw new DebateAccessDeniedException();
-            }
         }
     }
 

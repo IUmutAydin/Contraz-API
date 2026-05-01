@@ -1,7 +1,7 @@
 package com.founder.debateapp.service.document.user;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
-import com.founder.debateapp.repository.MongoUserProfileRepository;
+import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

@@ -108,12 +108,6 @@ public class DebateQueryController {
             if (!participantDocumentService.isInvited(doc.getDebateId(), userId)) {
                 throw new DebateAccessDeniedException();
             }
-            return;
-        }
-        if ("PRIVATE".equals(visibility)) {
-            if (!participantDocumentService.isParticipant(doc.getDebateId(), userId)) {
-                throw new DebateAccessDeniedException();
-            }
         }
     }
 }

@@ -29,11 +29,16 @@ public class ParticipantService {
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
 
+    private static final List<DebateStatus> JOINABLE_STATUSES = List.of(DebateStatus.DRAFT, DebateStatus.SCHEDULED, DebateStatus.LIVE);
+
     @Transactional
     public ParticipantResponse join(Integer debateId, User user, ParticipantJoinRequest request) {
         var debate = findActiveDebate(debateId);
         if (debate.getVisibility() != DebateVisibility.PUBLIC) {
             throw new OperationNotPermittedException("This debate requires an invitation to join");
+        }
+        if (!JOINABLE_STATUSES.contains(debate.getStatus())) {
+            throw new OperationNotPermittedException("Cannot join a debate with status " + debate.getStatus().name());
         }
         checkNotAlreadyParticipant(debateId, user.getId());
 

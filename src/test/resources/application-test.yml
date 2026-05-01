@@ -1,0 +1,23 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        type:
+          preferred_enum_jdbc_type: 12
+  flyway:
+    enabled: true
+    clean-disabled: false
+  mail:
+    host: localhost
+    port: 1025
+    protocol: smtp
+
+application:
+  security:
+    jwt:
+      secret-key: u+qgOC7/7sHM+Ogi/g7Jl42YHAqB7ZXKhr56E5SE654=
+      expiration: 8640000

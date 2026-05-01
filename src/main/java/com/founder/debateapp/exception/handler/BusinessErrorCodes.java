@@ -27,7 +27,7 @@ public enum BusinessErrorCodes {
     ACCOUNT_ALREADY_ACTIVATED(310, BAD_REQUEST, "Account is already activated"),
     PASSWORD_MISMATCH(311, BAD_REQUEST, "Password confirmation does not match"),
     INCORRECT_PASSWORD(312, BAD_REQUEST, "Current password is incorrect"),
-    OPERATION_NOT_PERMITTED(313, BAD_REQUEST, "Operation not permitted"),
+    OPERATION_NOT_PERMITTED(313, FORBIDDEN, "Operation not permitted"),
 
     // Debate (400-449)
     DEBATE_NOT_FOUND(400, NOT_FOUND, "Debate not found"),

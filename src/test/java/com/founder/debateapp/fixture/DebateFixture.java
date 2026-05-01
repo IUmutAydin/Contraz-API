@@ -41,8 +41,8 @@ public class DebateFixture {
                 .endedAt(Instant.now()).build();
     }
 
-    public static Debate privateDebate(Integer id, User creator) {
-        return builder().id(id).creator(creator).visibility(DebateVisibility.PRIVATE).build();
+    public static Debate inviteOnlyDebateWithId(Integer id, User creator) {
+        return builder().id(id).creator(creator).visibility(DebateVisibility.INVITE_ONLY).build();
     }
 
     public static Debate inviteOnlyDebate(Integer id, User creator) {

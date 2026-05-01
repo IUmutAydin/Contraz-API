@@ -235,9 +235,10 @@ Read:
 
 ### Exception Handling
 - 3 `@RestControllerAdvice` dosyası:
-  - `GlobalExceptionHandler` — Security + generic (LockedException, Validation, etc.)
-  - `UserExceptionHandler` — Her user exception için ayrı handler
-  - `DebateExceptionHandler` — Her debate exception için ayrı handler + ortak `buildResponse()`
+  - `GlobalExceptionHandler` — Security + generic (LockedException, Validation, etc.) — `@Order()` (en düşük öncelik, catch-all)
+  - `UserExceptionHandler` — Her user exception için ayrı handler — `@Order(1)`
+  - `DebateExceptionHandler` — Her debate exception için ayrı handler + ortak `buildResponse()` — `@Order(1)`
+- **Önemli:** Domain handler'lar `@Order(1)` ile catch-all'dan ÖNCE çalışır. Yoksa `OperationNotPermittedException` → 500 döner
 - Exceptionlar domain'e göre gruplandırılmış: `error/user/`, `error/debate/`
 - Her exception `BusinessErrorCodes` referansı taşır → code + description + httpStatus
 
@@ -336,108 +337,120 @@ JWT dev secret: `u+qgOC7/7sHM+Ogi/g7Jl42YHAqB7ZXKhr56E5SE654=` (Base64 format)
 
 ## Test Strategy
 
+### Mevcut Durum (197 test: 101 unit + 96 IT)
+
 ### Yapı
 
 ```
 src/test/java/com/founder/debateapp/
 ├── config/
-│   └── TestcontainersConfig.java         # PG + MongoDB testcontainers
+│   ├── BaseIT.java                         # Testcontainers PG 17 + MongoDB 8, enum→varchar, cleanup, auth helpers
+│   └── TestMailConfig.java                 # @Primary stubs: JavaMailSender, MongoClient, MongoTemplate
 ├── fixture/
-│   ├── DebateFixture.java                # Test data builder for Debate entities
-│   ├── UserFixture.java                 # Test data builder for User entities
-│   └── DocumentFixture.java             # Test data builder for MongoDB documents
+│   ├── DebateFixture.java                  # Test data builder for Debate entities
+│   ├── UserFixture.java                    # Test data builder for User entities
+│   └── DocumentFixture.java                # Test data builder for MongoDB documents
 ├── unit/
 │   ├── service/
-│   │   ├── ArgumentServiceTest.java
-│   │   ├── ReactionServiceTest.java
-│   │   ├── ChatServiceTest.java
-│   │   ├── DebateServiceTest.java
-│   │   ├── ParticipantServiceTest.java
-│   │   └── VoteServiceTest.java
+│   │   ├── ArgumentServiceTest.java        # 9 tests
+│   │   ├── ReactionServiceTest.java        # 4 tests
+│   │   ├── ChatServiceTest.java            # 11 tests
+│   │   ├── DebateServiceTest.java          # 12 tests
+│   │   ├── ParticipantServiceTest.java     # 12 tests (includes join status check)
+│   │   ├── VoteServiceTest.java            # 5 tests
+│   │   ├── OutboxHelperTest.java           # 4 tests
+│   │   ├── OutboxProcessorTest.java        # 3 tests
+│   │   ├── ParticipantDocumentServiceTest.java # 13 tests
+│   │   ├── SessionServiceTest.java         # 6 tests
+│   │   └── UserServiceTest.java            # 13 tests
 │   └── mapper/
-│       └── DocumentMapperTest.java
+│       └── DocumentMapperTest.java         # 8 tests
 ├── integration/
-│   ├── controller/
-│   │   ├── DebateControllerIT.java
-│   │   ├── DebateQueryControllerIT.java
-│   │   ├── DebateSessionControllerIT.java
-│   │   ├── DebateParticipantControllerIT.java
-│   │   ├── DebateVoteControllerIT.java
-│   │   ├── DebateActionControllerIT.java
-│   │   └── DebateChatControllerIT.java
-│   └── sync/
-│       └── DebateSyncListenerIT.java
+│   └── controller/
+│       ├── AuthenticationControllerIT.java # 9 tests: register, login, activate, edge cases
+│       ├── UserControllerIT.java           # 11 tests: CRUD, profile, email/password change
+│       ├── DebateControllerIT.java         # 11 tests: CRUD, ownership, INVITE_ONLY create
+│       ├── DebateSessionControllerIT.java  # 13 tests: full state machine, non-creator checks
+│       ├── DebateParticipantControllerIT.java # 17 tests: visibility, status, invite, self-ops
+│       ├── DebateVoteControllerIT.java     # 7 tests: LIVE check, COMPLETED/CANCELLED, update
+│       ├── DebateActionControllerIT.java   # 7 tests: argument, reaction, OBSERVER, non-participant
+│       ├── DebateChatControllerIT.java     # 8 tests: send/edit/delete, INVITE_ONLY access
+│       └── DebateQueryControllerIT.java    # 13 tests: paginated list, visibility access control
 └── DebateAppApplicationTests.java
 ```
 
 ### Test Çeşitleri
 
-**Unit Tests (`*Test.java`):**
+**Unit Tests (`*Test.java`) — 101 test:**
 - Mockito ile mock'lanmış dependency'ler
 - Hızlı, izole, DB bağlantısı yok
 - Service business logic testi
 - Exception fırlatma testleri
 - Mapper dönüşüm testleri
 
-**Integration Tests (`*IT.java`):**
-- Testcontainers: gerçek PG + MongoDB container
-- `@SpringBootTest` + `@Testcontainers`
-- Her test `@BeforeEach` ile temiz başlar
-- Full HTTP request → response flow (MockMvc)
-- Outbox sync listener testi
-- MongoDB aggregation query testi
+**Integration Tests (`*IT.java`) — 96 test:**
+- Testcontainers: gerçek PG 17 + MongoDB 8 container (manual static start, singleton pattern)
+- `@SpringBootTest` + `@AutoConfigureMockMvc`
+- Her test `@BeforeEach` ile temiz başlar (TRUNCATE + MongoDB drop)
+- Full HTTP request → response flow (MockMvc + gerçek JWT)
+- **Visibility access control**: INVITE_ONLY → stranger 403, participant 200
+- **Session lifecycle state machine**: tüm geçişler test edilir
+- **Permission/authorization**: creator-only ops, ownership checks
+- **Attendance/status**: join COMPLETED/CANCELLED → 403
+- Mongo-First servisler için MongoDB document setup + API testi
 
-### Testcontainers Setup
+### BaseIT Altyapısı
 
 ```java
-@Testcontainers
-@SpringBootTest
-abstract class BaseIT {
-    @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import({TestMailConfig.class, BaseIT.SyncExecutorConfig.class})
+public abstract class BaseIT {
 
-    @Container
-    static MongoDBContainer mongo = new MongoDBContainer<>("mongo:8");
+    // Singleton container pattern (no @Container, no @Testcontainers)
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine")
+            .withDatabaseName("debate_app_test");
+    static MongoDBContainer mongo = new MongoDBContainer("mongo:8");
+    static { postgres.start(); mongo.start(); }
 
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("spring.data.mongodb.uri", mongo::getReplicaSetUrl);
-    }
+    // @PostConstruct: Hibernate 7 enum→varchar conversion for PG enum columns
+    // @BeforeEach: mongoTemplate.getDb().drop() + TRUNCATE all tables (role excluded, re-seeded)
+    // saveUser(): PasswordEncoder.encode("Password123") + roleRepository.findByName("USER")
+    // authToken(User): "Bearer " + jwtService.generateToken(user)
+    // SyncExecutorConfig: @Configuration @Primary Executor → Runnable::run (sync)
 }
 ```
 
-### Dependency (pom.xml)
+### Önemli Keşifler
 
-```xml
-<!-- Test -->
-<dependency>
-    <groupId>org.testcontainers</groupId>
-    <artifactId>testcontainers</artifactId>
-    <scope>test</scope>
-</dependency>
-<dependency>
-    <groupId>org.testcontainers</groupId>
-    <artifactId>postgresql</artifactId>
-    <scope>test</scope>
-</dependency>
-<dependency>
-    <groupId>org.testcontainers</groupId>
-    <artifactId>mongodb</artifactId>
-    <scope>test</scope>
-</dependency>
-```
+- **Spring Boot 4 package change**: `@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure`
+- **Hibernate 7 + PG enum**: `@PostConstruct` ile enum kolonları varchar'a çevrilir
+- **@Order on @RestControllerAdvice**: Domain handler'lar `@Order(1)`, `GlobalExceptionHandler` `@Order()` (catch-all en düşük)
+- **Bean override**: `spring.main.allow-bean-definition-overriding: true` test profilinde
+- **TestMailConfig**: `MongoConfig` hardcoded host:port → `@Primary` bean ile URI kullanımı override
+
+### IT Test Coverage Per Controller
+
+| IT Class | Tests | Coverage |
+|----------|-------|----------|
+| **AuthenticationControllerIT** | 9 | register (valid, duplicate email/username, invalid email), login (valid, wrong password, nonexistent), activate (valid, invalid token) |
+| **UserControllerIT** | 11 | get/update/patch/delete profile, email change (correct/wrong password), password confirm, profile CRUD |
+| **DebateControllerIT** | 11 | CRUD, ownership (non-creator update/delete/patch → 403), INVITE_ONLY create, auth check |
+| **DebateSessionControllerIT** | 13 | start (DRAFT/SCHEDULED→LIVE), end (LIVE→COMPLETED), cancel (DRAFT/LIVE/SCHEDULED→CANCELLED), invalid transitions, non-creator end/cancel → 403, double start → 403 |
+| **DebateParticipantControllerIT** | 17 | join PUBLIC/LIVE, join COMPLETED/CANCELLED/INVITE_ONLY → 403, invite (creator/non-creator), invite already participant, accept/decline, wrong-user accept, leave (participant/creator), kick (creator/non-creator), invite to INVITE_ONLY |
+| **DebateVoteControllerIT** | 7 | vote LIVE/DRAFT/COMPLETED/CANCELLED, update existing, non-existent debate, non-participant can vote |
+| **DebateActionControllerIT** | 7 | argument (participant/non-participant/OBSERVER/DRAFT), update (owner), reaction (participant/non-participant) |
+| **DebateChatControllerIT** | 8 | send/edit/delete (owner/non-owner), reply, INVITE_ONLY (invited/stranger), non-existent debate |
+| **DebateQueryControllerIT** | 13 | list (paginated, filter), detail (PUBLIC/404), INVITE_ONLY visibility: detail/arguments/chat/participants/votes (stranger→403, participant→200) |
 
 ### Test Coverage Hedefi
 
 | Katman | Test Tipi | Coverage |
 |--------|----------|----------|
-| Service (Core) | Unit | Branch logic, exception, ownership check |
-| Service (Document) | Unit + Integration | Auth check, aggregation, paging |
-| Controller | Integration (IT) | Full HTTP flow, status codes, error responses |
-| Sync Listener | Integration (IT) | Event → MongoDB projection |
+| Service (Core) | Unit (101) | Branch logic, exception, ownership check, join status check |
+| Service (Document) | Unit | Auth check, aggregation, paging, cursor pagination |
+| Controller | Integration (96) | Full HTTP flow, status codes, visibility, permissions, lifecycle |
 | Mapper | Unit | DTO ↔ Entity ↔ Document conversion |
 
 ---
@@ -493,8 +506,8 @@ abstract class BaseIT {
 - [x] 3.7 Chat System (Mongo-First, access checks)
 - [x] 3.8 Read API + MongoDB Aggregation Paging
 - [x] 3.9 Controllers (7 kategorize controller)
-- [ ] 3.10 Unit Tests
-- [ ] 3.11 Integration Tests
+- [x] 3.10 Unit Tests (101 test)
+- [x] 3.11 Integration Tests (96 test: visibility, permissions, lifecycle, attendance)
 
 ### Phase 4 — Redis & Real-Time (DEFERRED)
 - [ ] Redis config + cache services

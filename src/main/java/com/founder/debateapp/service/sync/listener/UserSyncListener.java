@@ -2,7 +2,7 @@ package com.founder.debateapp.service.sync.listener;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.entity.outbox.AggregateType;
-import com.founder.debateapp.repository.MongoUserProfileRepository;
+import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.repository.outbox.OutboxEventRepository;
 import com.founder.debateapp.service.sync.event.*;
 import lombok.RequiredArgsConstructor;

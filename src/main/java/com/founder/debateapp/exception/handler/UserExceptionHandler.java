@@ -2,6 +2,7 @@ package com.founder.debateapp.exception.handler;
 
 import com.founder.debateapp.exception.error.OperationNotPermittedException;
 import com.founder.debateapp.exception.error.user.*;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -12,6 +13,7 @@ import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.springframework.http.HttpStatus.*;
 
 @RestControllerAdvice
+@Order(1)
 public class UserExceptionHandler {
 
     @ExceptionHandler(UserNotFoundException.class)
@@ -88,11 +90,15 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(OperationNotPermittedException.class)
     public ResponseEntity<ExceptionResponse> handleException(OperationNotPermittedException exp) {
-        return ResponseEntity.status(BAD_REQUEST).body(
+        return buildResponse(OPERATION_NOT_PERMITTED, exp);
+    }
+
+    private ResponseEntity<ExceptionResponse> buildResponse(BusinessErrorCodes code, RuntimeException exp) {
+        return ResponseEntity.status(code.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(OPERATION_NOT_PERMITTED.getCode())
-                        .businessErrorDescription(OPERATION_NOT_PERMITTED.getDescription())
+                        .businessErrorCode(code.getCode())
+                        .businessErrorDescription(code.getDescription())
                         .error(exp.getMessage())
                         .build()
         );

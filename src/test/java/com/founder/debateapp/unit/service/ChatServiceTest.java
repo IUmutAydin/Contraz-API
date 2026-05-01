@@ -62,10 +62,10 @@ class ChatServiceTest {
                 .build();
     }
 
-    private DebateSessionDocument privateSession() {
+    private DebateSessionDocument inviteOnlySessionDoc() {
         return DebateSessionDocument.builder()
                 .debateId(DEBATE_ID)
-                .visibility("PRIVATE")
+                .visibility("INVITE_ONLY")
                 .build();
     }
 
@@ -135,17 +135,8 @@ class ChatServiceTest {
     }
 
     @Test
-    void sendMessage_privateDebate_notParticipant_shouldThrow() {
-        when(sessionService.findByDebateIdOrThrow(DEBATE_ID)).thenReturn(privateSession());
-        when(participantDocumentService.isParticipant(DEBATE_ID, USER_ID)).thenReturn(false);
-
-        assertThatThrownBy(() -> chatService.sendMessage(DEBATE_ID, user(), new ChatMessageRequest("Hi", null)))
-                .isInstanceOf(DebateAccessDeniedException.class);
-    }
-
-    @Test
     void sendMessage_inviteOnlyDebate_notInvited_shouldThrow() {
-        when(sessionService.findByDebateIdOrThrow(DEBATE_ID)).thenReturn(inviteOnlySession());
+        when(sessionService.findByDebateIdOrThrow(DEBATE_ID)).thenReturn(inviteOnlySessionDoc());
         when(participantDocumentService.isInvited(DEBATE_ID, USER_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> chatService.sendMessage(DEBATE_ID, user(), new ChatMessageRequest("Hi", null)))

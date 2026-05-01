@@ -1,4 +1,4 @@
-package com.founder.debateapp.repository;
+package com.founder.debateapp.repository.mongo;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
 import org.springframework.data.mongodb.repository.MongoRepository;
