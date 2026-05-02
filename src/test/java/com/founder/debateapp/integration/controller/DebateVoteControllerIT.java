@@ -34,6 +34,11 @@ class DebateVoteControllerIT extends BaseIT {
         var debateId = createAndStartDebate();
 
         var voter = saveUser("voter@test.com", "Voter", "User", "voter");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(voter))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
         var request = new VoteRequest(ParticipantSide.FOR);
 
         mockMvc.perform(post("/debates/" + debateId + "/vote")
@@ -72,6 +77,11 @@ class DebateVoteControllerIT extends BaseIT {
         var debateId = createAndStartDebate();
 
         var voter = saveUser("voter@test.com", "Voter", "User", "voter");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(voter))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
 
         mockMvc.perform(post("/debates/" + debateId + "/vote")
                         .header("Authorization", authToken(voter))
@@ -140,7 +150,7 @@ class DebateVoteControllerIT extends BaseIT {
     }
 
     @Test
-    void castVote_nonParticipantCanVote_returns200() throws Exception {
+    void castVote_nonParticipantCannotVote_returns403() throws Exception {
         var debateId = createAndStartDebate();
 
         var voter = saveUser("voter@test.com", "Voter", "User", "voter");
@@ -148,8 +158,6 @@ class DebateVoteControllerIT extends BaseIT {
                         .header("Authorization", authToken(voter))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(new VoteRequest(ParticipantSide.FOR))))
-                .andExpect(status().isOk());
-
-        assertThat(voteRepository.count()).isEqualTo(1);
+                .andExpect(status().isForbidden());
     }
 }

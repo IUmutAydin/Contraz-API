@@ -7,4 +7,8 @@ public class NotParticipantException extends DebateException {
     public NotParticipantException() {
         super(BusinessErrorCodes.NOT_PARTICIPANT);
     }
+
+    public NotParticipantException(String message) {
+        super(BusinessErrorCodes.NOT_PARTICIPANT, message);
+    }
 }

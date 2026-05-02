@@ -109,8 +109,8 @@ class ArgumentServiceTest {
         var userEmbed = UserEmbed.builder().userId(user.getId()).build();
 
         when(sessionService.findByDebateIdOrThrow(DEBATE_ID)).thenReturn(session);
-        when(participantDocumentService.findActiveParticipant(DEBATE_ID, user.getId()))
-                .thenReturn(Optional.of(participant));
+        when(participantDocumentService.requireAcceptedParticipant(DEBATE_ID, user.getId()))
+                .thenReturn(participant);
         when(repository.findByDebateId(DEBATE_ID)).thenReturn(Optional.of(doc));
         when(documentMapper.toUserEmbed(user)).thenReturn(userEmbed);
         when(repository.save(any(DebateActionDocument.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -149,27 +149,11 @@ class ArgumentServiceTest {
         var request = new ArgumentCreateRequest("arg", null);
 
         when(sessionService.findByDebateIdOrThrow(DEBATE_ID)).thenReturn(liveSession());
-        when(participantDocumentService.findActiveParticipant(DEBATE_ID, user.getId()))
-                .thenReturn(Optional.empty());
+        when(participantDocumentService.requireAcceptedParticipant(DEBATE_ID, user.getId()))
+                .thenThrow(NotParticipantException.class);
 
         assertThatThrownBy(() -> argumentService.addArgument(DEBATE_ID, user, request))
                 .isInstanceOf(NotParticipantException.class);
-
-        verifyNoInteractions(repository, documentMapper);
-    }
-
-    @Test
-    void addArgument_observer_shouldThrow() {
-        User user = UserFixture.observer();
-        var request = new ArgumentCreateRequest("arg", null);
-        var participant = participantItem("OBSERVER");
-
-        when(sessionService.findByDebateIdOrThrow(DEBATE_ID)).thenReturn(liveSession());
-        when(participantDocumentService.findActiveParticipant(DEBATE_ID, user.getId()))
-                .thenReturn(Optional.of(participant));
-
-        assertThatThrownBy(() -> argumentService.addArgument(DEBATE_ID, user, request))
-                .isInstanceOf(ObserverNotAllowedException.class);
 
         verifyNoInteractions(repository, documentMapper);
     }

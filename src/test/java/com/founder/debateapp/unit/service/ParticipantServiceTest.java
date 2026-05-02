@@ -7,9 +7,10 @@ import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.entity.user.User;
-import com.founder.debateapp.exception.error.OperationNotPermittedException;
+import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.fixture.DebateFixture;
 import com.founder.debateapp.fixture.UserFixture;
+import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
@@ -41,6 +42,9 @@ class ParticipantServiceTest {
     private EventMapper eventMapper;
 
     @Mock
+    private DebateMapper debateMapper;
+
+    @Mock
     private OutboxHelper outboxHelper;
 
     @InjectMocks
@@ -53,58 +57,83 @@ class ParticipantServiceTest {
         ParticipantJoinRequest request = new ParticipantJoinRequest(ParticipantSide.FOR);
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        when(participantRepository.existsByDebateIdAndUserIdAndStatusIn(eq(1), eq(2), anyList())).thenReturn(false);
+        when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.empty());
         when(participantRepository.save(any(DebateParticipant.class))).thenAnswer(invocation -> {
             DebateParticipant p = invocation.getArgument(0);
             p.setId(10);
             return p;
         });
+        when(debateMapper.toParticipantResponse(any(DebateParticipant.class))).thenReturn(
+                new ParticipantResponse(10, 2, "first", "last", "user", "FOR", "PARTICIPANT", "ACCEPTED", null));
 
         ParticipantResponse response = participantService.join(1, user, request);
 
         assertThat(response).isNotNull();
-        assertThat(response.userId()).isEqualTo(2);
-        assertThat(response.side()).isEqualTo("FOR");
-        assertThat(response.role()).isEqualTo("PARTICIPANT");
         assertThat(response.status()).isEqualTo("ACCEPTED");
-        verify(participantRepository).save(any(DebateParticipant.class));
         verify(outboxHelper).publishAndSave(eq(AggregateType.PARTICIPANT), eq(10), eq(EventType.PARTICIPANT_JOINED), any());
     }
 
     @Test
-    void join_nonPublicDebate_shouldThrow() {
+    void join_inviteOnlyDebate_shouldCreateJoinRequest() {
         User user = UserFixture.participant();
         Debate debate = DebateFixture.inviteOnlyDebate(1, UserFixture.creator());
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.empty());
+        when(participantRepository.save(any(DebateParticipant.class))).thenAnswer(invocation -> {
+            DebateParticipant p = invocation.getArgument(0);
+            p.setId(10);
+            return p;
+        });
+        when(debateMapper.toParticipantResponse(any(DebateParticipant.class))).thenReturn(
+                new ParticipantResponse(10, 2, "first", "last", "user", "FOR", "PARTICIPANT", "JOIN_REQUESTED", null));
+
+        ParticipantResponse response = participantService.join(1, user, new ParticipantJoinRequest(ParticipantSide.FOR));
+
+        assertThat(response).isNotNull();
+        assertThat(response.status()).isEqualTo("JOIN_REQUESTED");
+        verify(outboxHelper).publishAndSave(eq(AggregateType.PARTICIPANT), eq(10), eq(EventType.PARTICIPANT_JOIN_REQUESTED), any());
+    }
+
+    @Test
+    void join_alreadyActiveParticipant_shouldThrow() {
+        User user = UserFixture.participant();
+        Debate debate = DebateFixture.withId(1, UserFixture.creator());
+        DebateParticipant existing = DebateParticipant.builder()
+                .id(10).debate(debate).user(user).status(ParticipantStatus.ACCEPTED).build();
+
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> participantService.join(1, user, new ParticipantJoinRequest(ParticipantSide.FOR)))
-                .isInstanceOf(OperationNotPermittedException.class)
-                .hasMessage("This debate requires an invitation to join");
+                .isInstanceOf(AlreadyParticipantException.class)
+                .hasMessage("User is already a participant or has a pending request");
 
         verify(participantRepository, never()).save(any());
     }
 
     @Test
-    void join_alreadyParticipant_shouldThrow() {
+    void join_kickedUser_shouldCreateJoinRequest() {
         User user = UserFixture.participant();
         Debate debate = DebateFixture.withId(1, UserFixture.creator());
+        DebateParticipant existing = DebateParticipant.builder()
+                .id(10).debate(debate).user(user).status(ParticipantStatus.KICKED).build();
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        when(participantRepository.existsByDebateIdAndUserIdAndStatusIn(eq(1), eq(2), anyList())).thenReturn(true);
+        when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.of(existing));
+        when(debateMapper.toParticipantResponse(any(DebateParticipant.class))).thenReturn(
+                new ParticipantResponse(10, 2, "first", "last", "user", null, "PARTICIPANT", "JOIN_REQUESTED", null));
 
-        assertThatThrownBy(() -> participantService.join(1, user, new ParticipantJoinRequest(ParticipantSide.FOR)))
-                .isInstanceOf(OperationNotPermittedException.class)
-                .hasMessage("User is already a participant");
+        ParticipantResponse response = participantService.join(1, user, null);
 
-        verify(participantRepository, never()).save(any());
+        assertThat(response.status()).isEqualTo("JOIN_REQUESTED");
+        verify(outboxHelper).publishAndSave(eq(AggregateType.PARTICIPANT), eq(10), eq(EventType.PARTICIPANT_JOIN_REQUESTED), any());
     }
 
     @Test
     void invite_byCreator_shouldInvite() {
         User creator = UserFixture.creator();
         Debate debate = DebateFixture.withId(1, creator);
-        ParticipantInviteRequest request = new ParticipantInviteRequest(2, ParticipantSide.AGAINST);
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
         when(participantRepository.existsByDebateIdAndUserIdAndStatusIn(eq(1), eq(2), anyList())).thenReturn(false);
@@ -113,27 +142,27 @@ class ParticipantServiceTest {
             p.setId(11);
             return p;
         });
+        when(debateMapper.toParticipantResponse(any(DebateParticipant.class))).thenReturn(
+                new ParticipantResponse(11, 2, "first", "last", "user", "AGAINST", "PARTICIPANT", "INVITED", null));
 
-        ParticipantResponse response = participantService.invite(1, creator, request);
+        ParticipantResponse response = participantService.invite(1, creator, new ParticipantInviteRequest(2, ParticipantSide.AGAINST));
 
         assertThat(response).isNotNull();
-        assertThat(response.userId()).isEqualTo(2);
-        assertThat(response.side()).isEqualTo("AGAINST");
         assertThat(response.status()).isEqualTo("INVITED");
-        verify(participantRepository).save(any(DebateParticipant.class));
         verify(outboxHelper).publishAndSave(eq(AggregateType.PARTICIPANT), eq(11), eq(EventType.PARTICIPANT_INVITED), any());
     }
 
     @Test
-    void invite_notByCreator_shouldThrow() {
+    void invite_notByCreatorOrModerator_shouldThrow() {
         User stranger = UserFixture.stranger();
         Debate debate = DebateFixture.withId(1, UserFixture.creator());
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserIdAndRoleIn(eq(1), eq(4), anyList()))
+                .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> participantService.invite(1, stranger, new ParticipantInviteRequest(3, ParticipantSide.FOR)))
-                .isInstanceOf(OperationNotPermittedException.class)
-                .hasMessage("Only the creator can perform this action");
+        assertThatThrownBy(() -> participantService.invite(1, stranger, new ParticipantInviteRequest(5, ParticipantSide.FOR)))
+                .isInstanceOf(NotCreatorOrModeratorException.class);
 
         verify(participantRepository, never()).save(any());
     }
@@ -152,12 +181,13 @@ class ParticipantServiceTest {
 
         when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.of(participant));
         when(participantRepository.save(any(DebateParticipant.class))).thenReturn(participant);
+        when(debateMapper.toParticipantResponse(any(DebateParticipant.class))).thenReturn(
+                new ParticipantResponse(10, 2, "first", "last", "user", "FOR", "PARTICIPANT", "ACCEPTED", null));
 
         ParticipantResponse response = participantService.accept(1, user);
 
         assertThat(response).isNotNull();
         assertThat(response.status()).isEqualTo("ACCEPTED");
-        verify(participantRepository).save(any(DebateParticipant.class));
         verify(outboxHelper).publishAndSave(eq(AggregateType.PARTICIPANT), eq(10), eq(EventType.PARTICIPANT_ACCEPTED), any());
     }
 
@@ -173,7 +203,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.accept(1, user))
-                .isInstanceOf(OperationNotPermittedException.class)
+                .isInstanceOf(InvalidDebateStatusException.class)
                 .hasMessage("Only invited participants can accept");
 
         verify(participantRepository, never()).save(any());
@@ -229,7 +259,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 1)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.leave(1, creator))
-                .isInstanceOf(OperationNotPermittedException.class)
+                .isInstanceOf(CreatorRoleCannotBeRemovedException.class)
                 .hasMessage("Creator cannot leave the debate");
 
         verify(participantRepository, never()).save(any());
@@ -240,16 +270,11 @@ class ParticipantServiceTest {
         User creator = UserFixture.creator();
         User target = UserFixture.participant();
         Debate debate = DebateFixture.withId(1, creator);
-        DebateParticipant participant = DebateParticipant.builder()
-                .id(10)
-                .debate(debate)
-                .user(target)
-                .role(ParticipantRole.PARTICIPANT)
-                .status(ParticipantStatus.ACCEPTED)
-                .build();
+        DebateParticipant targetParticipant = DebateParticipant.builder()
+                .id(10).debate(debate).user(target).role(ParticipantRole.PARTICIPANT).status(ParticipantStatus.ACCEPTED).build();
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.of(participant));
+        when(participantRepository.findByDebateIdAndUserId(1, 2)).thenReturn(Optional.of(targetParticipant));
 
         participantService.kick(1, 2, creator);
 
@@ -258,15 +283,16 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void kick_notByCreator_shouldThrow() {
+    void kick_notByCreatorOrModerator_shouldThrow() {
         User stranger = UserFixture.stranger();
         Debate debate = DebateFixture.withId(1, UserFixture.creator());
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserIdAndRoleIn(eq(1), eq(4), anyList()))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> participantService.kick(1, 2, stranger))
-                .isInstanceOf(OperationNotPermittedException.class)
-                .hasMessage("Only the creator can perform this action");
+                .isInstanceOf(NotCreatorOrModeratorException.class);
 
         verify(participantRepository, never()).save(any());
     }

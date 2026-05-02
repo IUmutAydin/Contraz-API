@@ -150,7 +150,7 @@ src/main/java/com/founder/debateapp/
 │   │   ├── user/UserProfileDocumentService.java
 │   │   └── debate/
 │   │       ├── SessionService.java            # DebateSessionDocument CRUD + search
-│   │       ├── ParticipantDocumentService.java # DebateParticipantDocument CRUD + queries
+│   │       ├── ParticipantDocumentService.java # DebateParticipantDocument CRUD + queries (delegates to MongoTemplate)
 │   │       ├── ArgumentService.java           # Mongo-First: add/update with auth checks
 │   │       ├── ReactionService.java           # Mongo-First: add with auth checks
 │   │       └── ChatService.java              # Mongo-First: send/edit/delete with access checks
@@ -168,7 +168,7 @@ src/main/java/com/founder/debateapp/
 │   │   ├── GlobalExceptionHandler.java   # Security + generic exceptions
 │   │   ├── UserExceptionHandler.java     # Per-exception handler for user domain
 │   │   ├── DebateExceptionHandler.java   # Per-exception handler for debate domain
-│   │   ├── BusinessErrorCodes.java       # Error codes: 300-312 (user), 400-407 (debate)
+│   │   ├── BusinessErrorCodes.java       # Error codes: 300-313 (user), 400-410 (debate)
 │   │   └── ExceptionResponse.java        # Response wrapper DTO
 │   └── error/
 │       ├── OperationNotPermittedException.java
@@ -283,12 +283,15 @@ Base path: `/api/v1`
 | POST | `/debates/{id}/start` | JWT | Start debate (creator only) |
 | POST | `/debates/{id}/end` | JWT | End debate (creator only) |
 | POST | `/debates/{id}/cancel` | JWT | Cancel debate (creator only) |
-| POST | `/debates/{id}/join` | JWT | Join debate |
-| POST | `/debates/{id}/invite` | JWT | Invite participant (creator only) |
-| POST | `/debates/{id}/accept` | JWT | Accept invitation |
+| POST | `/debates/{id}/join` | JWT | Join debate (PUBLIC→ACCEPTED, INVITE_ONLY→JOIN_REQUESTED, kicked→JOIN_REQUESTED) |
+| POST | `/debates/{id}/invite` | JWT | Invite participant (creator or moderator) |
+| POST | `/debates/{id}/accept` | JWT | Accept invitation or join request |
+| POST | `/debates/{id}/approve/{userId}` | JWT | Approve join request (creator or moderator) |
 | POST | `/debates/{id}/decline` | JWT | Decline invitation |
 | POST | `/debates/{id}/leave` | JWT | Leave debate |
-| DELETE | `/debates/{id}/kick/{userId}` | JWT | Kick participant (creator only) |
+| DELETE | `/debates/{id}/kick/{userId}` | JWT | Kick participant (creator or moderator) |
+| POST | `/debates/{id}/moderator/{userId}` | JWT | Assign moderator (creator only) |
+| DELETE | `/debates/{id}/moderator/{userId}` | JWT | Remove moderator (creator only) |
 | POST | `/debates/{id}/vote` | JWT | Cast vote |
 | POST | `/debates/{id}/argument` | JWT | Add argument (participant only) |
 | PUT | `/debates/{id}/argument/{argId}` | JWT | Update argument (owner only) |
@@ -337,7 +340,7 @@ JWT dev secret: `u+qgOC7/7sHM+Ogi/g7Jl42YHAqB7ZXKhr56E5SE654=` (Base64 format)
 
 ## Test Strategy
 
-### Mevcut Durum (197 test: 101 unit + 96 IT)
+### Mevcut Durum (197 test: 98 unit + 96 IT)
 
 ### Yapı
 
@@ -356,11 +359,11 @@ src/test/java/com/founder/debateapp/
 │   │   ├── ReactionServiceTest.java        # 4 tests
 │   │   ├── ChatServiceTest.java            # 11 tests
 │   │   ├── DebateServiceTest.java          # 12 tests
-│   │   ├── ParticipantServiceTest.java     # 12 tests (includes join status check)
+│   │   ├── ParticipantServiceTest.java     # 13 tests (join status, kicked rejoin, moderator assign/remove)
 │   │   ├── VoteServiceTest.java            # 5 tests
 │   │   ├── OutboxHelperTest.java           # 4 tests
 │   │   ├── OutboxProcessorTest.java        # 3 tests
-│   │   ├── ParticipantDocumentServiceTest.java # 13 tests
+│   │   ├── ParticipantDocumentServiceTest.java # 9 tests
 │   │   ├── SessionServiceTest.java         # 6 tests
 │   │   └── UserServiceTest.java            # 13 tests
 │   └── mapper/
@@ -381,7 +384,7 @@ src/test/java/com/founder/debateapp/
 
 ### Test Çeşitleri
 
-**Unit Tests (`*Test.java`) — 101 test:**
+**Unit Tests (`*Test.java`) — 98 test:**
 - Mockito ile mock'lanmış dependency'ler
 - Hızlı, izole, DB bağlantısı yok
 - Service business logic testi
@@ -448,7 +451,7 @@ public abstract class BaseIT {
 
 | Katman | Test Tipi | Coverage |
 |--------|----------|----------|
-| Service (Core) | Unit (101) | Branch logic, exception, ownership check, join status check |
+| Service (Core) | Unit (98) | Branch logic, exception, ownership check, join status check |
 | Service (Document) | Unit | Auth check, aggregation, paging, cursor pagination |
 | Controller | Integration (96) | Full HTTP flow, status codes, visibility, permissions, lifecycle |
 | Mapper | Unit | DTO ↔ Entity ↔ Document conversion |
@@ -499,15 +502,19 @@ public abstract class BaseIT {
 ### Phase 3 — Debate Core (COMPLETE)
 - [x] 3.1 Debate CRUD (PG-First + MongoDB sync)
 - [x] 3.2 Session Lifecycle (start/end/cancel)
-- [x] 3.3 Participant System (join/invite/accept/leave/kick)
+- [x] 3.3 Participant System (join/invite/accept/approve/leave/kick/moderator)
+- [x] 3.3.1 JOIN_REQUESTED status for INVITE_ONLY and kicked users
+- [x] 3.3.2 Moderator assign/remove (creator only, multiple moderators)
+- [x] 3.3.3 Creator-or-moderator authorization for invite/kick/approve
 - [x] 3.4 Vote System (castVote)
 - [x] 3.5 Argument System (Mongo-First, auth checks)
 - [x] 3.6 Reaction System (Mongo-First, auth checks)
 - [x] 3.7 Chat System (Mongo-First, access checks)
 - [x] 3.8 Read API + MongoDB Aggregation Paging
 - [x] 3.9 Controllers (7 kategorize controller)
-- [x] 3.10 Unit Tests (101 test)
+- [x] 3.10 Unit Tests (98 test)
 - [x] 3.11 Integration Tests (96 test: visibility, permissions, lifecycle, attendance)
+- [x] 3.12 ParticipantDocumentService refactored: stream filtering → MongoTemplate Update operators
 
 ### Phase 4 — Redis & Real-Time (DEFERRED)
 - [ ] Redis config + cache services
@@ -533,3 +540,5 @@ public abstract class BaseIT {
 11. **MongoTemplate:** `MongoRepository` extend edilmez, aggregation pipeline kullanılır
 12. **Stream filtering YASAK:** Filtreleme/paging MongoDB'de yapılır, Java stream ile değil
 13. **Exception grouping:** Domain'e göre `error/user/` ve `error/debate/` altında, her biri için ayrı handler
+14. **toResponse YASAK:** Manuel response mapping yerine ilgili MapStruct mapper kullanılır (DebateMapper entity→response, DocumentMapper document→response)
+15. **DocumentService sadece delege eder:** ParticipantDocumentService gibi servisler sadece MongoRepository'ye delege eder, stream filtering/Java collection manipülasyonu yapmaz

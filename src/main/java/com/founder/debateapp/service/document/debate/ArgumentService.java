@@ -33,11 +33,7 @@ public class ArgumentService {
         if (!"LIVE".equals(session.getStatus())) {
             throw new DebateNotLiveException();
         }
-        var participant = participantDocumentService.findActiveParticipant(debateId, user.getId())
-                .orElseThrow(NotParticipantException::new);
-        if ("OBSERVER".equals(participant.getRole())) {
-            throw new ObserverNotAllowedException();
-        }
+        var participant = participantDocumentService.requireAcceptedParticipant(debateId, user.getId());
 
         var doc = findOrCreate(debateId);
         var arg = ArgumentItem.builder()

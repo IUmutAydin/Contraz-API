@@ -1,8 +1,11 @@
 package com.founder.debateapp.repository.debate;
 
 import com.founder.debateapp.entity.debate.DebateParticipant;
+import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -13,5 +16,12 @@ public interface DebateParticipantRepository extends JpaRepository<DebatePartici
     List<DebateParticipant> findByDebateId(Integer debateId);
     Optional<DebateParticipant> findByDebateIdAndUserId(Integer debateId, Integer userId);
     boolean existsByDebateIdAndUserIdAndStatusIn(Integer debateId, Integer userId, List<ParticipantStatus> statuses);
+
+    @Query("SELECT p FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.user.id = :userId AND p.role IN :roles")
+    Optional<DebateParticipant> findByDebateIdAndUserIdAndRoleIn(
+            @Param("debateId") Integer debateId,
+            @Param("userId") Integer userId,
+            @Param("roles") List<ParticipantRole> roles);
+
     long countByDebateIdAndStatusIn(Integer debateId, List<ParticipantStatus> statuses);
 }

@@ -4,7 +4,9 @@ import com.founder.debateapp.dto.request.debate.DebateCreateRequest;
 import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateResponse;
+import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.Debate;
+import com.founder.debateapp.entity.debate.DebateParticipant;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -55,4 +57,15 @@ public interface DebateMapper {
     @Mapping(target = "creatorUserName", expression = "java(debate.getCreator().getUserNameField())")
     @Mapping(target = "tags", expression = "java(debate.getTags().stream().map(t -> t.getName()).toList())")
     DebateResponse toResponse(Debate debate);
+
+    @Mapping(source = "id", target = "id")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
+    @Mapping(source = "side", target = "side")
+    @Mapping(source = "role", target = "role")
+    @Mapping(source = "status", target = "status")
+    @Mapping(source = "createdAt", target = "createdAt")
+    ParticipantResponse toParticipantResponse(DebateParticipant participant);
 }

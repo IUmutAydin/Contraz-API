@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+
 @Component
 @RequiredArgsConstructor
 public class OutboxHelper {
@@ -43,5 +45,15 @@ public class OutboxHelper {
                                EventType eventType, Object payloadObj) {
         saveOutbox(aggregateType, aggregateId, eventType, payloadObj);
         eventPublisher.publishEvent(payloadObj);
+    }
+
+    public void markProcessed(String aggregateId, AggregateType aggregateType) {
+        outboxEventRepository.findTopByAggregateTypeAndAggregateIdAndProcessedFalse(
+                aggregateType, aggregateId
+        ).ifPresent(outbox -> {
+            outbox.setProcessed(true);
+            outbox.setProcessedAt(Instant.now());
+            outboxEventRepository.save(outbox);
+        });
     }
 }

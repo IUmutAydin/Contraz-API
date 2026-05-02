@@ -107,7 +107,7 @@ class DebateSessionControllerIT extends BaseIT {
     }
 
     @Test
-    void end_fromDraft_returns403() throws Exception {
+    void end_fromDraft_returns400() throws Exception {
         var user = saveUser();
         mockMvc.perform(post("/debate")
                         .header("Authorization", authToken(user))
@@ -121,7 +121,7 @@ class DebateSessionControllerIT extends BaseIT {
 
         mockMvc.perform(post("/debates/" + debate.getId() + "/end")
                         .header("Authorization", authToken(user)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -187,7 +187,7 @@ class DebateSessionControllerIT extends BaseIT {
     }
 
     @Test
-    void start_fromLive_returns403() throws Exception {
+    void start_fromLive_returns400() throws Exception {
         var user = saveUser();
         mockMvc.perform(post("/debate")
                         .header("Authorization", authToken(user))
@@ -204,7 +204,7 @@ class DebateSessionControllerIT extends BaseIT {
 
         mockMvc.perform(post("/debates/" + debate.getId() + "/start")
                         .header("Authorization", authToken(user)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -232,7 +232,7 @@ class DebateSessionControllerIT extends BaseIT {
     }
 
     @Test
-    void cancel_fromCompleted_returns403() throws Exception {
+    void cancel_fromCompleted_returns400() throws Exception {
         var user = saveUser();
         mockMvc.perform(post("/debate")
                         .header("Authorization", authToken(user))
@@ -252,11 +252,11 @@ class DebateSessionControllerIT extends BaseIT {
 
         mockMvc.perform(post("/debates/" + debate.getId() + "/cancel")
                         .header("Authorization", authToken(user)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void end_fromCompleted_returns403() throws Exception {
+    void end_fromCompleted_returns400() throws Exception {
         var user = saveUser();
         mockMvc.perform(post("/debate")
                         .header("Authorization", authToken(user))
@@ -276,7 +276,7 @@ class DebateSessionControllerIT extends BaseIT {
 
         mockMvc.perform(post("/debates/" + debate.getId() + "/end")
                         .header("Authorization", authToken(user)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -316,6 +316,105 @@ class DebateSessionControllerIT extends BaseIT {
 
         mockMvc.perform(post("/debates/" + debate.getId() + "/cancel")
                         .header("Authorization", authToken(user)))
+                .andExpect(status().isOk());
+
+        var updated = debateRepository.findById(debate.getId()).orElseThrow();
+        assertThat(updated.getStatus().name()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void start_byModerator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        mockMvc.perform(post("/debate")
+                        .header("Authorization", authToken(creator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Mod Start","topic":"Topic","format":"FREE_FOR_ALL"}
+                                """))
+                .andExpect(status().isOk());
+
+        var debate = debateRepository.findAll().getFirst();
+
+        var moderator = saveUser("mod@test.com", "Mod", "User", "moderator");
+        mockMvc.perform(post("/debates/" + debate.getId() + "/join")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debate.getId() + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debate.getId() + "/start")
+                        .header("Authorization", authToken(moderator)))
+                .andExpect(status().isOk());
+
+        var updated = debateRepository.findById(debate.getId()).orElseThrow();
+        assertThat(updated.getStatus().name()).isEqualTo("LIVE");
+    }
+
+    @Test
+    void end_byModerator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        mockMvc.perform(post("/debate")
+                        .header("Authorization", authToken(creator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Mod End","topic":"Topic","format":"FREE_FOR_ALL"}
+                                """))
+                .andExpect(status().isOk());
+
+        var debate = debateRepository.findAll().getFirst();
+        mockMvc.perform(post("/debates/" + debate.getId() + "/start")
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        var moderator = saveUser("mod@test.com", "Mod", "User", "moderator");
+        mockMvc.perform(post("/debates/" + debate.getId() + "/join")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debate.getId() + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debate.getId() + "/end")
+                        .header("Authorization", authToken(moderator)))
+                .andExpect(status().isOk());
+
+        var updated = debateRepository.findById(debate.getId()).orElseThrow();
+        assertThat(updated.getStatus().name()).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void cancel_byModerator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        mockMvc.perform(post("/debate")
+                        .header("Authorization", authToken(creator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Mod Cancel","topic":"Topic","format":"FREE_FOR_ALL"}
+                                """))
+                .andExpect(status().isOk());
+
+        var debate = debateRepository.findAll().getFirst();
+
+        var moderator = saveUser("mod@test.com", "Mod", "User", "moderator");
+        mockMvc.perform(post("/debates/" + debate.getId() + "/join")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debate.getId() + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debate.getId() + "/cancel")
+                        .header("Authorization", authToken(moderator)))
                 .andExpect(status().isOk());
 
         var updated = debateRepository.findById(debate.getId()).orElseThrow();

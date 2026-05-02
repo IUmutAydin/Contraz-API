@@ -28,11 +28,7 @@ public class ReactionService {
         if (!"LIVE".equals(session.getStatus())) {
             throw new DebateNotLiveException();
         }
-        var participant = participantDocumentService.findActiveParticipant(debateId, user.getId())
-                .orElseThrow(NotParticipantException::new);
-        if ("OBSERVER".equals(participant.getRole())) {
-            throw new ObserverNotAllowedException();
-        }
+        var participant = participantDocumentService.requireAcceptedParticipant(debateId, user.getId());
 
         var doc = repository.findByDebateId(debateId)
                 .orElseGet(() -> repository.save(DebateActionDocument.builder()
