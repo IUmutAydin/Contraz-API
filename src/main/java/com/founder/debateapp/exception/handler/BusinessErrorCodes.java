@@ -38,6 +38,11 @@ public enum BusinessErrorCodes {
     NOT_OWNER(405, FORBIDDEN, "You can only modify your own content"),
     ARGUMENT_NOT_FOUND(406, NOT_FOUND, "Argument not found"),
     MESSAGE_NOT_FOUND(407, NOT_FOUND, "Message not found"),
+    JOIN_REQUEST_ALREADY_PENDING(408, BAD_REQUEST, "You already have a pending join request"),
+    NOT_CREATOR_OR_MODERATOR(409, FORBIDDEN, "Only creator or moderator can perform this action"),
+    CANNOT_REMOVE_CREATOR_ROLE(410, BAD_REQUEST, "Cannot remove creator role"),
+    INVALID_DEBATE_STATUS(411, BAD_REQUEST, "Invalid debate status for this operation"),
+    NOT_CREATOR(412, FORBIDDEN, "Only the creator can perform this action"),
     ;
 
     @Getter

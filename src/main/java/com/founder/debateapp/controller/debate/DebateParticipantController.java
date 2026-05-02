@@ -1,5 +1,6 @@
 package com.founder.debateapp.controller.debate;
 
+import com.founder.debateapp.dto.request.debate.ChangeSideRequest;
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateapp.dto.request.debate.ParticipantJoinRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
@@ -43,6 +44,14 @@ public class DebateParticipantController {
         return ResponseEntity.ok(participantService.accept(id, currentUser));
     }
 
+    @PostMapping("/{id}/approve/{userId}")
+    public ResponseEntity<ParticipantResponse> approve(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Integer id,
+            @PathVariable Integer userId) {
+        return ResponseEntity.ok(participantService.approve(id, userId, currentUser));
+    }
+
     @PostMapping("/{id}/decline")
     public ResponseEntity<Void> decline(
             @AuthenticationPrincipal User currentUser,
@@ -66,5 +75,30 @@ public class DebateParticipantController {
             @PathVariable Integer userId) {
         participantService.kick(id, userId, currentUser);
         return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/{id}/moderator/{userId}")
+    public ResponseEntity<ParticipantResponse> assignModerator(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Integer id,
+            @PathVariable Integer userId) {
+        return ResponseEntity.ok(participantService.assignModerator(id, userId, currentUser));
+    }
+
+    @DeleteMapping("/{id}/moderator/{userId}")
+    public ResponseEntity<ParticipantResponse> removeModerator(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Integer id,
+            @PathVariable Integer userId) {
+        return ResponseEntity.ok(participantService.removeModerator(id, userId, currentUser));
+    }
+
+    @PatchMapping("/{id}/side/{userId}")
+    public ResponseEntity<ParticipantResponse> changeSide(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Integer id,
+            @PathVariable Integer userId,
+            @RequestBody @Valid ChangeSideRequest request) {
+        return ResponseEntity.ok(participantService.changeSide(id, userId, currentUser, request.side()));
     }
 }

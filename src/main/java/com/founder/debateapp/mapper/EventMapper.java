@@ -79,6 +79,36 @@ public interface EventMapper {
     @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
     ParticipantJoinedEvent toParticipantJoinedEvent(DebateParticipant participant);
 
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
+    ParticipantJoinRequestedEvent toParticipantJoinRequestedEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
+    ParticipantModeratorAssignedEvent toParticipantModeratorAssignedEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(target = "userName", expression = "java(participant.getUser().getUserNameField())")
+    ParticipantModeratorRemovedEvent toParticipantModeratorRemovedEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "side", target = "side")
+    ParticipantSideChangedEvent toParticipantSideChangedEvent(DebateParticipant participant);
+
     @Mapping(source = "id", target = "voteId")
     @Mapping(source = "debate.id", target = "debateId")
     @Mapping(source = "voter.id", target = "voterId")

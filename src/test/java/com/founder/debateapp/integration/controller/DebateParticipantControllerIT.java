@@ -50,11 +50,11 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.role").value("PARTICIPANT"))
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
 
-        assertThat(participantRepository.count()).isEqualTo(1);
+        assertThat(participantRepository.count()).isEqualTo(2);
     }
 
     @Test
-    void join_alreadyParticipant_returns403() throws Exception {
+    void join_alreadyParticipant_returns400() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
         var debateId = createPublicDebate(authToken(creator));
 
@@ -69,11 +69,11 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("Authorization", authToken(joiner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"side\":\"FOR\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void join_inviteOnlyDebate_returns403() throws Exception {
+    void join_inviteOnlyDebate_returnsJoinRequested() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
         var debateId = createInviteOnlyDebate(authToken(creator));
 
@@ -82,11 +82,12 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("Authorization", authToken(stranger))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"side\":\"FOR\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
     }
 
     @Test
-    void join_completedDebate_returns403() throws Exception {
+    void join_completedDebate_returns400() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
         var debateId = createPublicDebate(authToken(creator));
 
@@ -98,12 +99,12 @@ class DebateParticipantControllerIT extends BaseIT {
         mockMvc.perform(post("/debates/" + debateId + "/join")
                         .header("Authorization", authToken(joiner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"side\":\"FOR\"}"))
-                .andExpect(status().isForbidden());
+                                                 .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void join_cancelledDebate_returns403() throws Exception {
+    void join_cancelledDebate_returns400() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
         var debateId = createPublicDebate(authToken(creator));
 
@@ -115,8 +116,8 @@ class DebateParticipantControllerIT extends BaseIT {
         mockMvc.perform(post("/debates/" + debateId + "/join")
                         .header("Authorization", authToken(joiner))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"side\":\"FOR\"}"))
-                .andExpect(status().isForbidden());
+                                                 .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -135,6 +136,30 @@ class DebateParticipantControllerIT extends BaseIT {
                         .content("{\"side\":\"AGAINST\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void join_kickedUser_returnsJoinRequested() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createPublicDebate(authToken(creator));
+
+        var joiner = saveUser("joiner@test.com", "Joiner", "User", "joiner");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/debates/" + debateId + "/kick/" + joiner.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
     }
 
     @Test
@@ -170,7 +195,34 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
-    void invite_alreadyParticipant_returns403() throws Exception {
+    void invite_byModerator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createPublicDebate(authToken(creator));
+
+        var moderator = saveUser("mod@test.com", "Mod", "User", "moderator");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debateId + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        var target = saveUser("target@test.com", "Target", "User", "target");
+        var request = new ParticipantInviteRequest(target.getId(), ParticipantSide.AGAINST);
+
+        mockMvc.perform(post("/debates/" + debateId + "/invite")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INVITED"));
+    }
+
+    @Test
+    void invite_alreadyParticipant_returns400() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
         var debateId = createPublicDebate(authToken(creator));
 
@@ -185,8 +237,8 @@ class DebateParticipantControllerIT extends BaseIT {
         mockMvc.perform(post("/debates/" + debateId + "/invite")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(request)))
-                .andExpect(status().isForbidden());
+                                                 .content(toJson(request)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -246,6 +298,78 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void approve_byCreator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createInviteOnlyDebate(authToken(creator));
+
+        var joiner = saveUser("joiner@test.com", "Joiner", "User", "joiner");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
+
+        mockMvc.perform(post("/debates/" + debateId + "/approve/" + joiner.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void approve_byModerator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createInviteOnlyDebate(authToken(creator));
+
+        var moderator = saveUser("mod@test.com", "Mod", "User", "moderator");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
+
+        mockMvc.perform(post("/debates/" + debateId + "/approve/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debateId + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        var joiner = saveUser("joiner@test.com", "Joiner", "User", "joiner");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"AGAINST\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
+
+        mockMvc.perform(post("/debates/" + debateId + "/approve/" + joiner.getId())
+                        .header("Authorization", authToken(moderator)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void approve_byNonModerator_returns403() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createInviteOnlyDebate(authToken(creator));
+
+        var joiner = saveUser("joiner@test.com", "Joiner", "User", "joiner");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        var stranger = saveUser("stranger@test.com", "Stranger", "User", "stranger");
+        mockMvc.perform(post("/debates/" + debateId + "/approve/" + joiner.getId())
+                        .header("Authorization", authToken(stranger)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void leave_byParticipant_returns200() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
         var debateId = createPublicDebate(authToken(creator));
@@ -263,13 +387,13 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
-    void leave_byCreator_returns403() throws Exception {
+    void leave_byCreator_returns400() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
         var debateId = createPublicDebate(authToken(creator));
 
         mockMvc.perform(post("/debates/" + debateId + "/leave")
                         .header("Authorization", authToken(creator)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -286,6 +410,34 @@ class DebateParticipantControllerIT extends BaseIT {
 
         mockMvc.perform(delete("/debates/" + debateId + "/kick/" + joiner.getId())
                         .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void kick_byModerator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createPublicDebate(authToken(creator));
+
+        var moderator = saveUser("mod@test.com", "Mod", "User", "moderator");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debateId + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        var joiner = saveUser("joiner@test.com", "Joiner", "User", "joiner");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"AGAINST\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/debates/" + debateId + "/kick/" + joiner.getId())
+                        .header("Authorization", authToken(moderator)))
                 .andExpect(status().isOk());
     }
 
@@ -321,5 +473,63 @@ class DebateParticipantControllerIT extends BaseIT {
                         .content(toJson(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INVITED"));
+    }
+
+    @Test
+    void assignModerator_byCreator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createPublicDebate(authToken(creator));
+
+        var joiner = saveUser("joiner@test.com", "Joiner", "User", "joiner");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debateId + "/moderator/" + joiner.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MODERATOR"));
+    }
+
+    @Test
+    void assignModerator_byNonCreator_returns403() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createPublicDebate(authToken(creator));
+
+        var joiner = saveUser("joiner@test.com", "Joiner", "User", "joiner");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(joiner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        var stranger = saveUser("stranger@test.com", "Stranger", "User", "stranger");
+        mockMvc.perform(post("/debates/" + debateId + "/moderator/" + joiner.getId())
+                        .header("Authorization", authToken(stranger)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void removeModerator_byCreator_returns200() throws Exception {
+        var creator = saveUser("creator@test.com", "Creator", "User", "creator");
+        var debateId = createPublicDebate(authToken(creator));
+
+        var moderator = saveUser("mod@test.com", "Mod", "User", "moderator");
+        mockMvc.perform(post("/debates/" + debateId + "/join")
+                        .header("Authorization", authToken(moderator))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\":\"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/" + debateId + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/debates/" + debateId + "/moderator/" + moderator.getId())
+                        .header("Authorization", authToken(creator)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("PARTICIPANT"));
     }
 }

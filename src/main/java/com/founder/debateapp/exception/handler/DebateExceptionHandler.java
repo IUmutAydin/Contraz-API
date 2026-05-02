@@ -54,6 +54,31 @@ public class DebateExceptionHandler {
         return buildResponse(MESSAGE_NOT_FOUND, exp);
     }
 
+    @ExceptionHandler(InvalidDebateStatusException.class)
+    public ResponseEntity<ExceptionResponse> handleException(InvalidDebateStatusException exp) {
+        return buildResponse(INVALID_DEBATE_STATUS, exp);
+    }
+
+    @ExceptionHandler(NotCreatorException.class)
+    public ResponseEntity<ExceptionResponse> handleException(NotCreatorException exp) {
+        return buildResponse(NOT_CREATOR, exp);
+    }
+
+    @ExceptionHandler(NotCreatorOrModeratorException.class)
+    public ResponseEntity<ExceptionResponse> handleException(NotCreatorOrModeratorException exp) {
+        return buildResponse(NOT_CREATOR_OR_MODERATOR, exp);
+    }
+
+    @ExceptionHandler(AlreadyParticipantException.class)
+    public ResponseEntity<ExceptionResponse> handleException(AlreadyParticipantException exp) {
+        return buildResponse(JOIN_REQUEST_ALREADY_PENDING, exp);
+    }
+
+    @ExceptionHandler(CreatorRoleCannotBeRemovedException.class)
+    public ResponseEntity<ExceptionResponse> handleException(CreatorRoleCannotBeRemovedException exp) {
+        return buildResponse(CANNOT_REMOVE_CREATOR_ROLE, exp);
+    }
+
     private ResponseEntity<ExceptionResponse> buildResponse(BusinessErrorCodes code, RuntimeException exp) {
         return ResponseEntity.status(code.getHttpStatus()).body(
                 ExceptionResponse.builder()

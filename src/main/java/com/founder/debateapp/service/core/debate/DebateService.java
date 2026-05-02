@@ -8,10 +8,10 @@ import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.entity.user.User;
-import com.founder.debateapp.exception.error.OperationNotPermittedException;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
+import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
 import com.founder.debateapp.service.sync.event.DebateStartedEvent;
@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -31,10 +32,15 @@ import java.util.stream.Collectors;
 public class DebateService {
 
     private final DebateRepository debateRepository;
+    private final DebateParticipantRepository participantRepository;
     private final TagRepository tagRepository;
     private final DebateMapper debateMapper;
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
+
+    private static final java.util.List<ParticipantRole> MODERATOR_ROLES = Arrays.asList(
+            ParticipantRole.CREATOR, ParticipantRole.MODERATOR
+    );
 
     @Transactional
     public DebateResponse create(User creator, DebateCreateRequest request) {
@@ -45,8 +51,20 @@ public class DebateService {
         debate.setTags(resolveTags(request.tags()));
         debateRepository.save(debate);
 
+        var creatorParticipant = DebateParticipant.builder()
+                .debate(debate)
+                .user(creator)
+                .role(ParticipantRole.CREATOR)
+                .status(ParticipantStatus.ACCEPTED)
+                .build();
+        participantRepository.save(creatorParticipant);
+
         outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_CREATED,
                 eventMapper.toDebateCreatedEvent(debate));
+
+        outboxHelper.publishAndSave(AggregateType.PARTICIPANT, creatorParticipant.getId(),
+                EventType.PARTICIPANT_JOINED,
+                eventMapper.toParticipantJoinedEvent(creatorParticipant));
 
         return debateMapper.toResponse(debate);
     }
@@ -95,9 +113,9 @@ public class DebateService {
     @Transactional
     public void start(Integer debateId, User currentUser) {
         var debate = findActiveById(debateId);
-        checkOwnership(debate, currentUser.getId());
+        checkCreatorOrModerator(debate, currentUser.getId());
         if (debate.getStatus() != DebateStatus.DRAFT && debate.getStatus() != DebateStatus.SCHEDULED) {
-            throw new OperationNotPermittedException("Debate can only be started from DRAFT or SCHEDULED status");
+            throw new InvalidDebateStatusException("Debate can only be started from DRAFT or SCHEDULED status");
         }
         debate.setStatus(DebateStatus.LIVE);
         debate.setStartedAt(Instant.now());
@@ -110,9 +128,9 @@ public class DebateService {
     @Transactional
     public void end(Integer debateId, User currentUser) {
         var debate = findActiveById(debateId);
-        checkOwnership(debate, currentUser.getId());
+        checkCreatorOrModerator(debate, currentUser.getId());
         if (debate.getStatus() != DebateStatus.LIVE) {
-            throw new OperationNotPermittedException("Debate can only be ended from LIVE status");
+            throw new InvalidDebateStatusException("Debate can only be ended from LIVE status");
         }
         debate.setStatus(DebateStatus.COMPLETED);
         debate.setEndedAt(Instant.now());
@@ -125,9 +143,9 @@ public class DebateService {
     @Transactional
     public void cancel(Integer debateId, User currentUser) {
         var debate = findActiveById(debateId);
-        checkOwnership(debate, currentUser.getId());
+        checkCreatorOrModerator(debate, currentUser.getId());
         if (debate.getStatus() == DebateStatus.COMPLETED || debate.getStatus() == DebateStatus.CANCELLED) {
-            throw new OperationNotPermittedException("Debate cannot be cancelled from COMPLETED or CANCELLED status");
+            throw new InvalidDebateStatusException("Debate cannot be cancelled from COMPLETED or CANCELLED status");
         }
         debate.setStatus(DebateStatus.CANCELLED);
         debateRepository.save(debate);
@@ -143,7 +161,16 @@ public class DebateService {
 
     private void checkOwnership(Debate debate, Integer userId) {
         if (!debate.getCreator().getId().equals(userId)) {
-            throw new OperationNotPermittedException("Only the creator can perform this action");
+            throw new NotCreatorException();
+        }
+    }
+
+    private void checkCreatorOrModerator(Debate debate, Integer userId) {
+        if (debate.getCreator().getId().equals(userId)) return;
+        var participant = participantRepository.findByDebateIdAndUserIdAndRoleIn(
+                debate.getId(), userId, MODERATOR_ROLES);
+        if (participant.isEmpty()) {
+            throw new NotCreatorOrModeratorException();
         }
     }
 

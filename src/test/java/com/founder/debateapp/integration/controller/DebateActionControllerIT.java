@@ -167,48 +167,6 @@ class DebateActionControllerIT extends BaseIT {
     }
 
     @Test
-    void addArgument_byObserver_returns403() throws Exception {
-        var user = saveUser();
-
-        sessionMongoRepository.save(DebateSessionDocument.builder()
-                .debateId(1)
-                .title("Observer Test")
-                .slug("observer-test")
-                .topic("Topic")
-                .status("LIVE")
-                .format("FREE_FOR_ALL")
-                .visibility("PUBLIC")
-                .language("tr")
-                .maxParticipants(10)
-                .tags(new ArrayList<>())
-                .creator(UserEmbed.builder().userId(999).firstName("Other").lastName("User").userName("other").build())
-                .build());
-
-        participantMongoRepository.save(DebateParticipantDocument.builder()
-                .session(SessionEmbed.builder().debateId(1).build())
-                .participants(new ArrayList<>(java.util.List.of(
-                        ParticipantItem.builder()
-                                .participantId(1)
-                                .user(UserEmbed.builder().userId(user.getId()).firstName("Test").lastName("User").userName("testuser").build())
-                                .side(null)
-                                .role("OBSERVER")
-                                .status("ACCEPTED")
-                                .createdAt(Instant.now())
-                                .build()
-                )))
-                .events(new ArrayList<>())
-                .build());
-
-        var request = new ArgumentCreateRequest("Observer trying to argue", null);
-
-        mockMvc.perform(post("/debates/1/argument")
-                        .header("Authorization", authToken(user))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(request)))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
     void addReaction_byNonParticipant_returns403() throws Exception {
         var user = saveUser();
         setupLiveSessionAndParticipant(1, user.getId());

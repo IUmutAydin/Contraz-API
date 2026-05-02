@@ -3,7 +3,10 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.dto.request.debate.VoteRequest;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.Debate;
+import com.founder.debateapp.entity.debate.DebateParticipant;
+import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
+import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.debate.Vote;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
@@ -13,6 +16,7 @@ import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
 import com.founder.debateapp.fixture.DebateFixture;
 import com.founder.debateapp.fixture.UserFixture;
 import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
@@ -41,6 +45,9 @@ class VoteServiceTest {
     private DebateRepository debateRepository;
 
     @Mock
+    private DebateParticipantRepository participantRepository;
+
+    @Mock
     private EventMapper eventMapper;
 
     @Mock
@@ -57,6 +64,9 @@ class VoteServiceTest {
         VoteRequest request = new VoteRequest(ParticipantSide.FOR);
 
         when(debateRepository.findByIdAndDeletedFalse(debateId)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserId(debateId, voter.getId())).thenReturn(Optional.of(
+                DebateParticipant.builder().id(1).debate(debate).user(voter)
+                        .role(ParticipantRole.PARTICIPANT).status(ParticipantStatus.ACCEPTED).build()));
         when(voteRepository.findByDebateIdAndVoterId(debateId, voter.getId())).thenReturn(Optional.empty());
         when(voteRepository.save(any(Vote.class))).thenAnswer(invocation -> {
             Vote vote = invocation.getArgument(0);
@@ -90,6 +100,9 @@ class VoteServiceTest {
         VoteRequest request = new VoteRequest(ParticipantSide.AGAINST);
 
         when(debateRepository.findByIdAndDeletedFalse(debateId)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserId(debateId, voter.getId())).thenReturn(Optional.of(
+                DebateParticipant.builder().id(1).debate(debate).user(voter)
+                        .role(ParticipantRole.PARTICIPANT).status(ParticipantStatus.ACCEPTED).build()));
         when(voteRepository.findByDebateIdAndVoterId(debateId, voter.getId())).thenReturn(Optional.of(existingVote));
         when(voteRepository.save(any(Vote.class))).thenReturn(existingVote);
 

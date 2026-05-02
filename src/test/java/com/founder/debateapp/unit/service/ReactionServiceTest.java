@@ -12,7 +12,6 @@ import com.founder.debateapp.entity.debate.ReactionType;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.debate.NotParticipantException;
-import com.founder.debateapp.exception.error.debate.ObserverNotAllowedException;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateActionMongoRepository;
 import com.founder.debateapp.service.document.debate.ParticipantDocumentService;
@@ -100,7 +99,7 @@ class ReactionServiceTest {
         var userEmbed = UserEmbed.builder().userId(10).firstName("Ahmet").lastName("Yilmaz").userName("ahmety").build();
 
         when(sessionService.findByDebateIdOrThrow(debateId)).thenReturn(session);
-        when(participantDocumentService.findActiveParticipant(debateId, user.getId())).thenReturn(Optional.of(participant));
+        when(participantDocumentService.requireAcceptedParticipant(debateId, user.getId())).thenReturn(participant);
         when(repository.findByDebateId(debateId)).thenReturn(Optional.empty());
         when(repository.save(any(DebateActionDocument.class))).thenAnswer(inv -> inv.getArgument(0));
         when(documentMapper.toUserEmbed(user)).thenReturn(userEmbed);
@@ -151,27 +150,11 @@ class ReactionServiceTest {
         var request = new ReactionRequest(ReactionType.CLAP);
 
         when(sessionService.findByDebateIdOrThrow(debateId)).thenReturn(session);
-        when(participantDocumentService.findActiveParticipant(debateId, user.getId())).thenReturn(Optional.empty());
+        when(participantDocumentService.requireAcceptedParticipant(debateId, user.getId()))
+                .thenThrow(NotParticipantException.class);
 
         assertThatThrownBy(() -> reactionService.addReaction(debateId, argumentId, user, request))
                 .isInstanceOf(NotParticipantException.class);
-
-        verify(repository, never()).findByDebateId(anyInt());
-        verify(repository, never()).save(any());
-    }
-
-    @Test
-    void addReaction_observer_shouldThrow() {
-        var user = buildUser();
-        var session = buildLiveSession();
-        var participant = buildParticipant("OBSERVER");
-        var request = new ReactionRequest(ReactionType.THUMBS_UP);
-
-        when(sessionService.findByDebateIdOrThrow(debateId)).thenReturn(session);
-        when(participantDocumentService.findActiveParticipant(debateId, user.getId())).thenReturn(Optional.of(participant));
-
-        assertThatThrownBy(() -> reactionService.addReaction(debateId, argumentId, user, request))
-                .isInstanceOf(ObserverNotAllowedException.class);
 
         verify(repository, never()).findByDebateId(anyInt());
         verify(repository, never()).save(any());

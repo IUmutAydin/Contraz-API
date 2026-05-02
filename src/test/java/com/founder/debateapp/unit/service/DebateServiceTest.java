@@ -6,11 +6,11 @@ import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.entity.user.User;
-import com.founder.debateapp.exception.error.OperationNotPermittedException;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
+import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.fixture.*;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
 import com.founder.debateapp.service.core.debate.DebateService;
@@ -34,6 +34,7 @@ import static org.mockito.Mockito.*;
 class DebateServiceTest {
 
     @Mock private DebateRepository debateRepository;
+    @Mock private DebateParticipantRepository participantRepository;
     @Mock private TagRepository tagRepository;
     @Mock private DebateMapper debateMapper;
     @Mock private EventMapper eventMapper;
@@ -69,6 +70,11 @@ class DebateServiceTest {
             d.setId(1);
             return d;
         });
+        when(participantRepository.save(any(DebateParticipant.class))).thenAnswer(inv -> {
+            DebateParticipant p = inv.getArgument(0);
+            p.setId(100);
+            return p;
+        });
         when(debateMapper.toResponse(any(Debate.class))).thenReturn(debateResponse());
 
         var result = debateService.create(creator, request);
@@ -76,7 +82,8 @@ class DebateServiceTest {
         assertThat(result).isNotNull();
         assertThat(result.id()).isEqualTo(1);
         verify(debateRepository).save(any(Debate.class));
-        verify(outboxHelper).publishAndSave(any(), eq(1), any(), any());
+        verify(participantRepository).save(any(DebateParticipant.class));
+        verify(outboxHelper, times(2)).publishAndSave(any(AggregateType.class), anyInt(), any(EventType.class), any());
         verify(debateMapper).toResponse(any(Debate.class));
     }
 
@@ -97,13 +104,19 @@ class DebateServiceTest {
             d.setId(1);
             return d;
         });
+        when(participantRepository.save(any(DebateParticipant.class))).thenAnswer(inv -> {
+            DebateParticipant p = inv.getArgument(0);
+            p.setId(100);
+            return p;
+        });
         when(debateMapper.toResponse(any(Debate.class))).thenReturn(debateResponse());
 
         debateService.create(creator, request);
 
         assertThat(debate.getStatus()).isEqualTo(DebateStatus.SCHEDULED);
         verify(debateRepository).save(any(Debate.class));
-        verify(outboxHelper).publishAndSave(any(), eq(1), any(), any());
+        verify(participantRepository).save(any(DebateParticipant.class));
+        verify(outboxHelper, times(2)).publishAndSave(any(AggregateType.class), anyInt(), any(EventType.class), any());
     }
 
     @Test
@@ -139,7 +152,7 @@ class DebateServiceTest {
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
 
         assertThatThrownBy(() -> debateService.update(1, stranger, request))
-                .isInstanceOf(OperationNotPermittedException.class);
+                .isInstanceOf(NotCreatorException.class);
         verify(debateRepository, never()).save(any());
         verify(outboxHelper, never()).publishAndSave(any(AggregateType.class), any(Integer.class), any(EventType.class), any());
     }
@@ -188,13 +201,44 @@ class DebateServiceTest {
     }
 
     @Test
+    void start_byModerator_shouldSetLive() {
+        var moderator = UserFixture.participant();
+        var debate = DebateFixture.withId(1, creator);
+
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserIdAndRoleIn(eq(1), eq(2), anyList()))
+                .thenReturn(Optional.of(DebateParticipant.builder()
+                        .id(5).debate(debate).user(moderator)
+                        .role(ParticipantRole.MODERATOR).status(ParticipantStatus.ACCEPTED).build()));
+        when(debateRepository.save(any(Debate.class))).thenReturn(debate);
+
+        debateService.start(1, moderator);
+
+        assertThat(debate.getStatus()).isEqualTo(DebateStatus.LIVE);
+        verify(debateRepository).save(debate);
+    }
+
+    @Test
+    void start_byStranger_shouldThrow() {
+        var debate = DebateFixture.withId(1, creator);
+
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(participantRepository.findByDebateIdAndUserIdAndRoleIn(eq(1), eq(4), anyList()))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> debateService.start(1, stranger))
+                .isInstanceOf(NotCreatorOrModeratorException.class);
+        verify(debateRepository, never()).save(any());
+    }
+
+    @Test
     void start_fromLive_shouldThrow() {
         var debate = DebateFixture.liveDebate(1, creator);
 
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
 
         assertThatThrownBy(() -> debateService.start(1, creator))
-                .isInstanceOf(OperationNotPermittedException.class);
+                .isInstanceOf(InvalidDebateStatusException.class);
         verify(debateRepository, never()).save(any());
     }
 
@@ -220,7 +264,7 @@ class DebateServiceTest {
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
 
         assertThatThrownBy(() -> debateService.end(1, creator))
-                .isInstanceOf(OperationNotPermittedException.class);
+                .isInstanceOf(InvalidDebateStatusException.class);
         verify(debateRepository, never()).save(any());
     }
 
@@ -245,7 +289,7 @@ class DebateServiceTest {
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
 
         assertThatThrownBy(() -> debateService.cancel(1, creator))
-                .isInstanceOf(OperationNotPermittedException.class);
+                .isInstanceOf(InvalidDebateStatusException.class);
         verify(debateRepository, never()).save(any());
     }
 }
