@@ -44,7 +44,7 @@ public class DebateCacheService {
     }
 
     public boolean isDebateCached(Integer debateId) {
-        return Boolean.TRUE.equals(redisTemplate.hasKey(LIVE_KEY_PREFIX + debateId));
+        return redisTemplate.hasKey(LIVE_KEY_PREFIX + debateId);
     }
 
     public List<CachedLiveDebate> getAllCachedLiveDebates() {
@@ -132,7 +132,7 @@ public class DebateCacheService {
     }
 
     public boolean isParticipantsCached(Integer debateId) {
-        return Boolean.TRUE.equals(redisTemplate.hasKey(PARTICIPANT_IDS_KEY_PREFIX + debateId));
+        return redisTemplate.hasKey(PARTICIPANT_IDS_KEY_PREFIX + debateId);
     }
 
     public int getCachedParticipantCount(Integer debateId) {
