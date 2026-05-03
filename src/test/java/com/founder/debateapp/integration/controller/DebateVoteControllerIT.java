@@ -15,7 +15,7 @@ class DebateVoteControllerIT extends BaseIT {
 
     private int createAndStartDebate() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -53,7 +53,7 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void castVote_inDraftDebate_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -119,7 +119,7 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void castVote_inCancelledDebate_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

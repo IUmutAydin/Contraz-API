@@ -43,6 +43,7 @@ public enum BusinessErrorCodes {
     CANNOT_REMOVE_CREATOR_ROLE(410, BAD_REQUEST, "Cannot remove creator role"),
     INVALID_DEBATE_STATUS(411, BAD_REQUEST, "Invalid debate status for this operation"),
     NOT_CREATOR(412, FORBIDDEN, "Only the creator can perform this action"),
+    DEBATE_FULL(413, BAD_REQUEST, "Debate has reached maximum participant capacity"),
     ;
 
     @Getter

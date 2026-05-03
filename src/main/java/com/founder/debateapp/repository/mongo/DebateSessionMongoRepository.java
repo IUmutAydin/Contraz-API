@@ -60,4 +60,11 @@ public class DebateSessionMongoRepository {
         var content = mongoTemplate.find(query, DebateSessionDocument.class);
         return new PageImpl<>(content, pageable, total);
     }
+
+    public List<DebateSessionDocument> findByStatus(String status) {
+        return mongoTemplate.find(
+                new Query(Criteria.where("status").is(status)),
+                DebateSessionDocument.class
+        );
+    }
 }

@@ -38,8 +38,8 @@ class OutboxHelperTest {
 
     @Test
     void saveOutbox_shouldSerializeAndSave() throws Exception {
-        var payload = new VoteCastEvent(1, 5, 10, "FOR");
-        var json = "{\"voteId\":1,\"debateId\":5,\"voterId\":10,\"side\":\"FOR\"}";
+        var payload = new VoteCastEvent(1, 5, 10, "FOR", null);
+        var json = "{\"voteId\":1,\"debateId\":5,\"voterId\":10,\"side\":\"FOR\",\"previousSide\":null}";
 
         when(objectMapper.writeValueAsString(payload)).thenReturn(json);
         when(outboxEventRepository.save(any(OutboxEvent.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -61,7 +61,7 @@ class OutboxHelperTest {
 
     @Test
     void saveOutbox_serializationFailed_shouldThrow() throws Exception {
-        var payload = new VoteCastEvent(1, 5, 10, "FOR");
+        var payload = new VoteCastEvent(1, 5, 10, "FOR", null);
 
         when(objectMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("test") {});
 
@@ -75,7 +75,7 @@ class OutboxHelperTest {
 
     @Test
     void publishAndSave_withIntegerId_shouldSaveAndPublish() throws Exception {
-        var payload = new VoteCastEvent(1, 5, 10, "FOR");
+        var payload = new VoteCastEvent(1, 5, 10, "FOR", null);
         var json = "{\"voteId\":1}";
 
         when(objectMapper.writeValueAsString(payload)).thenReturn(json);
@@ -89,7 +89,7 @@ class OutboxHelperTest {
 
     @Test
     void publishAndSave_withStringId_shouldSaveAndPublish() throws Exception {
-        var payload = new VoteCastEvent(2, 3, 7, "AGAINST");
+        var payload = new VoteCastEvent(2, 3, 7, "AGAINST", null);
         var json = "{\"voteId\":2}";
 
         when(objectMapper.writeValueAsString(payload)).thenReturn(json);

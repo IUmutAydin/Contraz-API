@@ -89,7 +89,7 @@ class DocumentMapperTest {
     @Test
     void toListResponse_shouldMapFields() {
         DebateSessionDocument doc = DocumentFixture.publicSession(1);
-        DebateListResponse response = documentMapper.toListResponse(doc, 5L);
+        DebateListResponse response = documentMapper.toListResponse(doc, 5);
 
         assertThat(response.debateId()).isEqualTo(1);
         assertThat(response.title()).isEqualTo("Test Debate");
@@ -102,13 +102,13 @@ class DocumentMapperTest {
         assertThat(response.creatorLastName()).isEqualTo("User");
         assertThat(response.creatorUserName()).isEqualTo("creator");
         assertThat(response.createdAt()).isNotNull();
-        assertThat(response.participantCount()).isEqualTo(5L);
+        assertThat(response.participantCount()).isEqualTo(5);
     }
 
     @Test
     void toDetailResponse_shouldMapFields() {
         DebateSessionDocument doc = DocumentFixture.publicSession(1);
-        DebateDetailResponse response = documentMapper.toDetailResponse(doc, 5L);
+        DebateDetailResponse response = documentMapper.toDetailResponse(doc, 5);
 
         assertThat(response.debateId()).isEqualTo(1);
         assertThat(response.title()).isEqualTo("Test Debate");
@@ -119,7 +119,7 @@ class DocumentMapperTest {
         assertThat(response.creatorFirstName()).isEqualTo("Creator");
         assertThat(response.creatorLastName()).isEqualTo("User");
         assertThat(response.creatorUserName()).isEqualTo("creator");
-        assertThat(response.participantCount()).isEqualTo(5L);
+        assertThat(response.participantCount()).isEqualTo(5);
     }
 
     @Test

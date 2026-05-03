@@ -133,7 +133,7 @@ public class ChatService {
         var visibility = session.getVisibility();
         if ("PUBLIC".equals(visibility)) return;
         if ("INVITE_ONLY".equals(visibility)) {
-            if (!participantDocumentService.isInvited(debateId, userId)) {
+            if (!participantDocumentService.isParticipant(debateId, userId)) {
                 throw new DebateAccessDeniedException();
             }
         }

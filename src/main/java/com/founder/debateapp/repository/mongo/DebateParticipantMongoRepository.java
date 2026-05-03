@@ -134,10 +134,7 @@ public class DebateParticipantMongoRepository {
                 Aggregation.match(Criteria.where("session.debateId").is(debateId)),
                 Aggregation.unwind("participants"),
                 Aggregation.replaceRoot("participants"),
-                Aggregation.match(new Criteria().orOperator(
-                        Criteria.where("status").is("ACCEPTED"),
-                        Criteria.where("role").is("CREATOR")
-                )),
+                Aggregation.match(Criteria.where("status").is("ACCEPTED")),
                 Aggregation.count().as("total")
         );
         var result = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, Document.class);

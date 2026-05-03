@@ -1,8 +1,10 @@
 package com.founder.debateapp.controller.debate;
 
 import com.founder.debateapp.dto.request.debate.VoteRequest;
+import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.service.core.vote.VoteService;
+import com.founder.debateapp.service.query.DebateQueryService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 public class DebateVoteController {
 
     private final VoteService voteService;
+    private final DebateQueryService debateQueryService;
 
     @PostMapping("/{id}/vote")
     public ResponseEntity<Void> castVote(
@@ -25,5 +28,12 @@ public class DebateVoteController {
             @RequestBody @Valid VoteRequest request) {
         voteService.castVote(id, currentUser, request);
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{id}/votes")
+    public ResponseEntity<VoteCountResponse> votes(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Integer id) {
+        return ResponseEntity.ok(debateQueryService.votes(id, currentUser.getId()));
     }
 }

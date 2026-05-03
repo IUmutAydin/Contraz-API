@@ -33,6 +33,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
+import com.redis.testcontainers.RedisContainer;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -49,9 +50,12 @@ public abstract class BaseIT {
 
     static MongoDBContainer mongo = new MongoDBContainer("mongo:8");
 
+    static RedisContainer redis = new RedisContainer("redis:7-alpine");
+
     static {
         postgres.start();
         mongo.start();
+        redis.start();
     }
 
     @Autowired protected MockMvc mockMvc;
@@ -81,6 +85,8 @@ public abstract class BaseIT {
         registry.add("spring.data.mongodb.uri", mongo::getReplicaSetUrl);
         registry.add("spring.data.mongodb.host", () -> mongo.getHost());
         registry.add("spring.data.mongodb.port", () -> mongo.getFirstMappedPort());
+        registry.add("spring.data.redis.host", redis::getHost);
+        registry.add("spring.data.redis.port", () -> redis.getFirstMappedPort());
     }
 
     private static boolean enumsConverted = false;

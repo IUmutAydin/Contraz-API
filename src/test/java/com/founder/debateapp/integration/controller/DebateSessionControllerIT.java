@@ -13,7 +13,7 @@ class DebateSessionControllerIT extends BaseIT {
 
     private int createDraftDebate() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -25,7 +25,7 @@ class DebateSessionControllerIT extends BaseIT {
 
     private int createAndStartDebate() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -43,7 +43,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void start_byCreator_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -65,7 +65,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void start_byNonCreator_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -84,7 +84,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void end_fromLive_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -109,7 +109,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void end_fromDraft_returns400() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -127,7 +127,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void cancel_fromDraft_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -148,7 +148,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void end_byNonCreator_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -170,7 +170,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void cancel_byNonCreator_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -189,7 +189,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void start_fromLive_returns400() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -210,7 +210,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void cancel_fromLive_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -234,7 +234,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void cancel_fromCompleted_returns400() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -258,7 +258,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void end_fromCompleted_returns400() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -282,7 +282,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void start_fromScheduled_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -304,7 +304,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void cancel_fromScheduled_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -325,7 +325,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void start_byModerator_returns200() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -357,7 +357,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void end_byModerator_returns200() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -392,7 +392,7 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void cancel_byModerator_returns200() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

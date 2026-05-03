@@ -15,22 +15,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DebateParticipantControllerIT extends BaseIT {
 
     private int createPublicDebate(String token) throws Exception {
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"Test","topic":"Topic","format":"FREE_FOR_ALL","visibility":"PUBLIC"}
+                                {"title":"Test","topic":"Topic","format":"FREE_FOR_ALL","visibility":"PUBLIC","maxParticipants":10}
                                 """))
                 .andExpect(status().isOk());
         return debateRepository.findAll().getFirst().getId();
     }
 
     private int createInviteOnlyDebate(String token) throws Exception {
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"Private","topic":"Topic","format":"FREE_FOR_ALL","visibility":"INVITE_ONLY"}
+                                {"title":"Private","topic":"Topic","format":"FREE_FOR_ALL","visibility":"INVITE_ONLY","maxParticipants":10}
                                 """))
                 .andExpect(status().isOk());
         return debateRepository.findAll().getFirst().getId();

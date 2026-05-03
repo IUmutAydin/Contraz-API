@@ -4,5 +4,6 @@ public record VoteCastEvent(
         Integer voteId,
         Integer debateId,
         Integer voterId,
-        String side
+        String side,
+        String previousSide
 ) {}

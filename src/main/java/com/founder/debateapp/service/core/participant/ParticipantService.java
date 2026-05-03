@@ -38,6 +38,10 @@ public class ParticipantService {
             ParticipantStatus.INVITED, ParticipantStatus.ACCEPTED, ParticipantStatus.JOIN_REQUESTED
     );
 
+    private static final List<ParticipantStatus> COUNTED_STATUSES = List.of(
+            ParticipantStatus.ACCEPTED
+    );
+
     private static final List<ParticipantRole> MODERATOR_ROLES = Arrays.asList(
             ParticipantRole.CREATOR, ParticipantRole.MODERATOR
     );
@@ -46,6 +50,7 @@ public class ParticipantService {
     public ParticipantResponse join(Integer debateId, User user, ParticipantJoinRequest request) {
         var debate = findActiveDebate(debateId);
         checkJoinableStatus(debate);
+        checkCapacity(debate);
 
         var existing = participantRepository.findByDebateIdAndUserId(debateId, user.getId());
         if (existing.isPresent()) {
@@ -93,6 +98,7 @@ public class ParticipantService {
     public ParticipantResponse invite(Integer debateId, User inviter, ParticipantInviteRequest request) {
         var debate = findActiveDebate(debateId);
         checkCreatorOrModerator(debate, inviter.getId());
+        checkCapacity(debate);
 
         var targetUser = User.builder().id(request.userId()).build();
         checkNotActiveParticipant(debateId, request.userId());
@@ -259,6 +265,14 @@ public class ParticipantService {
     private void checkNotActiveParticipant(Integer debateId, Integer userId) {
         if (participantRepository.existsByDebateIdAndUserIdAndStatusIn(debateId, userId, ACTIVE_STATUSES)) {
             throw new AlreadyParticipantException("User is already a participant or has a pending request");
+        }
+    }
+
+    private void checkCapacity(Debate debate) {
+        if (debate.getMaxParticipants() == null) return;
+        long current = participantRepository.countByDebateIdAndStatusIn(debate.getId(), COUNTED_STATUSES);
+        if (current >= debate.getMaxParticipants()) {
+            throw new DebateFullException("Debate has reached maximum capacity of " + debate.getMaxParticipants() + " participants");
         }
     }
 

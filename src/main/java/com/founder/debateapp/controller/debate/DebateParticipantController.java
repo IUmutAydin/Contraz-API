@@ -6,9 +6,13 @@ import com.founder.debateapp.dto.request.debate.ParticipantJoinRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.service.core.participant.ParticipantService;
+import com.founder.debateapp.service.document.debate.ParticipantDocumentService;
+import com.founder.debateapp.service.document.debate.SessionService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +24,17 @@ import org.springframework.web.bind.annotation.*;
 public class DebateParticipantController {
 
     private final ParticipantService participantService;
+    private final SessionService sessionService;
+    private final ParticipantDocumentService participantDocumentService;
+
+    @GetMapping("/{id}/participants")
+    public ResponseEntity<Page<ParticipantResponse>> participants(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Integer id,
+            Pageable pageable) {
+        sessionService.findByDebateIdWithReadAccess(id, currentUser.getId());
+        return ResponseEntity.ok(participantDocumentService.getParticipantsPaginated(id, pageable));
+    }
 
     @PostMapping("/{id}/join")
     public ResponseEntity<ParticipantResponse> join(

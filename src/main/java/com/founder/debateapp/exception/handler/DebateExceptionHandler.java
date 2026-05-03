@@ -79,6 +79,11 @@ public class DebateExceptionHandler {
         return buildResponse(CANNOT_REMOVE_CREATOR_ROLE, exp);
     }
 
+    @ExceptionHandler(DebateFullException.class)
+    public ResponseEntity<ExceptionResponse> handleException(DebateFullException exp) {
+        return buildResponse(DEBATE_FULL, exp);
+    }
+
     private ResponseEntity<ExceptionResponse> buildResponse(BusinessErrorCodes code, RuntimeException exp) {
         return ResponseEntity.status(code.getHttpStatus()).body(
                 ExceptionResponse.builder()

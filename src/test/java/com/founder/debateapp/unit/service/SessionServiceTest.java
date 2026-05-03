@@ -1,9 +1,11 @@
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
 import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
 import com.founder.debateapp.fixture.DocumentFixture;
 import com.founder.debateapp.repository.mongo.DebateSessionMongoRepository;
+import com.founder.debateapp.service.document.debate.ParticipantDocumentService;
 import com.founder.debateapp.service.document.debate.SessionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +28,9 @@ class SessionServiceTest {
 
     @Mock
     private DebateSessionMongoRepository repository;
+
+    @Mock
+    private ParticipantDocumentService participantDocumentService;
 
     @InjectMocks
     private SessionService sessionService;
@@ -82,6 +87,49 @@ class SessionServiceTest {
                 .isInstanceOf(DebateNotFoundException.class);
 
         verify(repository).findByDebateId(99);
+    }
+
+    @Test
+    void findByDebateIdWithReadAccess_public_shouldReturn() {
+        DebateSessionDocument document = DocumentFixture.publicSession(1);
+        when(repository.findByDebateId(1)).thenReturn(Optional.of(document));
+
+        DebateSessionDocument result = sessionService.findByDebateIdWithReadAccess(1, 10);
+
+        assertThat(result).isEqualTo(document);
+        verify(repository).findByDebateId(1);
+        verifyNoInteractions(participantDocumentService);
+    }
+
+    @Test
+    void findByDebateIdWithReadAccess_inviteOnlyParticipant_shouldReturn() {
+        DebateSessionDocument document = DocumentFixture.inviteOnlySession(1);
+        when(repository.findByDebateId(1)).thenReturn(Optional.of(document));
+        when(participantDocumentService.isParticipant(1, 10)).thenReturn(true);
+
+        DebateSessionDocument result = sessionService.findByDebateIdWithReadAccess(1, 10);
+
+        assertThat(result).isEqualTo(document);
+        verify(participantDocumentService).isParticipant(1, 10);
+    }
+
+    @Test
+    void findByDebateIdWithReadAccess_inviteOnlyStranger_shouldThrow() {
+        DebateSessionDocument document = DocumentFixture.inviteOnlySession(1);
+        when(repository.findByDebateId(1)).thenReturn(Optional.of(document));
+        when(participantDocumentService.isParticipant(1, 10)).thenReturn(false);
+
+        assertThatThrownBy(() -> sessionService.findByDebateIdWithReadAccess(1, 10))
+                .isInstanceOf(DebateAccessDeniedException.class);
+        verify(participantDocumentService).isParticipant(1, 10);
+    }
+
+    @Test
+    void findByDebateIdWithReadAccess_notFound_shouldThrow() {
+        when(repository.findByDebateId(99)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> sessionService.findByDebateIdWithReadAccess(99, 10))
+                .isInstanceOf(DebateNotFoundException.class);
     }
 
     @Test

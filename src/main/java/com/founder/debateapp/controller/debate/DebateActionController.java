@@ -3,11 +3,13 @@ package com.founder.debateapp.controller.debate;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
+import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.entity.user.User;
 import com.founder.debateapp.service.document.debate.ArgumentService;
 import com.founder.debateapp.service.document.debate.ReactionService;
+import com.founder.debateapp.service.document.debate.SessionService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,18 @@ public class DebateActionController {
 
     private final ArgumentService argumentService;
     private final ReactionService reactionService;
+    private final SessionService sessionService;
+
+    @GetMapping("/{id}/arguments")
+    public ResponseEntity<ArgumentPageResponse> arguments(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Integer id,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false, defaultValue = "BEFORE") String direction,
+            @RequestParam(defaultValue = "20") int limit) {
+        sessionService.findByDebateIdWithReadAccess(id, currentUser.getId());
+        return ResponseEntity.ok(argumentService.getArguments(id, cursor, direction, limit));
+    }
 
     @PostMapping("/{id}/argument")
     public ResponseEntity<ArgumentResponse> addArgument(

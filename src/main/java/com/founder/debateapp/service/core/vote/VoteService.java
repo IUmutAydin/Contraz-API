@@ -46,11 +46,12 @@ public class VoteService {
         var existingVote = voteRepository.findByDebateIdAndVoterId(debateId, voter.getId());
         if (existingVote.isPresent()) {
             var vote = existingVote.get();
+            String previousSide = vote.getSide().name();
             vote.setSide(request.side());
             voteRepository.save(vote);
 
             outboxHelper.publishAndSave(AggregateType.VOTE, vote.getId(), EventType.VOTE_CAST,
-                    eventMapper.toVoteCastEvent(vote));
+                    eventMapper.toVoteCastEvent(vote, previousSide));
         } else {
             var vote = Vote.builder()
                     .debate(debate)

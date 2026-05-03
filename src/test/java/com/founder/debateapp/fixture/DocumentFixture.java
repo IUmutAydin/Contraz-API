@@ -89,4 +89,30 @@ public class DocumentFixture {
                 .updatedAt(Instant.now())
                 .build();
     }
+
+    public static DebateSessionDocument inviteOnlySession(int debateId) {
+        return DebateSessionDocument.builder()
+                .id("session-" + debateId)
+                .debateId(debateId)
+                .title("Invite Only Debate")
+                .slug("invite-only-debate")
+                .description("An invite only debate")
+                .topic("Test Topic")
+                .status("WAITING")
+                .format("OPEN")
+                .visibility("INVITE_ONLY")
+                .language("tr")
+                .maxParticipants(10)
+                .durationMinutes(60)
+                .tags(List.of("test"))
+                .creator(UserEmbed.builder()
+                        .userId(debateId)
+                        .firstName("Creator")
+                        .lastName("User")
+                        .userName("creator")
+                        .build())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .build();
+    }
 }

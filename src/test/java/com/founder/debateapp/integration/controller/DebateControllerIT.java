@@ -28,7 +28,7 @@ class DebateControllerIT extends BaseIT {
     void create_withValidRequest_returns200() throws Exception {
         var user = saveUser();
 
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
@@ -42,7 +42,7 @@ class DebateControllerIT extends BaseIT {
 
     @Test
     void create_withoutAuth_returns401() throws Exception {
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
                 .andExpect(status().isUnauthorized());
@@ -55,7 +55,7 @@ class DebateControllerIT extends BaseIT {
                 {"title":"Scheduled Debate","topic":"Topic","format":"FREE_FOR_ALL","scheduledAt":"2030-01-01T00:00:00Z"}
                 """;
 
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
@@ -66,7 +66,7 @@ class DebateControllerIT extends BaseIT {
     @Test
     void update_withValidRequest_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
@@ -77,7 +77,7 @@ class DebateControllerIT extends BaseIT {
                 DebateFormat.ONE_VS_ONE, DebateVisibility.PUBLIC, "en", 4, null, 90,
                 null, null, List.of("test"), 5);
 
-        mockMvc.perform(put("/debate/" + debate.getId())
+        mockMvc.perform(put("/debates/" + debate.getId())
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
@@ -89,7 +89,7 @@ class DebateControllerIT extends BaseIT {
     @Test
     void update_byNonCreator_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
@@ -101,7 +101,7 @@ class DebateControllerIT extends BaseIT {
                 DebateFormat.FREE_FOR_ALL, DebateVisibility.PUBLIC, "tr", 2, null, 60,
                 null, null, null, null);
 
-        mockMvc.perform(put("/debate/" + debate.getId())
+        mockMvc.perform(put("/debates/" + debate.getId())
                         .header("Authorization", authToken(stranger))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
@@ -111,7 +111,7 @@ class DebateControllerIT extends BaseIT {
     @Test
     void patch_partialUpdate_returns200() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
@@ -120,7 +120,7 @@ class DebateControllerIT extends BaseIT {
         var debate = debateRepository.findAll().getFirst();
         var request = new DebatePatchRequest("Patched Title", null, null, null, null, null, null, null, null, null, null, null, null);
 
-        mockMvc.perform(patch("/debate/" + debate.getId())
+        mockMvc.perform(patch("/debates/" + debate.getId())
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
@@ -131,7 +131,7 @@ class DebateControllerIT extends BaseIT {
     @Test
     void delete_byCreator_returns204() throws Exception {
         var user = saveUser();
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
@@ -139,7 +139,7 @@ class DebateControllerIT extends BaseIT {
 
         var debate = debateRepository.findAll().getFirst();
 
-        mockMvc.perform(delete("/debate/" + debate.getId())
+        mockMvc.perform(delete("/debates/" + debate.getId())
                         .header("Authorization", authToken(user)))
                 .andExpect(status().isNoContent());
 
@@ -151,7 +151,7 @@ class DebateControllerIT extends BaseIT {
     void delete_nonExistentDebate_returns404() throws Exception {
         var user = saveUser();
 
-        mockMvc.perform(delete("/debate/99999")
+        mockMvc.perform(delete("/debates/99999")
                         .header("Authorization", authToken(user)))
                 .andExpect(status().isNotFound());
     }
@@ -159,7 +159,7 @@ class DebateControllerIT extends BaseIT {
     @Test
     void delete_byNonCreator_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
@@ -168,7 +168,7 @@ class DebateControllerIT extends BaseIT {
         var stranger = saveUser("stranger@test.com", "Stranger", "User", "stranger");
         var debate = debateRepository.findAll().getFirst();
 
-        mockMvc.perform(delete("/debate/" + debate.getId())
+        mockMvc.perform(delete("/debates/" + debate.getId())
                         .header("Authorization", authToken(stranger)))
                 .andExpect(status().isForbidden());
     }
@@ -176,7 +176,7 @@ class DebateControllerIT extends BaseIT {
     @Test
     void patch_byNonCreator_returns403() throws Exception {
         var creator = saveUser("creator@test.com", "Creator", "User", "creator");
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(creator))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createDebateJson()))
@@ -186,7 +186,7 @@ class DebateControllerIT extends BaseIT {
         var debate = debateRepository.findAll().getFirst();
         var request = new DebatePatchRequest("Hacked Title", null, null, null, null, null, null, null, null, null, null, null, null);
 
-        mockMvc.perform(patch("/debate/" + debate.getId())
+        mockMvc.perform(patch("/debates/" + debate.getId())
                         .header("Authorization", authToken(stranger))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
@@ -200,7 +200,7 @@ class DebateControllerIT extends BaseIT {
                 {"title":"Private Debate","topic":"Secret","format":"ONE_VS_ONE","visibility":"INVITE_ONLY"}
                 """;
 
-        mockMvc.perform(post("/debate")
+        mockMvc.perform(post("/debates")
                         .header("Authorization", authToken(user))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))

@@ -112,5 +112,13 @@ public interface EventMapper {
     @Mapping(source = "id", target = "voteId")
     @Mapping(source = "debate.id", target = "debateId")
     @Mapping(source = "voter.id", target = "voterId")
+    @Mapping(target = "previousSide", expression = "java(null)")
     VoteCastEvent toVoteCastEvent(Vote vote);
+
+    @Mapping(source = "vote.id", target = "voteId")
+    @Mapping(source = "vote.debate.id", target = "debateId")
+    @Mapping(source = "vote.voter.id", target = "voterId")
+    @Mapping(source = "vote.side", target = "side")
+    @Mapping(source = "previousSide", target = "previousSide")
+    VoteCastEvent toVoteCastEvent(Vote vote, String previousSide);
 }

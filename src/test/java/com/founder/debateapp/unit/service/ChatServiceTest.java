@@ -135,9 +135,9 @@ class ChatServiceTest {
     }
 
     @Test
-    void sendMessage_inviteOnlyDebate_notInvited_shouldThrow() {
+    void sendMessage_inviteOnlyDebate_notParticipant_shouldThrow() {
         when(sessionService.findByDebateIdOrThrow(DEBATE_ID)).thenReturn(inviteOnlySessionDoc());
-        when(participantDocumentService.isInvited(DEBATE_ID, USER_ID)).thenReturn(false);
+        when(participantDocumentService.isParticipant(DEBATE_ID, USER_ID)).thenReturn(false);
 
         assertThatThrownBy(() -> chatService.sendMessage(DEBATE_ID, user(), new ChatMessageRequest("Hi", null)))
                 .isInstanceOf(DebateAccessDeniedException.class);

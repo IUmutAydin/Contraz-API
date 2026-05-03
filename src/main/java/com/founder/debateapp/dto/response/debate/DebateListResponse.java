@@ -1,8 +1,11 @@
 package com.founder.debateapp.dto.response.debate;
 
+import lombok.Builder;
+
 import java.time.Instant;
 import java.util.List;
 
+@Builder
 public record DebateListResponse(
     Integer debateId,
     String title,
@@ -18,5 +21,5 @@ public record DebateListResponse(
     Instant startedAt,
     Integer durationMinutes,
     Instant createdAt,
-    long participantCount
+    Integer participantCount
 ) {}
