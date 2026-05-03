@@ -64,6 +64,9 @@ public class RedisSeeder implements ApplicationRunner {
                         p.getRole(),
                         p.getStatus()
                 );
+                if ("ACCEPTED".equals(p.getStatus())) {
+                    debateCacheService.addParticipantToSet(debate.getDebateId(), p.getUser().getUserId());
+                }
                 count++;
             }
         }

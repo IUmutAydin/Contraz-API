@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -101,18 +102,26 @@ public class DebateParticipantMongoRepository {
     }
 
     public Page<ParticipantItem> findParticipants(Integer debateId, Pageable pageable) {
-        long total = countParticipants(debateId);
+        return findParticipants(debateId, null, pageable);
+    }
+
+    public Page<ParticipantItem> findParticipants(Integer debateId, String status, Pageable pageable) {
+        long total = countParticipants(debateId, status);
         if (total == 0) return new PageImpl<>(List.of(), pageable, 0);
 
-        var agg = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("session.debateId").is(debateId)),
-                Aggregation.unwind("participants"),
-                Aggregation.replaceRoot("participants"),
-                Aggregation.sort(Sort.by(Sort.Direction.ASC, "createdAt")),
-                Aggregation.skip(pageable.getOffset()),
-                Aggregation.limit(pageable.getPageSize())
-        );
-        var results = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, ParticipantItem.class);
+        var aggBuilder = new java.util.ArrayList<AggregationOperation>();
+        aggBuilder.add(Aggregation.match(Criteria.where("session.debateId").is(debateId)));
+        aggBuilder.add(Aggregation.unwind("participants"));
+        aggBuilder.add(Aggregation.replaceRoot("participants"));
+        if (status != null) {
+            aggBuilder.add(Aggregation.match(Criteria.where("status").is(status)));
+        }
+        aggBuilder.add(Aggregation.sort(Sort.by(Sort.Direction.ASC, "createdAt")));
+        aggBuilder.add(Aggregation.skip(pageable.getOffset()));
+        aggBuilder.add(Aggregation.limit(pageable.getPageSize()));
+
+        var results = mongoTemplate.aggregate(
+                Aggregation.newAggregation(aggBuilder), DebateParticipantDocument.class, ParticipantItem.class);
         return new PageImpl<>(results.getMappedResults(), pageable, total);
     }
 
@@ -164,9 +173,25 @@ public class DebateParticipantMongoRepository {
     }
 
     private long countParticipants(Integer debateId) {
+        return countParticipants(debateId, null);
+    }
+
+    private long countParticipants(Integer debateId, String status) {
+        if (status == null) {
+            var agg = Aggregation.newAggregation(
+                    Aggregation.match(Criteria.where("session.debateId").is(debateId)),
+                    Aggregation.project().and("participants").size().as("total")
+            );
+            var result = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, Document.class);
+            var doc = result.getUniqueMappedResult();
+            return doc != null ? ((Number) doc.get("total")).longValue() : 0;
+        }
         var agg = Aggregation.newAggregation(
                 Aggregation.match(Criteria.where("session.debateId").is(debateId)),
-                Aggregation.project().and("participants").size().as("total")
+                Aggregation.unwind("participants"),
+                Aggregation.replaceRoot("participants"),
+                Aggregation.match(Criteria.where("status").is(status)),
+                Aggregation.count().as("total")
         );
         var result = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, Document.class);
         var doc = result.getUniqueMappedResult();

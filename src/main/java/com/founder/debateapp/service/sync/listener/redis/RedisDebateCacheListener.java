@@ -91,10 +91,26 @@ public class RedisDebateCacheListener {
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status()
             );
+            debateCacheService.addParticipantToSet(event.debateId(), event.userId());
             cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
-            log.debug("Cached participant userId={} for debate id={}", event.userId(), event.debateId());
+            log.debug("Cached joined participant userId={} for debate id={}", event.userId(), event.debateId());
         } catch (Exception e) {
             log.error("Failed to cache participant for debate id={}", event.debateId(), e);
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async
+    public void handleParticipantJoinRequested(ParticipantJoinRequestedEvent event) {
+        try {
+            debateCacheService.cacheParticipant(
+                    event.debateId(), event.userId(),
+                    event.side(), event.role(), event.status()
+            );
+            cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
+            log.debug("Cached join-requested participant userId={} for debate id={} (no Set add)", event.userId(), event.debateId());
+        } catch (Exception e) {
+            log.error("Failed to cache join-requested participant for debate id={}", event.debateId(), e);
         }
     }
 
@@ -106,10 +122,26 @@ public class RedisDebateCacheListener {
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status()
             );
+            debateCacheService.addParticipantToSet(event.debateId(), event.userId());
             cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached accepted participant userId={} for debate id={}", event.userId(), event.debateId());
         } catch (Exception e) {
             log.error("Failed to cache accepted participant for debate id={}", event.debateId(), e);
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Async
+    public void handleParticipantInvited(ParticipantInvitedEvent event) {
+        try {
+            debateCacheService.cacheParticipant(
+                    event.debateId(), event.userId(),
+                    event.side(), event.role(), event.status()
+            );
+            cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
+            log.debug("Cached invited participant userId={} for debate id={}", event.userId(), event.debateId());
+        } catch (Exception e) {
+            log.error("Failed to cache invited participant for debate id={}", event.debateId(), e);
         }
     }
 
@@ -129,7 +161,7 @@ public class RedisDebateCacheListener {
     public void handleParticipantSideChanged(ParticipantSideChangedEvent event) {
         try {
             debateCacheService.updateParticipantSide(event.debateId(), event.userId(), event.side());
-            log.debug("Updated side for userId={} in debate id={} cache", event.userId(), event.debateId());
+            log.debug("Updated side for userId={} in debate id={} cache to {}", event.userId(), event.debateId(), event.side());
         } catch (Exception e) {
             log.error("Failed to update participant side in cache for debate id={}", event.debateId(), e);
         }

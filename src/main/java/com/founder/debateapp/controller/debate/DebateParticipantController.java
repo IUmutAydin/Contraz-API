@@ -31,9 +31,10 @@ public class DebateParticipantController {
     public ResponseEntity<Page<ParticipantResponse>> participants(
             @AuthenticationPrincipal User currentUser,
             @PathVariable Integer id,
+            @RequestParam(required = false) String status,
             Pageable pageable) {
         sessionService.findByDebateIdWithReadAccess(id, currentUser.getId());
-        return ResponseEntity.ok(participantDocumentService.getParticipantsPaginated(id, pageable));
+        return ResponseEntity.ok(participantDocumentService.getParticipantsPaginated(id, status, pageable));
     }
 
     @PostMapping("/{id}/join")

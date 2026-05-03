@@ -93,8 +93,8 @@ public class DebateQueryService {
 
     private int resolveParticipantCount(Integer debateId, String status) {
         if ("LIVE".equals(status) && debateCacheService.isParticipantsCached(debateId)) {
-            long count = debateCacheService.getCachedParticipantCount(debateId);
-            if (count > 0) return (int) count;
+            int count = debateCacheService.getCachedParticipantCount(debateId);
+            if (count > 0) return count;
         }
         return (int) participantDocumentService.countAcceptedParticipants(debateId);
     }

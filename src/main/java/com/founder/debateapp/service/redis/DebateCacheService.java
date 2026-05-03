@@ -85,9 +85,14 @@ public class DebateCacheService {
         redisTemplate.opsForHash().putAll(key, CachedParticipant.builder()
                 .side(side).role(role).status(status).build().toMap());
         redisTemplate.expire(key, Duration.ofSeconds(ttlSeconds));
+        log.debug("Cached participant userId={} for debateId={} with status={}", userId, debateId, status);
+    }
+
+    public void addParticipantToSet(Integer debateId, Integer userId) {
+        long ttlSeconds = redisProperties.getCache().getDebateTtlSeconds();
         redisTemplate.opsForSet().add(PARTICIPANT_IDS_KEY_PREFIX + debateId, userId.toString());
         redisTemplate.expire(PARTICIPANT_IDS_KEY_PREFIX + debateId, Duration.ofSeconds(ttlSeconds));
-        log.debug("Cached participant userId={} for debateId={}", userId, debateId);
+        log.debug("Added userId={} to participant set for debateId={}", userId, debateId);
     }
 
     public void removeParticipant(Integer debateId, Integer userId) {
