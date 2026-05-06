@@ -3,5 +3,6 @@ package com.founder.userservice.entity.user;
 public enum TokenStatus {
     PENDING,
     USED,
-    EXPIRED
+    EXPIRED,
+    REVOKED
 }

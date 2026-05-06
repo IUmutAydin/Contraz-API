@@ -1,5 +1,6 @@
 package com.founder.userservice.mapper;
 
+import com.founder.userservice.dto.request.RegistrationRequest;
 import com.founder.userservice.dto.request.UserPatchRequest;
 import com.founder.userservice.dto.request.UserUpdateRequest;
 import com.founder.userservice.dto.response.UserResponse;
@@ -13,6 +14,8 @@ import org.mapstruct.ReportingPolicy;
         nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE,
         unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface UserMapper {
+
+    User toUser(RegistrationRequest request);
 
     UserResponse toResponse(User user);
 

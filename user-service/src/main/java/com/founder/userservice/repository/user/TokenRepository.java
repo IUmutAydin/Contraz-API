@@ -9,6 +9,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TokenRepository extends JpaRepository<Token, Integer> {
+
     Optional<Token> findByTokenAndTypeAndStatus(String token, TokenType type, TokenStatus status);
+
+    Optional<Token> findByUserIdAndStatus(Integer userId, TokenStatus status);
+
     List<Token> findByUserIdAndTypeAndStatus(Integer userId, TokenType type, TokenStatus status);
 }

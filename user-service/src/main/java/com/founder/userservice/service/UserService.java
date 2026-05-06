@@ -6,7 +6,6 @@ import com.founder.userservice.entity.user.Token;
 import com.founder.userservice.entity.user.TokenStatus;
 import com.founder.userservice.entity.user.TokenType;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.exception.error.ActivationTokenException;
 import com.founder.userservice.exception.error.IncorrectPasswordException;
 import com.founder.userservice.exception.error.PasswordMismatchException;
@@ -17,13 +16,13 @@ import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.user.TokenRepository;
 import com.founder.userservice.repository.user.UserProfileRepository;
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
-import java.util.UUID;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -98,18 +97,17 @@ public class UserService {
             throw new UserAlreadyExistsException("Email already registered: " + request.newEmail());
         }
 
-        String emailToken = UUID.randomUUID().toString();
+        String code = generateActivationCode(6);
         Token token = Token.builder()
-                .token(emailToken)
+                .token(code)
                 .type(TokenType.EMAIL_CHANGE)
-                .status(TokenStatus.PENDING)
-                .createdAt(Instant.now())
-                .expiresAt(Instant.now().plusSeconds(3600))
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
                 .user(user)
                 .build();
         tokenRepository.save(token);
 
-        emailService.sendEmailChangeEmail(request.newEmail(), emailToken);
+        emailService.sendEmailChangeEmail(request.newEmail(), code);
     }
 
     @Transactional
@@ -117,7 +115,7 @@ public class UserService {
         Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.EMAIL_CHANGE, TokenStatus.PENDING)
                 .orElseThrow(() -> new ActivationTokenException("Invalid email change token"));
 
-        if (token.getExpiresAt().isBefore(Instant.now())) {
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
             tokenRepository.save(token);
             throw new ActivationTokenException("Email change token has expired");
@@ -125,7 +123,7 @@ public class UserService {
 
         User user = token.getUser();
         token.setStatus(TokenStatus.USED);
-        token.setValidatedAt(Instant.now());
+        token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
         userEventProducer.publishUserUpdated(user);
@@ -144,18 +142,17 @@ public class UserService {
             throw new PasswordMismatchException("New password and confirmation do not match");
         }
 
-        String passwordToken = UUID.randomUUID().toString();
+        String code = generateActivationCode(6);
         Token token = Token.builder()
-                .token(passwordToken)
+                .token(code)
                 .type(TokenType.PASSWORD_RESET)
-                .status(TokenStatus.PENDING)
-                .createdAt(Instant.now())
-                .expiresAt(Instant.now().plusSeconds(3600))
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
                 .user(user)
                 .build();
         tokenRepository.save(token);
 
-        emailService.sendPasswordChangeEmail(user.getEmail(), passwordToken);
+        emailService.sendPasswordChangeEmail(user.getEmail(), code);
     }
 
     @Transactional
@@ -163,7 +160,7 @@ public class UserService {
         Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.PASSWORD_RESET, TokenStatus.PENDING)
                 .orElseThrow(() -> new ActivationTokenException("Invalid password change token"));
 
-        if (token.getExpiresAt().isBefore(Instant.now())) {
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
             tokenRepository.save(token);
             throw new ActivationTokenException("Password change token has expired");
@@ -171,9 +168,18 @@ public class UserService {
 
         User user = token.getUser();
         token.setStatus(TokenStatus.USED);
-        token.setValidatedAt(Instant.now());
+        token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
         userEventProducer.publishUserUpdated(user);
+    }
+
+    private String generateActivationCode(int length) {
+        var codeBuilder = new StringBuilder();
+        var sr = new SecureRandom();
+        for (int i = 0; i < length; i++) {
+            codeBuilder.append(Integer.toString(sr.nextInt(0, 10)));
+        }
+        return codeBuilder.toString();
     }
 }

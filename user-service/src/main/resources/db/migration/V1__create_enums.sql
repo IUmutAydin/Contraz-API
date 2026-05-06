@@ -3,5 +3,5 @@ CREATE TYPE token_type AS ENUM (
 );
 
 CREATE TYPE token_status AS ENUM (
-    'PENDING', 'USED', 'EXPIRED'
+    'PENDING', 'USED', 'EXPIRED', 'REVOKED'
 );

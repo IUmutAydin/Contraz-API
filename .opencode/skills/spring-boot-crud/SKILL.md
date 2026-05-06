@@ -4,83 +4,67 @@ description: Create new CRUD endpoints, services, or controllers following proje
 ---
 
 ## When to use
-When you need to create a new REST endpoint, controller, or service method in this Spring Boot project.
+When you need to create a new REST endpoint, controller, or service method in any microservice.
 
 ## Prerequisites
-Before creating CRUD operations, **always read these files for context**:
+Before creating CRUD operations, **always read the existing code** in the target service:
+1. The corresponding entity class in `entity/<feature>/`
+2. Existing controllers/services in the same domain for patterns
+3. If the feature has a MongoDB document counterpart, also check `.opencode/skills/document-design/SKILL.md`
 
-1. `docs/debate-core-schema.md` — Table/column definitions, ENUM types, constraints, and relationships. Ensures DTOs match the actual schema.
-2. The corresponding entity class in `src/main/java/com/founder/debateapp/entity/<feature>/` — Field names, types, and JPA annotations.
-3. If the feature has a MongoDB document counterpart, also check `.opencode/skills/document-design/SKILL.md`.
+Never create DTOs or endpoints based solely on assumptions.
 
-Never create DTOs or endpoints based solely on assumptions — the schema doc is the source of truth.
+## Service-Specific Conventions
+
+### user-service (com.founder.userservice)
+- Controllers: `controller/` (AuthenticationController, UserController)
+- Auth: `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
+- Public endpoints: `/auth/**` (no auth required)
+- Protected endpoints: `/user/me/**` (HeaderAuth required)
+- Kafka: Publish events via `UserEventProducer`
+
+### debate-service (com.founder.debateapp)
+- Controllers: `controller/debate/`, `controller/presence/`
+- Auth: `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
+- PG-First services: `service/core/` (writes to PG + outbox)
+- Mongo-First services: `service/document/` (writes to MongoDB directly)
+- Redis services: `service/redis/` (cache only)
+- Query orchestration: `service/query/DebateQueryService`
+- No User entity — all user references are `Integer userId`
 
 ## Modular Co-location Rule
 
-**CRITICAL:** Before creating any file, determine whether the new CRUD operation belongs to an **existing domain** or a **new domain**.
-
 ### Existing Domain → Extend existing files
 
-If the new entity logically belongs to an existing domain (same subfolder grouping), **do NOT create new files**. Add methods, DTOs, and logic to existing classes within that domain's subfolder.
-
-**Decision criteria — entity belongs to existing domain if:**
-- It has a direct FK relationship to the domain's primary entity (e.g., `UserProfile` → `User`)
-- It's a 1:1 or owned entity of the domain (e.g., `OutboxEvent` is standalone → new domain)
-- The endpoints naturally extend the domain's API path (e.g., `/user/me/profile` → `user` domain)
-
-**Example: UserProfile**
-
-`UserProfile` is 1:1 with `User` → it belongs to the `user` domain:
-
-| Layer | Action |
-|-------|--------|
-| Controller | Add endpoints to **existing** `controller/user/UserController.java` |
-| Service | Add methods to **existing** `service/user/UserService.java` (inject `UserProfileRepository`) |
-| Repository | Create `repository/user/UserProfileRepository.java` (new file, same `user/` folder) |
-| Mapper | Add mapping methods to **existing** `mapper/UserMapper.java` |
-| Request DTOs | Create in **existing** `dto/request/user/` folder |
-| Response DTOs | Update **existing** `dto/response/user/UserResponse.java` or create alongside it |
-
-**What NOT to do:** Never create `controller/userprofile/`, `service/userprofile/`, etc.
+If the new entity logically belongs to an existing domain, **do NOT create new files**. Add methods to existing classes.
 
 ### New Domain → Create new subfolder
 
-If the entity is independent with no strong ownership tie to an existing domain, create a **new subfolder** across all layers.
-
-**Example: Debate** (independent entity with its own sub-entities)
-
-| Layer | Location |
-|-------|----------|
-| Controller | `controller/debate/DebateController.java` |
-| Service | `service/debate/DebateService.java` |
-| Repository | `repository/debate/DebateRepository.java` |
-| Mapper | `mapper/DebateMapper.java` |
-| Request DTOs | `dto/request/debate/` |
-| Response DTOs | `dto/response/debate/` |
-
-Debate sub-entities (DebateParticipant, Vote, DebateOutcome) → also live in `debate/` subfolders since they are owned by the Debate domain.
+If the entity is independent, create a **new subfolder** across all layers.
 
 ### Domain Ownership Map
 
-Use this as reference when deciding:
+#### user-service
+| Domain | Primary Entity | Owned Entities |
+|--------|---------------|----------------|
+| user | User | UserProfile, Token |
+| role | Role | — |
 
-| Domain | Primary Entity | Owned Entities | Subfolder |
-|--------|---------------|----------------|-----------|
-| user | User | UserProfile, Token | `user/` |
-| debate | Debate | DebateParticipant, Vote, DebateOutcome, Tag (via debate_tags) | `debate/` |
-| auth | — (flow-based) | — | `auth/` |
-| outbox | OutboxEvent | — | `outbox/` |
+#### debate-service
+| Domain | Primary Entity | Owned Entities |
+|--------|---------------|----------------|
+| debate | Debate | DebateParticipant, Vote, DebateOutcome, Tag |
+| outbox | OutboxEvent | — |
 
 ## Step-by-step
 
 ### 1. Create Request DTOs
-Location: `src/main/java/com/founder/debateapp/dto/request/<domain>/`
+Location: `src/main/java/com/founder/<service>/dto/request/`
 
 ```java
-package com.founder.debateapp.dto.request.<domain>;
+package com.founder.<service>.dto.request;
 
 import jakarta.validation.constraints.*;
-import java.time.LocalDate;
 
 public record CreateRequest(
     @NotBlank @Size(min = 2, max = 50)
@@ -94,10 +78,10 @@ public record CreateRequest(
 - PATCH request: all fields nullable (no `@NotBlank`/`@NotNull`)
 
 ### 2. Create Response DTO
-Location: `src/main/java/com/founder/debateapp/dto/response/<domain>/`
+Location: `src/main/java/com/founder/<service>/dto/response/`
 
 ```java
-package com.founder.debateapp.dto.response.<domain>;
+package com.founder.<service>.dto.response;
 
 import java.time.Instant;
 
@@ -108,13 +92,11 @@ public record Response(
 ) {}
 ```
 
-- Java `record` type only
-- No validation annotations
-- Include `id` and `createdAt` from BaseEntity
+- Java `record` with `@Builder` (via MapStruct)
+- Include `id` and `createdAt`
 - Never expose `deleted`, `updatedAt`, or `password`
 
 ### 3. Create Controller
-Location: `src/main/java/com/founder/debateapp/controller/<domain>/`
 
 ```java
 @RestController
@@ -125,38 +107,26 @@ public class Controller {
 
     private final Service service;
 
-    @GetMapping("/me")
-    public ResponseEntity<Response> getProfile(@AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(service.get(currentUser.getId()));
+    @GetMapping
+    public ResponseEntity<Response> get(@AuthenticationPrincipal UserPrincipal currentUser) {
+        return ResponseEntity.ok(service.get(currentUser.id()));
     }
 
     @PostMapping
-    public ResponseEntity<Response> create(@RequestBody @Valid CreateRequest request) {
-        return ResponseEntity.ok(service.create(request));
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<Response> update(@PathVariable Integer id, @RequestBody @Valid UpdateRequest request) {
-        return ResponseEntity.ok(service.update(id, request));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Integer id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Response> create(@AuthenticationPrincipal UserPrincipal currentUser,
+                                            @RequestBody @Valid CreateRequest request) {
+        return ResponseEntity.ok(service.create(currentUser.id(), request));
     }
 }
 ```
 
 Rules:
 - Always return `ResponseEntity<T>`
-- Use `@AuthenticationPrincipal User currentUser` for authenticated endpoints
-- Use `/me` pattern when user accesses own data (no ID in path)
+- Use `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
 - Use `@Valid` on every request body
 - Add `@Tag(name = "...")` for Swagger grouping
 
 ### 4. Create Service
-Location: `src/main/java/com/founder/debateapp/service/<domain>/`
 
 ```java
 @Service
@@ -171,30 +141,15 @@ public class Service {
     }
 
     @Transactional
-    public Response create(CreateRequest request) {
+    public Response create(Integer userId, CreateRequest request) {
         var entity = mapper.toEntity(request);
         repository.save(entity);
         return mapper.toResponse(entity);
     }
 
-    @Transactional
-    public Response update(Integer id, UpdateRequest request) {
-        var entity = findById(id);
-        mapper.updateFromRequest(request, entity);
-        repository.save(entity);
-        return mapper.toResponse(entity);
-    }
-
-    @Transactional
-    public void delete(Integer id) {
-        var entity = findById(id);
-        entity.setDeleted(true);
-        repository.save(entity);
-    }
-
     private Entity findById(Integer id) {
         return repository.findById(id)
-                .orElseThrow(() -> new IllegalStateException("Not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Not found"));
     }
 }
 ```
@@ -203,17 +158,10 @@ Rules:
 - `@Transactional` on ALL write operations
 - Use mapper for ALL entity ↔ DTO conversions — never manual mapping
 - Soft delete only: `entity.setDeleted(true)` — never `repository.delete()`
-- Use `var` for local variables
 - Constructor injection via `@RequiredArgsConstructor`
 
 ### 5. Existing File Modification Rules
 
-When adding methods to **existing** files (extending a domain):
-
-- **Controller:** Add new `@GetMapping` / `@PostMapping` / etc. methods. Inject additional services if needed.
-- **Service:** Add new methods. Inject additional repositories/mappers via existing constructor injection (`@RequiredArgsConstructor` handles this).
-- **Mapper:** Add new `@Mapping` methods. Keep `unmappedTargetPolicy = IGNORE` and `nullValuePropertyMappingStrategy = IGNORE`.
-- **Response DTO:** If the existing response needs new fields, update the existing record. If it's a completely different shape, create a new record in the same folder.
-- **Repository:** Create a new interface file in the same domain folder (e.g., `repository/user/UserProfileRepository.java`).
-
-Do NOT refactor or restructure existing working code. Only add what's needed.
+When adding methods to **existing** files:
+- Do NOT refactor or restructure existing working code. Only add what's needed.
+- Inject additional services/repositories via constructor injection.

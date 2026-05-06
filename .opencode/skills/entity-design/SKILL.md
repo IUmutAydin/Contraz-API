@@ -7,22 +7,33 @@ description: Create new JPA entities or modify existing ones following project c
 When you need to create a new entity class or modify fields/relationships on an existing entity.
 
 ## Prerequisites
-Before creating or modifying an entity, **always read the schema design first**:
+Before creating or modifying an entity, **always read existing entity classes** in the target service:
+- user-service: `src/main/java/com/founder/userservice/entity/`
+- debate-service: `src/main/java/com/founder/debateapp/entity/`
 
-1. `docs/debate-core-schema.md` — PostgreSQL table definitions, ENUM types, column constraints, and entity relationships.
-2. If the entity has a MongoDB counterpart, also check the MongoDB document structure in the same file (Section 2) and follow `.opencode/skills/document-design/SKILL.md` for the Document class.
+Never create an entity based solely on assumptions.
 
-Never create an entity based solely on assumptions — the schema doc is the source of truth.
+## Service-Specific Rules
 
-## Rules
+### user-service entities
+- Package: `com.founder.userservice.entity.*`
+- `User` entity implements `UserDetails` — `getUsername()` returns `email`
+- `UserProfile`, `Token`, `Role` are standard entities
+- User has `@ManyToMany` with Role
 
-### Base Requirements
+### debate-service entities
+- Package: `com.founder.debateapp.entity.*`
+- **NO User entity** — debate-service uses `Integer userId` columns only
+- All user references are plain `Integer` (creatorId, userId, voterId) — **NEVER FK to a users table**
+- Debate, DebateParticipant, Vote, Tag, DebateOutcome
+
+## Base Requirements
 - Extend `BaseEntity` (provides `createdAt`, `updatedAt`, `deleted`)
 - ID type: `Integer` with `@GeneratedValue(strategy = GenerationType.IDENTITY)`
 - Column naming: `@Column(name = "entity_id")` for ID field
 - Table naming: `@Table(name = "plural_name")`
 
-### Lombok Annotations (always all 6)
+## Lombok Annotations (always all 6)
 ```java
 @Getter
 @Setter
@@ -33,30 +44,22 @@ Never create an entity based solely on assumptions — the schema doc is the sou
 @Table(name = "table_name")
 ```
 
-### Timestamps
+## Timestamps
 - Use `Instant` (from `BaseEntity`) — do not add your own `createdAt`/`updatedAt`
-- Exception: `Token` entity uses `LocalDateTime` (legacy)
+- Exception: `Token` entity uses `Instant` directly (own timestamps)
 
-### Relationships
+## Relationships
 - `@ManyToMany`: Use `EAGER` fetch on the owning side, `LAZY` on inverse
 - `@OneToMany`: Always `cascade = CascadeType.ALL, orphanRemoval = true`
 - `@ManyToOne`: Always `fetch = FetchType.LAZY`, `@JoinColumn(nullable = false)`
 
-### User Entity (implements UserDetails)
-- `getUsername()` returns `email`
-- `getAuthorities()` maps roles to `SimpleGrantedAuthority`
-- Never expose password in any DTO or response
-
-### Template
+## Template
 ```java
-package com.founder.debateapp.entity.<feature>;
+package com.founder.<service>.entity.<feature>;
 
-import com.founder.debateapp.entity.BaseEntity;
+import com.founder.<service>.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
-
-import java.util.ArrayList;
-import java.util.List;
 
 @Getter
 @Setter
@@ -74,9 +77,5 @@ public class EntityName extends BaseEntity {
 
     @Column(unique = true)
     private String name;
-
-    @OneToMany(mappedBy = "entityName", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ChildEntity> children = new ArrayList<>();
 }
 ```
-

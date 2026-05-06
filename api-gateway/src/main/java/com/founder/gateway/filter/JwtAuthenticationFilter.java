@@ -12,6 +12,8 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 @Component
 @Order(1)
 @RequiredArgsConstructor
@@ -45,12 +47,13 @@ public class JwtAuthenticationFilter implements WebFilter {
         }
 
         String email = jwtService.extractUsername(token);
-        String userId = jwtService.extractClaim(token, claims -> claims.get("userId", String.class));
-        String roles = jwtService.extractClaim(token, claims -> claims.get("authorities", String.class));
+        Integer userId = jwtService.extractClaim(token, claims -> claims.get("userId", Integer.class));
+        List<String> authorities = jwtService.extractClaim(token, claims -> claims.get("authorities", List.class));
+        String roles = String.join(",", authorities);
 
         ServerWebExchange mutated = exchange.mutate()
                 .request(builder -> builder
-                        .header("X-User-Id", userId)
+                        .header("X-User-Id", userId != null ? userId.toString() : null)
                         .header("X-User-Email", email)
                         .header("X-User-Roles", roles)
                         .header("X-Gateway-Secret", gatewaySecret)
