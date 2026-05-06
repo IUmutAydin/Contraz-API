@@ -8,12 +8,14 @@ target/
 .env
 .env.local
 .env.*.local
-**/application-dev.yml
 credentials.json
 *.pem
 *.p12
 *.jks
 *.keystore
+
+### Per-service dev configs (contain secrets) ###
+**/application-dev.yml
 
 ### OS ###
 .DS_Store

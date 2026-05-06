@@ -1,9 +1,11 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "instructions": ["AGENTS.md"],
-  "permission": {
-    "skill": {
-      "*": "allow"
+  "agent": {
+    "test-writer": {
+      "mode": "subagent",
+      "description": "Test yazma agenti. test-pattern skill'ini kullanir. @test-writer ile veya build agent tarafindan otomatik cagrilir.",
+      "prompt": "{file:.opencode/agents/test-writer.md}"
     }
   }
 }
