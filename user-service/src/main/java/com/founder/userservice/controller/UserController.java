@@ -2,7 +2,7 @@ package com.founder.userservice.controller;
 
 import com.founder.userservice.dto.request.*;
 import com.founder.userservice.dto.response.UserResponse;
-import com.founder.userservice.entity.user.User;
+import com.founder.userservice.security.UserPrincipal;
 import com.founder.userservice.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,33 +18,33 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping
-    public ResponseEntity<UserResponse> getUserInfo(@AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(userService.getUserInfo(currentUser.getId()));
+    public ResponseEntity<UserResponse> getUserInfo(@AuthenticationPrincipal UserPrincipal currentUser) {
+        return ResponseEntity.ok(userService.getUserInfo(currentUser.id()));
     }
 
     @PutMapping
-    public ResponseEntity<UserResponse> updateUser(@AuthenticationPrincipal User currentUser,
+    public ResponseEntity<UserResponse> updateUser(@AuthenticationPrincipal UserPrincipal currentUser,
                                                     @Valid @RequestBody UserUpdateRequest request) {
-        return ResponseEntity.ok(userService.updateUser(currentUser.getId(), request));
+        return ResponseEntity.ok(userService.updateUser(currentUser.id(), request));
     }
 
     @PatchMapping
-    public ResponseEntity<UserResponse> patchUser(@AuthenticationPrincipal User currentUser,
+    public ResponseEntity<UserResponse> patchUser(@AuthenticationPrincipal UserPrincipal currentUser,
                                                    @Valid @RequestBody UserPatchRequest request) {
-        return ResponseEntity.ok(userService.patchUser(currentUser.getId(), request));
+        return ResponseEntity.ok(userService.patchUser(currentUser.id(), request));
     }
 
     @DeleteMapping
-    public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal User currentUser,
+    public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal UserPrincipal currentUser,
                                                @Valid @RequestBody DeleteAccountRequest request) {
-        userService.deleteAccount(currentUser.getId(), request);
+        userService.deleteAccount(currentUser.id(), request);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/change-email")
-    public ResponseEntity<Void> changeEmail(@AuthenticationPrincipal User currentUser,
+    public ResponseEntity<Void> changeEmail(@AuthenticationPrincipal UserPrincipal currentUser,
                                              @Valid @RequestBody EmailChangeRequest request) {
-        userService.changeEmail(currentUser.getId(), request);
+        userService.changeEmail(currentUser.id(), request);
         return ResponseEntity.ok().build();
     }
 
@@ -55,9 +55,9 @@ public class UserController {
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal User currentUser,
+    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal UserPrincipal currentUser,
                                                 @Valid @RequestBody PasswordChangeRequest request) {
-        userService.changePassword(currentUser.getId(), request);
+        userService.changePassword(currentUser.id(), request);
         return ResponseEntity.ok().build();
     }
 

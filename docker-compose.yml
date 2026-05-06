@@ -144,6 +144,24 @@ services:
       - debate-network
     restart: unless-stopped
 
+  # ──────────────────── Eureka Server ────────────────────
+
+  eureka-server:
+    build:
+      context: ./eureka-server
+      dockerfile: Dockerfile
+    container_name: debate-app-eureka
+    expose:
+      - "8761"
+    environment:
+      CONFIG_SERVER_URL: ${CONFIG_SERVER_URL}
+    networks:
+      - debate-network
+    depends_on:
+      config-server:
+        condition: service_started
+    restart: unless-stopped
+
   # ──────────────────── API Gateway ────────────────────
 
   api-gateway:
@@ -164,6 +182,8 @@ services:
       - debate-network
     depends_on:
       config-server:
+        condition: service_started
+      eureka-server:
         condition: service_started
     restart: unless-stopped
 
@@ -195,6 +215,8 @@ services:
       kafka:
         condition: service_started
       config-server:
+        condition: service_started
+      eureka-server:
         condition: service_started
     restart: unless-stopped
 
@@ -231,6 +253,8 @@ services:
       kafka:
         condition: service_started
       config-server:
+        condition: service_started
+      eureka-server:
         condition: service_started
     restart: unless-stopped
 

@@ -6,15 +6,19 @@ spring:
     name: api-gateway
   cloud:
     gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
       routes:
-        - id: auth-service
-          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+        - id: user-service
+          uri: lb://user-service
           predicates:
             - Path=/api/v1/auth/**,/api/v1/user/**
           filters:
             - StripPrefix=0
         - id: debate-service
-          uri: ${DEBATE_SERVICE_URL:http://localhost:8088}
+          uri: lb://debate-service
           predicates:
             - Path=/api/v1/debates/**,/api/v1/presence/**
           filters:

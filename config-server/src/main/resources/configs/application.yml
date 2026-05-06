@@ -11,15 +11,21 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.trusted.packages: "*"
+  data:
+    mongodb:
+      host: mongodb
+    redis:
+      host: redis
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+  instance:
+    prefer-ip-address: true
 
 jwt:
   secret: ${JWT_SECRET}
 
 gateway:
   secret: ${GATEWAY_SECRET}
-
-spring.data:
-  mongodb:
-    host: mongodb
-  redis:
-    host: redis

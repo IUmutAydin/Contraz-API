@@ -80,6 +80,7 @@ Client → API Gateway (:8080) — JWT validation + header enrichment
 | Service | Port | Owns | Database |
 |---------|------|------|----------|
 | **config-server** | 8888 | Shared configuration (native) | None |
+| **eureka-server** | 8761 | Service discovery | None |
 | **api-gateway** | 8080 | JWT validation, header enrichment, routing | None |
 | **user-service** | 8081 | Auth, user CRUD, profile, email | PostgreSQL (`user_db`) |
 | **debate-service** | 8088 | Debate, participant, vote, chat, argument, presence | PostgreSQL (`debate_db`) + MongoDB + Redis |
@@ -93,6 +94,7 @@ Client → API Gateway (:8080) — JWT validation + header enrichment
 | **Cache + Temp State** | Redis 7 | debate-service only |
 | **Message Broker** | Kafka | user-service (producer), debate-service (consumer) |
 | **Config** | Spring Cloud Config (native) | All services |
+| **Discovery** | Eureka (Netflix) | All services |
 
 ---
 
@@ -100,7 +102,7 @@ Client → API Gateway (:8080) — JWT validation + header enrichment
 
 ```
 Client POST /api/v1/auth/authenticate
-    → Gateway (public route, no JWT check)
+    → Gateway (public route, no JWT check, forwards as-is)
         → User Service (validates credentials, generates JWT)
     → Client receives JWT
 
@@ -109,8 +111,8 @@ Client GET /api/v1/debates (with Bearer token)
         1. Validates JWT signature + expiration
         2. Extracts claims (subject=email, userId, authorities)
         3. Adds headers: X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret
-    → Forwards to Debate Service
-    → Debate Service HeaderAuthFilter:
+    → Forwards to downstream service
+    → Downstream HeaderAuthFilter (user-service AND debate-service):
         1. Verifies X-Gateway-Secret matches configured secret
         2. Reads X-User-Id, X-User-Email, X-User-Roles
         3. Creates UserPrincipal → sets SecurityContext
@@ -123,8 +125,23 @@ Client GET /api/v1/debates (with Bearer token)
 |-------|-----------|---------|
 | **Network** | Docker internal network only | Downstream services expose no host ports |
 | **Gateway Secret** | `X-Gateway-Secret` header | Downstream verifies before reading user headers |
-| **JWT** | HMAC-SHA256, validated at gateway | Token integrity + expiration |
+| **JWT** | HMAC-SHA256, validated at gateway only | Token integrity + expiration |
 | **CORS** | Gateway CorsConfig | Origin control |
+
+### JwtService Distribution
+
+| Servis | JwtService | Amacı |
+|--------|-----------|-------|
+| **api-gateway** | ✅ var | JWT validate + claim extraction (header enrichment) |
+| **user-service** | ✅ var | JWT **generation** (register/authenticate) |
+| **debate-service** | ❌ silinecek | HeaderAuthFilter JWT bilmiyor, gereksiz |
+
+### Downstream Auth (Header Pattern)
+
+Her iki downstream servis de **HeaderAuthFilter** kullanır:
+1. `X-Gateway-Secret` doğrulanır
+2. `X-User-Id`, `X-User-Email`, `X-User-Roles` header'larından `UserPrincipal` oluşturulur
+3. Controller `@AuthenticationPrincipal UserPrincipal currentUser` ile kullanır
 
 ---
 
@@ -295,8 +312,8 @@ Base path: `/api/v1`
 - Controller **never** accesses repository directly
 - Controller **never** exposes entities (always use DTOs)
 - Read endpoints delegate to `DebateQueryService` or document services
-- debate-service controllers use `@AuthenticationPrincipal UserPrincipal currentUser`
-- user-service controllers use `@AuthenticationPrincipal User currentUser`
+- Both downstream services use `@AuthenticationPrincipal UserPrincipal currentUser`
+- api-gateway has no controllers (WebFlux filter-based)
 
 ### Service Rules
 - PG-First Service: writes to PG + outbox event via `OutboxHelper`

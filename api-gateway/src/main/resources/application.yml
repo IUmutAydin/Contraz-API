@@ -1,41 +1,5 @@
-server:
-  port: 8080
-
 spring:
   application:
     name: api-gateway
-  cloud:
-    gateway:
-      routes:
-        - id: auth-service
-          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
-          predicates:
-            - Path=/api/v1/auth/**
-          filters:
-            - StripPrefix=0
-
-        - id: debate-service-default
-          uri: ${DEBATE_SERVICE_URL:http://localhost:8088}
-          predicates:
-            - Path=/api/v1/**
-          filters:
-            - StripPrefix=0
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-  endpoint:
-    health:
-      show-details: always
-
-gateway:
-  secret: ${GATEWAY_SECRET:default-dev-secret-change-me}
-  jwt:
-    secret-key: ${JWT_SECRET}
-
-logging:
-  level:
-    com.founder.gateway: info
-    org.springframework.cloud.gateway: info
+  config:
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
