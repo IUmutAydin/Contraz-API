@@ -1,0 +1,40 @@
+server:
+  port: 8088
+  servlet:
+    context-path: /api/v1
+
+spring:
+  application:
+    name: debate-service
+  datasource:
+    url: jdbc:postgresql://postgres-debate:5432/debate_db
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  data:
+    mongodb:
+      database: debate_db
+  mail:
+    host: mail-dev
+    port: 1025
+
+redis:
+  presence:
+    user-ttl-seconds: 60
+    heartbeat-interval-seconds: 30
+  cache:
+    debate-ttl-seconds: 7200
+    profile-ttl-seconds: 7200
+    rate-limit-ttl-seconds: 60
+
+logging:
+  level:
+    com.founder.debateapp: DEBUG

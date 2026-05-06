@@ -1,0 +1,19 @@
+spring:
+  profiles:
+    active: dev
+  servlet:
+    multipart:
+      max-file-size: 50MB
+  application:
+    name: debate-service
+  threads:
+    virtual:
+      enabled: true
+
+springdoc:
+  default-produces-media-type: application/json
+
+server:
+  port: 8088
+  servlet:
+    context-path: /api/v1

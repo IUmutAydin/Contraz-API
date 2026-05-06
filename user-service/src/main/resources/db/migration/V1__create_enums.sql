@@ -1,0 +1,7 @@
+CREATE TYPE token_type AS ENUM (
+    'ACTIVATION', 'PASSWORD_RESET', 'EMAIL_CHANGE'
+);
+
+CREATE TYPE token_status AS ENUM (
+    'PENDING', 'USED', 'EXPIRED'
+);

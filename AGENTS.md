@@ -1,92 +1,113 @@
-# AGENTS.md — Debate App Project Rules
+# AGENTS.md — Debate App Microservices
 
 > This file defines the rules AI agents must follow when working with the project.
 > Always base decisions on **actual code**, not on this document.
+> **Language: Turkish** — agents should respond in Turkish.
+
+---
 
 ## Project Overview
 
-Spring Boot 4.0.5 (Java 21) REST API. Debate-first social platform.
-**Monorepo** structure with microservices sharing the same databases.
-
-**Language: Turkish** — agents should respond in Turkish.
+Spring Boot 4.0.5 (Java 21) mikroservis mimarisi. Monorepo yapısı.
 
 ### Monorepo Structure
 
 ```
-C:\Debate-App\                         ← git root (monorepo)
-├── .env                               ← shared environment (DB creds, JWT secret, gateway secret)
-├── docker-compose.yml                 ← all services (DB + gateway + auth + debate)
+C:\Debate-App\                         ← git root
+├── .env                               ← shared environment variables
+├── docker-compose.yml                 ← all services + infrastructure
 ├── .opencode/                         ← agent config + skills
 ├── opencode.json
 ├── AGENTS.md                          ← this file
 │
-├── api-gateway/                       ← Spring Cloud Gateway (WebFlux) — port 8080
-│   ├── pom.xml                        ← Spring Cloud 2025.1.x + JWT + Lombok
-│   ├── Dockerfile
+├── config-server/                     ← Spring Cloud Config Server (port 8888)
+│   └── src/main/resources/configs/    ← shared configs for all services
+│
+├── api-gateway/                       ← Spring Cloud Gateway WebFlux (port 8080)
 │   └── src/main/java/com/founder/gateway/
-│       ├── GatewayApplication.java
-│       ├── config/                    ← SecurityConfig (WebFlux), CorsConfig
-│       ├── security/                  ← JwtService (token parsing only)
-│       └── filter/                    ← JwtAuthenticationFilter (GlobalFilter)
+│       ├── config/                    ← SecurityConfig, CorsConfig
+│       ├── security/                  ← JwtService
+│       └── filter/                    ← JwtAuthenticationFilter
 │
-├── debate-app/                        ← Debate + User microservice — port 8088
-│   ├── pom.xml
-│   ├── Dockerfile
-│   └── src/main/java/com/founder/debateapp/
-│       ├── controller/auth/           ← Auth endpoints (login, register, activate)
-│       ├── controller/debate/         ← All debate endpoints
-│       ├── controller/user/           ← User CRUD
-│       ├── controller/presence/       ← Heartbeat + online users
-│       ├── security/                  ← HeaderAuthFilter (X-Gateway-Secret + X-User-* headers)
-│       └── ...
+├── user-service/                      ← User/Auth microservice (port 8081)
+│   └── src/main/java/com/founder/userservice/
+│       ├── controller/                ← AuthenticationController, UserController
+│       ├── entity/                    ← User, UserProfile, Token, Role
+│       ├── security/                  ← JwtService, JwtFilter, SecurityConfig, UserDetailsServiceImpl
+│       ├── service/                   ← AuthenticationService, UserService, EmailService
+│       ├── kafka/                     ← UserEventProducer + event records
+│       ├── mapper/                    ← UserMapper (MapStruct)
+│       └── repository/               ← JPA repositories (User, Token, UserProfile, Role)
 │
-└── [future services]                  ← agentic-service, etc.
+└── debate-service/                    ← Debate microservice (port 8088)
+    └── src/main/java/com/founder/debateapp/
+        ├── config/                    ← BeanConfig, MongoConfig, RedisConfig, RedisProperties
+        ├── controller/
+        │   ├── debate/                ← All debate endpoints
+        │   └── presence/              ← Heartbeat + online users
+        ├── document/                  ← MongoDB documents
+        ├── dto/                       ← Request (records) + Response (@Builder records)
+        ├── entity/                    ← JPA entities (debate domain only)
+        ├── exception/                 ← Domain-specific exception hierarchy
+        ├── mapper/                    ← MapStruct mappers
+        ├── repository/
+        │   ├── debate/                ← JPA repositories
+        │   ├── outbox/                ← OutboxEventRepository
+        │   └── mongo/                 ← MongoTemplate repositories
+        ├── security/                  ← HeaderAuthFilter, UserPrincipal, SecurityConfig
+        └── service/
+            ├── core/                  ← PG-First services (Debate, Participant, Vote)
+            ├── document/              ← MongoDB services (Argument, Chat, Reaction, Session)
+            ├── redis/                 ← Redis cache + presence services
+            ├── query/                 ← Read orchestration (DebateQueryService)
+            └── sync/                  ← Outbox + listeners (PG → MongoDB + Redis)
 ```
 
-### Microservice Architecture
+---
+
+## Microservice Architecture
 
 ```
-Client → API Gateway (:8080)
+Client → API Gateway (:8080) — JWT validation + header enrichment
             │
-            ├── /api/v1/auth/**      → Auth Service (debate-app, profile=auth) (:8081)
-            ├── /api/v1/user/**      → Debate Service (debate-app, profile=debate) (:8088)
-            ├── /api/v1/debates/**   → Debate Service (:8088)
-            ├── /api/v1/presence/**  → Debate Service (:8088)
-            └── /api/v1/agentic/**   → Agentic Service [future]
+            ├── /api/v1/auth/**, /api/v1/user/**  → User Service (:8081)
+            ├── /api/v1/debates/**, /api/v1/presence/**  → Debate Service (:8088)
+            └── /api/v1/agentic/**                  → [future]
 ```
+
+### Service Responsibilities
+
+| Service | Port | Owns | Database |
+|---------|------|------|----------|
+| **config-server** | 8888 | Shared configuration (native) | None |
+| **api-gateway** | 8080 | JWT validation, header enrichment, routing | None |
+| **user-service** | 8081 | Auth, user CRUD, profile, email | PostgreSQL (`user_db`) |
+| **debate-service** | 8088 | Debate, participant, vote, chat, argument, presence | PostgreSQL (`debate_db`) + MongoDB + Redis |
 
 ### Shared Infrastructure
 
-All services share the same databases — no separate DB per service.
-
-| Layer | Technology | Purpose |
+| Layer | Technology | Used By |
 |-------|-----------|---------|
-| **Transactional / Source of Truth** | PostgreSQL 17 | Normalized relational data (shared) |
-| **Read Store** | MongoDB 8 | Read-optimized document projections (shared) |
-| **Hot Cache / Temporary State** | Redis 7 | Live debate cache, vote counts, participant tracking, presence, rate limiting (shared) |
-| **Sync Mechanism** | Transactional Outbox + Scheduled Poller | PG → MongoDB projections (shared outbox_events table) |
+| **Transactional** | PostgreSQL 17 | user-service (own instance), debate-service (own instance) |
+| **Read Store** | MongoDB 7.0 | debate-service only |
+| **Cache + Temp State** | Redis 7 | debate-service only |
+| **Message Broker** | Kafka | user-service (producer), debate-service (consumer) |
+| **Config** | Spring Cloud Config (native) | All services |
 
-### Data Flow
+---
 
-**Yol 1: PG-First** — Write → PG → Outbox → Listener → MongoDB + Redis
-**Yol 2: Mongo-First** — Write → MongoDB directly (Chat, Argument, Reaction)
-**Yol 3: Read** — All GET from MongoDB. Hot cache: Redis → miss → MongoDB/PG
-**Yol 4: Redis-First** — Temporary state only (presence, rate limit). No PG/Mongo sync.
-**Yol 5: Live Read** — LIVE debates: Redis cached participants + profiles (fallback to MongoDB for profiles)
-**Yol 6: Gateway-First** — All external requests → Gateway → JWT validate → header enrichment → downstream service
-
-### Authentication & Identity Flow
+## Authentication & Identity Flow
 
 ```
 Client POST /api/v1/auth/authenticate
     → Gateway (public route, no JWT check)
-        → Auth Service (validates credentials, generates JWT)
+        → User Service (validates credentials, generates JWT)
     → Client receives JWT
 
 Client GET /api/v1/debates (with Bearer token)
     → Gateway JwtAuthenticationFilter:
         1. Validates JWT signature + expiration
-        2. Extracts claims (subject=email, authorities=[roles])
+        2. Extracts claims (subject=email, userId, authorities)
         3. Adds headers: X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret
     → Forwards to Debate Service
     → Debate Service HeaderAuthFilter:
@@ -96,31 +117,63 @@ Client GET /api/v1/debates (with Bearer token)
     → Controller uses @AuthenticationPrincipal UserPrincipal currentUser
 ```
 
-### Security Layers (Defense-in-Depth)
+### Security Layers
 
 | Layer | Mechanism | Purpose |
 |-------|-----------|---------|
-| **Network** | Docker internal network only | Downstream services (8081, 8088) expose no host ports |
-| **Gateway Secret** | `X-Gateway-Secret` header | Downstream verifies secret before reading user headers |
+| **Network** | Docker internal network only | Downstream services expose no host ports |
+| **Gateway Secret** | `X-Gateway-Secret` header | Downstream verifies before reading user headers |
 | **JWT** | HMAC-SHA256, validated at gateway | Token integrity + expiration |
 | **CORS** | Gateway CorsConfig | Origin control |
 
-### Event Strategy (No Kafka)
+---
 
-**Redis Streams + Shared PG Outbox** — no message broker required.
+## Inter-Service Communication
 
-- All services write to same `outbox_events` table in PG
-- Any service can read and process outbox events
-- Redis Streams used for real-time notifications between services (future)
-- When agentic (Python/Node) services need data: they poll PG outbox or read directly
+### Kafka Topics
 
-### Data Flow
+| Topic | Producer | Consumer | Events |
+|-------|----------|----------|--------|
+| `user.events` | user-service | debate-service | UserCreated, UserUpdated, ProfileUpdated, UserDeleted |
+| `debate.events` | [future] | [future] | Reserved for future debate-to-user events |
 
-**Yol 1: PG-First** — Write → PG → Outbox → Listener → MongoDB + Redis
-**Yol 2: Mongo-First** — Write → MongoDB directly (Chat, Argument, Reaction)
-**Yol 3: Read** — All GET from MongoDB. Hot cache: Redis → miss → MongoDB/PG
-**Yol 4: Redis-First** — Temporary state only (presence, rate limit). No PG/Mongo sync.
-**Yol 5: Live Read** — LIVE debates: Redis cached participants + profiles (fallback to MongoDB for profiles)
+### User Event Flow
+
+```
+User Service                                    Debate Service
+┌─────────────────────┐                         ┌──────────────────────────────────┐
+│ PG: users, profiles, │                         │ PG: debates, participants, votes  │
+│     roles, tokens    │                         │     (userId = plain Integer,      │
+│                      │   Kafka user.events     │      NO FK to users table)        │
+│ UserCreatedEvent ────┼────────────────────────→│ MongoDB: UserProfileDocument      │
+│ UserUpdatedEvent ────┼────────────────────────→│   (userId, username, firstName,   │
+│ ProfileUpdatedEvent ─┼────────────────────────→│    lastName, avatarUrl)           │
+│ UserDeletedEvent ────┼────────────────────────→│ Redis: CachedUserProfile          │
+└─────────────────────┘                         └──────────────────────────────────┘
+```
+
+### Debate-Service Internal Sync (Outbox Pattern)
+
+```
+Write → PG → OutboxEvent → @TransactionalEventListener(AFTER_COMMIT)
+                              ├── MongoDebateSessionListener  → MongoDB
+                              ├── MongoParticipantListener    → MongoDB
+                              ├── RedisDebateCacheListener    → Redis
+                              └── RedisBroadcastListener      → Redis pub/sub
+```
+
+---
+
+## Data Flow Rules
+
+| Yol | Pattern | Servis |
+|-----|---------|--------|
+| **Yol 1** | Write → PG → Outbox → Listener → MongoDB + Redis | debate-service (internal) |
+| **Yol 2** | Write → MongoDB directly | debate-service (Chat, Argument, Reaction) |
+| **Yol 3** | Read → All GET from MongoDB | debate-service (DebateQueryService) |
+| **Yol 4** | Read → Redis → miss → MongoDB/PG | debate-service (hot cache) |
+| **Yol 5** | Write → PG → Kafka publish | user-service |
+| **Yol 6** | Read → Kafka consume → MongoDB/Redis update | debate-service (consumer) |
 
 ---
 
@@ -129,130 +182,180 @@ Client GET /api/v1/debates (with Bearer token)
 | Technology | Version | Usage |
 |-----------|----------|----------|
 | Spring Boot | 4.0.5 | Framework (all services) |
-| Spring Cloud | 2025.1.x | Gateway routing |
+| Spring Cloud | 2025.1.1 | Gateway routing + Config server |
 | Java | 21 | Language |
-| PostgreSQL | 17 | Primary DB (write source of truth, shared) |
-| MongoDB | 8 | Secondary DB (read store, shared) |
-| Redis | 7 | Hot cache + temporary state (shared) |
+| PostgreSQL | 17 | Primary DB (separate instance per service) |
+| MongoDB | 7.0 | Read store (debate-service only) |
+| Redis | 7 | Cache + presence (debate-service only) |
+| Kafka | 7.6.1 (Confluent) | Inter-service messaging |
 | Flyway | managed | DB Migration (PG only) |
 | Spring Security | 6+ | JWT auth (gateway) + Header auth (downstream) |
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
 | Lombok | managed | Boilerplate |
-| Testcontainers | managed | IT tests (PG + MongoDB + Redis) |
+| Testcontainers | 1.20.4 | Integration tests |
+| Thymeleaf | managed | Email templates (user-service) |
+| jjwt | 0.12.6 | JWT library |
 
 ---
 
 ## Development Commands
 
 ```bash
-# === API Gateway ===
-cd api-gateway && mvn clean package -DskipTests              # Build gateway
-cd api-gateway && mvn spring-boot:run                        # Run gateway (port 8080)
+# === Config Server ===
+cd config-server && mvn clean package -DskipTests -B
 
-# === Debate App ===
-cd debate-app && ./mvnw.cmd clean package -DskipTests        # Build debate service
-cd debate-app && ./mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev  # Dev (port 8088)
-cd debate-app && ./mvnw.cmd test -pl . -Dtest="!*IT"        # Unit tests only
-cd debate-app && ./mvnw.cmd test -pl . -Dtest="*IT"          # Integration tests only
+# === API Gateway ===
+cd api-gateway && mvn clean package -DskipTests -B
+
+# === User Service ===
+cd user-service && ./mvnw.cmd clean package -DskipTests -B
+cd user-service && ./mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+
+# === Debate Service ===
+cd debate-service && ./mvnw.cmd clean package -DskipTests -B
+cd debate-service && ./mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
 
 # === Docker (from monorepo root) ===
-docker compose up -d                                          # All: PG + MongoDB + Redis + MailDev + Gateway + Services
-docker compose up -d postgres redis mongodb mail-dev          # Infrastructure only (no services)
-docker compose up -d api-gateway debate-app auth-service     # Services only
+docker compose up -d postgres-user postgres-debate redis mongodb kafka zookeeper mail-dev
+docker compose up -d config-server
+docker compose up -d api-gateway user-service debate-service
 
 # === Database ===
-cd debate-app && ./mvnw.cmd flyway:clean flyway:migrate      # Reset PG (dev only)
+cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate      # Reset debate DB (dev only)
+cd user-service && ./mvnw.cmd flyway:clean flyway:migrate         # Reset user DB (dev only)
 ```
 
 ---
 
-## Project Structure
+## API Endpoints
 
-```
-# Monorepo root: C:\Debate-App\
-├── .env                                    # Shared environment
-├── docker-compose.yml                      # All services + DB
-├── AGENTS.md                               # This file
-├── opencode.json                           # OpenCode agent config
-├── .opencode/                              # Skills + agents
-│   └── skills/api-gateway/SKILL.md
-├── docs/
-│
-├── api-gateway/                            # Spring Cloud Gateway (WebFlux)
-│   ├── pom.xml                             # Spring Cloud 2025.1.x + JWT + Lombok
-│   ├── Dockerfile
-│   └── src/main/java/com/founder/gateway/
-│       ├── GatewayApplication.java
-│       ├── config/
-│       │   ├── SecurityConfig.java         # WebFlux security, public + protected routes
-│       │   └── CorsConfig.java             # CORS configuration
-│       ├── security/
-│       │   └── JwtService.java             # JWT parsing (no DB, no UserDetails)
-│       └── filter/
-│           └── JwtAuthenticationFilter.java # GlobalFilter: JWT → X-User-* headers
-│
-└── debate-app/                             # Debate + Auth microservice (Spring MVC)
-    ├── pom.xml                             # Spring Boot 4.0.5
-    ├── Dockerfile
-    ├── mvnw / mvnw.cmd
-    └── src/main/java/com/founder/debateapp/
-        ├── config/
-        │   ├── BeanConfig.java
-        │   ├── MongoConfig.java
-        │   ├── RedisConfig.java
-        │   └── RedisProperties.java
-        ├── controller/
-        │   ├── auth/AuthenticationController.java
-        │   ├── user/UserController.java
-        │   ├── debate/
-        │   │   ├── DebateController.java
-        │   │   ├── DebateSessionController.java
-        │   │   ├── DebateParticipantController.java
-        │   │   ├── DebateVoteController.java
-        │   │   ├── DebateActionController.java
-        │   │   └── DebateChatController.java
-        │   └── presence/PresenceController.java
-        ├── document/
-        │   ├── user/UserProfileDocument.java
-        │   └── debate/
-        │       ├── DebateSessionDocument.java
-        │       ├── DebateParticipantDocument.java
-        │       ├── DebateActionDocument.java
-        │       ├── DebateChatDocument.java
-        │       └── embed/
-        ├── dto/
-        │   ├── request/                     # Java records + Jakarta Validation
-        │   └── response/                    # Java records + @Builder
-        ├── entity/
-        │   ├── BaseEntity.java
-        │   ├── role/Role.java
-        │   ├── user/                        # User, UserProfile, Token
-        │   └── debate/                      # Debate, DebateParticipant, Vote, DebateOutcome, Tag
-        │       └── outbox/                  # OutboxEvent, AggregateType, EventType
-        ├── mapper/
-        │   ├── UserMapper.java
-        │   ├── DebateMapper.java
-        │   ├── EventMapper.java
-        │   ├── CacheMapper.java
-        │   └── DocumentMapper.java
-        ├── repository/
-        │   ├── role/, user/, debate/, outbox/  # JPA repositories
-        │   └── mongo/                          # MongoTemplate repositories
-        ├── security/
-        │   ├── SecurityConfig.java             # Header-based auth (future: header filter)
-        │   ├── JwtService.java                 # JWT generation (for auth service)
-        │   ├── JwtFilter.java                  # JWT filter (auth profile only)
-        │   ├── UserDetailsServiceImpl.java     # UserDetailsService (auth profile only)
-        │   └── HeaderAuthFilter.java           # [TODO] X-Gateway-Secret + X-User-* → UserPrincipal
-        ├── service/
-        │   ├── core/                           # PG-First services
-        │   ├── document/                       # MongoDB services
-        │   ├── redis/                          # Redis services + cache DTOs
-        │   ├── query/                          # Read orchestration
-        │   └── sync/                           # Event + listener + outbox
-        ├── exception/
-        └── seeder/
-```
+Base path: `/api/v1`
+
+### User Service (port 8081)
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/auth/register` | Public | Register |
+| POST | `/auth/authenticate` | Public | Login |
+| GET | `/auth/activate-account` | Public | Activate |
+| POST | `/auth/resend-activation` | Public | Resend activation |
+| GET | `/user/me` | JWT | Get user info |
+| PUT | `/user/me` | JWT | Update user |
+| PATCH | `/user/me` | JWT | Partial update |
+| DELETE | `/user/me` | JWT | Soft-delete account |
+| POST | `/user/me/change-email` | JWT | Request email change |
+| POST | `/user/me/confirm-email` | JWT | Confirm email change |
+| POST | `/user/me/change-password` | JWT | Request password change |
+| POST | `/user/me/confirm-password` | JWT | Confirm password change |
+
+### Debate Service (port 8088)
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/debate` | Header | Create debate |
+| PUT | `/debate/{id}` | Header | Update debate |
+| PATCH | `/debate/{id}` | Header | Partial update |
+| DELETE | `/debate/{id}` | Header | Soft-delete |
+| GET | `/debates` | Header | List (paginated, filtered) |
+| GET | `/debates/{id}` | Header | Detail |
+| GET | `/debates/live` | Header | Live debates (Redis cached) |
+| GET | `/debates/{id}/participants` | Header | Participants (?status= filter) |
+| GET | `/debates/{id}/participants/live` | Header | Live participants (Redis) |
+| GET | `/debates/{id}/arguments` | Header | Arguments |
+| GET | `/debates/{id}/chat` | Header | Chat messages |
+| GET | `/debates/{id}/votes` | Header | Vote counts |
+| POST | `/debates/{id}/start` | Header | Start debate |
+| POST | `/debates/{id}/end` | Header | End debate |
+| POST | `/debates/{id}/cancel` | Header | Cancel debate |
+| POST | `/debates/{id}/join` | Header | Join (OBSERVER side + PARTICIPANT role) |
+| POST | `/debates/{id}/invite` | Header | Invite (side specified by inviter) |
+| POST | `/debates/{id}/accept` | Header | Accept |
+| POST | `/debates/{id}/approve/{userId}` | Header | Approve (body: side) |
+| POST | `/debates/{id}/decline` | Header | Decline |
+| POST | `/debates/{id}/leave` | Header | Leave |
+| DELETE | `/debates/{id}/kick/{userId}` | Header | Kick |
+| POST | `/debates/{id}/moderator/{userId}` | Header | Assign moderator |
+| DELETE | `/debates/{id}/moderator/{userId}` | Header | Remove moderator |
+| POST | `/debates/{id}/vote` | Header | Cast vote |
+| POST | `/debates/{id}/argument` | Header | Add argument |
+| PUT | `/debates/{id}/argument/{argId}` | Header | Update argument |
+| POST | `/debates/{id}/argument/{argId}/react` | Header | Add reaction |
+| POST | `/debates/{id}/chat` | Header | Send message |
+| PUT | `/debates/{id}/chat/{msgId}` | Header | Edit message |
+| DELETE | `/debates/{id}/chat/{msgId}` | Header | Delete message |
+| PATCH | `/debates/{id}/side/{userId}` | Header | Change side |
+| POST | `/presence/heartbeat` | Header | Heartbeat |
+| GET | `/presence/online` | Header | Online users |
+
+---
+
+## Architecture Rules
+
+### Controller Rules
+- Controller **never** accesses repository directly
+- Controller **never** exposes entities (always use DTOs)
+- Read endpoints delegate to `DebateQueryService` or document services
+- debate-service controllers use `@AuthenticationPrincipal UserPrincipal currentUser`
+- user-service controllers use `@AuthenticationPrincipal User currentUser`
+
+### Service Rules
+- PG-First Service: writes to PG + outbox event via `OutboxHelper`
+- Mongo-First Service: writes directly to MongoDB
+- Redis Service: only cache + temporary state, **never** source of truth
+- `DebateQueryService`: orchestrates Redis → MongoDB reads
+
+### Cross-Service Data Rules
+- **Cross-service FK YASAK** — debate-service stores `creatorId`, `userId`, `voterId` as plain `Integer` columns
+- debate-service MongoDB stores `UserEmbed` projections, updated via Kafka consumer
+- debate-service Redis stores `CachedUserProfile`, updated via Kafka consumer
+- user-service is the **source of truth** for all user data
+- debate-service holds **read-only projections** of user data
+
+### Outbox Pattern (debate-service internal)
+- `OutboxHelper.publishAndSave()` in every PG-First service, same transaction
+- `@TransactionalEventListener(phase = AFTER_COMMIT)` for async MongoDB/Redis sync
+- `OutboxProcessor` scheduled fallback every 30s
+
+### DTO & Mapping Rules
+- Request: Java `record`, Jakarta Validation
+- Response: Java `record`, `@Builder`
+- Mapping: **MapStruct** — never manual response mapping (`toResponse()` YASAK)
+- Cache DTO: Java `record`, `@Builder`, `toMap()`/`fromMap(Map<String,String>)` for Redis hash conversion
+
+### Entity Rules
+- `BaseEntity` → `createdAt`, `updatedAt`, `deleted`
+- ID: `Integer` + `GenerationType.IDENTITY`
+- Soft delete: `deleted = true`
+- user-service `User` implements `UserDetails`
+- debate-service has NO User entity — uses `UserPrincipal` record from security headers
+
+### MongoDB Rules
+- **MongoTemplate** only — `MongoRepository` extend edilmez
+- All filtering/paging via **aggregation pipeline** — Java stream filtering YASAK
+
+### Redis Rules
+- **RedisTemplate** with JSON serializer for values, String for keys
+- No `@Cacheable` — manual cache management via service classes
+- Redis is **never** source of truth
+- Key TTL: cache 2h, presence 60s
+
+### Kafka Rules
+- user-service **producer only** — publishes to `user.events`
+- debate-service **consumer only** — consumes `user.events` → updates MongoDB/Redis
+- Event records: Java records, serialized as JSON
+- Key: `userId.toString()`
+
+### Exception Handling
+- `GlobalExceptionHandler` — `@Order()` (catch-all)
+- `UserExceptionHandler` — `@Order(1)` (user domain)
+- `DebateExceptionHandler` — `@Order(1)` (debate domain)
+- Domain handlers run **before** catch-all
+
+### Config Server Rules
+- All service configs in `config-server/src/main/resources/configs/`
+- `application.yml` — shared config (Kafka, JWT, gateway secret, MongoDB/Redis hosts)
+- `{service-name}.yml` — service-specific config (port, DB, Flyway, etc.)
+- Services import config via `spring.config.import: configserver:${CONFIG_SERVER_URL}`
 
 ---
 
@@ -260,20 +363,18 @@ cd debate-app && ./mvnw.cmd flyway:clean flyway:migrate      # Reset PG (dev onl
 
 ### Key Structure
 
-| Key Pattern | Type | Content | Written By | Read By | TTL |
-|-------------|------|---------|------------|---------|-----|
-| `debate:live:{id}` | Hash | 16 fields (title, topic, status...) | DebateStarted/Updated event | `GET /debates/live`, `getLiveParticipants` | 2h |
-| `debate:live:ids` | Set | LIVE debate ID strings | warmUp/cacheLiveDebate | `getAllCachedLiveDebates()` | 2h |
-| `debate:votes:{id}` | Hash | FOR count, AGAINST count | VoteCast event (INCR/DECR) | `GET /debates/{id}/votes` | 2h |
-| `debate:participant:{id}:{userId}` | Hash | side, role, status | Join/Accept/Invite/SideChange/RoleChange event | `GET /debates/{id}/participants/live` | 2h |
-| `debate:participants:{id}` | Set | **ACCEPTED userId strings only** | Joined/Accepted → add, Left/Kicked → remove | `participantCount`, `GET /debates/{id}/participants/live` | 2h |
-| `user:profile:{userId}` | Hash | userId, username, firstName, lastName, avatarUrl | Heartbeat + cacheProfileIfMissing | `GET /debates/{id}/participants/live` (profile enrichment) | 2h |
-| `presence:user:{userId}` | Hash | status, lastSeen, currentDebate | Heartbeat | `isOnline()` | 60s |
-| `presence:online` | Set | Online userId strings | Heartbeat | `getOnlineUserIds()` | 60s |
+| Key Pattern | Type | Content | TTL |
+|-------------|------|---------|-----|
+| `debate:live:{id}` | Hash | 16 fields (title, topic, status...) | 2h |
+| `debate:live:ids` | Set | LIVE debate ID strings | 2h |
+| `debate:votes:{id}` | Hash | FOR count, AGAINST count | 2h |
+| `debate:participant:{id}:{userId}` | Hash | side, role, status | 2h |
+| `debate:participants:{id}` | Set | ACCEPTED userId strings only | 2h |
+| `user:profile:{userId}` | Hash | userId, username, firstName, lastName, avatarUrl | 2h |
+| `presence:user:{userId}` | Hash | status, lastSeen, currentDebate | 60s |
+| `presence:online` | Set | Online userId strings | 60s |
 
-### Participant Cache Logic (IMPORTANT)
-
-The **Set** (`debate:participants:{id}`) only contains **ACCEPTED** users. This is enforced at the Redis listener level:
+### Participant Cache Logic
 
 | Event | Hash Update | Set Update |
 |-------|-----------|-----------|
@@ -285,166 +386,27 @@ The **Set** (`debate:participants:{id}`) only contains **ACCEPTED** users. This 
 | **ParticipantKicked** | ✅ update status=KICKED | ✅ remove userId |
 | **SideChanged** | ✅ update side field | — |
 | **ModeratorAssigned/Removed** | ✅ update role field | — |
-| **Declined** | No Redis event | — |
-
-`DebateCacheService.cacheParticipant()` — Hash'e yazma (tüm statuslar)
-`DebateCacheService.addParticipantToSet()` — Set'e ekleme (sadece ACCEPTED)
-`DebateCacheService.removeParticipantFromSet()` — Set'ten kaldırma (Left/Kicked)
-`DebateCacheService.updateParticipantStatus()` — Hash status güncelleme (Left/Kicked, Hash silmek yerine)
-
-### Event Ordering Warning
-
-`@TransactionalEventListener(phase = AFTER_COMMIT) @Async` ile farklı event'ler **paralel** işlenir. `@Order` sadece aynı event type için sıralama yapar, **farklı event'ler arası sıralama garanti değildir**. Örneğin aynı transaction'da `PARTICIPANT_JOINED` + `PARTICIPANT_SIDE_CHANGED` publish edilirse, SIDE_CHANGE önce işlenip JOIN sonra eski değeri overwrite edebilir. Mevcut kodda risk düşük (join sadece OBSERVER set ediyor) ama uzun vadede Redis hash'e `updatedAt` timestamp + compare-and-set veya Lua script ile son-write-wins garantisi eklenmeli.
-
-### Cache Warm-up (RedisSeeder)
-
-`RedisSeeder` runs at `@Order(2)` after `MongoSeeder`:
-1. `seedLiveDebateCache()` — Finds LIVE debates from MongoDB → caches via DebateCacheService
-2. `seedParticipantCache()` — Seeds ACCEPTED participants (Hash + Set)
-3. `seedVoteCache()` — Seeds 2 FOR + 1 AGAINST votes per LIVE debate
-4. `seedProfileCache()` — Caches LIVE debate creator profiles
-
-### Query Flow (DebateQueryService)
-
-- **`list()`** — MongoDB search → participantCount from Redis (LIVE) or MongoDB
-- **`detail()`** — MongoDB find → participantCount from Redis (LIVE) or MongoDB
-- **`liveDebates()`** — Redis only (CachedLiveDebate → DebateListResponse)
-- **`votes()`** — Redis (LIVE) → MongoDB fallback
 
 ---
 
-## Architecture Rules
+## Flyway Migrations
 
-### Controller Rules
-- Controller **never** accesses repository directly
-- Controller **never** exposes entities (always use DTOs)
-- Read endpoints delegate to `DebateQueryService` (Redis → Mongo fallback) or `DocumentService`
+### user-service (`user_db`)
 
-### Service Rules
-- PG-First Service: writes to PG + outbox event via `OutboxHelper`
-- Mongo-First Service: writes directly to MongoDB with auth checks
-- Redis Service: only cache + temporary state, **never** source of truth
-- `DebateQueryService`: orchestrates Redis → MongoDB reads. Controller talks to it when multiple sources needed.
+| Version | File | Content |
+|---------|------|---------|
+| V1 | `create_enums.sql` | `token_type`, `token_status` |
+| V2 | `create_tables.sql` | `role`, `users`, `user_role`, `tokens` |
+| V3 | `create_user_profiles.sql` | `user_profiles` |
 
-### Outbox Pattern
-- `OutboxHelper.publishAndSave()` in every PG-First service, same transaction
-- `@TransactionalEventListener(phase = AFTER_COMMIT)` for async MongoDB sync
-- `OutboxProcessor` scheduled fallback every 30s
+### debate-service (`debate_db`)
 
-### DTO & Mapping Rules
-- Request: Java `record`, Jakarta Validation
-- Response: Java `record`, `@Builder` (constructor forbidden for response DTOs)
-- Mapping: **MapStruct** — never manual response mapping (`toResponse()` YASAK)
-- Cache DTO: Java `record`, `@Builder`, `toMap()`/`fromMap(Map<String,String>)` for Redis hash conversion
-
-### Entity Rules
-- `BaseEntity` → `createdAt`, `updatedAt`, `deleted`
-- ID: `Integer` + `GenerationType.IDENTITY`
-- Soft delete: `deleted = true`
-
-### MongoDB Rules
-- **MongoTemplate** only — `MongoRepository` extend edilmez
-- All filtering/paging via **aggregation pipeline** — Java stream filtering YASAK
-- DocumentService sadece MongoRepository'ye delege eder
-
-### Redis Rules
-- **RedisTemplate** with `RedisSerializer.json()` for values, `StringRedisSerializer` for keys
-- No `@Cacheable` — manual cache management via service classes
-- Redis is **never** source of truth — only hot cache + temporary state
-- Key TTL: cache 2h, presence 60s
-- `DebateCacheService.cacheParticipant()` — Hash only (no Set mutation)
-- `DebateCacheService.addParticipantToSet()` — Set add (ACCEPTED only, called separately by listener)
-- `DebateCacheService.removeParticipantFromSet()` — Set remove (ACCEPTED only, Left/Kicked)
-- `DebateCacheService.updateParticipantStatus()` — Hash status update (Left/Kicked, Hash silmek yerine)
-
-### Exception Handling
-- `GlobalExceptionHandler` — `@Order()` (catch-all)
-- `UserExceptionHandler` — `@Order(1)`
-- `DebateExceptionHandler` — `@Order(1)`
-- Domain handlers run **before** catch-all
-
-### Auth & Authorization
-- **Gateway:** JWT validation (JwtAuthenticationFilter) + header enrichment (X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret)
-- **Downstream services:** HeaderAuthFilter verifies X-Gateway-Secret, reads X-User-* headers, creates UserPrincipal
-- **Public:** `/auth/**` (gateway permits without JWT) — everything else requires JWT
-- **Auth Service:** login, register, activate, resend — validates credentials, generates JWT (same PG `users` table)
-- **No Kafka/RabbitMQ:** Shared PG outbox + Redis Streams for inter-service communication
-- **No separate user DB:** All services share the same PG, MongoDB, Redis instances
-
----
-
-## API Endpoints
-
-Base path: `/api/v1`
-
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| POST | `/auth/register` | Public | Register |
-| POST | `/auth/authenticate` | Public | Login |
-| GET | `/auth/activate-account` | Public | Activate |
-| POST | `/auth/resend-activation` | Public | Resend activation |
-| GET/PUT/PATCH/DELETE | `/user/me` | JWT | Profile CRUD |
-| POST | `/user/me/change-email` | JWT | Email change |
-| POST | `/user/me/confirm-email` | JWT | Confirm email |
-| POST | `/user/me/change-password` | JWT | Password change |
-| POST | `/user/me/confirm-password` | JWT | Confirm password |
-| GET/PUT/PATCH | `/user/me/profile` | JWT | Extended profile |
-| POST | `/debate` | JWT | Create debate |
-| PUT | `/debate/{id}` | JWT | Update debate |
-| PATCH | `/debate/{id}` | JWT | Partial update |
-| DELETE | `/debate/{id}` | JWT | Soft-delete |
-| GET | `/debates` | JWT | List (paginated, filtered) |
-| GET | `/debates/{id}` | JWT | Detail |
-| GET | `/debates/live` | JWT | Live debates (Redis cached) |
-| GET | `/debates/{id}/participants` | JWT | Participants (?status= filter) |
-| GET | `/debates/{id}/participants/live` | JWT | Live participants (Redis cache, LIVE debates only) |
-| GET | `/debates/{id}/arguments` | JWT | Arguments |
-| GET | `/debates/{id}/chat` | JWT | Chat messages |
-| GET | `/debates/{id}/votes` | JWT | Vote counts |
-| POST | `/debates/{id}/start` | JWT | Start debate |
-| POST | `/debates/{id}/end` | JWT | End debate |
-| POST | `/debates/{id}/cancel` | JWT | Cancel debate |
-| POST | `/debates/{id}/join` | JWT | Join (no body, OBSERVER side + PARTICIPANT role) |
-| POST | `/debates/{id}/invite` | JWT | Invite (side specified by inviter) |
-| POST | `/debates/{id}/accept` | JWT | Accept |
-| POST | `/debates/{id}/approve/{userId}` | JWT | Approve (body: `{side: FOR/AGAINST/OBSERVER}`) |
-| POST | `/debates/{id}/decline` | JWT | Decline |
-| POST | `/debates/{id}/leave` | JWT | Leave |
-| DELETE | `/debates/{id}/kick/{userId}` | JWT | Kick |
-| POST | `/debates/{id}/moderator/{userId}` | JWT | Assign moderator |
-| DELETE | `/debates/{id}/moderator/{userId}` | JWT | Remove moderator |
-| POST | `/debates/{id}/vote` | JWT | Cast vote |
-| POST | `/debates/{id}/argument` | JWT | Add argument |
-| PUT | `/debates/{id}/argument/{argId}` | JWT | Update argument |
-| POST | `/debates/{id}/argument/{argId}/react` | JWT | Add reaction |
-| POST | `/debates/{id}/chat` | JWT | Send message |
-| PUT | `/debates/{id}/chat/{msgId}` | JWT | Edit message |
-| DELETE | `/debates/{id}/chat/{msgId}` | JWT | Delete message |
-| PATCH | `/debates/{id}/side/{userId}` | JWT | Change side |
-| POST | `/presence/heartbeat` | JWT | Heartbeat |
-| GET | `/presence/online` | JWT | Online users |
-
----
-
-## Configuration
-
-### API Gateway (`api-gateway/`)
-
-| File | Port | Profile | Notes |
-|------|------|----|------|
-| application.yml | 8080 | default | Routes + JWT config + gateway secret |
-| application-dev.yml | 8080 | dev | Local service URLs + debug logging |
-
-### Debate App (`debate-app/`)
-
-| File | Port | Profile | Notes |
-|------|------|----|------|
-| application.yml | 8088 | dev (active) | Base config |
-| application-dev.yml | — | dev | PG + MongoDB + Redis + Mail + JWT |
-| application-prod.yml | — | prod | Environment variables |
-| application-test.yml | — | test | Testcontainers |
-| application-auth.yml | 8081 | auth | [TODO] Auth-only profile |
-| application-debate.yml | 8088 | debate | [TODO] Debate-only profile |
+| Version | File | Content |
+|---------|------|---------|
+| V1 | `create_enums.sql` | 9 enums (debate_status, debate_format, participant_side, event_type, etc.) |
+| V2 | `create_tables.sql` | `tags`, `debates`, `debate_tags`, `debate_participants`, `votes`, `debate_outcomes` |
+| V3 | `create_outbox_events.sql` | `outbox_events` |
+| V4 | `seed_data.sql` | 15 tags, 12 debates, 35 participants, 35 votes, 4 outcomes |
 
 ---
 
@@ -452,163 +414,134 @@ Base path: `/api/v1`
 
 ### Unit Tests (`*Test.java`)
 
-Mockito + JUnit 5. No DB. Fast. AAA pattern with `// given/when/then`.
+Mockito + JUnit 5. No DB. AAA pattern with `// given/when/then`.
 
 ```
+# user-service
 src/test/java/.../unit/
 ├── service/
-│   ├── DebateCacheServiceTest.java        # 20 tests: cache, invalidate, participants, votes, warmUp, getCachedParticipants, getCachedParticipant, getCachedLiveDebate, getCachedParticipantIds
-│   ├── UserProfileCacheServiceTest.java   # 6 tests: cache, invalidate, isCached, getCachedProfile
-│   ├── PresenceServiceTest.java          # 5 tests: heartbeat, offline, isOnline
-│   └── ... (other service tests)
+│   ├── AuthenticationServiceTest.java
+│   ├── UserServiceTest.java
+│   └── JwtServiceTest.java
 └── mapper/
-    └── DocumentMapperTest.java           # 8 tests
+    └── UserMapperTest.java
+
+# debate-service
+src/test/java/.../unit/
+├── service/
+│   ├── DebateServiceTest.java
+│   ├── ParticipantServiceTest.java
+│   ├── VoteServiceTest.java
+│   ├── ArgumentServiceTest.java
+│   ├── ChatServiceTest.java
+│   ├── ReactionServiceTest.java
+│   ├── DebateCacheServiceTest.java
+│   ├── UserProfileCacheServiceTest.java
+│   ├── PresenceServiceTest.java
+│   └── OutboxHelperTest.java / OutboxProcessorTest.java
+└── mapper/
+    └── DocumentMapperTest.java
 ```
 
 ### Integration Tests (`*IT.java`)
 
-Testcontainers (PG 17 + MongoDB 8 + Redis 7). `BaseIT` manages containers, cleanup, auth.
+Testcontainers. `BaseIT` manages containers, cleanup, auth.
 
 ```
+# user-service
 src/test/java/.../integration/controller/
-├── AuthenticationControllerIT.java    # 9 tests
-├── UserControllerIT.java              # 11 tests
-├── DebateControllerIT.java            # 11 tests
-├── DebateSessionControllerIT.java     # 13 tests
-├── DebateParticipantControllerIT.java # 17 tests
-├── DebateVoteControllerIT.java       # 7 tests
-├── DebateActionControllerIT.java      # 7 tests
-└── DebateChatControllerIT.java       # 8 tests
+├── AuthenticationControllerIT.java
+└── UserControllerIT.java
+
+# debate-service
+src/test/java/.../integration/controller/
+├── DebateControllerIT.java
+├── DebateSessionControllerIT.java
+├── DebateParticipantControllerIT.java
+├── DebateVoteControllerIT.java
+├── DebateActionControllerIT.java
+├── DebateChatControllerIT.java
+└── PresenceControllerIT.java
 ```
 
 ---
-
-## Known Bugs & Technical Debt
-
-### Veri Bütünlüğü & Güvenlik (CRITICAL / HIGH)
-
-| # | Issue | Priority |
-|---|-------|----------|
-| 1 | DebateService.create() tek transaction'da 2 outbox event fırlatıyor (DEBATE_CREATED + PARTICIPANT_JOINED). DebateCreatedEvent zaten creatorId içeriyor — listener creator participant'ı bu event'tan oluşturabilir. Outbox pattern'de her transaction = 1 event kuralı ihlal ediliyor | CRITICAL |
-| 2 | ON DELETE SET NULL — User silindiğinde 3 FK null olur: `debates.creator_id`, `debate_participants.user_id`, `votes.voter_id`. JPA entity chain call NPE riski: `debate.getCreator().getId()`, `participant.getUser().getId()`, `vote.getVoter().getId()`. Null guard eklenmeli veya soft-delete zorunlu kılınmalı | HIGH |
-| 3 | ON DELETE SET NULL → orphan kayıt sorunu. User silindiğinde `debate_participants.user_id=NULL` olur; bu satır artık kimseyle ilişkili değil ama debate'te kalır. Aynı şekilde `votes.voter_id=NULL` olan oylar debate sonuçlarını etkilemeye devam eder. MongoDB projection'ları userId ile eşleştiği için bu orphan PG kayıtları ile MongoDB arasında tutarsızlık oluşur. Cleanup mekanizması (user silindiğinde ilgili participant/vote'ları da sil veya soft-delete) eklenmeli | HIGH |
-| 4 | Partial unique index'ler `WHERE ... IS NOT NULL` ile tanımlı: `uq_debate_user ON debate_participants (debate_id, user_id) WHERE user_id IS NOT NULL` ve `uq_vote_per_user ON votes (debate_id, voter_id) WHERE voter_id IS NOT NULL`. Bu index'ler sadece NULL olmayan user_id/voter_id için benzersizlik sağlar. PostgreSQL'de NULL != NULL olduğu için aynı debate_id'de birden fazla user_id=NULL veya voter_id=NULL satırı olabilir — bu ON DELETE SET NULL sonrası orphan kayıtların birikmesine izin verir. Index tasarımı doğru (silinen user'ın eski participant/vote kayıtlarını tutmak istiyorsak), ama orphan birikimi için cleanup şart | HIGH |
-| 5 | ON DELETE SET NULL — MongoDB sync tutarsızlığı. PG'de user silindiğinde `creator_id`, `user_id`, `voter_id` NULL olur ama MongoDB'de ilgili UserProfileDocument hâlâ mevcut ve DebateParticipantDocument/DebateSessionDocument'lar hâlâ userEmbed ile referans veriyor. Outbox event (USER_DELETED) MongoDB'den UserProfileDocument'ı silmeli + tüm embed referansları güncellemeli. Mevcut kodda bu event handler yok | HIGH |
-
-### Eksik Test Kapsamı (HIGH / MEDIUM)
-
-| # | Issue | Priority |
-|---|-------|----------|
-| 6 | Outbox zincir IT testleri eksik (PG → Mongo → Redis sync uçtan uca) | HIGH |
-| 7 | Debate deletion cascade IT test: tüm MongoDB doc'ların silindiği doğrulanmalı | HIGH |
-| 8 | User delete IT test: ON DELETE SET NULL sonrası null FK'lerin doğru şekilde handle edildiği doğrulanmalı | HIGH |
-| 9 | Patch debate endpoint IT test yok | MEDIUM |
-| 10 | Reaction endpoint IT test yok | MEDIUM |
-| 11 | Approve endpoint artık body gerektiriyor (ParticipantApproveRequest) — IT test güncellenmeli | MEDIUM |
-| 12 | Join IT test: side=OBSERVER assertion eksik | MEDIUM |
-
-### Çözülen Testler
-
-| # | Issue | Durum |
-|---|-------|------|
-| 13 | DebateControllerIT: TagNotFoundException — çözüldü (BaseIT.@BeforeEach'e tag seed data eklendi, TagNotFoundException fırlatma doğru davranış) | ✅ ÇÖZÜLDÜ |
-| 14 | AuthenticationControllerIT: ACCOUNT_DISABLED 403→401 düzeltildi. UsernameNotFoundException handler eklendi → 401. `resendActivation_withNonexistentEmail_returns500` hâlâ 500 dönüyor (beklenen 401/404) | KISMEN ÇÖZÜLDÜ |
 
 ## Roadmap
 
 ### Phase 0 — Infrastructure ✅
 - [x] Spring Boot + Docker + PG + MongoDB + Redis + Flyway + MailDev
+- [x] Kafka + Zookeeper entegrasyonu
+- [x] Config Server (Spring Cloud Config)
+- [x] API Gateway (JWT validation + header enrichment)
 - [x] Global exception handler
-- [x] Flyway migrations (V1-V6, enum cleanup V7+V8+V9 consolidated into V1)
-- [x] MongoTemplate repositories + compound indexes
+- [x] Flyway migrations (temiz V1-V4)
 - [x] Domain-specific exception hierarchy
-- [x] MongoSeeder + RedisSeeder
 
-### Phase 1 — Authentication (PARTIALLY COMPLETE)
+### Phase 1 — User Service (COMPLETE)
 - [x] JWT auth + SecurityConfig + Email activation
 - [x] Email/password change flows
-- [x] Enabled check in authenticate()
+- [x] User CRUD + profile management
+- [x] Kafka UserEventProducer (UserCreated, UserUpdated, ProfileUpdated, UserDeleted)
 - [ ] Refresh token + Logout
-
-### Phase 2 — User Profile (PARTIALLY COMPLETE)
-- [x] UserController + UserService + UserMapper
-- [x] UserProfile endpoints
-- [ ] Outbox event publish in UserService
 - [ ] Password reset via email
+- [ ] Unit + Integration tests
 
-### Phase 3 — Debate Core (COMPLETE)
-- [x] 3.1-3.12 All debate features + unit + integration tests
-
-### Phase 4 — Redis & Real-Time (IN PROGRESS)
-- [x] Redis config (RedisTemplate + RedisProperties)
-- [x] Cache DTOs: CachedLiveDebate, CachedParticipant, CachedUserProfile + CacheMapper
-- [x] DebateCacheService: warmUp, live debate cache, vote INCR/DECR, getCachedParticipants, getCachedParticipant, getCachedLiveDebate
-- [x] UserProfileCacheService: cacheProfile, getCachedProfile, isCached
-- [x] PresenceService: heartbeat, online/offline
-- [x] RateLimitService: sliding window (not wired)
-- [x] RedisPublisher: pub/sub
-- [x] RedisDebateCacheListener: 11 event handlers
-- [x] RedisProfileCacheListener: profile invalidation
-- [x] Removed RedisBroadcastListener (pub/sub unnecessary for single-server)
-- [x] VoteCastEvent.previousSide fix
-- [x] DebateFullException + capacity check
-- [x] 3 GET endpoints (arguments, chat, participants)
-- [x] Redis unit tests (24 tests: DebateCacheService 20, UserProfileCacheService 4+2)
-- [x] BaseIT Redis container + testcontainers-redis
-- [x] Participant cache strategy: Set tracks ACCEPTED only, Hash tracks all statuses
-- [x] Status filter on GET participants
-- [x] PARTICIPANT_DECLINED event + listener handler
-- [x] TagNotFoundException (resolveTags only resolves existing tags)
-- [x] Tag.usageCount increment on create/update/patch
-- [x] VoteRequest side FOR/AGAINST validation
-- [x] EventType.eventClass field refactor (no more EVENT_CLASS_MAP)
-- [x] ParticipantInviteRequest null side → OBSERVER default
-- [x] VoteService null side NPE fix
-- [x] SyncErrorHandler — centralized error handling for all listeners
+### Phase 2 — Debate Service Core (COMPLETE)
+- [x] Debate CRUD (create, update, patch, delete, list, detail)
+- [x] Session lifecycle (start, end, cancel)
+- [x] Participant management (join, invite, accept, approve, decline, leave, kick, moderator, side change)
+- [x] Vote casting + vote counts
+- [x] Arguments + reactions (Mongo-First)
+- [x] Chat messages (Mongo-First)
+- [x] Presence (heartbeat, online users)
+- [x] Outbox pattern (PG → MongoDB + Redis)
+- [x] Redis cache strategy (debate, participants, votes, profiles)
+- [x] Cross-service FK removal (Integer columns only)
+- [x] HeaderAuthFilter (X-Gateway-Secret + X-User-* headers)
+- [x] Kafka consumer for user events (PARTIAL — needs implementation)
 - [ ] Rate limit filter/interceptor
-- [ ] WebSocket (STOMP) — deferred
-- [ ] Cache warm-up ApplicationRunner
+- [ ] WebSocket (STOMP)
 
-### Phase 4.5 — API Gateway & Microservice Split (IN PROGRESS)
-- [x] Monorepo structure (git root → C:\Debate-App\)
-- [x] Shared config files moved to root (.env, docker-compose.yml, AGENTS.md, .opencode/)
-- [x] API Gateway scaffold (Spring Cloud Gateway 2025.1.x + WebFlux)
-- [x] JwtAuthenticationFilter (GlobalFilter) — JWT validate + header enrichment
-- [x] JwtService (token parsing, no DB dependency)
-- [x] SecurityConfig (WebFlux) — public routes + authenticated routes
-- [x] CorsConfig — CORS for gateway
-- [x] Docker Compose — internal networking (no host ports for downstream services)
-- [x] Gateway secret (X-Gateway-Secret) — defense-in-depth
-- [x] AGENTS.md updated with microservice strategy
-- [x] API Gateway skill file (.opencode/skills/api-gateway/SKILL.md)
-- [ ] Debate-app HeaderAuthFilter (read X-Gateway-Secret + X-User-* headers → UserPrincipal)
-- [ ] Debate-app UserPrincipal record (replaces User entity as @AuthenticationPrincipal)
-- [ ] Debate-app SecurityConfig refactor (header-based instead of JWT-based)
-- [ ] Debate-app controller migration (@AuthenticationPrincipal User → UserPrincipal)
-- [ ] Auth Service profile (application-auth.yml) — debate-app runs auth-only on port 8081
-- [ ] Debate Service profile (application-debate.yml) — debate-app runs debate-only on port 8088
-- [ ] Gateway routing test (unit + integration)
+### Phase 3 — Testing (IN PROGRESS)
+- [ ] user-service unit tests (AuthenticationService, UserService, JwtService)
+- [ ] user-service integration tests (AuthenticationControllerIT, UserControllerIT)
+- [ ] debate-service unit tests (all services)
+- [ ] debate-service integration tests (all controllers)
+- [ ] Kafka consumer IT tests
 
-### Phase 5-8 — Spaces, Social, Media, Notifications, Agentic (NOT STARTED)
+### Phase 4-8 — Spaces, Social, Media, Notifications, Agentic (NOT STARTED)
+
+---
+
+## Known Issues
+
+| # | Issue | Priority |
+|---|-------|----------|
+| 1 | debate-service Kafka consumer henüz implement edilmedi — user-service'ten gelen event'ler dinlenip MongoDB/Redis güncellenmeli | HIGH |
+| 2 | debate-service DebateService.create() tek transaction'da 2 outbox event fırlatıyor (DEBATE_CREATED + PARTICIPANT_JOINED). Creator participant'ı listener'da oluşturulabilir | MEDIUM |
+| 3 | debate-service'te user exception class'ları mevcut (UserNotFoundException vs.) — Kafka consumer ve document service'ler için gerekli ama清理 olabilir | LOW |
+| 4 | RateLimitService implement edilmiş ama wired değil | LOW |
+| 5 | RedisBroadcastListener pub/sub yapıyor ama tek server için gereksiz | LOW |
 
 ---
 
 ## Agent Communication Rules
 
 1. **Language:** Turkish
-2. **Verification:** Build relevant service after changes (`cd api-gateway && mvn clean package -DskipTests` or `cd debate-app && ./mvnw.cmd clean package -DskipTests`)
+2. **Verification:** Build relevant service after changes (`cd debate-service && ./mvnw.cmd clean package -DskipTests -B`)
 3. **Convention:** record DTO, Lombok, constructor injection, MapStruct
 4. **No surprises:** No new dependencies without asking
 5. **OutboxHelper:** All PG-First services use `publishAndSave()`
 6. **Read = MongoDB:** All GET endpoints MongoDB aggregation pipeline
 7. **MongoTemplate:** No `MongoRepository` extend, aggregation pipeline only
-8. **Redis:** Manual cache management, no `@Cacheable`, Redis is never source of truth
-9. **Participant Set:** Only ACCEPTED users, Hash tracks all statuses
-10. **toResponse YASAK:** Use MapStruct mappers for DTO conversion
-11. **Exception grouping:** Domain-specific handlers `@Order(1)`, catch-all `@Order()`
-12. **Builder pattern:** Response DTOs and cache DTOs use `@Builder`, constructor forbidden
-13. **Gateway:** JWT validation + header enrichment only. No business logic, no DB access
-14. **Downstream auth:** Verify X-Gateway-Secret, read X-User-* headers, no JWT validation
-15. **Shared DB:** All services share PG + MongoDB + Redis. No separate databases per service
-16. **No Kafka:** Redis Streams + shared PG outbox for inter-service communication
-17. **Monorepo:** All services in same git repo. Shared .env, docker-compose.yml, AGENTS.md
+8. **Redis:** Manual cache management, no `@Cacheable`, never source of truth
+9. **Kafka:** user-service producer, debate-service consumer, JSON serialization
+10. **No cross-service FK:** debate-service stores plain Integer userId
+11. **toResponse YASAK:** Use MapStruct mappers for DTO conversion
+12. **Exception grouping:** Domain-specific handlers `@Order(1)`, catch-all `@Order()`
+13. **Builder pattern:** Response DTOs and cache DTOs use `@Builder`
+14. **Gateway:** JWT validation + header enrichment only. No business logic, no DB access
+15. **Downstream auth:** Verify X-Gateway-Secret, read X-User-* headers, no JWT validation
+16. **Separate DBs:** Each service has its own PostgreSQL instance. No shared PG
+17. **Config Server:** All configs in config-server, services import via `spring.config.import`
+18. **No comments** in code unless explicitly requested

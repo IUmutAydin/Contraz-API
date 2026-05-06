@@ -1,0 +1,179 @@
+package com.founder.userservice.service;
+
+import com.founder.userservice.dto.request.*;
+import com.founder.userservice.dto.response.UserResponse;
+import com.founder.userservice.entity.user.Token;
+import com.founder.userservice.entity.user.TokenStatus;
+import com.founder.userservice.entity.user.TokenType;
+import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.UserProfile;
+import com.founder.userservice.exception.error.ActivationTokenException;
+import com.founder.userservice.exception.error.IncorrectPasswordException;
+import com.founder.userservice.exception.error.PasswordMismatchException;
+import com.founder.userservice.exception.error.UserAlreadyExistsException;
+import com.founder.userservice.exception.error.UserNotFoundException;
+import com.founder.userservice.kafka.UserEventProducer;
+import com.founder.userservice.mapper.UserMapper;
+import com.founder.userservice.repository.user.UserRepository;
+import com.founder.userservice.repository.user.TokenRepository;
+import com.founder.userservice.repository.user.UserProfileRepository;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+    private final UserRepository userRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final TokenRepository tokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final UserMapper userMapper;
+    private final UserEventProducer userEventProducer;
+    private final EmailService emailService;
+
+    public UserResponse getUserInfo(Integer userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+        return userMapper.toResponse(user);
+    }
+
+    @Transactional
+    public UserResponse updateUser(Integer userId, UserUpdateRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        if (request.email() != null && !request.email().equals(user.getEmail())) {
+            if (userRepository.existsByEmail(request.email())) {
+                throw new UserAlreadyExistsException("Email already registered: " + request.email());
+            }
+        }
+
+        userMapper.updateFromRequest(request, user);
+        user = userRepository.save(user);
+        userEventProducer.publishUserUpdated(user);
+        return userMapper.toResponse(user);
+    }
+
+    @Transactional
+    public UserResponse patchUser(Integer userId, UserPatchRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        userMapper.patchFromRequest(request, user);
+        user = userRepository.save(user);
+        userEventProducer.publishUserUpdated(user);
+        return userMapper.toResponse(user);
+    }
+
+    @Transactional
+    public void deleteAccount(Integer userId, DeleteAccountRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            throw new IncorrectPasswordException("Current password is incorrect");
+        }
+
+        user.setDeleted(true);
+        userRepository.save(user);
+        userEventProducer.publishUserDeleted(userId);
+    }
+
+    @Transactional
+    public void changeEmail(Integer userId, EmailChangeRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            throw new IncorrectPasswordException("Current password is incorrect");
+        }
+
+        if (userRepository.existsByEmail(request.newEmail())) {
+            throw new UserAlreadyExistsException("Email already registered: " + request.newEmail());
+        }
+
+        String emailToken = UUID.randomUUID().toString();
+        Token token = Token.builder()
+                .token(emailToken)
+                .type(TokenType.EMAIL_CHANGE)
+                .status(TokenStatus.PENDING)
+                .createdAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(3600))
+                .user(user)
+                .build();
+        tokenRepository.save(token);
+
+        emailService.sendEmailChangeEmail(request.newEmail(), emailToken);
+    }
+
+    @Transactional
+    public void confirmEmailChange(EmailChangeConfirmRequest request) {
+        Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.EMAIL_CHANGE, TokenStatus.PENDING)
+                .orElseThrow(() -> new ActivationTokenException("Invalid email change token"));
+
+        if (token.getExpiresAt().isBefore(Instant.now())) {
+            token.setStatus(TokenStatus.EXPIRED);
+            tokenRepository.save(token);
+            throw new ActivationTokenException("Email change token has expired");
+        }
+
+        User user = token.getUser();
+        token.setStatus(TokenStatus.USED);
+        token.setValidatedAt(Instant.now());
+        tokenRepository.save(token);
+
+        userEventProducer.publishUserUpdated(user);
+    }
+
+    @Transactional
+    public void changePassword(Integer userId, PasswordChangeRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new IncorrectPasswordException("Current password is incorrect");
+        }
+
+        if (!request.newPassword().equals(request.confirmPassword())) {
+            throw new PasswordMismatchException("New password and confirmation do not match");
+        }
+
+        String passwordToken = UUID.randomUUID().toString();
+        Token token = Token.builder()
+                .token(passwordToken)
+                .type(TokenType.PASSWORD_RESET)
+                .status(TokenStatus.PENDING)
+                .createdAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(3600))
+                .user(user)
+                .build();
+        tokenRepository.save(token);
+
+        emailService.sendPasswordChangeEmail(user.getEmail(), passwordToken);
+    }
+
+    @Transactional
+    public void confirmPasswordChange(PasswordChangeConfirmRequest request) {
+        Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.PASSWORD_RESET, TokenStatus.PENDING)
+                .orElseThrow(() -> new ActivationTokenException("Invalid password change token"));
+
+        if (token.getExpiresAt().isBefore(Instant.now())) {
+            token.setStatus(TokenStatus.EXPIRED);
+            tokenRepository.save(token);
+            throw new ActivationTokenException("Password change token has expired");
+        }
+
+        User user = token.getUser();
+        token.setStatus(TokenStatus.USED);
+        token.setValidatedAt(Instant.now());
+        tokenRepository.save(token);
+
+        userEventProducer.publishUserUpdated(user);
+    }
+}
