@@ -1,126 +1,124 @@
 # AGENTS.md — Debate App Microservices
 
-> This file defines the rules AI agents must follow when working with the project.
-> Always base decisions on **actual code**, not on this document.
-> **Language: Turkish** — agents should respond in Turkish.
-> **No comments** in code unless explicitly requested.
+> AI agent'ları için proje kılavuzu. Kararlar her zaman **gerçek kod** baz alınarak verilmeli.
+> **Dil: Türkçe** — agent'lar Türkçe yanıt vermeli.
+> **Yorum:** Kodda yorum yok, aksi istenmedikçe.
 
 ---
 
-## Project Overview
+## 1. Kurallar
 
-Spring Boot 4.0.5 (Java 21) mikroservis mimarisi. Monorepo yapısı.
-
-```
-C:\Debate-App\                         ← git root
-├── AGENTS.md                          ← this file (global rules)
-├── .env                               ← shared environment variables
-├── docker-compose.yml                 ← all services + infrastructure
-├── .opencode/                         ← agent config + skills
-│
-├── config-server/                     ← Spring Cloud Config Server (port 8888)
-│   └── AGENTS.md                      ← config-specific rules
-│
-├── eureka-server/                     ← Netflix Eureka (port 8761)
-│   └── AGENTS.md                      ← discovery-specific rules
-│
-├── api-gateway/                       ← Spring Cloud Gateway WebFlux (port 8080)
-│   └── AGENTS.md                      ← gateway-specific rules
-│
-├── user-service/                      ← User/Auth microservice (port 8081)
-│   └── AGENTS.md                      ← user-service-specific rules
-│
-└── debate-service/                    ← Debate microservice (port 8088)
-    └── AGENTS.md                      ← debate-service-specific rules
-```
+| # | Kural |
+|---|-------|
+| 1 | **Türkçe** yanıt, **İngilizce** commit mesajı |
+| 2 | Kodda **yorum yok** (aksi istenmedikçe) |
+| 3 | **record DTO**, Lombok, constructor injection, MapStruct |
+| 4 | Yeni dependency **sormadan eklenmez** |
+| 5 | **Cross-service FK YASAK** — debate-service sadece plain `Integer` userId tutar |
+| 6 | **toResponse() YASAK** — sadece MapStruct mapper |
+| 7 | Exception grouping: Domain handler `@Order(1)`, catch-all `@Order()` |
+| 8 | Response DTO + Cache DTO → `@Builder` |
+| 9 | **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline |
+| 10 | **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil |
+| 11 | **Kafka:** user-service producer, debate-service consumer, JSON serialization |
+| 12 | **Downstream auth:** X-Gateway-Secret doğrula, X-User-* header'larını oku, JWT yok |
+| 13 | Her servis kendi PostgreSQL instance'ına sahip |
+| 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
+| 15 | Controller asla repository'ye erişmez, asla entity expose etmez |
+| 16 | Entity: `BaseEntity` → `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY` |
+| 17 | **Flyway:** Gerekli değilse yeni versiyon oluşturma — mevcut migration'ı düzenle |
+| 18 | **MongoDB stream/filter YASAK** — Document liste alanlarına karşı Java stream/filter/anyMatch yok |
+| 19 | **`@Transactional` import:** `org.springframework.transaction.annotation.Transactional` (jakarta değil) |
+| 20 | **Logging:** Sadece İngilizce |
 
 ---
 
-## Service Responsibilities
+## 2. Servis Dizin Yapısı
 
-| Service | Port | Owns | Database |
-|---------|------|------|----------|
-| **config-server** | 8888 | Shared configuration (native) | None |
-| **eureka-server** | 8761 | Service discovery | None |
-| **api-gateway** | 8080 | JWT validation, header enrichment, routing | None |
-| **user-service** | 8081 | Auth, user CRUD, profile, email | PostgreSQL (`user_db`) |
-| **debate-service** | 8088 | Debate, participant, vote, chat, argument, presence | PostgreSQL (`debate_db`) + MongoDB + Redis |
+```
+C:\Debate-App\
+├── AGENTS.md                          ← Bu dosya (genel kurallar + servis tanıtımları)
+├── .env                               ← Shared env vars
+├── docker-compose.yml                 ← Tüm servisler + altyapı
+│
+├── config-server/                     ← Spring Cloud Config Server (8888)
+│   └── AGENTS.md
+│
+├── eureka-server/                     ← Netflix Eureka (8761)
+│   └── AGENTS.md
+│
+├── api-gateway/                       ← Spring Cloud Gateway WebFlux (8080)
+│   └── AGENTS.md
+│
+├── user-service/                      ← User/Auth microservice (8081)
+│   └── AGENTS.md
+│
+└── debate-service/                    ← Debate microservice (8088)
+    └── AGENTS.md
+```
 
-## Shared Infrastructure
+### Servis Tanıtımları
 
-| Layer | Technology | Used By |
-|-------|-----------|---------|
-| **Transactional** | PostgreSQL 17 | user-service, debate-service (separate instances) |
-| **Read Store** | MongoDB 7.0 | debate-service only |
-| **Cache + Temp State** | Redis 7 | debate-service only |
-| **Message Broker** | Kafka 7.6.1 | user-service (producer), debate-service (consumer) |
-| **Config** | Spring Cloud Config (native) | All services |
-| **Discovery** | Eureka (Netflix) | All services |
+| Servis | Port | Sorumluluk | Veritabanı | AGENTS.md |
+|--------|------|------------|------------|-----------|
+| **config-server** | 8888 | Merkezi konfigürasyon (native profile) | Yok | [`config-server/AGENTS.md`](config-server/AGENTS.md) |
+| **eureka-server** | 8761 | Service discovery (Netflix Eureka) | Yok | [`eureka-server/AGENTS.md`](eureka-server/AGENTS.md) |
+| **api-gateway** | 8080 | JWT validation, header enrichment, routing | Yok | [`api-gateway/AGENTS.md`](api-gateway/AGENTS.md) |
+| **user-service** | 8081 | Auth, user CRUD, profile, email, Kafka producer | PostgreSQL (`user_db`) | [`user-service/AGENTS.md`](user-service/AGENTS.md) |
+| **debate-service** | 8088 | Debate, participant, vote, chat, argument, presence, outbox | PG + MongoDB + Redis | [`debate-service/AGENTS.md`](debate-service/AGENTS.md) |
 
 ---
 
-## Authentication Flow
+## 3. Teknolojiler
 
-```
-Client → JWT → Gateway validates → adds headers (X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret)
-    → Downstream HeaderAuthFilter verifies X-Gateway-Secret → reads X-User-* → UserPrincipal → SecurityContext
-    → Controller: @AuthenticationPrincipal UserPrincipal currentUser
-```
-
-- `/auth/**` routes: public, no JWT check, forwarded as-is to user-service
-- `JwtService`: api-gateway (validate), user-service (generate only)
-- debate-service: **NO JwtService** — HeaderAuthFilter only
-
----
-
-## Tech Stack
-
-| Technology | Version | Usage |
+| Teknoloji | Versiyon | Kullanım |
 |-----------|----------|----------|
 | Spring Boot | 4.0.5 | Framework |
 | Spring Cloud | 2025.1.1 | Gateway + Config + Eureka |
-| Java | 21 | Language |
-| PostgreSQL | 17 | Primary DB (per service) |
-| MongoDB | 7.0 | Read store (debate-service) |
-| Redis | 7 | Cache + presence (debate-service) |
-| Kafka | 7.6.1 | Inter-service messaging |
-| Flyway | managed | DB Migration (PG only) |
+| Java | 21 | Dil |
+| PostgreSQL | 17 | Primary DB (servis başına ayrı) |
+| MongoDB | 7.0 | Read store (sadece debate-service) |
+| Redis | 7 | Cache + presence (sadece debate-service) |
+| Kafka | 7.6.1 | Inter-service mesajlaşma |
+| Flyway | managed | DB Migration (sadece PG) |
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
-| Testcontainers | 1.20.4 | Integration tests |
-| jjwt | 0.12.6 | JWT library |
+| Testcontainers | 1.20.4 | Integration testleri |
+| jjwt | 0.12.6 | JWT kütüphanesi |
 
 ---
 
-## Global Architecture Rules
+## 4. Servis İçeriği Hakkında Özet
 
-1. **Language:** Turkish responses
-2. **No comments** in code unless explicitly requested
-3. **record DTO**, Lombok, constructor injection, MapStruct
-4. **No surprises:** No new dependencies without asking
-5. **Cross-service FK YASAK** — debate-service stores plain `Integer` userId
-6. **toResponse() YASAK** — MapStruct mappers only
-7. **Exception grouping:** Domain handlers `@Order(1)`, catch-all `@Order()`
-8. **Response DTOs + Cache DTOs** use `@Builder`
-9. **MongoTemplate** only, no `MongoRepository` extend, aggregation pipeline only
-10. **Redis:** Manual cache management, no `@Cacheable`, never source of truth
-11. **Kafka:** user-service producer, debate-service consumer, JSON serialization
-12. **Downstream auth:** Verify X-Gateway-Secret, read X-User-* headers, no JWT validation
-13. **Separate DBs:** Each service has own PostgreSQL instance
-14. **Config Server:** All configs in config-server, services import via `spring.config.import`
-15. **Controller:** Never accesses repository, never exposes entities
-16. **Entity:** `BaseEntity` → `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY`
+### Shared Infrastructure
 
----
+| Katman | Teknoloji | Kullanan Servisler |
+|--------|-----------|-------------------|
+| Transactional | PostgreSQL 17 | user-service, debate-service (ayrı instance) |
+| Read Store | MongoDB 7.0 | debate-service |
+| Cache + Temp State | Redis 7 | debate-service |
+| Message Broker | Kafka 7.6.1 | user-service (producer), debate-service (consumer) |
+| Config | Spring Cloud Config (native) | Tüm servisler |
+| Discovery | Eureka (Netflix) | Tüm servisler |
 
-## Inter-Service Communication
+### Authentication Flow
+
+```
+Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret)
+    → Downstream HeaderAuthFilter X-Gateway-Secret doğrula → X-User-* oku → UserPrincipal → SecurityContext
+    → Controller: @AuthenticationPrincipal UserPrincipal currentUser
+```
+
+- `/auth/**` route'lar: public, JWT kontrolü yok, user-service'e direkt iletilir
+- `JwtService`: api-gateway (validate), user-service (sadece generate)
+- debate-service: **JwtService YOK** — sadece HeaderAuthFilter
+
+### Inter-Service Communication
 
 | Topic | Producer | Consumer | Events |
 |-------|----------|----------|--------|
-| `user.events` | user-service | debate-service | UserCreated, UserUpdated, ProfileUpdated, UserDeleted |
+| `user.events` | user-service | debate-service | UserCreated, UserUpdated, ProfileUpdated, UserSoftDeleted, UserDeleted |
 
----
-
-## Development Commands
+### Development Commands
 
 ```bash
 # Build
@@ -145,34 +143,48 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 
 ---
 
-## Roadmap
+## 5. Uygulanması Planlanan Kısımlar
 
-### Phase 0 — Infrastructure ✅
-### Phase 1 — User Service ✅
-- [ ] Refresh token + Logout
-- [ ] Password reset via email
-- [ ] Unit + Integration tests
-
-### Phase 2 — Debate Service Core ✅
-- [x] HeaderAuthFilter (X-Gateway-Secret + X-User-* headers)
-- [ ] **Kafka consumer for user events** (CRITICAL — MongoDB/Redis never populated)
-- [ ] Rate limit filter/interceptor
-- [ ] WebSocket (STOMP)
-
-### Phase 3 — Testing (IN PROGRESS)
-- [ ] user-service unit + integration tests
-- [ ] debate-service unit + integration tests
-- [ ] Kafka consumer IT tests
-
-### Phase 4-8 — Spaces, Social, Media, Notifications, Agentic (NOT STARTED)
+| Faz | İçerik | Durum |
+|-----|--------|-------|
+| Phase 0 — Infrastructure | Config, Eureka, Gateway, Docker compose | ✅ |
+| Phase 1 — User Service | Auth, CRUD, profile, email, Kafka producer | ✅ |
+| Phase 2 — Debate Core | CRUD, participant, vote, outbox, MongoDB, Redis | ✅ |
+| Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
+| Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ⏳ |
+| Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync | ⏳ (CRITICAL) |
+| Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ |
+| Phase 7 — Rate Limit | RateLimitService wiring + filter | Planlandı |
+| Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
+| Phase 9+ | Spaces, Social, Media, Notifications, Agentic | Planlanmadı |
 
 ---
 
-## Known Issues
+## 6. Test Özeti ve Eksik Kısımlar
 
-| # | Issue | Priority |
-|---|-------|----------|
-| 1 | debate-service Kafka consumer henüz implement edilmedi | HIGH |
+### Mevcut Durum
+
+Tüm servislerde test yok. redis-infra branch'inde 33 test dosyası vardı, microservice geçişinde kayboldu.
+
+### Test Planı Özeti
+
+| Servis | Unit Test | Integration Test | Container |
+|--------|-----------|-----------------|-----------|
+| user-service | AuthenticationService, UserService, JwtService, UserMapper | AuthController, UserController | PostgreSQL |
+| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, Cache services, Outbox | Tüm controller'lar + Kafka consumer IT | PG + MongoDB + Redis + Kafka |
+
+Detaylı test planları her servisin kendi AGENTS.md dosyasında.
+
+---
+
+## 7. Güncel Sorunlar ve Buglar
+
+| # | Sorun | Öncelik |
+|---|-------|---------|
+| 1 | debate-service Kafka consumer implement edilmedi — MongoDB/Redis hiç populate edilmiyor | HIGH |
 | 2 | DebateService.create() tek transaction'da 2 outbox event fırlatıyor | MEDIUM |
 | 3 | RateLimitService implement edilmiş ama wired değil | LOW |
 | 4 | RedisBroadcastListener pub/sub yapıyor ama tek server için gereksiz | LOW |
+| 5 | debate-service templates/ dizininde user-service'e ait email şablonları duruyor (monolith artifact) | LOW |
+
+Detaylı sorun listesi her servisin kendi AGENTS.md dosyasında.

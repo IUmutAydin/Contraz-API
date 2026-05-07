@@ -149,6 +149,8 @@ public class ParticipantService {
                 .orElseThrow(() -> new NotParticipantException("No pending invitation found"));
         participant.setStatus(ParticipantStatus.DECLINED);
         participantRepository.save(participant);
+        publishEvent(participant, EventType.PARTICIPANT_DECLINED,
+                eventMapper.toParticipantDeclinedEvent(participant));
     }
 
     @Transactional
@@ -181,8 +183,8 @@ public class ParticipantService {
             participant.setRole(ParticipantRole.PARTICIPANT);
         }
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_LEFT,
-                eventMapper.toParticipantLeftEvent(participant));
+        publishEvent(participant, EventType.PARTICIPANT_KICKED,
+                eventMapper.toParticipantKickedEvent(participant));
     }
 
     @Transactional

@@ -17,7 +17,7 @@ public interface DebateParticipantRepository extends JpaRepository<DebatePartici
     Optional<DebateParticipant> findByDebateIdAndUserId(Integer debateId, Integer userId);
     boolean existsByDebateIdAndUserIdAndStatusIn(Integer debateId, Integer userId, List<ParticipantStatus> statuses);
 
-    @Query("SELECT p FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.user.id = :userId AND p.role IN :roles")
+    @Query("SELECT p FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.userId = :userId AND p.role IN :roles")
     Optional<DebateParticipant> findByDebateIdAndUserIdAndRoleIn(
             @Param("debateId") Integer debateId,
             @Param("userId") Integer userId,

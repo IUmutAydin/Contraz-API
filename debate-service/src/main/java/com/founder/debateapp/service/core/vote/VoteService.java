@@ -41,6 +41,9 @@ public class VoteService {
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
             throw new NotParticipantException();
         }
+        if (participant.getSide() != ParticipantSide.OBSERVER) {
+            throw new OnlyObserverCanVoteException();
+        }
 
         var existingVote = voteRepository.findByDebateIdAndVoterId(debateId, voterId);
         if (existingVote.isPresent()) {

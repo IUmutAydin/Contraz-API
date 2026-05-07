@@ -72,6 +72,17 @@ public class DebateActionMongoRepository {
         return results.getMappedResults();
     }
 
+    public boolean existsReaction(Integer debateId, String argumentId, Integer userId) {
+        var query = new Query(Criteria.where("session.debateId").is(debateId)
+                .and("reactions").elemMatch(
+                        new Criteria().andOperator(
+                                Criteria.where("argumentId").is(argumentId),
+                                Criteria.where("user.userId").is(userId)
+                        )
+                ));
+        return mongoTemplate.exists(query, DebateActionDocument.class);
+    }
+
     public Optional<ArgumentItem> findArgumentById(Integer debateId, String argumentId) {
         var agg = Aggregation.newAggregation(
                 Aggregation.match(Criteria.where("session.debateId").is(debateId)),

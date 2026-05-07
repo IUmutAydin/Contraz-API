@@ -53,6 +53,12 @@ public class UserEventProducer {
         log.info("Published ProfileUpdatedEvent for userId={}", profile.getUser().getId());
     }
 
+    public void publishUserSoftDeleted(Integer userId) {
+        UserSoftDeletedEvent event = new UserSoftDeletedEvent(userId);
+        kafkaTemplate.send(TOPIC, userId.toString(), event);
+        log.info("Published UserSoftDeletedEvent for userId={}", userId);
+    }
+
     public void publishUserDeleted(Integer userId) {
         UserDeletedEvent event = new UserDeletedEvent(userId);
         kafkaTemplate.send(TOPIC, userId.toString(), event);

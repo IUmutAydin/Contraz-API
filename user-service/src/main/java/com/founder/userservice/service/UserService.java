@@ -71,16 +71,26 @@ public class UserService {
     }
 
     @Transactional
-    public void deleteAccount(Integer userId, DeleteAccountRequest request) {
+    public void delete(Integer userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
 
-        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+        user.setDeleted(true);
+        user.setEnabled(false);
+        userRepository.save(user);
+        userEventProducer.publishUserSoftDeleted(userId);
+    }
+
+    @Transactional
+    public void deletePermanently(Integer userId, String password) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new IncorrectPasswordException("Current password is incorrect");
         }
 
-        user.setDeleted(true);
-        userRepository.save(user);
+        userRepository.delete(user);
         userEventProducer.publishUserDeleted(userId);
     }
 

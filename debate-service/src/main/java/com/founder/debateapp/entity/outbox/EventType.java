@@ -1,32 +1,47 @@
 package com.founder.debateapp.entity.outbox;
 
+import com.founder.debateapp.service.sync.event.*;
+
 public enum EventType {
-    DEBATE_CREATED,
-    DEBATE_UPDATED,
-    DEBATE_STARTED,
-    DEBATE_COMPLETED,
-    DEBATE_CANCELLED,
 
-    PARTICIPANT_INVITED,
-    PARTICIPANT_ACCEPTED,
-    PARTICIPANT_LEFT,
-    PARTICIPANT_JOINED,
-    PARTICIPANT_REJOINED,
-    PARTICIPANT_JOIN_REQUESTED,
-    PARTICIPANT_MODERATOR_ASSIGNED,
-    PARTICIPANT_MODERATOR_REMOVED,
-    PARTICIPANT_SIDE_CHANGED,
+    DEBATE_CREATED(DebateCreatedEvent.class),
+    DEBATE_UPDATED(DebateUpdatedEvent.class),
+    DEBATE_STARTED(DebateStartedEvent.class),
+    DEBATE_COMPLETED(DebateCompletedEvent.class),
+    DEBATE_CANCELLED(DebateCancelledEvent.class),
+    DEBATE_DELETED(DebateDeletedEvent.class),
 
-    VOTE_CAST,
+    PARTICIPANT_JOINED(ParticipantJoinedEvent.class),
+    PARTICIPANT_INVITED(ParticipantInvitedEvent.class),
+    PARTICIPANT_ACCEPTED(ParticipantAcceptedEvent.class),
+    PARTICIPANT_DECLINED(ParticipantDeclinedEvent.class),
+    PARTICIPANT_LEFT(ParticipantLeftEvent.class),
+    PARTICIPANT_KICKED(ParticipantKickedEvent.class),
+    PARTICIPANT_JOIN_REQUESTED(ParticipantJoinRequestedEvent.class),
+    PARTICIPANT_MODERATOR_ASSIGNED(ParticipantModeratorAssignedEvent.class),
+    PARTICIPANT_MODERATOR_REMOVED(ParticipantModeratorRemovedEvent.class),
+    PARTICIPANT_SIDE_CHANGED(ParticipantSideChangedEvent.class),
 
-    RESULT_DECIDED,
+    VOTE_CAST(VoteCastEvent.class),
 
-    ARGUMENT_ADDED,
-    ARGUMENT_UPDATED,
+    RESULT_DECIDED(ResultDecidedEvent.class),
 
-    REACTION_ADDED,
+    ARGUMENT_ADDED(ArgumentAddedEvent.class),
+    ARGUMENT_UPDATED(ArgumentUpdatedEvent.class),
 
-    CHAT_MESSAGE_SENT,
-    CHAT_MESSAGE_EDITED,
-    CHAT_MESSAGE_DELETED
+    REACTION_ADDED(ReactionAddedEvent.class),
+
+    CHAT_MESSAGE_SENT(ChatMessageSentEvent.class),
+    CHAT_MESSAGE_EDITED(ChatMessageEditedEvent.class),
+    CHAT_MESSAGE_DELETED(ChatMessageDeletedEvent.class);
+
+    private final Class<?> eventClass;
+
+    EventType(Class<?> eventClass) {
+        this.eventClass = eventClass;
+    }
+
+    public Class<?> getEventClass() {
+        return eventClass;
+    }
 }

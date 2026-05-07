@@ -4,24 +4,52 @@
 
 ---
 
-## Responsibility
+## 1. Kurallar
 
-Netflix Eureka service discovery. All services register as clients with `@EnableDiscoveryClient`.
-
----
-
-## Config
-
-From config-server (`configs/eureka-server.yml`):
-- Port 8761
-- Self-preservation disabled (dev-friendly)
-- Registry fetch interval: 5s
-- Eureka client registers with itself
+- API Gateway `lb://service-name` formatında Eureka-based dynamic routing kullanır
+- Servisler `spring.application.name` ile service ID olarak kaydolur
+- Eureka server da config-server'dan kendi config'ini alır
 
 ---
 
-## Rules
+## 2. Servis Dizin Yapısı
 
-- API Gateway uses `lb://service-name` for dynamic routing via Eureka
-- Services register with `spring.application.name` as service ID
-- Eureka server imports own config from config-server like all other services
+```
+com.founder.eureka/
+└── EurekaServerApplication.java      ← @EnableEurekaServer
+
+src/main/resources/
+└── application.yml                   ← spring.config.import → config-server
+```
+
+---
+
+## 3. Teknolojiler
+
+| Teknoloji | Kullanım |
+|-----------|----------|
+| Netflix Eureka | Service discovery |
+
+---
+
+## 4. Servis İçeriği Hakkında Özet
+
+Netflix Eureka service discovery. Tüm servisler `@EnableDiscoveryClient` ile kaydolur. Dev ortamında self-preservation disabled, registry fetch interval 5s. Config-server'dan ayarları alır.
+
+---
+
+## 5. Uygulanması Planlanan Kısımlar
+
+Yok.
+
+---
+
+## 6. Test Özeti ve Eksik Kısımlar
+
+Yok.
+
+---
+
+## 7. Güncel Sorunlar ve Buglar
+
+Yok.

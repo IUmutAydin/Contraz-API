@@ -15,6 +15,7 @@ import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
 import com.founder.debateapp.service.sync.event.DebateStartedEvent;
 import com.founder.debateapp.service.sync.event.DebateCompletedEvent;
+import com.founder.debateapp.service.sync.event.DebateDeletedEvent;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -105,8 +106,8 @@ public class DebateService {
         debate.setDeleted(true);
         debateRepository.save(debate);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_UPDATED,
-                eventMapper.toDebateUpdatedEvent(debate));
+        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_DELETED,
+                new DebateDeletedEvent(debate.getId()));
     }
 
     @Transactional

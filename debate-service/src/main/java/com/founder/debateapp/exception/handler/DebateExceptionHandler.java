@@ -84,6 +84,21 @@ public class DebateExceptionHandler {
         return buildResponse(DEBATE_FULL, exp);
     }
 
+    @ExceptionHandler(TagNotFoundException.class)
+    public ResponseEntity<ExceptionResponse> handleException(TagNotFoundException exp) {
+        return buildResponse(TAG_NOT_FOUND, exp);
+    }
+
+    @ExceptionHandler(OnlyObserverCanVoteException.class)
+    public ResponseEntity<ExceptionResponse> handleException(OnlyObserverCanVoteException exp) {
+        return buildResponse(ONLY_OBSERVER_CAN_VOTE, exp);
+    }
+
+    @ExceptionHandler(DuplicateReactionException.class)
+    public ResponseEntity<ExceptionResponse> handleException(DuplicateReactionException exp) {
+        return buildResponse(DUPLICATE_REACTION, exp);
+    }
+
     private ResponseEntity<ExceptionResponse> buildResponse(BusinessErrorCodes code, RuntimeException exp) {
         return ResponseEntity.status(code.getHttpStatus()).body(
                 ExceptionResponse.builder()

@@ -36,7 +36,7 @@ public class ArgumentService {
             throw new DebateNotLiveException();
         }
         var participant = participantDocumentService.requireAcceptedParticipant(debateId, userId);
-        var profile = userProfileRepository.findByUserId(userId);
+        var profile = userProfileRepository.findByUserId(userId).orElse(null);
         var userEmbed = profile != null ? documentMapper.toUserEmbed(profile) : UserEmbed.builder().userId(userId).build();
 
         var doc = findOrCreate(debateId);

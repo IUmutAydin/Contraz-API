@@ -31,13 +31,18 @@ public class ReactionService {
             throw new DebateNotLiveException();
         }
         var participant = participantDocumentService.requireAcceptedParticipant(debateId, userId);
-        var profile = userProfileRepository.findByUserId(userId);
+        var profile = userProfileRepository.findByUserId(userId).orElse(null);
         var userEmbed = profile != null ? documentMapper.toUserEmbed(profile) : UserEmbed.builder().userId(userId).build();
 
         var doc = repository.findByDebateId(debateId)
                 .orElseGet(() -> repository.save(DebateActionDocument.builder()
                         .session(SessionEmbed.builder().debateId(debateId).build())
                         .build()));
+
+        if (repository.existsReaction(debateId, argumentId, userId)) {
+            throw new DuplicateReactionException();
+        }
+
         var reaction = ReactionItem.builder()
                 .argumentId(argumentId)
                 .user(userEmbed)

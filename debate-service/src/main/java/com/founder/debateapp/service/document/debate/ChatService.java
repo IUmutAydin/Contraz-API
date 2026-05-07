@@ -30,7 +30,7 @@ public class ChatService {
 
     public ChatMessageResponse sendMessage(Integer debateId, Integer userId, ChatMessageRequest request) {
         checkDebateAccess(debateId, userId);
-        var profile = userProfileRepository.findByUserId(userId);
+        var profile = userProfileRepository.findByUserId(userId).orElse(null);
         var userEmbed = profile != null ? documentMapper.toUserEmbed(profile) : UserEmbed.builder().userId(userId).build();
         var doc = findOrCreate(debateId);
         var msg = MessageItem.builder()

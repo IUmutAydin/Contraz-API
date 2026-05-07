@@ -4,28 +4,59 @@
 
 ---
 
-## Responsibility
+## 1. Kurallar
 
-Centralized configuration for all services. Native file-based (no Git backend).
-
----
-
-## Config Files
-
-```
-src/main/resources/configs/
-├── application.yml        ← Shared config (Kafka, JWT secret, gateway secret, MongoDB/Redis hosts, Eureka client)
-├── api-gateway.yml        ← Routes (lb://user-service, lb://debate-service)
-├── user-service.yml       ← Port 8081, user_db, Flyway, MailDev
-├── debate-service.yml     ← Port 8088, debate_db, MongoDB, Redis TTLs
-└── eureka-server.yml      ← Port 8761, self-preservation disabled
-```
+- Servisler config'i `spring.config.import: configserver:${CONFIG_SERVER_URL}` ile alır
+- Her servisin local `application.yml` dosyasında SADECE `spring.application.name` + `spring.config.import` bulunur
+- Hassas değerler `.env` üzerinden Docker/OS env vars ile gelir
+- Config dosyalarına asla secret commit edilmez — `${ENV_VAR}` placeholder kullanılır
 
 ---
 
-## Rules
+## 2. Servis Dizin Yapısı
 
-- Services import config via `spring.config.import: configserver:${CONFIG_SERVER_URL}`
-- Local `application.yml` in each service contains ONLY `spring.application.name` + `spring.config.import`
-- Sensitive values (JWT secret, gateway secret) from `.env` via Docker/OS env vars
-- Never commit secrets to config files — use `${ENV_VAR}` placeholders
+```
+com.founder.configserver/
+└── ConfigServerApplication.java      ← @EnableConfigServer
+
+src/main/resources/
+├── application.yml                   ← Server port, native profile
+└── configs/
+    ├── application.yml               ← Shared: Kafka, JWT secret, gateway secret, MongoDB/Redis hosts, Eureka
+    ├── api-gateway.yml               ← Routes (lb://user-service, lb://debate-service)
+    ├── user-service.yml              ← Port 8081, user_db, Flyway, MailDev
+    ├── debate-service.yml            ← Port 8088, debate_db, MongoDB, Redis TTLs
+    └── eureka-server.yml             ← Port 8761, self-preservation disabled
+```
+
+---
+
+## 3. Teknolojiler
+
+| Teknoloji | Kullanım |
+|-----------|----------|
+| Spring Cloud Config Server | Merkezi konfigürasyon (native dosya tabanlı) |
+
+---
+
+## 4. Servis İçeriği Hakkında Özet
+
+Merkezi konfigürasyon servisi. Tüm servisler config'lerini buradan alır. Native dosya tabanlı (Git backend yok). `configs/` dizininde servis bazlı YAML dosyaları bulunur. Shared değerler (JWT secret, Kafka broker, Eureka URL) `application.yml`'da, servis bazlı değerler kendi dosyalarında.
+
+---
+
+## 5. Uygulanması Planlanan Kısımlar
+
+Yok.
+
+---
+
+## 6. Test Özeti ve Eksik Kısımlar
+
+Test yok. Passthrough servis olduğu için öncelik düşük.
+
+---
+
+## 7. Güncel Sorunlar ve Buglar
+
+Yok.
