@@ -288,7 +288,6 @@ CoreService.save() + OutboxHelper.publishAndSave() — same @Transactional
 |---------|----------|
 | Redis Lazy Cache | `UserProfileCacheService.getOrLoad(userId)` → Redis → miss → MongoDB → cache write |
 | Kafka Consumer (CRITICAL) | `UserEventConsumer` → 5 event type handler → MongoDB upsert + Redis invalidate + UserEmbed anonimleştirme |
-| Rate Limit Filter | `RateLimitService` wiring + interceptor |
 | WebSocket (STOMP) | Real-time tartışma iletişimi |
 | Redis presence:online cleanup | Stale entry temizleme |
 
@@ -334,6 +333,5 @@ Test yok. redis-infra branch'inde 33 test dosyası vardı, microservice geçişi
 |---|-------|---------|
 | 1 | Kafka consumer implement edilmedi — MongoDB/Redis hiç populate edilmiyor | HIGH |
 | 2 | DebateService.create() tek transaction'da 2 outbox event fırlatıyor | MEDIUM |
-| 3 | RateLimitService implement edilmiş ama wired değil | LOW |
 | 4 | RedisBroadcastListener pub/sub yapıyor ama tek server için gereksiz | LOW |
 | 5 | templates/ dizininde user-service'e ait email şablonları duruyor (monolith artifact) | LOW |

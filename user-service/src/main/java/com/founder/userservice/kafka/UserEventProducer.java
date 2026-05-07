@@ -43,7 +43,7 @@ public class UserEventProducer {
 
     public void publishProfileUpdated(UserProfile profile) {
         ProfileUpdatedEvent event = new ProfileUpdatedEvent(
-                profile.getId(),
+                profile.getUser().getId(),
                 profile.getBio(),
                 profile.getEducation(),
                 profile.getProfilePictureUrl(),

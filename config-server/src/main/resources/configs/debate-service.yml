@@ -22,6 +22,15 @@ spring:
   data:
     mongodb:
       database: debate_db
+  kafka:
+    consumer:
+      properties:
+        spring.json.type.mapping: >
+          com.founder.userservice.kafka.event.UserCreatedEvent:com.founder.debateapp.kafka.event.UserCreatedEvent,
+          com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.debateapp.kafka.event.UserUpdatedEvent,
+          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.debateapp.kafka.event.ProfileUpdatedEvent,
+          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.debateapp.kafka.event.UserSoftDeletedEvent,
+          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.kafka.event.UserDeletedEvent
   mail:
     host: mail-dev
     port: 1025

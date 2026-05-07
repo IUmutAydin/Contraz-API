@@ -35,6 +35,9 @@ public class UserProfileDocument {
     private String location;
 
     @Builder.Default
+    private Boolean deleted = false;
+
+    @Builder.Default
     private List<String> interestedTags = new ArrayList<>();
 
     @CreatedDate
