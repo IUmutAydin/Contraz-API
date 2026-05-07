@@ -179,7 +179,7 @@ src/main/resources/
 
 ## 4. Servis İçeriği Hakkında Özet
 
-Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, reaction ve presence işlemlerini yönetir. PG-First (transactional) ve Mongo-First (document) olmak üzere iki yazma pattern'i kullanır. Outbox pattern ile PG yazmalarını MongoDB ve Redis'e senkronize eder. Kafka consumer ile user event'lerini dinler (henüz implement edilmedi).
+Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, reaction ve presence işlemlerini yönetir. PG-First (transactional) ve Mongo-First (document) olmak üzere iki yazma pattern'i kullanır. Outbox pattern ile PG yazmalarını MongoDB ve Redis'e senkronize eder. Kafka consumer (`UserEventConsumer`) ile user-service'ten gelen event'leri dinleyip MongoDB ve Redis'i sync eder.
 
 ### Data Flow Pattern'leri
 
@@ -287,9 +287,10 @@ CoreService.save() + OutboxHelper.publishAndSave() — same @Transactional
 | Özellik | Açıklama |
 |---------|----------|
 | Redis Lazy Cache | `UserProfileCacheService.getOrLoad(userId)` → Redis → miss → MongoDB → cache write |
-| Kafka Consumer (CRITICAL) | `UserEventConsumer` → 5 event type handler → MongoDB upsert + Redis invalidate + UserEmbed anonimleştirme |
-| WebSocket (STOMP) | Real-time tartışma iletişimi |
-| Redis presence:online cleanup | Stale entry temizleme |
+| Redis presence:online cleanup | Stale entry temizleme (`goOffline()` hiç çağrılmıyor) |
+| RateLimitService wiring | `isAllowed()` hiçbir filter/interceptor'dan çağrılmıyor |
+| WebSocket (STOMP) | Real-time tartışma iletişimi (Redis pub/sub altyapısı hazır) |
+| Bootstrap sync | Mevcut user'lar için MongoDB `user_profiles` batch populate |
 
 ---
 
@@ -331,7 +332,13 @@ Test yok. redis-infra branch'inde 33 test dosyası vardı, microservice geçişi
 
 | # | Sorun | Öncelik |
 |---|-------|---------|
-| 1 | Kafka consumer implement edilmedi — MongoDB/Redis hiç populate edilmiyor | HIGH |
-| 2 | DebateService.create() tek transaction'da 2 outbox event fırlatıyor | MEDIUM |
-| 4 | RedisBroadcastListener pub/sub yapıyor ama tek server için gereksiz | LOW |
-| 5 | templates/ dizininde user-service'e ait email şablonları duruyor (monolith artifact) | LOW |
+| 1 | `RedisProperties` prefix uyumsuzluğu — `@ConfigurationProperties(prefix="application.redis")` YAML'deki `redis:` ile eşleşmiyor, config sessizce ignore ediliyor | HIGH |
+| 2 | `UserProfileCacheService` write-only — `getProfile()` / `getOrLoad()` yok, cache'e yazılıp hiç okunmuyor | HIGH |
+| 3 | `presence:online` Set sürekli büyüyor — `goOffline()` hiç çağrılmıyor, stale entry'ler birikiyor | HIGH |
+| 4 | `DebateService.create()` tek transaction'da 2 outbox event fırlatıyor — event'ler birleştirilmeli | MEDIUM |
+| 5 | `RedisDebateCacheListener.cacheProfileIfMissing()` eksik veri yazıyor — `avatarUrl` her zaman null | MEDIUM |
+| 6 | `RedisConfig` JSON serializer ile `incrementVote()` raw Long uyumsuzluğu — kırılgan | MEDIUM |
+| 7 | `DebateCacheService.warmUp()` hiç çağrılmıyor — restart sonrası live debate cache boş | MEDIUM |
+| 7 | Redis pub/sub mesajları publish ediliyor ama `MessageListener` yok — dead code | LOW |
+| 8 | `RateLimitService` bean var ama hiçbir filter/interceptor'a wired değil | LOW |
+| 9 | `templates/` dizininde user-service'e ait email şablonları duruyor (monolith artifact) | LOW |

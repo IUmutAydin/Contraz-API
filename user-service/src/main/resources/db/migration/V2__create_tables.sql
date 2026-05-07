@@ -1,5 +1,5 @@
 CREATE TABLE role (
-    role_id   SERIAL PRIMARY KEY,
+    id   SERIAL PRIMARY KEY,
     name      VARCHAR(50) NOT NULL UNIQUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ,
@@ -7,10 +7,10 @@ CREATE TABLE role (
 );
 
 CREATE TABLE users (
-    user_id       SERIAL PRIMARY KEY,
+    id       SERIAL PRIMARY KEY,
     first_name    VARCHAR(50) NOT NULL,
-    last_name     VARCHAR(50) NOT NULL,
-    username      VARCHAR(50) UNIQUE,
+    last_name    VARCHAR(50) NOT NULL,
+    user_name      VARCHAR(50) UNIQUE,
     birth_date    DATE,
     email         VARCHAR(100) NOT NULL UNIQUE,
     password      VARCHAR(255) NOT NULL,
@@ -22,8 +22,8 @@ CREATE TABLE users (
 );
 
 CREATE TABLE user_role (
-    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
-    role_id INTEGER NOT NULL REFERENCES role(role_id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role_id INTEGER NOT NULL REFERENCES role(id) ON DELETE CASCADE,
     PRIMARY KEY (user_id, role_id)
 );
 
@@ -35,5 +35,5 @@ CREATE TABLE tokens (
     created_at  TIMESTAMPTZ NOT NULL,
     expires_at  TIMESTAMPTZ NOT NULL,
     validated_at TIMESTAMPTZ,
-    user_id     INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );

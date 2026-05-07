@@ -152,7 +152,7 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 2 — Debate Core | CRUD, participant, vote, outbox, MongoDB, Redis | ✅ |
 | Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
 | Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ⏳ |
-| Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync | ⏳ (CRITICAL) |
+| Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync | ✅ |
 | Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ |
 | Phase 7 — Rate Limit | RateLimitService wiring + filter | Planlandı |
 | Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
@@ -181,10 +181,10 @@ Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 
 | # | Sorun | Öncelik |
 |---|-------|---------|
-| 1 | debate-service Kafka consumer implement edilmedi — MongoDB/Redis hiç populate edilmiyor | HIGH |
-| 2 | DebateService.create() tek transaction'da 2 outbox event fırlatıyor | MEDIUM |
-| 3 | RateLimitService implement edilmiş ama wired değil | LOW |
-| 4 | RedisBroadcastListener pub/sub yapıyor ama tek server için gereksiz | LOW |
-| 5 | debate-service templates/ dizininde user-service'e ait email şablonları duruyor (monolith artifact) | LOW |
+| 1 | `RedisProperties` prefix uyumsuzluğu — config sessizce ignore ediliyor | HIGH |
+| 2 | `UserProfileCacheService` write-only — `getOrLoad()` yok | HIGH |
+| 3 | `presence:online` Set stale entry birikiyor | HIGH |
+| 4 | `RateLimitService` wired değil | LOW |
+| 5 | debate-service templates/ dizininde monolith artifact şablonlar | LOW |
 
 Detaylı sorun listesi her servisin kendi AGENTS.md dosyasında.
