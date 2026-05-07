@@ -9,6 +9,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -83,5 +84,30 @@ public class MongoUserProfileRepository {
                 .set("user.lastName", "")
                 .set("user.userName", "[Deleted User]");
         mongoTemplate.updateMulti(query, update, collectionName);
+    }
+
+    public void bulkUpdateUserEmbed(List<String> collectionNames, Integer userId,
+                                     String firstName, String lastName, String userName) {
+        var update = new Update()
+                .set("user.firstName", firstName)
+                .set("user.lastName", lastName)
+                .set("user.userName", userName);
+        for (String collection : collectionNames) {
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("user.userId").is(userId)),
+                    update, collection);
+        }
+    }
+
+    public void bulkAnonymizeUserEmbed(List<String> collectionNames, Integer userId) {
+        var update = new Update()
+                .set("user.firstName", "[Deleted User]")
+                .set("user.lastName", "")
+                .set("user.userName", "[Deleted User]");
+        for (String collection : collectionNames) {
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("user.userId").is(userId)),
+                    update, collection);
+        }
     }
 }

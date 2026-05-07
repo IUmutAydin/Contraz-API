@@ -4,109 +4,95 @@ import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.kafka.event.*;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
-import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@KafkaListener(topics = "user.events", groupId = "debate-service-group")
 public class UserEventConsumer {
 
-    private static final String[] USER_EMBED_COLLECTIONS = {
+    private static final List<String> USER_EMBED_COLLECTIONS = List.of(
             "debate_sessions", "debate_participants", "debate_chat", "debate_actions"
-    };
+    );
 
     private final MongoUserProfileRepository userProfileRepository;
     private final UserProfileCacheService userProfileCacheService;
-    private final SyncErrorHandler syncErrorHandler;
 
-    @KafkaListener(topics = "user.events")
-    public void consume(Object event) {
-        if (event instanceof UserCreatedEvent e) handleUserCreated(e);
-        else if (event instanceof UserUpdatedEvent e) handleUserUpdated(e);
-        else if (event instanceof ProfileUpdatedEvent e) handleProfileUpdated(e);
-        else if (event instanceof UserSoftDeletedEvent e) handleUserSoftDeleted(e);
-        else if (event instanceof UserDeletedEvent e) handleUserDeleted(e);
-        else log.warn("Unknown event type: {}", event.getClass().getName());
+    @KafkaHandler
+    public void handleUserCreated(UserCreatedEvent event) {
+        log.info("Processing UserCreated: userId={}", event.userId());
+        var doc = UserProfileDocument.builder()
+                .userId(event.userId())
+                .email(event.email())
+                .firstName(event.firstName())
+                .lastName(event.lastName())
+                .userName(event.userName())
+                .enabled(true)
+                .deleted(false)
+                .build();
+        userProfileRepository.upsertByUserId(doc);
+        log.info("UserCreated synced: userId={}", event.userId());
     }
 
-    private void handleUserCreated(UserCreatedEvent event) {
-        syncErrorHandler.handle("UserCreated[userId=" + event.userId() + "]", () -> {
-            var doc = UserProfileDocument.builder()
-                    .userId(event.userId())
-                    .email(event.email())
-                    .firstName(event.firstName())
-                    .lastName(event.lastName())
-                    .userName(event.userName())
-                    .enabled(true)
-                    .deleted(false)
-                    .build();
-            userProfileRepository.upsertByUserId(doc);
-            log.info("UserCreated synced: userId={}", event.userId());
-        });
+    @KafkaHandler
+    public void handleUserUpdated(UserUpdatedEvent event) {
+        log.info("Processing UserUpdated: userId={}", event.userId());
+        var doc = UserProfileDocument.builder()
+                .userId(event.userId())
+                .email(event.email())
+                .firstName(event.firstName())
+                .lastName(event.lastName())
+                .userName(event.userName())
+                .enabled(true)
+                .build();
+        userProfileRepository.upsertByUserId(doc);
+        userProfileRepository.bulkUpdateUserEmbed(
+                USER_EMBED_COLLECTIONS, event.userId(),
+                event.firstName(), event.lastName(), event.userName()
+        );
+        userProfileCacheService.invalidateProfile(event.userId());
+        log.info("UserUpdated synced: userId={}", event.userId());
     }
 
-    private void handleUserUpdated(UserUpdatedEvent event) {
-        syncErrorHandler.handle("UserUpdated[userId=" + event.userId() + "]", () -> {
-            var doc = UserProfileDocument.builder()
-                    .userId(event.userId())
-                    .email(event.email())
-                    .firstName(event.firstName())
-                    .lastName(event.lastName())
-                    .userName(event.userName())
-                    .enabled(true)
-                    .build();
-            userProfileRepository.upsertByUserId(doc);
-
-            for (String collection : USER_EMBED_COLLECTIONS) {
-                userProfileRepository.updateManyUserEmbed(
-                        collection, event.userId(),
-                        event.firstName(), event.lastName(), event.userName()
-                );
-            }
-
-            userProfileCacheService.invalidateProfile(event.userId());
-            log.info("UserUpdated synced: userId={}", event.userId());
-        });
+    @KafkaHandler
+    public void handleProfileUpdated(ProfileUpdatedEvent event) {
+        log.info("Processing ProfileUpdated: userId={}", event.userId());
+        userProfileRepository.partialUpdate(
+                event.userId(),
+                event.bio(), event.education(),
+                event.profilePictureUrl(), event.location()
+        );
+        userProfileCacheService.invalidateProfile(event.userId());
+        log.info("ProfileUpdated synced: userId={}", event.userId());
     }
 
-    private void handleProfileUpdated(ProfileUpdatedEvent event) {
-        syncErrorHandler.handle("ProfileUpdated[userId=" + event.userId() + "]", () -> {
-            userProfileRepository.partialUpdate(
-                    event.userId(),
-                    event.bio(), event.education(),
-                    event.profilePictureUrl(), event.location()
-            );
-            userProfileCacheService.invalidateProfile(event.userId());
-            log.info("ProfileUpdated synced: userId={}", event.userId());
-        });
+    @KafkaHandler
+    public void handleUserSoftDeleted(UserSoftDeletedEvent event) {
+        log.info("Processing UserSoftDeleted: userId={}", event.userId());
+        userProfileRepository.markDeleted(event.userId());
+        userProfileRepository.bulkAnonymizeUserEmbed(USER_EMBED_COLLECTIONS, event.userId());
+        userProfileCacheService.invalidateProfile(event.userId());
+        log.info("UserSoftDeleted synced: userId={}", event.userId());
     }
 
-    private void handleUserSoftDeleted(UserSoftDeletedEvent event) {
-        syncErrorHandler.handle("UserSoftDeleted[userId=" + event.userId() + "]", () -> {
-            userProfileRepository.markDeleted(event.userId());
-
-            for (String collection : USER_EMBED_COLLECTIONS) {
-                userProfileRepository.anonymizeUserEmbed(collection, event.userId());
-            }
-
-            userProfileCacheService.invalidateProfile(event.userId());
-            log.info("UserSoftDeleted synced: userId={}", event.userId());
-        });
+    @KafkaHandler
+    public void handleUserDeleted(UserDeletedEvent event) {
+        log.info("Processing UserDeleted: userId={}", event.userId());
+        userProfileRepository.bulkAnonymizeUserEmbed(USER_EMBED_COLLECTIONS, event.userId());
+        userProfileRepository.deleteByUserId(event.userId());
+        userProfileCacheService.invalidateProfile(event.userId());
+        log.info("UserDeleted synced: userId={}", event.userId());
     }
 
-    private void handleUserDeleted(UserDeletedEvent event) {
-        syncErrorHandler.handle("UserDeleted[userId=" + event.userId() + "]", () -> {
-            for (String collection : USER_EMBED_COLLECTIONS) {
-                userProfileRepository.anonymizeUserEmbed(collection, event.userId());
-            }
-
-            userProfileRepository.deleteByUserId(event.userId());
-            userProfileCacheService.invalidateProfile(event.userId());
-            log.info("UserDeleted synced: userId={}", event.userId());
-        });
+    @KafkaHandler(isDefault = true)
+    public void unknown(Object event) {
+        log.warn("Unknown event received: {}", event.getClass().getName());
     }
 }
