@@ -3,6 +3,8 @@ package com.founder.debateapp.entity.debate;
 import com.founder.debateapp.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -39,18 +41,18 @@ public class Debate extends BaseEntity {
     private Integer creatorId;
 
     @Builder.Default
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "debate_status")
     private DebateStatus status = DebateStatus.DRAFT;
 
     @Builder.Default
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "debate_format")
     private DebateFormat format = DebateFormat.ONE_VS_ONE;
 
     @Builder.Default
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "debate_visibility")
     private DebateVisibility visibility = DebateVisibility.PUBLIC;
 
     @Builder.Default

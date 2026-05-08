@@ -4,7 +4,7 @@ import com.founder.debateapp.service.redis.DebateCacheService;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.service.redis.cache.CachedUserProfile;
 import com.founder.debateapp.service.document.debate.SessionService;
-import com.founder.debateapp.service.sync.event.*;
+import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

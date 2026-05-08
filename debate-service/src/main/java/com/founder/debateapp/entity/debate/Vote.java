@@ -2,6 +2,8 @@ package com.founder.debateapp.entity.debate;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 
@@ -26,8 +28,8 @@ public class Vote {
     @Column(name = "voter_id", nullable = false)
     private Integer voterId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "participant_side")
     private ParticipantSide side;
 
     @Column(name = "voted_at", nullable = false)

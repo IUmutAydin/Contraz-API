@@ -1,7 +1,7 @@
 package com.founder.debateapp.service.sync.listener.redis;
 
 import com.founder.debateapp.service.redis.RedisPublisher;
-import com.founder.debateapp.service.sync.event.*;
+import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

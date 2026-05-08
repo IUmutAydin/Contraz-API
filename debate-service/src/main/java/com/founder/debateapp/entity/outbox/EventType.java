@@ -1,6 +1,6 @@
 package com.founder.debateapp.entity.outbox;
 
-import com.founder.debateapp.service.sync.event.*;
+import com.founder.debateapp.event.sync.*;
 
 public enum EventType {
 

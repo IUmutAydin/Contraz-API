@@ -11,10 +11,16 @@ spring:
           enabled: true
           lower-case-service-id: true
       routes:
+        - id: user-service-auth
+          uri: lb://user-service
+          predicates:
+            - Path=/api/v1/auth/**
+          filters:
+            - StripPrefix=0
         - id: user-service
           uri: lb://user-service
           predicates:
-            - Path=/api/v1/auth/**,/api/v1/user/**
+            - Path=/api/v1/user/**
           filters:
             - StripPrefix=0
         - id: debate-service
@@ -23,6 +29,25 @@ spring:
             - Path=/api/v1/debates/**,/api/v1/presence/**
           filters:
             - StripPrefix=0
+        - id: user-service-api-docs
+          uri: lb://user-service/api/v1
+          predicates:
+            - Path=/v3/api-docs/user
+        - id: debate-service-api-docs
+          uri: lb://debate-service/api/v1
+          predicates:
+            - Path=/v3/api-docs/debate
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: User Service
+        url: /v3/api-docs/user
+      - name: Debate Service
+        url: /v3/api-docs/debate
+  api-docs:
+    enabled: true
 
 gateway:
   jwt:

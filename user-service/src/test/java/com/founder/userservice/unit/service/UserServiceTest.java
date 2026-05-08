@@ -1,0 +1,376 @@
+package com.founder.userservice.unit.service;
+
+import com.founder.userservice.dto.request.*;
+import com.founder.userservice.dto.response.UserResponse;
+import com.founder.userservice.entity.user.Token;
+import com.founder.userservice.entity.user.TokenStatus;
+import com.founder.userservice.entity.user.TokenType;
+import com.founder.userservice.entity.user.User;
+import com.founder.userservice.exception.error.ActivationTokenException;
+import com.founder.userservice.exception.error.IncorrectPasswordException;
+import com.founder.userservice.exception.error.PasswordMismatchException;
+import com.founder.userservice.exception.error.UserAlreadyExistsException;
+import com.founder.userservice.exception.error.UserNotFoundException;
+import com.founder.userservice.kafka.UserEventProducer;
+import com.founder.userservice.mapper.UserMapper;
+import com.founder.userservice.repository.user.TokenRepository;
+import com.founder.userservice.repository.user.UserRepository;
+import com.founder.userservice.service.EmailService;
+import com.founder.userservice.service.UserService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class UserServiceTest {
+
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private TokenRepository tokenRepository;
+    @Mock
+    private PasswordEncoder passwordEncoder;
+    @Mock
+    private UserMapper userMapper;
+    @Mock
+    private UserEventProducer userEventProducer;
+    @Mock
+    private EmailService emailService;
+
+    @InjectMocks
+    private UserService userService;
+
+    private User buildUser() {
+        return User.builder()
+                .id(1)
+                .firstName("Test")
+                .lastName("User")
+                .email("test@example.com")
+                .password("encodedPassword")
+                .enabled(true)
+                .accountLocked(false)
+                .build();
+    }
+
+    @Test
+    void getUserInfo_found() {
+        var user = buildUser();
+        var response = UserResponse.builder()
+                .id(1).firstName("Test").lastName("User")
+                .email("test@example.com").enabled(true).build();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userMapper.toResponse(user)).thenReturn(response);
+
+        var result = userService.getUserInfo(1);
+
+        assertThat(result).isEqualTo(response);
+    }
+
+    @Test
+    void getUserInfo_notFound() {
+        when(userRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.getUserInfo(99))
+                .isInstanceOf(UserNotFoundException.class)
+                .hasMessageContaining("99");
+    }
+
+    @Test
+    void updateUser_success() {
+        var user = buildUser();
+        var request = new UserUpdateRequest("NewFirst", "NewLast", "newuser", LocalDate.of(1995, 5, 15), null);
+        var response = UserResponse.builder()
+                .id(1).firstName("NewFirst").lastName("NewLast")
+                .userName("newuser").email("test@example.com").build();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        when(userMapper.toResponse(user)).thenReturn(response);
+
+        var result = userService.updateUser(1, request);
+
+        assertThat(result).isEqualTo(response);
+        verify(userMapper).updateFromRequest(request, user);
+        verify(userEventProducer).publishUserUpdated(user);
+    }
+
+    @Test
+    void updateUser_emailConflict() {
+        var user = buildUser();
+        var request = new UserUpdateRequest(null, null, null, null, "other@example.com");
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.existsByEmail("other@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.updateUser(1, request))
+                .isInstanceOf(UserAlreadyExistsException.class);
+    }
+
+    @Test
+    void patchUser_success() {
+        var user = buildUser();
+        var request = new UserPatchRequest("Patched", null, null, null);
+        var response = UserResponse.builder()
+                .id(1).firstName("Patched").lastName("User")
+                .email("test@example.com").build();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        when(userMapper.toResponse(user)).thenReturn(response);
+
+        var result = userService.patchUser(1, request);
+
+        assertThat(result).isEqualTo(response);
+        verify(userMapper).patchFromRequest(request, user);
+        verify(userEventProducer).publishUserUpdated(user);
+    }
+
+    @Test
+    void delete_softDelete() {
+        var user = buildUser();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.delete(1);
+
+        assertThat(user.isDeleted()).isTrue();
+        assertThat(user.isEnabled()).isFalse();
+        verify(userEventProducer).publishUserSoftDeleted(1);
+    }
+
+    @Test
+    void deletePermanently_success() {
+        var user = buildUser();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
+
+        userService.deletePermanently(1, "Password123");
+
+        verify(userRepository).delete(user);
+        verify(userEventProducer).publishUserDeleted(1);
+    }
+
+    @Test
+    void deletePermanently_wrongPassword() {
+        var user = buildUser();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.deletePermanently(1, "wrong"))
+                .isInstanceOf(IncorrectPasswordException.class);
+
+        verify(userRepository, never()).delete(any());
+    }
+
+    @Test
+    void changeEmail_success() {
+        var user = buildUser();
+        var request = new EmailChangeRequest("new@example.com", "Password123");
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
+        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
+        when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        userService.changeEmail(1, request);
+
+        verify(tokenRepository).save(argThat(t ->
+                t.getType() == TokenType.EMAIL_CHANGE &&
+                t.getStatus() == TokenStatus.PENDING
+        ));
+        verify(emailService).sendEmailChangeEmail(eq("new@example.com"), anyString());
+    }
+
+    @Test
+    void changeEmail_wrongPassword() {
+        var user = buildUser();
+        var request = new EmailChangeRequest("new@example.com", "wrong");
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.changeEmail(1, request))
+                .isInstanceOf(IncorrectPasswordException.class);
+    }
+
+    @Test
+    void changeEmail_emailExists() {
+        var user = buildUser();
+        var request = new EmailChangeRequest("taken@example.com", "Password123");
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
+        when(userRepository.existsByEmail("taken@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.changeEmail(1, request))
+                .isInstanceOf(UserAlreadyExistsException.class);
+    }
+
+    @Test
+    void confirmEmailChange_success() {
+        var user = buildUser();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.EMAIL_CHANGE)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+
+        userService.confirmEmailChange(new EmailChangeConfirmRequest("123456"));
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
+        verify(userEventProducer).publishUserUpdated(user);
+    }
+
+    @Test
+    void confirmEmailChange_invalidToken() {
+        when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("999999")))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Invalid email change token");
+    }
+
+    @Test
+    void confirmEmailChange_expiredToken() {
+        var user = buildUser();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.EMAIL_CHANGE)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now().minusMinutes(20))
+                .expiresAt(LocalDateTime.now().minusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+
+        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("123456")))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Email change token has expired");
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
+    }
+
+    @Test
+    void changePassword_success() {
+        var user = buildUser();
+        var request = new PasswordChangeRequest("Password123", "NewPassword456", "NewPassword456");
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
+        when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        userService.changePassword(1, request);
+
+        verify(tokenRepository).save(argThat(t ->
+                t.getType() == TokenType.PASSWORD_RESET &&
+                t.getStatus() == TokenStatus.PENDING
+        ));
+        verify(emailService).sendPasswordChangeEmail(eq("test@example.com"), anyString());
+    }
+
+    @Test
+    void changePassword_wrongCurrentPassword() {
+        var user = buildUser();
+        var request = new PasswordChangeRequest("wrong", "NewPassword456", "NewPassword456");
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.changePassword(1, request))
+                .isInstanceOf(IncorrectPasswordException.class);
+    }
+
+    @Test
+    void changePassword_mismatch() {
+        var user = buildUser();
+        var request = new PasswordChangeRequest("Password123", "NewPassword456", "DifferentPassword");
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.changePassword(1, request))
+                .isInstanceOf(PasswordMismatchException.class);
+    }
+
+    @Test
+    void confirmPasswordChange_success() {
+        var user = buildUser();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.PASSWORD_RESET)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+
+        userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456"));
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
+        verify(userEventProducer).publishUserUpdated(user);
+    }
+
+    @Test
+    void confirmPasswordChange_invalidToken() {
+        when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("999999")))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Invalid password change token");
+    }
+
+    @Test
+    void confirmPasswordChange_expiredToken() {
+        var user = buildUser();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.PASSWORD_RESET)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now().minusMinutes(20))
+                .expiresAt(LocalDateTime.now().minusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+
+        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456")))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Password change token has expired");
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
+    }
+}

@@ -1,9 +1,12 @@
 package com.founder.debateapp.mapper;
 
+import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.entity.debate.Debate;
 import com.founder.debateapp.entity.debate.DebateParticipant;
 import com.founder.debateapp.entity.debate.Vote;
-import com.founder.debateapp.service.sync.event.*;
+import com.founder.debateapp.event.kafka.UserCreatedEvent;
+import com.founder.debateapp.event.kafka.UserUpdatedEvent;
+import com.founder.debateapp.event.sync.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -112,4 +115,13 @@ public interface EventMapper {
     @Mapping(source = "vote.side", target = "side")
     @Mapping(source = "previousSide", target = "previousSide")
     VoteCastEvent toVoteCastEvent(Vote vote, String previousSide);
+
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "enabled", target = "enabled")
+    @Mapping(target = "deleted", expression = "java(false)")
+    UserProfileDocument toUserProfileDocument(UserCreatedEvent event);
+
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "enabled", target = "enabled")
+    UserProfileDocument toUserProfileDocument(UserUpdatedEvent event);
 }

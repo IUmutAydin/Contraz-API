@@ -1,8 +1,0 @@
-package com.founder.debateapp.service.sync.event;
-
-public record ParticipantLeftEvent(
-        Integer participantId,
-        Integer debateId,
-        Integer userId,
-        String status
-) {}

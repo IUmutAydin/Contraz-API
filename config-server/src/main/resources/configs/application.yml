@@ -28,6 +28,7 @@ eureka:
 
 jwt:
   secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
 
 gateway:
   secret: ${GATEWAY_SECRET}

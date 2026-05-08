@@ -30,3 +30,9 @@ spring:
 logging:
   level:
     com.founder.userservice: DEBUG
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs/user

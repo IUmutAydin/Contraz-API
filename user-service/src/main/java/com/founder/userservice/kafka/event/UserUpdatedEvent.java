@@ -5,5 +5,6 @@ public record UserUpdatedEvent(
         String email,
         String firstName,
         String lastName,
-        String userName
+        String userName,
+        boolean enabled
 ) {}

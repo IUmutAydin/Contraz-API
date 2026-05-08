@@ -2,6 +2,8 @@ package com.founder.debateapp.entity.debate;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 
@@ -26,17 +28,18 @@ public class DebateParticipant {
     @Column(name = "user_id", nullable = false)
     private Integer userId;
 
-    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(columnDefinition = "participant_side")
     private ParticipantSide side;
 
     @Builder.Default
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "participant_role")
     private ParticipantRole role = ParticipantRole.PARTICIPANT;
 
     @Builder.Default
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "participant_status")
     private ParticipantStatus status = ParticipantStatus.INVITED;
 
     @Column(name = "created_at", nullable = false)

@@ -5,7 +5,7 @@ import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.repository.mongo.DebateSessionMongoRepository;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
-import com.founder.debateapp.service.sync.event.*;
+import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;

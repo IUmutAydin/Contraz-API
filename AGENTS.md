@@ -122,8 +122,8 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 
 ```bash
 # Build
-cd user-service && ./mvnw.cmd clean package -DskipTests -B
-cd debate-service && ./mvnw.cmd clean package -DskipTests -B
+cd user-service && .\mvnw.cmd clean package -DskipTests -B
+cd debate-service && .\mvnw.cmd clean package -DskipTests -B
 cd config-server && mvn clean package -DskipTests -B
 cd api-gateway && mvn clean package -DskipTests -B
 
