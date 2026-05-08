@@ -28,22 +28,6 @@ com.founder.gateway/
     └── JwtAuthenticationFilter.java  ← WebFilter: JWT → header enrichment
 ```
 
----
-
-## 3. Teknolojiler
-
-| Teknoloji | Versiyon | Kullanım |
-|-----------|----------|----------|
-| Spring Cloud Gateway | WebFlux | Reactive gateway |
-| jjwt | 0.12.6 | JWT parse + validate |
-| Eureka Client | — | Service discovery (lb://) |
-
----
-
-## 4. Servis İçeriği Hakkında Özet
-
-API Gateway; JWT validation, header enrichment ve routing yapar. WebFlux tabanlı (reactive), stateless session. `JwtAuthenticationFilter` her request'i yakalar: `/auth/**` → skip, diğerleri → JWT validate → header ekle → downstream'a ilet. Routing Eureka-based load balancing ile.
-
 ### Routes
 
 | Route | Target | Auth |
@@ -52,13 +36,35 @@ API Gateway; JWT validation, header enrichment ve routing yapar. WebFlux tabanl�
 | `/api/v1/user/**` | `lb://user-service` | JWT required |
 | `/api/v1/debates/**` | `lb://debate-service` | JWT required |
 | `/api/v1/presence/**` | `lb://debate-service` | JWT required |
+| `/v3/api-docs/user` | `lb://user-service/api/v1` | Public |
+| `/v3/api-docs/debate` | `lb://debate-service/api/v1` | Public |
+| `/swagger-ui/**` | Gateway (springdoc) | Public |
+
+---
+
+## 3. Teknolojiler
+
+| Teknoloji | Versiyon | Kullanım |
+|-----------|----------|----------|
+| Spring Cloud Gateway | WebFlux | Reactive gateway |
+| jjwt | 0.12.6 | JWT parse + validate |
+| springdoc-openapi | 3.0.2 | Swagger UI aggregation |
+| Eureka Client | — | Service discovery (lb://) |
+
+---
+
+## 4. Servis İçeriği Hakkında Özet
+
+API Gateway; JWT validation, header enrichment, Swagger aggregation ve routing yapar. WebFlux tabanlı (reactive), stateless session. `JwtAuthenticationFilter` her request'i yakalar: `/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**` → skip, diğerleri → JWT validate → header ekle → downstream'a ilet. Routing Eureka-based load balancing ile.
+
+**Swagger:** Gateway'deki tek Swagger UI (`/swagger-ui.html`) user-service ve debate-service endpoint'lerini aggregated gösterir. Her servis kendi `/v3/api-docs/{name}` endpoint'ini expose eder.
 
 ### Authentication Flow
 
 ```
 Request → JwtAuthenticationFilter:
     1. Authorization: Bearer <token> kontrolü
-    2. /auth/** → JWT skip, direkt ilet
+    2. /auth/**, /swagger-ui/**, /v3/api-docs/** → JWT skip, direkt ilet
     3. JwtService.parseToken() → email, userId, authorities çıkar
     4. Request mutate: X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret ekle
     5. Downstream servis'e ilet
@@ -71,6 +77,7 @@ Request → JwtAuthenticationFilter:
 | Özellik | Açıklama |
 |---------|----------|
 | Gateway Rate Limiting | Servis bazlı rate limiting |
+| Swagger auth | Swagger UI'da JWT ile authorize support |
 
 ---
 

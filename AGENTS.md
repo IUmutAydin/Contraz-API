@@ -153,7 +153,8 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
 | Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ⏳ |
 | Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync | ✅ |
-| Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ |
+| Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ (user-service ✅, debate-service planlandı) |
+| Phase 6.5 — Swagger | Gateway aggregation, secrets hardening | ✅ |
 | Phase 7 — Rate Limit | RateLimitService wiring + filter | Planlandı |
 | Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
 | Phase 9+ | Spaces, Social, Media, Notifications, Agentic | Planlanmadı |
@@ -164,7 +165,7 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 
 ### Mevcut Durum
 
-Tüm servislerde test yok. redis-infra branch'inde 33 test dosyası vardı, microservice geçişinde kayboldu.
+user-service'de 56 test mevcut (35 unit + 16 integration + 5 Kafka IT). debate-service'de test yok.
 
 ### Test Planı Özeti
 
@@ -186,5 +187,3 @@ Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 | 3 | `presence:online` Set stale entry birikiyor | HIGH |
 | 4 | `RateLimitService` wired değil | LOW |
 | 5 | debate-service templates/ dizininde monolith artifact şablonlar | LOW |
-
-Detaylı sorun listesi her servisin kendi AGENTS.md dosyasında.

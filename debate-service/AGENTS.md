@@ -83,6 +83,14 @@ com.founder.debateapp/
 │       ├── OutboxEvent.java               ← Outbox event entity
 │       ├── EventType.java                 ← Her değerin kendi Class<?> eventClass field'ı
 │       └── AggregateType.java             ← DEBATE, PARTICIPANT, VOTE, OUTCOME
+├── event/                                 ← Merkezi event DTO'lar
+│   ├── kafka/                             ← 5 Kafka consumer event record
+│   │   ├── UserCreatedEvent.java          ← enabled alanı içerir
+│   │   ├── UserUpdatedEvent.java          ← enabled alanı içerir
+│   │   ├── ProfileUpdatedEvent.java
+│   │   ├── UserSoftDeletedEvent.java
+│   │   └── UserDeletedEvent.java
+│   └── sync/                              ← 24 internal outbox event record (ileride produce edilebilir)
 ├── exception/
 │   ├── error/debate/                      ← 16 domain exception
 │   └── handler/
@@ -94,7 +102,7 @@ com.founder.debateapp/
 │   ├── DebateMapper.java                  ← Entity ↔ DTO
 │   ├── CacheMapper.java                   ← Entity/Document ↔ Cache DTO
 │   ├── DocumentMapper.java                ← Entity → Document, UserEmbed oluşturma
-│   └── EventMapper.java                   ← Entity → Event record
+│   └── EventMapper.java                   ← Entity → Event record + Kafka event → UserProfileDocument
 ├── repository/
 │   ├── debate/                            ← 5 JPA repository (Debate, Participant, Vote, Tag, Outcome)
 │   ├── mongo/                             ← 5 MongoTemplate repository (extend yok)
@@ -134,7 +142,6 @@ com.founder.debateapp/
     │       ├── CachedParticipant.java
     │       └── CachedUserProfile.java
     └── sync/
-        ├── event/                         ← 24 event record
         ├── listener/
         │   ├── SyncErrorHandler.java      ← Merkezi hata yönetimi
         │   ├── mongo/
@@ -143,9 +150,11 @@ com.founder.debateapp/
         │   └── redis/
         │       ├── RedisDebateCacheListener.java    ← Debate/participant → Redis cache
         │       └── RedisBroadcastListener.java      ← Pub/sub broadcast
-        └── outbox/
-            ├── OutboxHelper.java          ← Event publish + outbox save
-            └── OutboxProcessor.java       ← @Scheduled fallback processor
+        ├── outbox/
+        │   ├── OutboxHelper.java          ← Event publish + outbox save
+        │   └── OutboxProcessor.java       ← @Scheduled fallback processor
+        └── user/
+            └── UserProfileSyncService.java ← Kafka event → MongoDB + Redis sync (EventMapper kullanır)
 
 src/main/resources/
 ├── application.yml
@@ -188,7 +197,7 @@ Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, 
 | **PG-First** | Write → PG + OutboxEvent → @TransactionalEventListener → MongoDB + Redis | Debate, Participant, Vote |
 | **Mongo-First** | Write → MongoDB direkt | Argument, Chat, Reaction |
 | **Read** | GET → Redis → miss → MongoDB aggregation | Tüm read endpoint'leri |
-| **Kafka Consume** | user.events → MongoDB UserProfileDocument (lazy Redis cache) | UserEventConsumer |
+| **Kafka Consume** | user.events → UserEventConsumer → UserProfileSyncService → MongoDB + Redis | User sync |
 
 ### API Endpoints
 
@@ -311,7 +320,7 @@ Test yok. redis-infra branch'inde 33 test dosyası vardı, microservice geçişi
 | DebateCacheServiceTest | cache read/write/invalidate |
 | UserProfileCacheServiceTest | getOrLoad (lazy cache), invalidate |
 | PresenceServiceTest | heartbeat, online tracking, stale cleanup |
-| UserEventConsumerTest | 5 event type, MongoDB upsert, Redis invalidate, anonimleştirme |
+| UserProfileSyncServiceTest | 5 event type, MongoDB upsert, Redis invalidate, anonimleştirme |
 | OutboxHelperTest / OutboxProcessorTest | event publishing, fallback |
 
 ### Integration Test Planı

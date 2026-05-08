@@ -60,15 +60,16 @@ com.founder.userservice/
 │       ├── UserExceptionHandler.java      ← User domain handler
 │       └── ExceptionResponse.java
 ├── kafka/
-│   ├── UserEventProducer.java             ← user.events topic producer
+│   ├── UserEventProducer.java             ← user.events topic producer (EventMapper kullanır)
 │   └── event/                             ← 5 event record
-│       ├── UserCreatedEvent.java
-│       ├── UserUpdatedEvent.java
+│       ├── UserCreatedEvent.java          ← enabled alanı içerir
+│       ├── UserUpdatedEvent.java          ← enabled alanı içerir
 │       ├── ProfileUpdatedEvent.java
 │       ├── UserSoftDeletedEvent.java
 │       └── UserDeletedEvent.java
 ├── mapper/
-│   └── UserMapper.java                    ← MapStruct
+│   ├── UserMapper.java                    ← DTO ↔ Entity
+│   └── EventMapper.java                   ← Entity → Kafka event record
 ├── repository/
 │   ├── user/
 │   │   ├── UserRepository.java            ← findByEmail, existsByEmail
@@ -175,23 +176,29 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-Test yok.
+56 test mevcut (35 unit + 16 integration + 5 Kafka IT).
 
-### Unit Test Planı
+### Mevcut Testler
 
-| Sınıf | Kapsam |
-|-------|--------|
-| AuthenticationServiceTest | register (duplicate email, success), authenticate (bad credentials, success), activate (expired, invalid, already activated), resendActivation |
-| UserServiceTest | getUserInfo, updateUser, patchUser, delete (soft), deletePermanently (hard, wrong password), changeEmail, changePassword |
-| JwtServiceTest | generateToken, extractUsername, isTokenValid (expired, wrong user) |
-| UserMapperTest | toResponse, toEntity, updateFromRequest, patchFromRequest |
+| Kategori | Sınıf | Test Sayısı | Kapsam |
+|----------|-------|-------------|--------|
+| Unit | AuthenticationServiceTest | 9 | register, authenticate, activate, resend |
+| Unit | UserServiceTest | 20 | CRUD, delete, email/password change |
+| Unit | JwtServiceTest | 2 | token generation |
+| Unit | UserMapperTest | 4 | toUser, toResponse, update, patch |
+| Integration | AuthenticationControllerIT | 8 | register/authenticate/activate endpoints |
+| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows |
+| Kafka IT | UserEventProducerIT | 5 | 5 event type, Testcontainers Kafka |
 
-### Integration Test Planı
+### Test Altyapısı
 
-| Sınıf | Kapsam | Container |
-|-------|--------|-----------|
-| AuthenticationControllerIT | register → 201, duplicate → 409, authenticate → 200, activate → 200, resend → 200 | PostgreSQL |
-| UserControllerIT | GET/PUT/PATCH/DELETE /me, email change flow, password change flow | PostgreSQL |
+| Dosya | Açıklama |
+|-------|----------|
+| `application-test.yml` | Test profile: Testcontainers PG, ayrı JWT secret |
+| `PostgresTestContainer` | Singleton PG container |
+| `BaseIT` | Base integration test class |
+| `TestMailConfig` | NoOp JavaMailSender |
+| `TestKafkaConfig` | NoOp KafkaTemplate |
 
 ---
 
