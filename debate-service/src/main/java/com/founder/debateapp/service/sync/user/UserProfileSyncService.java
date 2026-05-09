@@ -37,7 +37,8 @@ public class UserProfileSyncService {
                 USER_EMBED_COLLECTIONS, event.userId(),
                 event.firstName(), event.lastName(), event.userName()
         );
-        userProfileCacheService.invalidateProfile(event.userId());
+        userProfileCacheService.refreshProfile(
+                event.userId(), event.firstName(), event.lastName(), event.userName(), null);
         log.info("UserUpdated synced: userId={}", event.userId());
     }
 
@@ -47,7 +48,8 @@ public class UserProfileSyncService {
                 event.bio(), event.education(),
                 event.profilePictureUrl(), event.location()
         );
-        userProfileCacheService.invalidateProfile(event.userId());
+        userProfileCacheService.refreshProfile(
+                event.userId(), null, null, null, event.profilePictureUrl());
         log.info("ProfileUpdated synced: userId={}", event.userId());
     }
 

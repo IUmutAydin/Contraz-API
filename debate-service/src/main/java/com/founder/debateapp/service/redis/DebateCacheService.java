@@ -4,6 +4,7 @@ import com.founder.debateapp.config.RedisProperties;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.mapper.CacheMapper;
+import com.founder.debateapp.service.document.debate.SessionService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import com.founder.debateapp.service.redis.cache.CachedParticipant;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,20 @@ public class DebateCacheService {
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
     private final CacheMapper cacheMapper;
+    private final SessionService sessionService;
+
+    public void upsertLiveDebate(Integer debateId) {
+        sessionService.findByDebateId(debateId)
+                .ifPresent(this::cacheLiveDebate);
+    }
+
+    public void refreshLiveDebate(Integer debateId) {
+        if (!isDebateCached(debateId)) {
+            return;
+        }
+        sessionService.findByDebateId(debateId)
+                .ifPresent(this::cacheLiveDebate);
+    }
 
     public void cacheLiveDebate(DebateSessionDocument document) {
         long ttlSeconds = redisProperties.getCache().getDebateTtlSeconds();

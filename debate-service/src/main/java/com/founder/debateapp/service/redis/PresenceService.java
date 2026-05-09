@@ -4,6 +4,7 @@ import com.founder.debateapp.config.RedisProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -49,5 +50,23 @@ public class PresenceService {
 
     public Set<Object> getOnlineUserIds() {
         return redisTemplate.opsForSet().members(ONLINE_KEY);
+    }
+
+    @Scheduled(fixedDelayString = "${redis.presence.cleanup-interval-ms:60000}")
+    public void cleanupStaleEntries() {
+        Set<Object> onlineIds = redisTemplate.opsForSet().members(ONLINE_KEY);
+        if (onlineIds == null || onlineIds.isEmpty()) return;
+
+        int removed = 0;
+        for (Object id : onlineIds) {
+            if (!redisTemplate.hasKey(USER_KEY_PREFIX + id)) {
+                redisTemplate.opsForSet().remove(ONLINE_KEY, id);
+                removed++;
+            }
+        }
+
+        if (removed > 0) {
+            log.debug("Cleaned up {} stale presence entries", removed);
+        }
     }
 }

@@ -45,8 +45,7 @@ redis:
     heartbeat-interval-seconds: 30
   cache:
     debate-ttl-seconds: 7200
-    profile-ttl-seconds: 7200
-    rate-limit-ttl-seconds: 60
+    profile-ttl-seconds: 43200
 
 logging:
   level:

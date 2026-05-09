@@ -19,13 +19,25 @@ public class UserProfileCacheService {
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
 
-    public void cacheProfile(CachedUserProfile profile) {
+    public void upsertProfile(CachedUserProfile profile) {
         String key = PROFILE_KEY_PREFIX + profile.userId();
         long ttlSeconds = redisProperties.getCache().getProfileTtlSeconds();
 
         redisTemplate.opsForHash().putAll(key, profile.toMap());
         redisTemplate.expire(key, Duration.ofSeconds(ttlSeconds));
-        log.debug("Cached profile for userId={}", profile.userId());
+        log.debug("Upserted profile cache for userId={}", profile.userId());
+    }
+
+    public void refreshProfile(Integer userId, String firstName, String lastName, String username, String avatarUrl) {
+        if (!isProfileCached(userId)) {
+            return;
+        }
+        String key = PROFILE_KEY_PREFIX + userId;
+        if (firstName != null) redisTemplate.opsForHash().put(key, "firstName", firstName);
+        if (lastName != null) redisTemplate.opsForHash().put(key, "lastName", lastName);
+        if (username != null) redisTemplate.opsForHash().put(key, "username", username);
+        if (avatarUrl != null) redisTemplate.opsForHash().put(key, "avatarUrl", avatarUrl);
+        log.debug("Refreshed profile cache for userId={}", userId);
     }
 
     public void invalidateProfile(Integer userId) {
@@ -33,7 +45,7 @@ public class UserProfileCacheService {
         log.debug("Invalidated profile cache for userId={}", userId);
     }
 
-    public boolean isCached(Integer userId) {
+    public boolean isProfileCached(Integer userId) {
         return redisTemplate.hasKey(PROFILE_KEY_PREFIX + userId);
     }
 }

@@ -3,7 +3,9 @@ package com.founder.debateapp.service.query;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
+import com.founder.debateapp.entity.debate.DebateOutcome;
 import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
 import com.founder.debateapp.service.document.debate.ParticipantDocumentService;
 import com.founder.debateapp.service.document.debate.SessionService;
@@ -29,6 +31,7 @@ public class DebateQueryService {
     private final ParticipantDocumentService participantDocumentService;
     private final VoteService voteService;
     private final DebateCacheService debateCacheService;
+    private final DebateOutcomeRepository outcomeRepository;
     private final DocumentMapper documentMapper;
 
     public Page<DebateListResponse> list(String status, String visibility, String format,
@@ -43,7 +46,13 @@ public class DebateQueryService {
     public DebateDetailResponse detail(Integer debateId, Integer userId) {
         var doc = sessionService.findByDebateIdWithReadAccess(debateId, userId);
         int count = resolveParticipantCount(doc.getDebateId(), doc.getStatus());
-        return documentMapper.toDetailResponse(doc, count);
+        DebateDetailResponse response = documentMapper.toDetailResponse(doc, count);
+
+        DebateDetailResponse.Outcome outcome = outcomeRepository.findByDebateId(debateId)
+                .map(this::toOutcome)
+                .orElse(null);
+
+        return response.withOutcome(outcome);
     }
 
     public VoteCountResponse votes(Integer debateId, Integer userId) {
@@ -63,6 +72,17 @@ public class DebateQueryService {
         return cachedDebates.stream()
                 .map(this::toListResponse)
                 .toList();
+    }
+
+    private DebateDetailResponse.Outcome toOutcome(DebateOutcome entity) {
+        return DebateDetailResponse.Outcome.builder()
+                .winningSide(entity.getWinningSide() != null ? entity.getWinningSide().name() : null)
+                .resultType(entity.getResultType().name())
+                .totalVotesCast(entity.getTotalVotesCast())
+                .forVotes(entity.getForVotes())
+                .againstVotes(entity.getAgainstVotes())
+                .decidedAt(entity.getDecidedAt())
+                .build();
     }
 
     private DebateListResponse toListResponse(CachedLiveDebate c) {

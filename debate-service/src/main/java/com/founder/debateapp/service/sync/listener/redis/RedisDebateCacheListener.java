@@ -3,7 +3,6 @@ package com.founder.debateapp.service.sync.listener.redis;
 import com.founder.debateapp.service.redis.DebateCacheService;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.service.redis.cache.CachedUserProfile;
-import com.founder.debateapp.service.document.debate.SessionService;
 import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
 import lombok.RequiredArgsConstructor;
@@ -20,15 +19,13 @@ public class RedisDebateCacheListener {
 
     private final DebateCacheService debateCacheService;
     private final UserProfileCacheService userProfileCacheService;
-    private final SessionService sessionService;
     private final SyncErrorHandler syncErrorHandler;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Async
     public void handleDebateStarted(DebateStartedEvent event) {
         syncErrorHandler.handle("DebateStartedEvent cache for debateId=" + event.debateId(), () -> {
-            sessionService.findByDebateId(event.debateId())
-                    .ifPresent(debateCacheService::cacheLiveDebate);
+            debateCacheService.upsertLiveDebate(event.debateId());
             log.info("Cached LIVE debate id={}", event.debateId());
         });
     }
@@ -37,11 +34,8 @@ public class RedisDebateCacheListener {
     @Async
     public void handleDebateUpdated(DebateUpdatedEvent event) {
         syncErrorHandler.handle("DebateUpdatedEvent cache for debateId=" + event.debateId(), () -> {
-            if (debateCacheService.isDebateCached(event.debateId())) {
-                sessionService.findByDebateId(event.debateId())
-                        .ifPresent(debateCacheService::cacheLiveDebate);
-                log.info("Refreshed LIVE debate cache id={}", event.debateId());
-            }
+            debateCacheService.refreshLiveDebate(event.debateId());
+            log.info("Refreshed LIVE debate cache id={}", event.debateId());
         });
     }
 
@@ -93,7 +87,7 @@ public class RedisDebateCacheListener {
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
             debateCacheService.addParticipantToSet(event.debateId(), event.userId());
-            cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
+            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached joined participant userId={} for debate id={}", event.userId(), event.debateId());
         });
     }
@@ -105,7 +99,7 @@ public class RedisDebateCacheListener {
             debateCacheService.cacheParticipant(
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
-            cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
+            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached join-requested participant userId={} for debate id={} (no Set add)",
                     event.userId(), event.debateId());
         });
@@ -119,7 +113,7 @@ public class RedisDebateCacheListener {
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
             debateCacheService.addParticipantToSet(event.debateId(), event.userId());
-            cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
+            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached accepted participant userId={} for debate id={}", event.userId(), event.debateId());
         });
     }
@@ -131,7 +125,7 @@ public class RedisDebateCacheListener {
             debateCacheService.cacheParticipant(
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
-            cacheProfileIfMissing(event.userId(), event.firstName(), event.lastName(), event.userName());
+            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached invited participant userId={} for debate id={}", event.userId(), event.debateId());
         });
     }
@@ -195,14 +189,12 @@ public class RedisDebateCacheListener {
         });
     }
 
-    private void cacheProfileIfMissing(Integer userId, String firstName, String lastName, String userName) {
-        if (!userProfileCacheService.isCached(userId)) {
-            userProfileCacheService.cacheProfile(CachedUserProfile.builder()
-                    .userId(userId)
-                    .username(userName)
-                    .firstName(firstName)
-                    .lastName(lastName)
-                    .build());
-        }
+    private void upsertProfile(Integer userId, String firstName, String lastName, String userName) {
+        userProfileCacheService.upsertProfile(CachedUserProfile.builder()
+                .userId(userId)
+                .username(userName)
+                .firstName(firstName)
+                .lastName(lastName)
+                .build());
     }
 }
