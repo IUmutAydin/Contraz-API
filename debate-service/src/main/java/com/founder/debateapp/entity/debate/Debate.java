@@ -63,9 +63,6 @@ public class Debate extends BaseEntity {
     @Column(name = "max_participants", nullable = false)
     private Integer maxParticipants = 2;
 
-    @Column(name = "min_upvotes_to_win")
-    private Integer minUpvotesToWin;
-
     @Column(name = "scheduled_at")
     private Instant scheduledAt;
 

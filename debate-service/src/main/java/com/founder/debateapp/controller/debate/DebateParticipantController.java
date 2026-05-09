@@ -2,7 +2,6 @@ package com.founder.debateapp.controller.debate;
 
 import com.founder.debateapp.dto.request.debate.ChangeSideRequest;
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
-import com.founder.debateapp.dto.request.debate.ParticipantJoinRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.participant.ParticipantService;
@@ -40,9 +39,8 @@ public class DebateParticipantController {
     @PostMapping("/{id}/join")
     public ResponseEntity<ParticipantResponse> join(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @RequestBody(required = false) ParticipantJoinRequest request) {
-        return ResponseEntity.ok(participantService.join(id, currentUser.id(), request));
+            @PathVariable Integer id) {
+        return ResponseEntity.ok(participantService.join(id, currentUser.id()));
     }
 
     @PostMapping("/{id}/invite")

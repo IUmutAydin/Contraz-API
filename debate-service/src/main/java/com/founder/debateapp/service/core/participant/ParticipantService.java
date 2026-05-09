@@ -1,7 +1,6 @@
 package com.founder.debateapp.service.core.participant;
 
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
-import com.founder.debateapp.dto.request.debate.ParticipantJoinRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.AggregateType;
@@ -46,10 +45,9 @@ public class ParticipantService {
     );
 
     @Transactional
-    public ParticipantResponse join(Integer debateId, Integer userId, ParticipantJoinRequest request) {
+    public ParticipantResponse join(Integer debateId, Integer userId) {
         var debate = findActiveDebate(debateId);
         checkJoinableStatus(debate);
-        checkCapacity(debate);
 
         var existing = participantRepository.findByDebateIdAndUserId(debateId, userId);
         if (existing.isPresent()) {
@@ -59,7 +57,7 @@ public class ParticipantService {
             }
             var status = resolveJoinStatus(debate, participant.getStatus());
             participant.setStatus(status);
-            if (request != null) participant.setSide(request.side());
+            participant.setSide(ParticipantSide.OBSERVER);
             return saveAndPublish(participant, status);
         }
 
@@ -67,7 +65,7 @@ public class ParticipantService {
                 ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
         var participant = DebateParticipant.builder()
                 .debate(debate).userId(userId)
-                .side(request != null ? request.side() : null)
+                .side(ParticipantSide.OBSERVER)
                 .role(ParticipantRole.PARTICIPANT)
                 .status(status)
                 .build();
@@ -97,13 +95,12 @@ public class ParticipantService {
     public ParticipantResponse invite(Integer debateId, Integer inviterId, ParticipantInviteRequest request) {
         var debate = findActiveDebate(debateId);
         checkCreatorOrModerator(debate, inviterId);
-        checkCapacity(debate);
 
         checkNotActiveParticipant(debateId, request.userId());
 
         var participant = DebateParticipant.builder()
                 .debate(debate).userId(request.userId())
-                .side(request.side())
+                .side(ParticipantSide.OBSERVER)
                 .role(ParticipantRole.PARTICIPANT)
                 .status(ParticipantStatus.INVITED)
                 .build();
@@ -228,6 +225,9 @@ public class ParticipantService {
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
             throw new InvalidDebateStatusException("Only accepted participants can have their side changed");
         }
+        if (newSide != ParticipantSide.OBSERVER) {
+            checkCapacity(debate);
+        }
         participant.setSide(newSide);
         participantRepository.save(participant);
         publishEvent(participant, EventType.PARTICIPANT_SIDE_CHANGED,
@@ -270,7 +270,8 @@ public class ParticipantService {
 
     private void checkCapacity(Debate debate) {
         if (debate.getMaxParticipants() == null) return;
-        long current = participantRepository.countByDebateIdAndStatusIn(debate.getId(), COUNTED_STATUSES);
+        long current = participantRepository.countByDebateIdAndStatusInAndSideNot(
+                debate.getId(), COUNTED_STATUSES, ParticipantSide.OBSERVER);
         if (current >= debate.getMaxParticipants()) {
             throw new DebateFullException("Debate has reached maximum capacity of " + debate.getMaxParticipants() + " participants");
         }

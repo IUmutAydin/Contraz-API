@@ -21,6 +21,5 @@ public record DebateUpdateRequest(
     Integer durationMinutes,
     String coverImageUrl,
     String rules,
-    List<@NotBlank String> tags,
-    Integer minUpvotesToWin
+    List<@NotBlank String> tags
 ) {}

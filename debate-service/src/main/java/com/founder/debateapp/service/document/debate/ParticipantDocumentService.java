@@ -1,6 +1,5 @@
 package com.founder.debateapp.service.document.debate;
 
-import com.founder.debateapp.document.debate.embed.EventItem;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.mapper.DocumentMapper;
@@ -36,10 +35,6 @@ public class ParticipantDocumentService {
 
     public void updateParticipantSide(Integer debateId, Integer participantId, String side) {
         repository.updateParticipantSide(debateId, participantId, side);
-    }
-
-    public void addEvent(Integer debateId, EventItem eventItem) {
-        repository.addEvent(debateId, eventItem);
     }
 
     public List<ParticipantItem> getParticipants(Integer debateId) {

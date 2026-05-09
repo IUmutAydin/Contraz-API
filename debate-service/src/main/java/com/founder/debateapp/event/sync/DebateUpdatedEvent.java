@@ -14,7 +14,6 @@ public record DebateUpdatedEvent(
         String visibility,
         String language,
         Integer maxParticipants,
-        Integer minUpvotesToWin,
         Instant scheduledAt,
         Integer durationMinutes,
         String coverImageUrl,

@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -42,8 +43,12 @@ public class DebateService {
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
 
-    private static final java.util.List<ParticipantRole> MODERATOR_ROLES = Arrays.asList(
+    private static final List<ParticipantRole> MODERATOR_ROLES = Arrays.asList(
             ParticipantRole.CREATOR, ParticipantRole.MODERATOR
+    );
+
+    private static final List<DebateStatus> UPDATABLE_STATUSES = List.of(
+            DebateStatus.DRAFT, DebateStatus.SCHEDULED
     );
 
     @Transactional
@@ -53,11 +58,13 @@ public class DebateService {
         debate.setSlug(generateSlug(request.title()));
         debate.setStatus(request.scheduledAt() != null ? DebateStatus.SCHEDULED : DebateStatus.DRAFT);
         debate.setTags(resolveTags(request.tags()));
+        enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
         var creatorParticipant = DebateParticipant.builder()
                 .debate(debate)
                 .userId(creatorId)
+                .side(ParticipantSide.OBSERVER)
                 .role(ParticipantRole.CREATOR)
                 .status(ParticipantStatus.ACCEPTED)
                 .build();
@@ -66,10 +73,6 @@ public class DebateService {
         outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_CREATED,
                 eventMapper.toDebateCreatedEvent(debate));
 
-        outboxHelper.publishAndSave(AggregateType.PARTICIPANT, creatorParticipant.getId(),
-                EventType.PARTICIPANT_JOINED,
-                eventMapper.toParticipantJoinedEvent(creatorParticipant));
-
         return debateMapper.toResponse(debate);
     }
 
@@ -77,8 +80,10 @@ public class DebateService {
     public DebateResponse update(Integer debateId, Integer userId, DebateUpdateRequest request) {
         var debate = findActiveById(debateId);
         checkOwnership(debate, userId);
+        checkUpdatableStatus(debate);
         debateMapper.updateFromRequest(request, debate);
         debate.setTags(resolveTags(request.tags()));
+        enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
         outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_UPDATED,
@@ -91,10 +96,12 @@ public class DebateService {
     public DebateResponse patch(Integer debateId, Integer userId, DebatePatchRequest request) {
         var debate = findActiveById(debateId);
         checkOwnership(debate, userId);
+        checkUpdatableStatus(debate);
         debateMapper.patchFromRequest(request, debate);
         if (request.tags() != null) {
             debate.setTags(resolveTags(request.tags()));
         }
+        enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
         outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_UPDATED,
@@ -107,6 +114,9 @@ public class DebateService {
     public void delete(Integer debateId, Integer userId) {
         var debate = findActiveById(debateId);
         checkOwnership(debate, userId);
+        if (debate.getStatus() == DebateStatus.LIVE) {
+            throw new InvalidDebateStatusException("Cannot delete a LIVE debate. Cancel it first.");
+        }
         debate.setDeleted(true);
         debateRepository.save(debate);
 
@@ -217,6 +227,19 @@ public class DebateService {
                 debate.getId(), userId, MODERATOR_ROLES);
         if (participant.isEmpty()) {
             throw new NotCreatorOrModeratorException();
+        }
+    }
+
+    private void checkUpdatableStatus(Debate debate) {
+        if (!UPDATABLE_STATUSES.contains(debate.getStatus())) {
+            throw new InvalidDebateStatusException(
+                    "Debate can only be updated in DRAFT or SCHEDULED status");
+        }
+    }
+
+    private void enforceFormatConstraints(Debate debate) {
+        if (debate.getFormat() == DebateFormat.ONE_VS_ONE) {
+            debate.setMaxParticipants(2);
         }
     }
 

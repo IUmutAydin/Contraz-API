@@ -1,6 +1,5 @@
 package com.founder.debateapp.document.debate;
 
-import com.founder.debateapp.document.debate.embed.EventItem;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import lombok.*;
@@ -30,9 +29,6 @@ public class DebateParticipantDocument {
 
     @Builder.Default
     private List<ParticipantItem> participants = new ArrayList<>();
-
-    @Builder.Default
-    private List<EventItem> events = new ArrayList<>();
 
     @CreatedDate
     private Instant createdAt;

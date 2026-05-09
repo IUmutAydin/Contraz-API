@@ -19,6 +19,5 @@ public record DebatePatchRequest(
     Integer durationMinutes,
     String coverImageUrl,
     String rules,
-    List<String> tags,
-    Integer minUpvotesToWin
+    List<String> tags
 ) {}

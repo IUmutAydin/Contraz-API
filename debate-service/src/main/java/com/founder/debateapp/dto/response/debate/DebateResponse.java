@@ -14,7 +14,6 @@ public record DebateResponse(
     String visibility,
     String language,
     Integer maxParticipants,
-    Integer minUpvotesToWin,
     Instant scheduledAt,
     Instant startedAt,
     Instant endedAt,

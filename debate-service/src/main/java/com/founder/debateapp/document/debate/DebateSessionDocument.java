@@ -35,7 +35,6 @@ public class DebateSessionDocument {
     private String description;
     private String coverImageUrl;
     private String rules;
-    private Integer minUpvotesToWin;
 
     private String topic;
 

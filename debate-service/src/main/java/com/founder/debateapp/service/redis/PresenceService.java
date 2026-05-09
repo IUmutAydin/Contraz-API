@@ -38,16 +38,6 @@ public class PresenceService {
         log.debug("Presence heartbeat for userId={}, debateId={}", userId, debateId);
     }
 
-    public void goOffline(Integer userId) {
-        redisTemplate.delete(USER_KEY_PREFIX + userId);
-        redisTemplate.opsForSet().remove(ONLINE_KEY, userId.toString());
-        log.debug("User userId={} went offline", userId);
-    }
-
-    public boolean isOnline(Integer userId) {
-        return redisTemplate.opsForSet().isMember(ONLINE_KEY, userId.toString());
-    }
-
     public Set<Object> getOnlineUserIds() {
         return redisTemplate.opsForSet().members(ONLINE_KEY);
     }

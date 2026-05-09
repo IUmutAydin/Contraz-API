@@ -1,7 +1,6 @@
 package com.founder.debateapp.repository.mongo;
 
 import com.founder.debateapp.document.debate.DebateParticipantDocument;
-import com.founder.debateapp.document.debate.embed.EventItem;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import lombok.RequiredArgsConstructor;
 import org.bson.Document;
@@ -79,14 +78,6 @@ public class DebateParticipantMongoRepository {
                 .and("participants.participantId").is(participantId));
         mongoTemplate.updateFirst(query,
                 new Update().set("participants.$.side", side),
-                DebateParticipantDocument.class);
-    }
-
-    public void addEvent(Integer debateId, EventItem eventItem) {
-        ensureDocument(debateId);
-        var query = new Query(Criteria.where("session.debateId").is(debateId));
-        mongoTemplate.updateFirst(query,
-                new Update().push("events", eventItem),
                 DebateParticipantDocument.class);
     }
 

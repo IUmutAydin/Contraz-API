@@ -2,6 +2,7 @@ package com.founder.debateapp.repository.debate;
 
 import com.founder.debateapp.entity.debate.DebateParticipant;
 import com.founder.debateapp.entity.debate.ParticipantRole;
+import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -23,5 +24,9 @@ public interface DebateParticipantRepository extends JpaRepository<DebatePartici
             @Param("userId") Integer userId,
             @Param("roles") List<ParticipantRole> roles);
 
-    long countByDebateIdAndStatusIn(Integer debateId, List<ParticipantStatus> statuses);
+    @Query("SELECT COUNT(p) FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.status IN :statuses AND p.side <> :excludeSide")
+    long countByDebateIdAndStatusInAndSideNot(
+            @Param("debateId") Integer debateId,
+            @Param("statuses") List<ParticipantStatus> statuses,
+            @Param("excludeSide") ParticipantSide excludeSide);
 }

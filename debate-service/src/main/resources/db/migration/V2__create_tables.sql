@@ -21,7 +21,6 @@ CREATE TABLE debates (
     visibility         debate_visibility  NOT NULL DEFAULT 'PUBLIC',
     language           VARCHAR(5)         NOT NULL DEFAULT 'tr',
     max_participants   INTEGER            NOT NULL DEFAULT 2,
-    min_upvotes_to_win INTEGER,
     scheduled_at       TIMESTAMPTZ,
     started_at         TIMESTAMPTZ,
     ended_at           TIMESTAMPTZ,

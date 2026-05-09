@@ -21,12 +21,10 @@ public record DebateCreateRequest(
     Integer durationMinutes,
     String coverImageUrl,
     String rules,
-    List<@NotBlank String> tags,
-    Integer minUpvotesToWin
+    List<@NotBlank String> tags
 ) {
     public DebateCreateRequest {
         if (visibility == null) visibility = DebateVisibility.PUBLIC;
-        if (language == null) language = "tr";
-        if (maxParticipants == null) maxParticipants = 2;
+        if (language == null) language = "en";
     }
 }
