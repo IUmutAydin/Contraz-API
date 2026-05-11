@@ -1,11 +1,9 @@
 package com.founder.debateapp.service.sync.listener.mongo;
 
-import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.mapper.DocumentMapper;
-import com.founder.debateapp.mapper.EventMapper;
-import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
-import com.founder.debateapp.service.document.debate.ParticipantDocumentService;
+import com.founder.debateapp.service.document.DebateDocumentHelper;
+import com.founder.debateapp.service.document.ParticipantDocumentService;
 import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
@@ -22,9 +20,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class MongoParticipantListener {
 
     private final ParticipantDocumentService participantDocumentService;
-    private final MongoUserProfileRepository userProfileRepository;
     private final DocumentMapper documentMapper;
-    private final EventMapper eventMapper;
+    private final DebateDocumentHelper helper;
     private final OutboxHelper outboxHelper;
     private final SyncErrorHandler syncErrorHandler;
 
@@ -32,8 +29,8 @@ public class MongoParticipantListener {
     @Async
     public void handleParticipantJoined(ParticipantJoinedEvent event) {
         syncErrorHandler.handle("ParticipantJoinedEvent for participantId=" + event.participantId(), () -> {
-            var user = resolveUserEmbed(event.userId());
-            participantDocumentService.addParticipant(event.debateId(), eventMapper.toParticipantItem(event, user));
+            var user = helper.resolveUserEmbed(event.userId());
+            participantDocumentService.addParticipant(event.debateId(), documentMapper.toParticipantItem(event.participantId(), user, event.side(), event.role(), event.status()));
             outboxHelper.markProcessed(String.valueOf(event.participantId()), AggregateType.PARTICIPANT);
         });
     }
@@ -42,8 +39,8 @@ public class MongoParticipantListener {
     @Async
     public void handleParticipantInvited(ParticipantInvitedEvent event) {
         syncErrorHandler.handle("ParticipantInvitedEvent for participantId=" + event.participantId(), () -> {
-            var user = resolveUserEmbed(event.userId());
-            participantDocumentService.addParticipant(event.debateId(), eventMapper.toParticipantItem(event, user));
+            var user = helper.resolveUserEmbed(event.userId());
+            participantDocumentService.addParticipant(event.debateId(), documentMapper.toParticipantItem(event.participantId(), user, event.side(), event.role(), event.status()));
             outboxHelper.markProcessed(String.valueOf(event.participantId()), AggregateType.PARTICIPANT);
         });
     }
@@ -92,8 +89,8 @@ public class MongoParticipantListener {
     @Async
     public void handleParticipantJoinRequested(ParticipantJoinRequestedEvent event) {
         syncErrorHandler.handle("ParticipantJoinRequestedEvent for participantId=" + event.participantId(), () -> {
-            var user = resolveUserEmbed(event.userId());
-            participantDocumentService.addParticipant(event.debateId(), eventMapper.toParticipantItem(event, user));
+            var user = helper.resolveUserEmbed(event.userId());
+            participantDocumentService.addParticipant(event.debateId(), documentMapper.toParticipantItem(event.participantId(), user, event.side(), event.role(), event.status()));
             outboxHelper.markProcessed(String.valueOf(event.participantId()), AggregateType.PARTICIPANT);
         });
     }
@@ -128,11 +125,4 @@ public class MongoParticipantListener {
         });
     }
 
-    private UserEmbed resolveUserEmbed(Integer userId) {
-        var profile = userProfileRepository.findByUserId(userId).orElse(null);
-        if (profile != null) {
-            return documentMapper.toUserEmbed(profile);
-        }
-        return UserEmbed.builder().userId(userId).build();
-    }
 }

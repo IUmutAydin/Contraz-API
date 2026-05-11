@@ -46,10 +46,7 @@ public class DebateSessionMongoRepository {
             criteria.and("tags").all(tags);
         }
         if (search != null && !search.isBlank()) {
-            criteria.orOperator(
-                    Criteria.where("title").regex(search, "i"),
-                    Criteria.where("topic").regex(search, "i")
-            );
+            criteria.and("title").regex(search, "i");
         }
         if (excludeDeleted) {
             criteria.and("deleted").ne(true);

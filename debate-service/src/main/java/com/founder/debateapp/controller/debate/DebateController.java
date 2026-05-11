@@ -5,7 +5,6 @@ import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
-import com.founder.debateapp.dto.response.debate.DebateResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.query.DebateQueryService;
@@ -30,14 +29,14 @@ public class DebateController {
     private final DebateQueryService debateQueryService;
 
     @PostMapping
-    public ResponseEntity<DebateResponse> create(
+    public ResponseEntity<DebateDetailResponse> create(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @RequestBody @Valid DebateCreateRequest request) {
         return ResponseEntity.ok(debateService.create(currentUser.id(), request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<DebateResponse> update(
+    public ResponseEntity<DebateDetailResponse> update(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer id,
             @RequestBody @Valid DebateUpdateRequest request) {
@@ -45,7 +44,7 @@ public class DebateController {
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<DebateResponse> patch(
+    public ResponseEntity<DebateDetailResponse> patch(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer id,
             @RequestBody @Valid DebatePatchRequest request) {

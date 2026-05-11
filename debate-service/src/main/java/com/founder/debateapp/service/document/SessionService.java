@@ -1,7 +1,6 @@
-package com.founder.debateapp.service.document.debate;
+package com.founder.debateapp.service.document;
 
 import com.founder.debateapp.document.debate.DebateSessionDocument;
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
 import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
 import com.founder.debateapp.repository.mongo.DebateSessionMongoRepository;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +16,6 @@ import java.util.Optional;
 public class SessionService {
 
     private final DebateSessionMongoRepository repository;
-    private final ParticipantDocumentService participantDocumentService;
 
     public DebateSessionDocument save(DebateSessionDocument document) {
         return repository.save(document);
@@ -32,12 +30,6 @@ public class SessionService {
                 .orElseThrow(DebateNotFoundException::new);
     }
 
-    public DebateSessionDocument findByDebateIdWithReadAccess(Integer debateId, Integer userId) {
-        var doc = findByDebateIdOrThrow(debateId);
-        checkReadAccess(doc, userId);
-        return doc;
-    }
-
     public Page<DebateSessionDocument> search(String status, String visibility, String format,
                                                 List<String> tags, String search,
                                                 boolean excludeDeleted, Pageable pageable) {
@@ -46,14 +38,5 @@ public class SessionService {
 
     public List<DebateSessionDocument> findLiveDebates() {
         return repository.findByStatus("LIVE");
-    }
-
-    private void checkReadAccess(DebateSessionDocument doc, Integer userId) {
-        if ("PUBLIC".equals(doc.getVisibility())) return;
-        if ("INVITE_ONLY".equals(doc.getVisibility())) {
-            if (!participantDocumentService.isParticipant(doc.getDebateId(), userId)) {
-                throw new DebateAccessDeniedException();
-            }
-        }
     }
 }

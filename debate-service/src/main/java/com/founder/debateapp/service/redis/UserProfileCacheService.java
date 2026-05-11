@@ -28,7 +28,7 @@ public class UserProfileCacheService {
         log.debug("Upserted profile cache for userId={}", profile.userId());
     }
 
-    public void refreshProfile(Integer userId, String firstName, String lastName, String username, String avatarUrl) {
+    public void refreshProfile(Integer userId, String firstName, String lastName, String username, String profilePictureId) {
         if (!isProfileCached(userId)) {
             return;
         }
@@ -36,7 +36,7 @@ public class UserProfileCacheService {
         if (firstName != null) redisTemplate.opsForHash().put(key, "firstName", firstName);
         if (lastName != null) redisTemplate.opsForHash().put(key, "lastName", lastName);
         if (username != null) redisTemplate.opsForHash().put(key, "username", username);
-        if (avatarUrl != null) redisTemplate.opsForHash().put(key, "avatarUrl", avatarUrl);
+        if (profilePictureId != null) redisTemplate.opsForHash().put(key, "profilePictureId", profilePictureId);
         log.debug("Refreshed profile cache for userId={}", userId);
     }
 

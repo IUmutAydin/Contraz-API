@@ -4,8 +4,6 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
 
 @Getter
 @Setter
@@ -24,19 +22,12 @@ public class Tag {
     @Column(nullable = false, unique = true)
     private String name;
 
-    @Column(nullable = false, unique = true)
-    private String slug;
-
     @Builder.Default
     @Column(name = "usage_count", nullable = false)
     private Integer usageCount = 0;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
-
-    @Builder.Default
-    @ManyToMany(mappedBy = "tags")
-    private Set<Debate> debates = new HashSet<>();
 
     @PrePersist
     protected void onCreate() {

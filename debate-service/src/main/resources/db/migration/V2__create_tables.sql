@@ -1,20 +1,16 @@
 CREATE TABLE tags (
     tag_id      INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name        VARCHAR(100) NOT NULL,
-    slug        VARCHAR(100) NOT NULL,
     usage_count INTEGER      NOT NULL DEFAULT 0,
     created_at  TIMESTAMPTZ  NOT NULL,
 
-    CONSTRAINT uq_tags_name UNIQUE (name),
-    CONSTRAINT uq_tags_slug UNIQUE (slug)
+    CONSTRAINT uq_tags_name UNIQUE (name)
 );
 
 CREATE TABLE debates (
     debate_id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title              VARCHAR(500)       NOT NULL,
-    slug               VARCHAR(500)       NOT NULL,
     description        TEXT,
-    topic              VARCHAR(255),
     creator_id         INTEGER            NOT NULL,
     status             debate_status      NOT NULL DEFAULT 'DRAFT',
     format             debate_format      NOT NULL DEFAULT 'ONE_VS_ONE',
@@ -25,13 +21,13 @@ CREATE TABLE debates (
     started_at         TIMESTAMPTZ,
     ended_at           TIMESTAMPTZ,
     duration_minutes   INTEGER,
-    cover_image_url    VARCHAR(500),
     rules              TEXT,
     created_at         TIMESTAMPTZ        NOT NULL,
     updated_at         TIMESTAMPTZ,
     deleted            BOOLEAN            NOT NULL DEFAULT FALSE,
 
-    CONSTRAINT uq_debates_slug UNIQUE (slug)
+    CONSTRAINT chk_debates_max_participants CHECK (max_participants >= 2),
+    CONSTRAINT chk_debates_duration CHECK (duration_minutes IS NULL OR duration_minutes > 0)
 );
 
 CREATE TABLE debate_tags (
@@ -44,7 +40,7 @@ CREATE TABLE debate_participants (
     participant_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     debate_id      INTEGER            NOT NULL REFERENCES debates(debate_id) ON DELETE CASCADE,
     user_id        INTEGER            NOT NULL,
-    side           participant_side,
+    side           participant_side   NOT NULL DEFAULT 'OBSERVER',
     role           participant_role   NOT NULL DEFAULT 'PARTICIPANT',
     status         participant_status NOT NULL DEFAULT 'INVITED',
     created_at     TIMESTAMPTZ        NOT NULL,
@@ -74,5 +70,6 @@ CREATE TABLE debate_outcomes (
     decided_at       TIMESTAMPTZ       NOT NULL,
     created_at       TIMESTAMPTZ       NOT NULL,
 
-    CONSTRAINT uq_outcome_debate UNIQUE (debate_id)
+    CONSTRAINT uq_outcome_debate UNIQUE (debate_id),
+    CONSTRAINT chk_outcome_votes CHECK (total_votes_cast >= 0 AND for_votes >= 0 AND against_votes >= 0)
 );

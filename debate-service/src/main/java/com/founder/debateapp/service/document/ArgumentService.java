@@ -1,9 +1,8 @@
-package com.founder.debateapp.service.document.debate;
+package com.founder.debateapp.service.document;
 
 import com.founder.debateapp.document.debate.DebateActionDocument;
 import com.founder.debateapp.document.debate.embed.ArgumentItem;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
-import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
@@ -11,13 +10,11 @@ import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateActionMongoRepository;
-import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -25,19 +22,13 @@ import java.util.UUID;
 public class ArgumentService {
 
     private final DebateActionMongoRepository repository;
-    private final SessionService sessionService;
-    private final ParticipantDocumentService participantDocumentService;
     private final DocumentMapper documentMapper;
-    private final MongoUserProfileRepository userProfileRepository;
+    private final DebateDocumentHelper helper;
 
     public ArgumentResponse addArgument(Integer debateId, Integer userId, ArgumentCreateRequest request) {
-        var session = sessionService.findByDebateIdOrThrow(debateId);
-        if (!"LIVE".equals(session.getStatus())) {
-            throw new DebateNotLiveException();
-        }
-        var participant = participantDocumentService.requireAcceptedParticipant(debateId, userId);
-        var profile = userProfileRepository.findByUserId(userId).orElse(null);
-        var userEmbed = profile != null ? documentMapper.toUserEmbed(profile) : UserEmbed.builder().userId(userId).build();
+        helper.requireLive(debateId);
+        var participant = helper.requireSideParticipant(debateId, userId);
+        var userEmbed = helper.resolveUserEmbed(userId);
 
         var doc = findOrCreate(debateId);
         var arg = ArgumentItem.builder()
@@ -46,7 +37,6 @@ public class ArgumentService {
                 .user(userEmbed)
                 .side(participant.getSide())
                 .content(request.content())
-                .mediaUrl(request.mediaUrl())
                 .createdAt(Instant.now())
                 .build();
         doc.getArguments().add(arg);
@@ -55,10 +45,8 @@ public class ArgumentService {
     }
 
     public ArgumentResponse updateArgument(Integer debateId, String argumentId, Integer userId, ArgumentUpdateRequest request) {
-        var session = sessionService.findByDebateIdOrThrow(debateId);
-        if (!"LIVE".equals(session.getStatus())) {
-            throw new DebateNotLiveException();
-        }
+        helper.requireLive(debateId);
+        helper.requireSideParticipant(debateId, userId);
 
         var arg = repository.findArgumentById(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);
@@ -66,32 +54,36 @@ public class ArgumentService {
             throw new NotOwnerException();
         }
 
-        var doc = repository.findByDebateId(debateId)
-                .orElseThrow(ArgumentNotFoundException::new);
-        doc.getArguments().stream()
-                .filter(a -> a.getArgumentId().equals(argumentId))
-                .findFirst()
-                .ifPresent(a -> {
-                    a.setContent(request.content());
-                    a.setMediaUrl(request.mediaUrl());
-                    a.setUpdatedAt(Instant.now());
-                });
-        repository.save(doc);
+        repository.updateArgumentContent(debateId, argumentId, request.content(), Instant.now());
         return repository.findArgumentById(debateId, argumentId)
                 .map(documentMapper::toArgumentResponse)
                 .orElseThrow(ArgumentNotFoundException::new);
     }
 
-    public ArgumentPageResponse getArguments(Integer debateId, String cursor, String direction, int limit) {
+    public void deleteArgument(Integer debateId, String argumentId, Integer userId) {
+        helper.requireLive(debateId);
+        helper.requireSideParticipant(debateId, userId);
+        var arg = repository.findArgumentById(debateId, argumentId)
+                .orElseThrow(ArgumentNotFoundException::new);
+        if (!arg.getUser().getUserId().equals(userId)) {
+            throw new NotOwnerException();
+        }
+        repository.softDeleteArgument(debateId, argumentId);
+    }
+
+    public ArgumentPageResponse getArguments(Integer debateId, Integer userId, String cursor, String direction, int limit) {
+        helper.requireAcceptedForRead(debateId, userId);
         int capped = Math.min(Math.max(limit, 1), 100);
         int fetchLimit = capped + 1;
+
+        Map<String, Map<String, Integer>> allCounts = repository.findReactionCountsGroupedByArgument(debateId);
 
         if (cursor == null) {
             var arguments = repository.findRecentArguments(debateId, fetchLimit);
             boolean hasOlder = arguments.size() > capped;
             if (hasOlder) arguments = arguments.subList(0, capped);
             return documentMapper.toArgumentPageResponse(
-                    arguments.stream().map(documentMapper::toArgumentResponse).toList(),
+                    arguments.stream().map(a -> documentMapper.toArgumentResponse(a, allCounts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
                     hasOlder,
                     false
             );
@@ -106,7 +98,7 @@ public class ArgumentService {
             boolean hasNewer = arguments.size() > capped;
             if (hasNewer) arguments = arguments.subList(0, capped);
             return documentMapper.toArgumentPageResponse(
-                    arguments.stream().map(documentMapper::toArgumentResponse).toList(),
+                    arguments.stream().map(a -> documentMapper.toArgumentResponse(a, allCounts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
                     false,
                     hasNewer
             );
@@ -116,7 +108,7 @@ public class ArgumentService {
         boolean hasOlder = arguments.size() > capped;
         if (hasOlder) arguments = arguments.subList(0, capped);
         return documentMapper.toArgumentPageResponse(
-                arguments.stream().map(documentMapper::toArgumentResponse).toList(),
+                arguments.stream().map(a -> documentMapper.toArgumentResponse(a, allCounts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
                 hasOlder,
                 false
         );

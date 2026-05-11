@@ -16,7 +16,7 @@ public class ArgumentItem {
     private UserEmbed user;
     private String side;
     private String content;
-    private String mediaUrl;
     private Instant createdAt;
     private Instant updatedAt;
+    private boolean deleted;
 }

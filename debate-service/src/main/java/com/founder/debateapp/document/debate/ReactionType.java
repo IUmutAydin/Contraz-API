@@ -1,4 +1,4 @@
-package com.founder.debateapp.entity.debate;
+package com.founder.debateapp.document.debate;
 
 public enum ReactionType {
     FIRE,

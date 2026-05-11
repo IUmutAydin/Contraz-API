@@ -40,12 +40,12 @@ public class MongoUserProfileRepository {
     }
 
     public void partialUpdate(Integer userId, String bio, String education,
-                               String profilePictureUrl, String location) {
+                               String profilePictureId, String location) {
         var query = new Query(Criteria.where("userId").is(userId));
         var update = new Update();
         if (bio != null) update.set("bio", bio);
         if (education != null) update.set("education", education);
-        if (profilePictureUrl != null) update.set("profilePictureUrl", profilePictureUrl);
+        if (profilePictureId != null) update.set("profilePictureId", profilePictureId);
         if (location != null) update.set("location", location);
         mongoTemplate.updateFirst(query, update, UserProfileDocument.class);
     }

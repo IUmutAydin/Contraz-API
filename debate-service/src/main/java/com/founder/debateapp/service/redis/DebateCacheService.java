@@ -4,7 +4,7 @@ import com.founder.debateapp.config.RedisProperties;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.mapper.CacheMapper;
-import com.founder.debateapp.service.document.debate.SessionService;
+import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import com.founder.debateapp.service.redis.cache.CachedParticipant;
 import lombok.RequiredArgsConstructor;

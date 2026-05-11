@@ -3,7 +3,7 @@ CREATE TYPE debate_status AS ENUM (
 );
 
 CREATE TYPE debate_format AS ENUM (
-    'ONE_VS_ONE', 'TEAM', 'FREE_FOR_ALL', 'PANEL'
+    'ONE_VS_ONE', 'TEAM', 'FREE_FOR_ALL'
 );
 
 CREATE TYPE debate_visibility AS ENUM (

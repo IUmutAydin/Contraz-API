@@ -5,7 +5,7 @@ import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.mapper.CacheMapper;
-import com.founder.debateapp.service.document.debate.SessionService;
+import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.redis.DebateCacheService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import org.junit.jupiter.api.BeforeEach;

@@ -12,7 +12,7 @@ import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
-import com.founder.debateapp.entity.debate.ReactionType;
+import com.founder.debateapp.document.debate.ReactionType;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 

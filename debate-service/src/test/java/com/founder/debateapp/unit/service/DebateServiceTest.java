@@ -3,7 +3,7 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.dto.request.debate.DebateCreateRequest;
 import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
-import com.founder.debateapp.dto.response.debate.DebateResponse;
+import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;

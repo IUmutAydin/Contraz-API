@@ -7,6 +7,5 @@ public record ArgumentUpdatedEvent(
         String argumentId,
         Integer userId,
         String content,
-        String mediaUrl,
         Instant updatedAt
 ) {}

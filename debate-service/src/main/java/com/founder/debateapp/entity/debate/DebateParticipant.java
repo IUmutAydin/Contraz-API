@@ -28,9 +28,10 @@ public class DebateParticipant {
     @Column(name = "user_id", nullable = false)
     private Integer userId;
 
+    @Builder.Default
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(columnDefinition = "participant_side")
-    private ParticipantSide side;
+    @Column(nullable = false, columnDefinition = "participant_side")
+    private ParticipantSide side = ParticipantSide.OBSERVER;
 
     @Builder.Default
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)

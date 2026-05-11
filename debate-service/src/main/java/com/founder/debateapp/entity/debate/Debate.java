@@ -29,13 +29,8 @@ public class Debate extends BaseEntity {
     @Column(nullable = false, length = 500)
     private String title;
 
-    @Column(nullable = false, unique = true, length = 500)
-    private String slug;
-
     @Column(columnDefinition = "TEXT")
     private String description;
-
-    private String topic;
 
     @Column(name = "creator_id", nullable = false)
     private Integer creatorId;
@@ -74,9 +69,6 @@ public class Debate extends BaseEntity {
 
     @Column(name = "duration_minutes")
     private Integer durationMinutes;
-
-    @Column(name = "cover_image_url", length = 500)
-    private String coverImageUrl;
 
     @Column(columnDefinition = "TEXT")
     private String rules;

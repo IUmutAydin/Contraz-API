@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -84,5 +85,22 @@ public class DebateChatMongoRepository {
         );
         var results = mongoTemplate.aggregate(agg, DebateChatDocument.class, MessageItem.class);
         return Optional.ofNullable(results.getUniqueMappedResult());
+    }
+
+    public void updateMessageContent(Integer debateId, String messageId, String content, Instant editedAt) {
+        var query = new Query(Criteria.where("session.debateId").is(debateId)
+                .and("messages.messageId").is(messageId));
+        mongoTemplate.updateFirst(query, new Update()
+                .set("messages.$.content", content)
+                .set("messages.$.editedAt", editedAt),
+                DebateChatDocument.class);
+    }
+
+    public void softDeleteMessage(Integer debateId, String messageId) {
+        var query = new Query(Criteria.where("session.debateId").is(debateId)
+                .and("messages.messageId").is(messageId));
+        mongoTemplate.updateFirst(query, new Update()
+                .set("messages.$.deleted", true),
+                DebateChatDocument.class);
     }
 }

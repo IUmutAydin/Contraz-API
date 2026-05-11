@@ -1,42 +1,46 @@
 package com.founder.debateapp.service.redis.cache;
 
 import lombok.Builder;
+import lombok.With;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Builder
+@With
 public record CachedLiveDebate(
         String id,
         String title,
-        String topic,
         String status,
         String format,
         String visibility,
         String tags,
-        Integer creatorId,
-        String creatorFirstName,
-        String creatorLastName,
-        String creatorUserName,
+        Creator creator,
         String scheduledAt,
         String startedAt,
         Integer durationMinutes,
         String createdAt
 ) {
+    @Builder
+    public record Creator(
+            Integer userId,
+            String firstName,
+            String lastName,
+            String userName
+    ) {}
+
     public Map<String, String> toMap() {
         Map<String, String> map = new HashMap<>();
         map.put("id", id);
         map.put("title", title);
-        map.put("topic", topic);
         map.put("status", status);
         map.put("format", format);
         map.put("visibility", visibility);
         map.put("tags", tags);
-        map.put("creatorId", String.valueOf(creatorId));
-        map.put("creatorFirstName", creatorFirstName);
-        map.put("creatorLastName", creatorLastName);
-        map.put("creatorUserName", creatorUserName);
+        map.put("creatorId", String.valueOf(creator.userId()));
+        map.put("creatorFirstName", creator.firstName());
+        map.put("creatorLastName", creator.lastName());
+        map.put("creatorUserName", creator.userName());
         map.put("scheduledAt", scheduledAt);
         map.put("startedAt", startedAt);
         map.put("durationMinutes", durationMinutes != null ? String.valueOf(durationMinutes) : "");
@@ -48,15 +52,16 @@ public record CachedLiveDebate(
         return CachedLiveDebate.builder()
                 .id(map.getOrDefault("id", ""))
                 .title(map.getOrDefault("title", ""))
-                .topic(map.getOrDefault("topic", ""))
                 .status(map.getOrDefault("status", ""))
                 .format(map.getOrDefault("format", ""))
                 .visibility(map.getOrDefault("visibility", ""))
                 .tags(map.getOrDefault("tags", ""))
-                .creatorId(parseInt(map.get("creatorId")))
-                .creatorFirstName(map.get("creatorFirstName"))
-                .creatorLastName(map.get("creatorLastName"))
-                .creatorUserName(map.get("creatorUserName"))
+                .creator(Creator.builder()
+                        .userId(parseInt(map.get("creatorId")))
+                        .firstName(map.get("creatorFirstName"))
+                        .lastName(map.get("creatorLastName"))
+                        .userName(map.get("creatorUserName"))
+                        .build())
                 .scheduledAt(map.get("scheduledAt"))
                 .startedAt(map.get("startedAt"))
                 .durationMinutes(parseInt(map.get("durationMinutes")))

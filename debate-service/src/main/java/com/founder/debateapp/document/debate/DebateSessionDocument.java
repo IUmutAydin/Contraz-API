@@ -31,12 +31,8 @@ public class DebateSessionDocument {
     private Integer debateId;
 
     private String title;
-    private String slug;
     private String description;
-    private String coverImageUrl;
     private String rules;
-
-    private String topic;
 
     @Builder.Default
     private List<String> tags = new ArrayList<>();

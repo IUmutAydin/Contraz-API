@@ -24,9 +24,8 @@ public interface DebateParticipantRepository extends JpaRepository<DebatePartici
             @Param("userId") Integer userId,
             @Param("roles") List<ParticipantRole> roles);
 
-    @Query("SELECT COUNT(p) FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.status IN :statuses AND p.side <> :excludeSide")
-    long countByDebateIdAndStatusInAndSideNot(
+    @Query("SELECT COUNT(p) FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.status = 'ACCEPTED' AND p.side <> :excludeSide")
+    long countAcceptedByDebateIdAndSideNot(
             @Param("debateId") Integer debateId,
-            @Param("statuses") List<ParticipantStatus> statuses,
             @Param("excludeSide") ParticipantSide excludeSide);
 }

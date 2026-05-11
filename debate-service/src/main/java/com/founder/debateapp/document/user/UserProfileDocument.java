@@ -31,7 +31,7 @@ public class UserProfileDocument {
     private Boolean enabled;
     private String bio;
     private String education;
-    private String profilePictureUrl;
+    private String profilePictureId;
     private String location;
 
     @Builder.Default

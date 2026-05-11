@@ -2,7 +2,7 @@ package com.founder.debateapp.service.sync.user;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.event.kafka.*;
-import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import lombok.RequiredArgsConstructor;
@@ -22,16 +22,16 @@ public class UserProfileSyncService {
 
     private final MongoUserProfileRepository userProfileRepository;
     private final UserProfileCacheService userProfileCacheService;
-    private final EventMapper eventMapper;
+    private final DocumentMapper documentMapper;
 
     public void syncUserCreated(UserCreatedEvent event) {
-        UserProfileDocument doc = eventMapper.toUserProfileDocument(event);
+        UserProfileDocument doc = documentMapper.toUserProfileDocument(event);
         userProfileRepository.upsertByUserId(doc);
         log.info("UserCreated synced: userId={}", event.userId());
     }
 
     public void syncUserUpdated(UserUpdatedEvent event) {
-        UserProfileDocument doc = eventMapper.toUserProfileDocument(event);
+        UserProfileDocument doc = documentMapper.toUserProfileDocument(event);
         userProfileRepository.upsertByUserId(doc);
         userProfileRepository.bulkUpdateUserEmbed(
                 USER_EMBED_COLLECTIONS, event.userId(),
@@ -46,10 +46,10 @@ public class UserProfileSyncService {
         userProfileRepository.partialUpdate(
                 event.userId(),
                 event.bio(), event.education(),
-                event.profilePictureUrl(), event.location()
+                event.profilePictureId(), event.location()
         );
         userProfileCacheService.refreshProfile(
-                event.userId(), null, null, null, event.profilePictureUrl());
+                event.userId(), null, null, null, event.profilePictureId());
         log.info("ProfileUpdated synced: userId={}", event.userId());
     }
 

@@ -3,7 +3,7 @@ package com.founder.debateapp.service.core.debate;
 import com.founder.debateapp.dto.request.debate.DebateCreateRequest;
 import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
-import com.founder.debateapp.dto.response.debate.DebateResponse;
+import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
@@ -18,13 +18,13 @@ import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.event.sync.DebateStartedEvent;
 import com.founder.debateapp.event.sync.DebateCompletedEvent;
 import com.founder.debateapp.event.sync.DebateDeletedEvent;
+import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -42,22 +42,14 @@ public class DebateService {
     private final DebateMapper debateMapper;
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
-
-    private static final List<ParticipantRole> MODERATOR_ROLES = Arrays.asList(
-            ParticipantRole.CREATOR, ParticipantRole.MODERATOR
-    );
-
-    private static final List<DebateStatus> UPDATABLE_STATUSES = List.of(
-            DebateStatus.DRAFT, DebateStatus.SCHEDULED
-    );
+    private final DebateServiceHelper helper;
 
     @Transactional
-    public DebateResponse create(Integer creatorId, DebateCreateRequest request) {
-        var debate = debateMapper.toEntity(request);
+    public DebateDetailResponse create(Integer creatorId, DebateCreateRequest request) {
+        var debate = debateMapper.toEntity(request.settings());
         debate.setCreatorId(creatorId);
-        debate.setSlug(generateSlug(request.title()));
-        debate.setStatus(request.scheduledAt() != null ? DebateStatus.SCHEDULED : DebateStatus.DRAFT);
-        debate.setTags(resolveTags(request.tags()));
+        debate.setStatus(request.settings().scheduledAt() != null ? DebateStatus.SCHEDULED : DebateStatus.DRAFT);
+        debate.setTags(resolveTags(request.settings().tags()));
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
@@ -77,12 +69,12 @@ public class DebateService {
     }
 
     @Transactional
-    public DebateResponse update(Integer debateId, Integer userId, DebateUpdateRequest request) {
-        var debate = findActiveById(debateId);
-        checkOwnership(debate, userId);
-        checkUpdatableStatus(debate);
-        debateMapper.updateFromRequest(request, debate);
-        debate.setTags(resolveTags(request.tags()));
+    public DebateDetailResponse update(Integer debateId, Integer userId, DebateUpdateRequest request) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkOwnership(debate, userId);
+        helper.checkUpdatableStatus(debate);
+        debateMapper.updateFromRequest(request.settings(), debate);
+        debate.setTags(resolveTags(request.settings().tags()));
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
@@ -93,13 +85,13 @@ public class DebateService {
     }
 
     @Transactional
-    public DebateResponse patch(Integer debateId, Integer userId, DebatePatchRequest request) {
-        var debate = findActiveById(debateId);
-        checkOwnership(debate, userId);
-        checkUpdatableStatus(debate);
-        debateMapper.patchFromRequest(request, debate);
-        if (request.tags() != null) {
-            debate.setTags(resolveTags(request.tags()));
+    public DebateDetailResponse patch(Integer debateId, Integer userId, DebatePatchRequest request) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkOwnership(debate, userId);
+        helper.checkUpdatableStatus(debate);
+        debateMapper.patchFromRequest(request.settings(), debate);
+        if (request.settings().tags() != null) {
+            debate.setTags(resolveTags(request.settings().tags()));
         }
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
@@ -112,8 +104,8 @@ public class DebateService {
 
     @Transactional
     public void delete(Integer debateId, Integer userId) {
-        var debate = findActiveById(debateId);
-        checkOwnership(debate, userId);
+        var debate = helper.findActiveById(debateId);
+        helper.checkOwnership(debate, userId);
         if (debate.getStatus() == DebateStatus.LIVE) {
             throw new InvalidDebateStatusException("Cannot delete a LIVE debate. Cancel it first.");
         }
@@ -126,8 +118,8 @@ public class DebateService {
 
     @Transactional
     public void start(Integer debateId, Integer userId) {
-        var debate = findActiveById(debateId);
-        checkCreatorOrModerator(debate, userId);
+        var debate = helper.findActiveById(debateId);
+        helper.checkCreatorOrModerator(debate, userId);
         if (debate.getStatus() != DebateStatus.DRAFT && debate.getStatus() != DebateStatus.SCHEDULED) {
             throw new InvalidDebateStatusException("Debate can only be started from DRAFT or SCHEDULED status");
         }
@@ -141,8 +133,8 @@ public class DebateService {
 
     @Transactional
     public void end(Integer debateId, Integer userId) {
-        var debate = findActiveById(debateId);
-        checkCreatorOrModerator(debate, userId);
+        var debate = helper.findActiveById(debateId);
+        helper.checkCreatorOrModerator(debate, userId);
         if (debate.getStatus() != DebateStatus.LIVE) {
             throw new InvalidDebateStatusException("Debate can only be ended from LIVE status");
         }
@@ -187,8 +179,8 @@ public class DebateService {
 
     @Transactional
     public void cancel(Integer debateId, Integer userId) {
-        var debate = findActiveById(debateId);
-        checkCreatorOrModerator(debate, userId);
+        var debate = helper.findActiveById(debateId);
+        helper.checkCreatorOrModerator(debate, userId);
         if (debate.getStatus() == DebateStatus.COMPLETED || debate.getStatus() == DebateStatus.CANCELLED) {
             throw new InvalidDebateStatusException("Debate cannot be cancelled from COMPLETED or CANCELLED status");
         }
@@ -211,30 +203,7 @@ public class DebateService {
     }
 
     public Debate findActiveById(Integer id) {
-        return debateRepository.findByIdAndDeletedFalse(id)
-                .orElseThrow(DebateNotFoundException::new);
-    }
-
-    private void checkOwnership(Debate debate, Integer userId) {
-        if (!debate.getCreatorId().equals(userId)) {
-            throw new NotCreatorException();
-        }
-    }
-
-    private void checkCreatorOrModerator(Debate debate, Integer userId) {
-        if (debate.getCreatorId().equals(userId)) return;
-        var participant = participantRepository.findByDebateIdAndUserIdAndRoleIn(
-                debate.getId(), userId, MODERATOR_ROLES);
-        if (participant.isEmpty()) {
-            throw new NotCreatorOrModeratorException();
-        }
-    }
-
-    private void checkUpdatableStatus(Debate debate) {
-        if (!UPDATABLE_STATUSES.contains(debate.getStatus())) {
-            throw new InvalidDebateStatusException(
-                    "Debate can only be updated in DRAFT or SCHEDULED status");
-        }
+        return helper.findActiveById(id);
     }
 
     private void enforceFormatConstraints(Debate debate) {
@@ -243,23 +212,10 @@ public class DebateService {
         }
     }
 
-    private String generateSlug(String title) {
-        var base = title.toLowerCase()
-                .replaceAll("[^a-z0-9\\s-]", "")
-                .replaceAll("\\s+", "-")
-                .replaceAll("-+", "-");
-        return base + "-" + System.currentTimeMillis();
-    }
-
-    private Set<Tag> resolveTags(java.util.List<String> tagNames) {
+    private Set<Tag> resolveTags(List<String> tagNames) {
         if (tagNames == null || tagNames.isEmpty()) return new HashSet<>();
-        return tagNames.stream().map(name -> {
-            var slug = name.toLowerCase().replaceAll("[^a-z0-9]", "-");
-            return tagRepository.findByNameIgnoreCase(name)
-                    .orElseGet(() -> {
-                        var tag = Tag.builder().name(name).slug(slug).usageCount(0).build();
-                        return tagRepository.save(tag);
-                    });
-        }).collect(Collectors.toSet());
+        return tagNames.stream().map(name -> tagRepository.findByNameIgnoreCase(name)
+                .orElseGet(() -> tagRepository.save(Tag.builder().name(name).usageCount(0).build()))
+        ).collect(Collectors.toSet());
     }
 }

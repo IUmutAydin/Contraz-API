@@ -1,4 +1,4 @@
-package com.founder.debateapp.service.document.debate;
+package com.founder.debateapp.service.document;
 
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
@@ -20,6 +20,7 @@ public class ParticipantDocumentService {
 
     private final DebateParticipantMongoRepository repository;
     private final DocumentMapper documentMapper;
+    private final DebateDocumentHelper helper;
 
     public void addParticipant(Integer debateId, ParticipantItem item) {
         repository.addParticipant(debateId, item);
@@ -48,6 +49,11 @@ public class ParticipantDocumentService {
     public Page<ParticipantResponse> getParticipantsPaginated(Integer debateId, String status, Pageable pageable) {
         return repository.findParticipants(debateId, status, pageable)
                 .map(documentMapper::toParticipantResponse);
+    }
+
+    public Page<ParticipantResponse> getParticipantsWithAccess(Integer debateId, Integer userId, String status, Pageable pageable) {
+        helper.requireReadAccess(debateId, userId);
+        return getParticipantsPaginated(debateId, status, pageable);
     }
 
     public Optional<ParticipantItem> findActiveParticipant(Integer debateId, Integer userId) {

@@ -7,15 +7,17 @@ import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.security.UserPrincipal;
-import com.founder.debateapp.service.document.debate.ArgumentService;
-import com.founder.debateapp.service.document.debate.ReactionService;
-import com.founder.debateapp.service.document.debate.SessionService;
+import com.founder.debateapp.service.document.ArgumentService;
+import com.founder.debateapp.service.document.ReactionService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/debates")
@@ -25,7 +27,6 @@ public class DebateActionController {
 
     private final ArgumentService argumentService;
     private final ReactionService reactionService;
-    private final SessionService sessionService;
 
     @GetMapping("/{id}/arguments")
     public ResponseEntity<ArgumentPageResponse> arguments(
@@ -34,8 +35,7 @@ public class DebateActionController {
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false, defaultValue = "BEFORE") String direction,
             @RequestParam(defaultValue = "20") int limit) {
-        sessionService.findByDebateIdWithReadAccess(id, currentUser.id());
-        return ResponseEntity.ok(argumentService.getArguments(id, cursor, direction, limit));
+        return ResponseEntity.ok(argumentService.getArguments(id, currentUser.id(), cursor, direction, limit));
     }
 
     @PostMapping("/{id}/argument")
@@ -53,6 +53,31 @@ public class DebateActionController {
             @PathVariable String argId,
             @RequestBody @Valid ArgumentUpdateRequest request) {
         return ResponseEntity.ok(argumentService.updateArgument(id, argId, currentUser.id(), request));
+    }
+
+    @DeleteMapping("/{id}/argument/{argId}")
+    public ResponseEntity<Void> deleteArgument(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Integer id,
+            @PathVariable String argId) {
+        argumentService.deleteArgument(id, argId, currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/argument/{argId}/reactions")
+    public ResponseEntity<List<ReactionResponse>> reactions(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Integer id,
+            @PathVariable String argId) {
+        return ResponseEntity.ok(reactionService.getReactionsByArgument(id, argId, currentUser.id()));
+    }
+
+    @GetMapping("/{id}/argument/{argId}/reaction-counts")
+    public ResponseEntity<Map<String, Integer>> reactionCounts(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Integer id,
+            @PathVariable String argId) {
+        return ResponseEntity.ok(reactionService.getReactionCountsByArgument(id, argId, currentUser.id()));
     }
 
     @PostMapping("/{id}/argument/{argId}/react")

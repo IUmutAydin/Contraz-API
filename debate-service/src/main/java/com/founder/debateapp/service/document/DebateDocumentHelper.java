@@ -1,0 +1,82 @@
+package com.founder.debateapp.service.document;
+
+import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.ParticipantItem;
+import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
+import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
+import com.founder.debateapp.exception.error.debate.NotParticipantException;
+import com.founder.debateapp.exception.error.debate.ObserverNotAllowedException;
+import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
+import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class DebateDocumentHelper {
+
+    private final MongoUserProfileRepository userProfileRepository;
+    private final DebateParticipantMongoRepository participantRepository;
+    private final DocumentMapper documentMapper;
+    private final SessionService sessionService;
+
+    public UserEmbed resolveUserEmbed(Integer userId) {
+        var profile = userProfileRepository.findByUserId(userId).orElse(null);
+        if (profile != null) {
+            return documentMapper.toUserEmbed(profile);
+        }
+        return UserEmbed.builder().userId(userId).build();
+    }
+
+    public void requireLive(Integer debateId) {
+        var session = sessionService.findByDebateIdOrThrow(debateId);
+        if (!"LIVE".equals(session.getStatus())) {
+            throw new DebateNotLiveException();
+        }
+    }
+
+    public ParticipantItem requireAcceptedParticipant(Integer debateId, Integer userId) {
+        var participant = participantRepository.findActiveParticipant(debateId, userId)
+                .orElseThrow(NotParticipantException::new);
+        if (!"ACCEPTED".equals(participant.getStatus())) {
+            throw new NotParticipantException();
+        }
+        return participant;
+    }
+
+    public ParticipantItem requireSideParticipant(Integer debateId, Integer userId) {
+        var participant = requireAcceptedParticipant(debateId, userId);
+        if ("OBSERVER".equals(participant.getSide())) {
+            throw new ObserverNotAllowedException();
+        }
+        return participant;
+    }
+
+    public void requireAcceptedForRead(Integer debateId, Integer userId) {
+        if (!participantRepository.isParticipant(debateId, userId)) {
+            throw new DebateAccessDeniedException();
+        }
+    }
+
+    public void requireReadAccess(Integer debateId, Integer userId) {
+        var doc = sessionService.findByDebateIdOrThrow(debateId);
+        checkReadAccess(doc, userId);
+    }
+
+    public DebateSessionDocument findByDebateIdWithReadAccess(Integer debateId, Integer userId) {
+        var doc = sessionService.findByDebateIdOrThrow(debateId);
+        checkReadAccess(doc, userId);
+        return doc;
+    }
+
+    private void checkReadAccess(DebateSessionDocument doc, Integer userId) {
+        if ("PUBLIC".equals(doc.getVisibility())) return;
+        if ("INVITE_ONLY".equals(doc.getVisibility())) {
+            if (!participantRepository.isParticipant(doc.getDebateId(), userId)) {
+                throw new DebateAccessDeniedException();
+            }
+        }
+    }
+}

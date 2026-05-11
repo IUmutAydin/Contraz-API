@@ -4,10 +4,14 @@ import java.time.Instant;
 
 public record ReactionResponse(
     String argumentId,
-    Integer userId,
-    String firstName,
-    String lastName,
-    String userName,
+    UserInfo user,
     String type,
     Instant createdAt
-) {}
+) {
+    public record UserInfo(
+        Integer userId,
+        String firstName,
+        String lastName,
+        String userName
+    ) {}
+}

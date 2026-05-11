@@ -5,8 +5,7 @@ import com.founder.debateapp.dto.request.debate.ChatMessageRequest;
 import com.founder.debateapp.dto.response.debate.ChatMessageResponse;
 import com.founder.debateapp.dto.response.debate.ChatPageResponse;
 import com.founder.debateapp.security.UserPrincipal;
-import com.founder.debateapp.service.document.debate.ChatService;
-import com.founder.debateapp.service.document.debate.SessionService;
+import com.founder.debateapp.service.document.ChatService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.*;
 public class DebateChatController {
 
     private final ChatService chatService;
-    private final SessionService sessionService;
 
     @GetMapping("/{id}/chat")
     public ResponseEntity<ChatPageResponse> chat(
@@ -30,8 +28,7 @@ public class DebateChatController {
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false, defaultValue = "BEFORE") String direction,
             @RequestParam(defaultValue = "20") int limit) {
-        sessionService.findByDebateIdWithReadAccess(id, currentUser.id());
-        return ResponseEntity.ok(chatService.getMessages(id, cursor, direction, limit));
+        return ResponseEntity.ok(chatService.getMessages(id, currentUser.id(), cursor, direction, limit));
     }
 
     @PostMapping("/{id}/chat")

@@ -9,10 +9,8 @@ import java.util.List;
 @Builder
 @With
 public record DebateDetailResponse(
-    Integer debateId,
+    Integer id,
     String title,
-    String slug,
-    String topic,
     String description,
     String status,
     String format,
@@ -23,18 +21,22 @@ public record DebateDetailResponse(
     Instant startedAt,
     Instant endedAt,
     Integer durationMinutes,
-    String coverImageUrl,
     String rules,
     List<String> tags,
-    Integer creatorId,
-    String creatorFirstName,
-    String creatorLastName,
-    String creatorUserName,
+    CreatorInfo creator,
     Instant createdAt,
     Instant updatedAt,
     Integer participantCount,
     Outcome outcome
 ) {
+    @Builder
+    public record CreatorInfo(
+        Integer userId,
+        String firstName,
+        String lastName,
+        String userName
+    ) {}
+
     @Builder
     public record Outcome(
         String winningSide,

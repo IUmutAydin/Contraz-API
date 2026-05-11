@@ -9,6 +9,5 @@ public record ArgumentAddedEvent(
         Integer userId,
         String side,
         String content,
-        String mediaUrl,
         Instant createdAt
 ) {}

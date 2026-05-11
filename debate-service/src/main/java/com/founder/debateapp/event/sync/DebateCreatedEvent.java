@@ -6,9 +6,7 @@ import java.util.List;
 public record DebateCreatedEvent(
         Integer debateId,
         String title,
-        String slug,
         String description,
-        String topic,
         Integer creatorId,
         String creatorFirstName,
         String creatorLastName,
@@ -20,7 +18,6 @@ public record DebateCreatedEvent(
         Integer maxParticipants,
         Instant scheduledAt,
         Integer durationMinutes,
-        String coverImageUrl,
         String rules,
         List<String> tags
 ) {}

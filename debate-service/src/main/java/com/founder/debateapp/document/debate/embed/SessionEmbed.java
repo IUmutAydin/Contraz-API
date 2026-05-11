@@ -10,7 +10,6 @@ import lombok.*;
 public class SessionEmbed {
 
     private Integer debateId;
-    private String topic;
     private String format;
     private String status;
 }

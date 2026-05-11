@@ -8,6 +8,5 @@ import java.util.Optional;
 
 @Repository
 public interface TagRepository extends JpaRepository<Tag, Integer> {
-    Optional<Tag> findBySlug(String slug);
     Optional<Tag> findByNameIgnoreCase(String name);
 }

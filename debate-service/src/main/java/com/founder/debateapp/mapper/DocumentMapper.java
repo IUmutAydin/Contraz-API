@@ -4,56 +4,132 @@ import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.*;
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.dto.response.debate.*;
+import com.founder.debateapp.event.kafka.UserCreatedEvent;
+import com.founder.debateapp.event.kafka.UserUpdatedEvent;
+import com.founder.debateapp.event.sync.DebateCreatedEvent;
+import com.founder.debateapp.event.sync.DebateUpdatedEvent;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
+import java.util.Map;
 
-@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
+@Mapper(componentModel = "spring",
+        unmappedTargetPolicy = ReportingPolicy.IGNORE,
+        nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
 public interface DocumentMapper {
 
-    @Mapping(source = "userId", target = "userId")
-    @Mapping(source = "firstName", target = "firstName")
-    @Mapping(source = "lastName", target = "lastName")
-    @Mapping(source = "userName", target = "userName")
     UserEmbed toUserEmbed(UserProfileDocument profile);
 
-    @Mapping(source = "user.userId", target = "userId")
-    @Mapping(source = "user.firstName", target = "firstName")
-    @Mapping(source = "user.lastName", target = "lastName")
-    @Mapping(source = "user.userName", target = "userName")
+    @Mapping(source = "user", target = "user")
+    @Mapping(target = "reactionCounts", ignore = true)
     ArgumentResponse toArgumentResponse(ArgumentItem item);
 
-    @Mapping(source = "user.userId", target = "userId")
-    @Mapping(source = "user.firstName", target = "firstName")
-    @Mapping(source = "user.lastName", target = "lastName")
-    @Mapping(source = "user.userName", target = "userName")
+    default ArgumentResponse toArgumentResponse(ArgumentItem item, Map<String, Integer> reactionCounts) {
+        return ArgumentResponse.builder()
+                .argumentId(item.getArgumentId())
+                .participantId(item.getParticipantId())
+                .user(new ArgumentResponse.UserInfo(
+                        item.getUser().getUserId(),
+                        item.getUser().getFirstName(),
+                        item.getUser().getLastName(),
+                        item.getUser().getUserName()))
+                .side(item.getSide())
+                .content(item.getContent())
+                .createdAt(item.getCreatedAt())
+                .updatedAt(item.getUpdatedAt())
+                .reactionCounts(reactionCounts != null ? reactionCounts : Map.of())
+                .build();
+    }
+
+    @Mapping(source = "user", target = "user")
     ReactionResponse toReactionResponse(ReactionItem item);
 
-    @Mapping(source = "user.userId", target = "userId")
-    @Mapping(source = "user.firstName", target = "firstName")
-    @Mapping(source = "user.lastName", target = "lastName")
-    @Mapping(source = "user.userName", target = "userName")
+    @Mapping(source = "user", target = "user")
     ChatMessageResponse toChatMessageResponse(MessageItem item);
 
     @Mapping(source = "participantId", target = "id")
-    @Mapping(source = "user.userId", target = "userId")
-    @Mapping(source = "user.firstName", target = "firstName")
-    @Mapping(source = "user.lastName", target = "lastName")
-    @Mapping(source = "user.userName", target = "userName")
+    @Mapping(source = "user", target = "user")
     ParticipantResponse toParticipantResponse(ParticipantItem item);
 
-    @Mapping(source = "doc.creator.firstName", target = "creatorFirstName")
-    @Mapping(source = "doc.creator.lastName", target = "creatorLastName")
-    @Mapping(source = "doc.creator.userName", target = "creatorUserName")
-    DebateListResponse toListResponse(DebateSessionDocument doc, int participantCount);
+    DebateListResponse.CreatorInfo toCreatorInfo(UserEmbed embed);
 
-    @Mapping(source = "doc.creator.userId", target = "creatorId")
-    @Mapping(source = "doc.creator.firstName", target = "creatorFirstName")
-    @Mapping(source = "doc.creator.lastName", target = "creatorLastName")
-    @Mapping(source = "doc.creator.userName", target = "creatorUserName")
-    DebateDetailResponse toDetailResponse(DebateSessionDocument doc, int participantCount);
+    default DebateListResponse toListResponse(DebateSessionDocument doc, int participantCount) {
+        return DebateListResponse.builder()
+                .debateId(doc.getDebateId())
+                .title(doc.getTitle())
+                .description(doc.getDescription())
+                .status(doc.getStatus())
+                .format(doc.getFormat())
+                .visibility(doc.getVisibility())
+                .tags(doc.getTags())
+                .creator(toCreatorInfo(doc.getCreator()))
+                .scheduledAt(doc.getScheduledAt())
+                .startedAt(doc.getStartedAt())
+                .durationMinutes(doc.getDurationMinutes())
+                .createdAt(doc.getCreatedAt())
+                .participantCount(participantCount)
+                .build();
+    }
+
+    default DebateDetailResponse toDetailResponse(DebateSessionDocument doc, int participantCount) {
+        return DebateDetailResponse.builder()
+                .id(doc.getDebateId())
+                .title(doc.getTitle())
+                .description(doc.getDescription())
+                .status(doc.getStatus())
+                .format(doc.getFormat())
+                .visibility(doc.getVisibility())
+                .language(doc.getLanguage())
+                .maxParticipants(doc.getMaxParticipants())
+                .scheduledAt(doc.getScheduledAt())
+                .startedAt(doc.getStartedAt())
+                .endedAt(doc.getEndedAt())
+                .durationMinutes(doc.getDurationMinutes())
+                .rules(doc.getRules())
+                .tags(doc.getTags())
+                .creator(DebateDetailResponse.CreatorInfo.builder()
+                        .userId(doc.getCreator().getUserId())
+                        .firstName(doc.getCreator().getFirstName())
+                        .lastName(doc.getCreator().getLastName())
+                        .userName(doc.getCreator().getUserName())
+                        .build())
+                .createdAt(doc.getCreatedAt())
+                .updatedAt(doc.getUpdatedAt())
+                .participantCount(participantCount)
+                .build();
+    }
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "startedAt", ignore = true)
+    @Mapping(target = "endedAt", ignore = true)
+    @Mapping(target = "deleted", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    DebateSessionDocument toDebateSessionDocument(DebateCreatedEvent event, UserEmbed creator);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "debateId", ignore = true)
+    @Mapping(target = "creator", ignore = true)
+    @Mapping(target = "startedAt", ignore = true)
+    @Mapping(target = "endedAt", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    void updateFromEvent(DebateUpdatedEvent event, @MappingTarget DebateSessionDocument doc);
+
+    ParticipantItem toParticipantItem(Integer participantId, UserEmbed user, String side, String role, String status);
+
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "enabled", target = "enabled")
+    @Mapping(target = "deleted", expression = "java(false)")
+    UserProfileDocument toUserProfileDocument(UserCreatedEvent event);
+
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "enabled", target = "enabled")
+    UserProfileDocument toUserProfileDocument(UserUpdatedEvent event);
 
     default ChatPageResponse toChatPageResponse(List<ChatMessageResponse> messages, boolean hasOlder, boolean hasNewer) {
         return new ChatPageResponse(messages, hasOlder, hasNewer);

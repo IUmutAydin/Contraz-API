@@ -13,7 +13,7 @@ public record CachedUserProfile(
         String username,
         String firstName,
         String lastName,
-        String avatarUrl
+        String profilePictureId
 ) {
     public Map<String, String> toMap() {
         Map<String, String> map = new HashMap<>();
@@ -21,7 +21,7 @@ public record CachedUserProfile(
         map.put("username", username != null ? username : "");
         map.put("firstName", firstName != null ? firstName : "");
         map.put("lastName", lastName != null ? lastName : "");
-        map.put("avatarUrl", avatarUrl != null ? avatarUrl : "");
+        map.put("profilePictureId", profilePictureId != null ? profilePictureId : "");
         return map;
     }
 
@@ -31,7 +31,7 @@ public record CachedUserProfile(
                 .username(map.get("username"))
                 .firstName(map.get("firstName"))
                 .lastName(map.get("lastName"))
-                .avatarUrl(map.get("avatarUrl"))
+                .profilePictureId(map.get("profilePictureId"))
                 .build();
     }
 }
