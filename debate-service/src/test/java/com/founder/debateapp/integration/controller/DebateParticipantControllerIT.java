@@ -1,0 +1,193 @@
+package com.founder.debateapp.integration.controller;
+
+import com.founder.debateapp.config.BaseIT;
+import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.UserEmbed;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import java.util.List;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class DebateParticipantControllerIT extends BaseIT {
+
+    @Test
+    void join_publicDebate_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (100, 'Join Test', 'join-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(100, "Join Test", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(post("/debates/100/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.side").value("OBSERVER"))
+                .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+    }
+
+    @Test
+    void join_inviteOnlyDebate_returnsJoinRequested() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (101, 'Invite Only', 'invite-only-1', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        seedMongoSession(101, "Invite Only", "DRAFT", "INVITE_ONLY");
+
+        mockMvc.perform(post("/debates/101/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"))
+                .andExpect(jsonPath("$.side").value("OBSERVER"));
+    }
+
+    @Test
+    void invite_byCreator_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (102, 'Invite Test', 'invite-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(102, "Invite Test", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(post("/debates/102/invite")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INVITED"))
+                .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+    }
+
+    @Test
+    void accept_invitedParticipant_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (103, 'Accept Test', 'accept-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(103, "Accept Test", "DRAFT", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (200, 103, 2, 'OBSERVER', 'PARTICIPANT', 'INVITED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/103/accept")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.side").value("OBSERVER"));
+    }
+
+    @Test
+    void leave_acceptedParticipant_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (104, 'Leave Test', 'leave-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(104, "Leave Test", "DRAFT", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (201, 104, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/104/leave")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void kick_byModerator_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (105, 'Kick Test', 'kick-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(105, "Kick Test", "DRAFT", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (202, 105, 3, 'OBSERVER', 'MODERATOR', 'ACCEPTED', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (203, 105, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+
+        mockMvc.perform(delete("/debates/105/kick/2")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "3")
+                        .header("X-User-Email", "mod@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void assignModerator_byCreator_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (106, 'Mod Assign', 'mod-assign-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(106, "Mod Assign", "DRAFT", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (204, 106, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/106/moderator/2")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MODERATOR"))
+                .andExpect(jsonPath("$.userId").value(2));
+    }
+
+    private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
+        mongoTemplate.save(DebateSessionDocument.builder()
+                .debateId(debateId)
+                .title(title)
+                .slug(title.toLowerCase().replace(" ", "-") + "-" + debateId)
+                .topic("topic")
+                .status(status)
+                .format("ONE_VS_ONE")
+                .visibility(visibility)
+                .language("tr")
+                .maxParticipants(2)
+                .creator(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").userName("johndoe").build())
+                .tags(List.of())
+                .deleted(false)
+                .build());
+    }
+}

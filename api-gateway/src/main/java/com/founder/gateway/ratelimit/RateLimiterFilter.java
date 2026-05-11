@@ -1,0 +1,87 @@
+package com.founder.gateway.ratelimit;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.*;
+import org.springframework.stereotype.Component;
+import org.springframework.util.AntPathMatcher;
+import org.springframework.web.server.*;
+import reactor.core.publisher.Mono;
+
+import java.util.Map;
+
+import static com.founder.gateway.ratelimit.RateLimitProperties.*;
+
+@Slf4j
+@Component
+@Order(2)
+@RequiredArgsConstructor
+public class RateLimiterFilter implements WebFilter {
+
+    private final RateLimitService rateLimitService;
+    private final RateLimitProperties properties;
+
+    private final AntPathMatcher pathMatcher = new AntPathMatcher();
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        if (!properties.isEnabled()) {
+            return chain.filter(exchange);
+        }
+
+        String path = exchange.getRequest().getPath().value();
+        MatchResult match = findRoute(path);
+        if (match == null) {
+            return chain.filter(exchange);
+        }
+
+        String routeName = match.routeName;
+        RouteLimit routeLimit = match.routeLimit;
+        String key = resolveKey(exchange, routeLimit);
+
+        return rateLimitService.isAllowed(routeName, key)
+                .flatMap(allowed -> {
+                    if (allowed) {
+                        return chain.filter(exchange);
+                    }
+                    log.warn("Rate limit exceeded for route={}, key={}", routeName, key);
+                    exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+                    exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER,
+                            String.valueOf(routeLimit.getRefillSeconds()));
+                    return exchange.getResponse().setComplete();
+                });
+    }
+
+    private MatchResult findRoute(String path) {
+        Map<String, RouteLimit> routes = properties.getRoutes();
+        for (Map.Entry<String, RouteLimit> entry : routes.entrySet()) {
+            if (pathMatcher.match(entry.getValue().getPathPattern(), path)) {
+                return new MatchResult(entry.getKey(), entry.getValue());
+            }
+        }
+        return null;
+    }
+
+    private record MatchResult(String routeName, RouteLimit routeLimit) {
+    }
+
+    private String resolveKey(ServerWebExchange exchange, RouteLimit limit) {
+        if (limit.getKeyStrategy() == KeyStrategy.USER) {
+            String userId = exchange.getRequest().getHeaders().getFirst("X-User-Id");
+            if (userId != null) {
+                return userId;
+            }
+        }
+        return extractIp(exchange);
+    }
+
+    private String extractIp(ServerWebExchange exchange) {
+        String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        var address = exchange.getRequest().getRemoteAddress();
+        return address != null ? address.getAddress().getHostAddress() : "unknown";
+    }
+}

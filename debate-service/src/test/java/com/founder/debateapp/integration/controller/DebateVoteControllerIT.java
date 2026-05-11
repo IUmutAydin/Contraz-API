@@ -1,0 +1,145 @@
+package com.founder.debateapp.integration.controller;
+
+import com.founder.debateapp.config.BaseIT;
+import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.UserEmbed;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import java.util.List;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class DebateVoteControllerIT extends BaseIT {
+
+    @Test
+    void castVote_liveDebate_observerVoter_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (300, 'Vote Live', 'vote-live-1', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (400, 300, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(300, "Vote Live", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/300/vote")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void castVote_nonObserver_returnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (301, 'Vote Error', 'vote-error-1', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (401, 301, 2, 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(301, "Vote Error", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/301/vote")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(415));
+    }
+
+    @Test
+    void castVote_notLive_returnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (302, 'Draft Vote', 'draft-vote-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(302, "Draft Vote", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(post("/debates/302/vote")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(401));
+    }
+
+    @Test
+    void votes_returnsCounts() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (303, 'Count Votes', 'count-votes-1', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(303, "Count Votes", "LIVE", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (500, 303, 3, 'FOR', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (501, 303, 4, 'FOR', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (502, 303, 5, 'AGAINST', NOW())
+                """);
+
+        mockMvc.perform(get("/debates/303/votes")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.forVotes").value(2))
+                .andExpect(jsonPath("$.againstVotes").value(1))
+                .andExpect(jsonPath("$.totalVotes").value(3));
+    }
+
+    @Test
+    void castVote_withoutAuth_returns401() throws Exception {
+        mockMvc.perform(post("/debates/303/vote")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
+        mongoTemplate.save(DebateSessionDocument.builder()
+                .debateId(debateId)
+                .title(title)
+                .slug(title.toLowerCase().replace(" ", "-") + "-" + debateId)
+                .topic("topic")
+                .status(status)
+                .format("ONE_VS_ONE")
+                .visibility(visibility)
+                .language("tr")
+                .maxParticipants(2)
+                .creator(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").userName("johndoe").build())
+                .tags(List.of())
+                .deleted(false)
+                .build());
+    }
+}

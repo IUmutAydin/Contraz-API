@@ -1,0 +1,55 @@
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  config:
+    import: "optional:configserver:"
+  cloud:
+    config:
+      enabled: false
+      fail-fast: false
+    discovery:
+      enabled: false
+  datasource:
+    url: jdbc:tc:postgresql:17-alpine:///debate_db_test
+    username: test
+    password: test
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    clean-disabled: false
+    locations: classpath:db/migration
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/debate_test
+    redis:
+      host: localhost
+      port: 6379
+  kafka:
+    bootstrap-servers: ${spring.kafka.bootstrap-servers:localhost:9092}
+    consumer:
+      group-id: debate-service-group-test
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+
+server:
+  servlet:
+    context-path: /api/v1
+
+gateway:
+  secret: test-gateway-secret
+
+redis:
+  presence:
+    user-ttl-seconds: 60
+    heartbeat-interval-seconds: 30
+  cache:
+    debate-ttl-seconds: 7200
+    profile-ttl-seconds: 43200
+
+eureka:
+  client:
+    enabled: false

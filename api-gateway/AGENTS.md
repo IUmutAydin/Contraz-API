@@ -21,11 +21,16 @@ com.founder.gateway/
 ├── GatewayApplication.java           ← Main class
 ├── config/
 │   ├── SecurityConfig.java           ← WebFlux security (stateless, session yok)
-│   └── CorsConfig.java               ← CORS ayarları
+│   ├── CorsConfig.java               ← CORS ayarları
+│   └── RedisConfig.java              ← ReactiveStringRedisTemplate bean
 ├── security/
 │   └── JwtService.java               ← JWT parse + validate (jjwt 0.12.6)
-└── filter/
-    └── JwtAuthenticationFilter.java  ← WebFilter: JWT → header enrichment
+├── filter/
+│   └── JwtAuthenticationFilter.java  ← WebFilter @Order(1): JWT → header enrichment
+└── ratelimit/
+    ├── RateLimitProperties.java      ← @ConfigurationProperties — route bazlı limit tanımları
+    ├── RateLimitService.java         ← Redis Lua script ile fixed window counter
+    └── RateLimiterFilter.java        ← WebFilter @Order(2): rate limit kontrolü
 ```
 
 ### Routes
@@ -50,34 +55,81 @@ com.founder.gateway/
 | jjwt | 0.12.6 | JWT parse + validate |
 | springdoc-openapi | 3.0.2 | Swagger UI aggregation |
 | Eureka Client | — | Service discovery (lb://) |
+| Redis (Reactive) | 7 | Rate limit — fixed window counter |
 
 ---
 
 ## 4. Servis İçeriği Hakkında Özet
 
-API Gateway; JWT validation, header enrichment, Swagger aggregation ve routing yapar. WebFlux tabanlı (reactive), stateless session. `JwtAuthenticationFilter` her request'i yakalar: `/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**` → skip, diğerleri → JWT validate → header ekle → downstream'a ilet. Routing Eureka-based load balancing ile.
+API Gateway; JWT validation, header enrichment, rate limiting, Swagger aggregation ve routing yapar. WebFlux tabanlı (reactive), stateless session. `JwtAuthenticationFilter`(@Order(1)) her request'i yakalar: `/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**` → skip, diğerleri → JWT validate → header ekle → downstream'a ilet. `RateLimiterFilter`(@Order(2)) JWT filter sonrası çalışır: route bazlı rate limit kontrolü yapar, aşılırsa `429 Too Many Requests` döner. Routing Eureka-based load balancing ile.
 
 **Swagger:** Gateway'deki tek Swagger UI (`/swagger-ui.html`) user-service ve debate-service endpoint'lerini aggregated gösterir. Her servis kendi `/v3/api-docs/{name}` endpoint'ini expose eder.
 
 ### Authentication Flow
 
 ```
-Request → JwtAuthenticationFilter:
+Request → JwtAuthenticationFilter (@Order(1)):
     1. Authorization: Bearer <token> kontrolü
     2. /auth/**, /swagger-ui/**, /v3/api-docs/** → JWT skip, direkt ilet
     3. JwtService.parseToken() → email, userId, authorities çıkar
     4. Request mutate: X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret ekle
     5. Downstream servis'e ilet
+
+Request → RateLimiterFilter (@Order(2)):
+    1. gateway.rate-limit.enabled == false → skip
+    2. Path'i configured route pattern'leri ile eşleştir (AntPathMatcher)
+    3. Eşleşme yoksa → skip
+    4. Key resolve: USER → X-User-Id header, IP → X-Forwarded-For / remote address
+    5. Redis Lua script: INCR + conditional EXPIRE → fixed window counter
+    6. count <= capacity → allow, count > capacity → 429 + Retry-After header
 ```
+
+### Rate Limiter
+
+**Algoritma:** Fixed window counter (Redis Lua script ile atomik)
+
+```lua
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return count
+```
+
+**Redis key yapısı:** `ratelimit:{key}:{route}` — `ratelimit:` prefix'i debate-service'in `presence:`, `cache:` key'leriyle izole.
+
+**Config-driven:** Tüm limitler config-server'dan (`gateway.rate-limit.routes.<name>`) yönetilir, kod değişikliği gerekmez.
+
+| Route | Capacity | Refill (s) | Key Strategy | Açıklama |
+|-------|----------|------------|-------------|----------|
+| auth | 10 | 60 | IP | Brute-force koruması, JWT yok |
+| user | 120 | 60 | USER | Profil CRUD, generous |
+| debate | 60 | 60 | USER | Debate CRUD, moderate |
+| presence | 30 | 60 | USER | Heartbeat/presence, leaky |
 
 ---
 
 ## 5. Uygulanması Planlanan Kısımlar
 
-| Özellik | Açıklama |
-|---------|----------|
-| Gateway Rate Limiting | Servis bazlı rate limiting |
+| Özellik | Durum |
+|---------|-------|
+| Gateway Rate Limiting | ✅ Redis-based fixed window counter |
 | Swagger auth | Swagger UI'da JWT ile authorize support |
+
+---
+
+## 5.1 Prod İçin Rate Limit Checklist
+
+| # | Konu | Açıklama |
+|---|------|----------|
+| 1 | **Redis managed servis** | ElastiCache / Upstash / Redis Cloud. Rate-limit için ayrı DB numarası (`database: 1`) veya ayrı instance — cache flush rate-limit'i etkilememeli |
+| 2 | **Limit değerleri** | Load test sonrası ayarla. auth: 5-8/60s, user: 200-300/60s, debate: 100-150/60s, presence: 20-40/60s önerilen aralıklar |
+| 3 | **X-Forwarded-For** | Prod'da load balancer/CDN arkasında IP extraction `X-Forwarded-For` header'ından yapılmalı — mevcut kod destekliyor |
+| 4 | **Secrets** | `gateway.secret`, `JWT_SECRET` env'den vault/secrets manager'a taşınacak |
+| 5 | **Monitoring** | 429 response'larına Micrometer + Prometheus metric, alert tanımla |
+| 6 | **Config refresh** | Limit değerleri runtime'da değiştirilebilir olmalı → config-server refresh veya Redis'te tut (`ratelimit:config:*`) |
+| 7 | **CDN katmanı** | Cloudflare/Nginx ön katman → global rate limit (IP bazlı DDoS koruması), gateway → user bazlı business logic koruması |
+| 8 | **Multi-instance** | Redis zaten distributed — birden fazla gateway pod aynı Redis'i kullanır, sticky session gerekmez |
 
 ---
 
@@ -87,8 +139,8 @@ Test yok.
 
 | Test Türü | Kapsam |
 |-----------|--------|
-| Unit | JwtService (parse, validate, extract), JwtAuthenticationFilter (auth/non-auth routes) |
-| Integration | Full request flow: JWT → header enrichment → downstream routing |
+| Unit | JwtService (parse, validate, extract), JwtAuthenticationFilter (auth/non-auth routes), RateLimiterFilter (limit exceeded/allowed/disabled), RateLimitService (Lua script) |
+| Integration | Full request flow: JWT → rate limit → header enrichment → downstream routing, Redis-backed rate limit IT |
 
 ---
 

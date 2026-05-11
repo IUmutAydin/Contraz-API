@@ -2,17 +2,6 @@
 description: Test yazma agenti — sadece bu agent test dosyalarini olusturur ve degistirir. Build agent tarafindan @test-writer ile cagrilir.
 mode: subagent
 model: opencode-go/deepseek-v4-pro
-permission:
-  edit:
-    src/main/**: deny
-    "*": allow
-  bash:
-    "./mvnw.cmd test*": allow
-    "./mvnw.cmd clean*": allow
-    "*": ask
-  skill:
-    test-pattern: allow
-    "*": ask
 skill:
   - test-pattern
 ---

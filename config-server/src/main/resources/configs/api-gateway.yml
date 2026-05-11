@@ -53,6 +53,30 @@ gateway:
   jwt:
     secret-key: ${JWT_SECRET}
   secret: ${GATEWAY_SECRET}
+  rate-limit:
+    enabled: true
+    key-prefix: "ratelimit:"
+    routes:
+      auth:
+        path-pattern: /api/v1/auth/**
+        capacity: 10
+        refill-seconds: 60
+        key-strategy: IP
+      user:
+        path-pattern: /api/v1/user/**
+        capacity: 120
+        refill-seconds: 60
+        key-strategy: USER
+      debate:
+        path-pattern: /api/v1/debates/**
+        capacity: 60
+        refill-seconds: 60
+        key-strategy: USER
+      presence:
+        path-pattern: /api/v1/presence/**
+        capacity: 30
+        refill-seconds: 60
+        key-strategy: USER
 
 management:
   endpoints:

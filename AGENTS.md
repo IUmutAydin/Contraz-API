@@ -30,6 +30,7 @@
 | 18 | **MongoDB stream/filter YASAK** — Document liste alanlarına karşı Java stream/filter/anyMatch yok |
 | 19 | **`@Transactional` import:** `org.springframework.transaction.annotation.Transactional` (jakarta değil) |
 | 20 | **Logging:** Sadece İngilizce |
+| 21 | **Import:** Inner class/enum tam path yazılmaz — `import static` veya `import` ile import edilip kısa isim kullanılır |
 
 ---
 

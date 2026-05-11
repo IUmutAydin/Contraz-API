@@ -1,0 +1,248 @@
+package com.founder.debateapp.integration.controller;
+
+import com.founder.debateapp.config.BaseIT;
+import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.UserEmbed;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.MediaType;
+
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class DebateControllerIT extends BaseIT {
+
+    @Autowired
+    private RedisTemplate<String, Object> redisTemplate;
+
+    @Test
+    void create_validRequest_returns200() throws Exception {
+        var createJson = """
+                {
+                    "title": "Test Debate",
+                    "topic": "Test Topic",
+                    "description": "desc",
+                    "format": "ONE_VS_ONE",
+                    "visibility": "PUBLIC",
+                    "language": "tr",
+                    "maxParticipants": 2,
+                    "scheduledAt": null,
+                    "durationMinutes": 60,
+                    "coverImageUrl": null,
+                    "rules": null,
+                    "tags": []
+                }
+                """;
+
+        var result = mockMvc.perform(post("/debates")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Test Debate"))
+                .andExpect(jsonPath("$.topic").value("Test Topic"))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andReturn();
+
+        var debateId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asInt();
+        var count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debates WHERE debate_id = ? AND deleted = false",
+                Integer.class, debateId);
+        assertThat(count).isEqualTo(1);
+
+        var creatorCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_participants WHERE debate_id = ? AND user_id = 1 AND role = 'CREATOR' AND status = 'ACCEPTED'",
+                Integer.class, debateId);
+        assertThat(creatorCount).isEqualTo(1);
+    }
+
+    @Test
+    void create_withoutAuth_returns401() throws Exception {
+        mockMvc.perform(post("/debates")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void update_draftDebate_owner_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (10, 'Original Title', 'original-title-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(10, "Original Title", "DRAFT", "PUBLIC");
+
+        var updateJson = """
+                {
+                    "title": "Updated Title",
+                    "topic": "Updated Topic",
+                    "description": "updated desc",
+                    "format": "ONE_VS_ONE",
+                    "visibility": "PUBLIC",
+                    "language": "tr",
+                    "maxParticipants": 2,
+                    "scheduledAt": null,
+                    "durationMinutes": 60,
+                    "coverImageUrl": null,
+                    "rules": null,
+                    "tags": []
+                }
+                """;
+
+        mockMvc.perform(put("/debates/10")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Updated Title"));
+    }
+
+    @Test
+    void update_notOwner_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (11, 'Owner Debate', 'owner-debate-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+
+        var updateJson = """
+                {
+                    "title": "Updated Title",
+                    "topic": "Updated Topic",
+                    "format": "ONE_VS_ONE",
+                    "visibility": "PUBLIC"
+                }
+                """;
+
+        mockMvc.perform(put("/debates/11")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "99")
+                        .header("X-User-Email", "other@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(412));
+    }
+
+    @Test
+    void delete_draftDebate_returns204() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (12, 'Delete Me', 'delete-me-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+
+        mockMvc.perform(delete("/debates/12")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        var deleted = jdbcTemplate.queryForObject(
+                "SELECT deleted FROM debates WHERE debate_id = 12", Boolean.class);
+        assertThat(deleted).isTrue();
+    }
+
+    @Test
+    void list_withStatusFilter_returnsFiltered() throws Exception {
+        seedMongoSession(20, "Draft Debate A", "DRAFT", "PUBLIC");
+        seedMongoSession(21, "Draft Debate B", "DRAFT", "PUBLIC");
+        seedMongoSession(22, "Live Debate", "LIVE", "PUBLIC");
+
+        mockMvc.perform(get("/debates")
+                        .param("status", "DRAFT")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("DRAFT"))
+                .andExpect(jsonPath("$.content[1].status").value("DRAFT"));
+    }
+
+    @Test
+    void detail_existingDebate_returns200() throws Exception {
+        seedMongoSession(30, "Detail Debate", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(get("/debates/30")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Detail Debate"))
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @Test
+    void liveDebates_returnsList() throws Exception {
+        redisTemplate.delete("debate:live:ids");
+        redisTemplate.delete("debate:live:40");
+
+        redisTemplate.opsForSet().add("debate:live:ids", "40");
+        redisTemplate.expire("debate:live:ids", Duration.ofSeconds(7200));
+
+        Map<String, String> debateMap = new HashMap<>();
+        debateMap.put("id", "40");
+        debateMap.put("title", "Live Cached Debate");
+        debateMap.put("topic", "live-topic");
+        debateMap.put("status", "LIVE");
+        debateMap.put("format", "ONE_VS_ONE");
+        debateMap.put("visibility", "PUBLIC");
+        debateMap.put("tags", "");
+        debateMap.put("creatorId", "1");
+        debateMap.put("creatorFirstName", "John");
+        debateMap.put("creatorLastName", "Doe");
+        debateMap.put("creatorUserName", "johndoe");
+        debateMap.put("scheduledAt", "2026-12-31T00:00:00Z");
+        debateMap.put("startedAt", "2026-06-01T12:00:00Z");
+        debateMap.put("durationMinutes", "60");
+        debateMap.put("createdAt", "2026-01-01T00:00:00Z");
+        redisTemplate.opsForHash().putAll("debate:live:40", debateMap);
+        redisTemplate.expire("debate:live:40", Duration.ofSeconds(7200));
+
+        mockMvc.perform(get("/debates/live")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Live Cached Debate"))
+                .andExpect(jsonPath("$[0].status").value("LIVE"));
+    }
+
+    private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
+        mongoTemplate.save(DebateSessionDocument.builder()
+                .debateId(debateId)
+                .title(title)
+                .slug(title.toLowerCase().replace(" ", "-") + "-" + debateId)
+                .topic("topic")
+                .status(status)
+                .format("ONE_VS_ONE")
+                .visibility(visibility)
+                .language("tr")
+                .maxParticipants(2)
+                .creator(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").userName("johndoe").build())
+                .tags(List.of())
+                .deleted(false)
+                .build());
+    }
+}

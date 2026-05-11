@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.List;
@@ -32,7 +33,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import static org.mockito.Mockito.doAnswer;
 
 @ExtendWith(MockitoExtension.class)
 class DebateServiceTest {
@@ -59,23 +59,25 @@ class DebateServiceTest {
     private DebateCreateRequest buildCreateRequest() {
         return new DebateCreateRequest(
                 "Test Debate", "topic", "desc", DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 2, null, 60, null, null, List.of("tag1"), null);
+                DebateVisibility.PUBLIC, "tr", 2, null, 60, null, null, List.of("tag1"));
     }
 
     private void setupCreateMocks() {
         when(debateRepository.save(any(Debate.class))).thenAnswer(inv -> {
             var d = inv.getArgument(0, Debate.class);
-            d.setId(1);
+            ReflectionTestUtils.setField(d, "id", 1);
             return d;
         });
         when(participantRepository.save(any(DebateParticipant.class))).thenAnswer(inv -> {
             var p = inv.getArgument(0, DebateParticipant.class);
-            p.setId(10);
+            ReflectionTestUtils.setField(p, "id", 10);
             return p;
         });
         when(debateMapper.toResponse(any(Debate.class))).thenReturn(
                 new DebateResponse(1, "Test Debate", "slug", "topic", "desc",
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2, null, null, null, null, 60, null, null, List.of(), 42, null, null, null, null, null));
+                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
+                        null, null, null, 60, null, null, List.of(),
+                        42, null, null, null, null, null));
     }
 
     @Test
@@ -100,9 +102,9 @@ class DebateServiceTest {
         assertThat(participantCaptor.getValue().getUserId()).isEqualTo(42);
         assertThat(participantCaptor.getValue().getRole()).isEqualTo(ParticipantRole.CREATOR);
         assertThat(participantCaptor.getValue().getStatus()).isEqualTo(ParticipantStatus.ACCEPTED);
-        assertThat(participantCaptor.getValue().getSide()).isEqualTo(ParticipantSide.FOR);
+        assertThat(participantCaptor.getValue().getSide()).isEqualTo(ParticipantSide.OBSERVER);
 
-        verify(outboxHelper, times(2)).publishAndSave(
+        verify(outboxHelper, times(1)).publishAndSave(
                 any(AggregateType.class), anyInt(), any(EventType.class), any());
     }
 
@@ -110,7 +112,7 @@ class DebateServiceTest {
     void create_oneVsOne_shouldForceMaxParticipantsTo2() {
         var request = new DebateCreateRequest(
                 "Test", "topic", null, DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 10, null, 60, null, null, List.of("tag1"), null);
+                DebateVisibility.PUBLIC, "tr", 10, null, 60, null, null, List.of("tag1"));
         var debate = Debate.builder().format(DebateFormat.ONE_VS_ONE).maxParticipants(10).build();
         when(debateMapper.toEntity(request)).thenReturn(debate);
         setupCreateMocks();
@@ -126,7 +128,7 @@ class DebateServiceTest {
     void create_teamFormat_shouldKeepProvidedMaxParticipants() {
         var request = new DebateCreateRequest(
                 "Test", "topic", null, DebateFormat.TEAM,
-                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, null, List.of(), null);
+                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, null, List.of());
         var debate = Debate.builder().format(DebateFormat.TEAM).maxParticipants(6).build();
         when(debateMapper.toEntity(request)).thenReturn(debate);
         setupCreateMocks();
@@ -143,7 +145,7 @@ class DebateServiceTest {
         var scheduledTime = Instant.now().plusSeconds(3600);
         var request = new DebateCreateRequest(
                 "Scheduled", "topic", null, DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 2, scheduledTime, 60, null, null, null, null);
+                DebateVisibility.PUBLIC, "tr", 2, scheduledTime, 60, null, null, null);
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(request)).thenReturn(debate);
         setupCreateMocks();
@@ -161,10 +163,12 @@ class DebateServiceTest {
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
         var request = new DebateUpdateRequest(
                 "Updated", "topic2", "desc2", DebateFormat.TEAM,
-                DebateVisibility.PUBLIC, "en", 4, null, 30, null, "rules", List.of(), null);
+                DebateVisibility.PUBLIC, "en", 4, null, 30, null, "rules", List.of());
         when(debateMapper.toResponse(any())).thenReturn(
                 new DebateResponse(1, "Updated", "slug", "topic2", "desc2",
-                        "DRAFT", "TEAM", "PUBLIC", "en", 4, null, null, null, null, 30, null, "rules", List.of(), 42, null, null, null, null, null));
+                        "DRAFT", "TEAM", "PUBLIC", "en", 4,
+                        null, null, null, 30, null, "rules", List.of(),
+                        42, null, null, null, null, null));
 
         debateService.update(1, 42, request);
 
@@ -208,7 +212,7 @@ class DebateServiceTest {
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
         var request = new DebateUpdateRequest(
                 "Title", "topic", null, DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, null, List.of(), null);
+                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, null, List.of());
         doAnswer(inv -> {
             var d = inv.getArgument(1, Debate.class);
             d.setFormat(DebateFormat.ONE_VS_ONE);
@@ -217,7 +221,9 @@ class DebateServiceTest {
         }).when(debateMapper).updateFromRequest(eq(request), any(Debate.class));
         when(debateMapper.toResponse(any())).thenReturn(
                 new DebateResponse(1, "Title", "slug", "topic", null,
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2, null, null, null, null, 60, null, null, List.of(), 42, null, null, null, null, null));
+                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
+                        null, null, null, 60, null, null, List.of(),
+                        42, null, null, null, null, null));
 
         debateService.update(1, 42, request);
 
@@ -230,10 +236,12 @@ class DebateServiceTest {
     void patch_draftDebate_shouldUpdateAndPublish() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var request = new DebatePatchRequest("Patched", null, null, null, null, null, null, null, null, null, null, null, null);
+        var request = new DebatePatchRequest("Patched", null, null, null, null, null, null, null, null, null, null, null);
         when(debateMapper.toResponse(any())).thenReturn(
                 new DebateResponse(1, "Patched", "slug", "topic", "desc",
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2, null, null, null, null, 60, null, null, List.of(), 42, null, null, null, null, null));
+                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
+                        null, null, null, 60, null, null, List.of(),
+                        42, null, null, null, null, null));
 
         debateService.patch(1, 42, request);
 
@@ -255,7 +263,7 @@ class DebateServiceTest {
         var debate = Debate.builder().id(1).creatorId(42).status(DebateStatus.DRAFT)
                 .format(DebateFormat.TEAM).maxParticipants(8).build();
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var request = new DebatePatchRequest(null, null, null, DebateFormat.ONE_VS_ONE, null, null, null, null, null, null, null, null, null);
+        var request = new DebatePatchRequest(null, null, null, DebateFormat.ONE_VS_ONE, null, null, null, null, null, null, null, null);
         doAnswer(inv -> {
             var d = inv.getArgument(1, Debate.class);
             d.setFormat(DebateFormat.ONE_VS_ONE);
@@ -264,7 +272,9 @@ class DebateServiceTest {
         }).when(debateMapper).patchFromRequest(eq(request), any(Debate.class));
         when(debateMapper.toResponse(any())).thenReturn(
                 new DebateResponse(1, "Title", "slug", "topic", null,
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2, null, null, null, null, 60, null, null, List.of(), 42, null, null, null, null, null));
+                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
+                        null, null, null, 60, null, null, List.of(),
+                        42, null, null, null, null, null));
 
         debateService.patch(1, 42, request);
 
@@ -367,7 +377,7 @@ class DebateServiceTest {
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> {
             var o = inv.getArgument(0, DebateOutcome.class);
-            o.setId(1);
+            ReflectionTestUtils.setField(o, "id", 1);
             return o;
         });
 

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 
@@ -55,7 +56,7 @@ class VoteServiceTest {
         when(voteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.empty());
         when(voteRepository.save(any())).thenAnswer(inv -> {
             var v = inv.getArgument(0, Vote.class);
-            v.setId(1);
+            ReflectionTestUtils.setField(v, "id", 1);
             return v;
         });
         when(eventMapper.toVoteCastEvent(any(Vote.class))).thenReturn(mock(com.founder.debateapp.event.sync.VoteCastEvent.class));
