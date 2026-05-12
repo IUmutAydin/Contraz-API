@@ -202,10 +202,6 @@ public class DebateService {
                 eventMapper.toDebateCancelledEvent(debate));
     }
 
-    public Debate findActiveById(Integer id) {
-        return helper.findActiveById(id);
-    }
-
     private void enforceFormatConstraints(Debate debate) {
         if (debate.getFormat() == DebateFormat.ONE_VS_ONE) {
             debate.setMaxParticipants(2);

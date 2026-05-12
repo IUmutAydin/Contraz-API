@@ -11,5 +11,4 @@ import java.util.Optional;
 public interface VoteRepository extends JpaRepository<Vote, Integer> {
     Optional<Vote> findByDebateIdAndVoterId(Integer debateId, Integer voterId);
     long countByDebateIdAndSide(Integer debateId, ParticipantSide side);
-    long countByDebateId(Integer debateId);
 }

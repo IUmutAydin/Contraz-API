@@ -16,6 +16,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,25 +25,6 @@ import java.util.Optional;
 public class DebateParticipantMongoRepository {
 
     private final MongoTemplate mongoTemplate;
-
-    public DebateParticipantDocument save(DebateParticipantDocument document) {
-        return mongoTemplate.save(document);
-    }
-
-    public Optional<DebateParticipantDocument> findByDebateId(Integer debateId) {
-        var query = new Query(Criteria.where("session.debateId").is(debateId));
-        return Optional.ofNullable(mongoTemplate.findOne(query, DebateParticipantDocument.class));
-    }
-
-    public void ensureDocument(Integer debateId) {
-        var query = new Query(Criteria.where("session.debateId").is(debateId));
-        if (!mongoTemplate.exists(query, DebateParticipantDocument.class)) {
-            mongoTemplate.save(DebateParticipantDocument.builder()
-                    .session(com.founder.debateapp.document.debate.embed.SessionEmbed.builder()
-                            .debateId(debateId).build())
-                    .build());
-        }
-    }
 
     public void addParticipant(Integer debateId, ParticipantItem item) {
         ensureDocument(debateId);
@@ -81,26 +63,11 @@ public class DebateParticipantMongoRepository {
                 DebateParticipantDocument.class);
     }
 
-    public List<ParticipantItem> findParticipantsList(Integer debateId) {
-        var agg = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("session.debateId").is(debateId)),
-                Aggregation.unwind("participants"),
-                Aggregation.replaceRoot("participants"),
-                Aggregation.sort(Sort.by(Sort.Direction.ASC, "createdAt"))
-        );
-        return mongoTemplate.aggregate(agg, DebateParticipantDocument.class, ParticipantItem.class)
-                .getMappedResults();
-    }
-
-    public Page<ParticipantItem> findParticipants(Integer debateId, Pageable pageable) {
-        return findParticipants(debateId, null, pageable);
-    }
-
     public Page<ParticipantItem> findParticipants(Integer debateId, String status, Pageable pageable) {
         long total = countParticipants(debateId, status);
         if (total == 0) return new PageImpl<>(List.of(), pageable, 0);
 
-        var aggBuilder = new java.util.ArrayList<AggregationOperation>();
+        var aggBuilder = new ArrayList<AggregationOperation>();
         aggBuilder.add(Aggregation.match(Criteria.where("session.debateId").is(debateId)));
         aggBuilder.add(Aggregation.unwind("participants"));
         aggBuilder.add(Aggregation.replaceRoot("participants"));
@@ -151,20 +118,14 @@ public class DebateParticipantMongoRepository {
         return mongoTemplate.exists(query, DebateParticipantDocument.class);
     }
 
-    public boolean isInvited(Integer debateId, Integer userId) {
+    private void ensureDocument(Integer debateId) {
         var query = new Query(Criteria.where("session.debateId").is(debateId));
-        query.addCriteria(Criteria.where("participants").elemMatch(
-                new Criteria().and("user.userId").is(userId)
-                        .orOperator(
-                                Criteria.where("status").in("INVITED", "ACCEPTED"),
-                                Criteria.where("role").is("CREATOR")
-                        )
-        ));
-        return mongoTemplate.exists(query, DebateParticipantDocument.class);
-    }
-
-    private long countParticipants(Integer debateId) {
-        return countParticipants(debateId, null);
+        if (!mongoTemplate.exists(query, DebateParticipantDocument.class)) {
+            mongoTemplate.save(DebateParticipantDocument.builder()
+                    .session(com.founder.debateapp.document.debate.embed.SessionEmbed.builder()
+                            .debateId(debateId).build())
+                    .build());
+        }
     }
 
     private long countParticipants(Integer debateId, String status) {

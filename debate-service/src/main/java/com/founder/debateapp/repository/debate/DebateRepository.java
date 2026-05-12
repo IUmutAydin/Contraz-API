@@ -9,5 +9,4 @@ import java.util.Optional;
 @Repository
 public interface DebateRepository extends JpaRepository<Debate, Integer> {
     Optional<Debate> findByIdAndDeletedFalse(Integer id);
-    boolean existsByIdAndCreatorIdAndDeletedFalse(Integer id, Integer creatorId);
 }

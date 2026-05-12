@@ -35,11 +35,6 @@ public class ParticipantDocumentService {
         repository.updateParticipantSide(debateId, participantId, side);
     }
 
-    public Page<ParticipantResponse> getParticipantsWithAccess(Integer debateId, Integer userId, String status, Pageable pageable) {
-        helper.requireReadAccess(debateId, userId);
-        return getParticipantsPaginated(debateId, status, pageable);
-    }
-
     public Page<ParticipantResponse> getParticipantsPaginated(Integer debateId, String status, Pageable pageable) {
         return repository.findParticipants(debateId, status, pageable)
                 .map(documentMapper::toParticipantResponse);

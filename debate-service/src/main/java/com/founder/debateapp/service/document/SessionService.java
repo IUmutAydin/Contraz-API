@@ -17,10 +17,6 @@ public class SessionService {
 
     private final DebateSessionMongoRepository repository;
 
-    public DebateSessionDocument save(DebateSessionDocument document) {
-        return repository.save(document);
-    }
-
     public Optional<DebateSessionDocument> findByDebateId(Integer debateId) {
         return repository.findByDebateId(debateId);
     }
@@ -34,9 +30,5 @@ public class SessionService {
                                                 List<String> tags, String search,
                                                 boolean excludeDeleted, Pageable pageable) {
         return repository.search(status, visibility, format, tags, search, excludeDeleted, pageable);
-    }
-
-    public List<DebateSessionDocument> findLiveDebates() {
-        return repository.findByStatus("LIVE");
     }
 }

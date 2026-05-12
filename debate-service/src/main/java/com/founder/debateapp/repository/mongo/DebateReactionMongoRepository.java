@@ -14,7 +14,6 @@ import org.springframework.stereotype.Repository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
@@ -24,20 +23,6 @@ public class DebateReactionMongoRepository {
 
     public DebateReactionDocument save(DebateReactionDocument document) {
         return mongoTemplate.save(document);
-    }
-
-    public boolean existsByArgumentIdAndUserId(Integer debateId, String argumentId, Integer userId) {
-        var query = Query.query(Criteria.where("session.debateId").is(debateId)
-                .and("argumentId").is(argumentId)
-                .and("user.userId").is(userId));
-        return mongoTemplate.exists(query, DebateReactionDocument.class);
-    }
-
-    public Optional<DebateReactionDocument> findByArgumentIdAndUserId(Integer debateId, String argumentId, Integer userId) {
-        var query = Query.query(Criteria.where("session.debateId").is(debateId)
-                .and("argumentId").is(argumentId)
-                .and("user.userId").is(userId));
-        return Optional.ofNullable(mongoTemplate.findOne(query, DebateReactionDocument.class));
     }
 
     public void updateReactionType(Integer debateId, String argumentId, Integer userId, String type) {

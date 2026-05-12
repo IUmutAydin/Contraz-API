@@ -14,7 +14,6 @@ import java.util.Optional;
 
 @Repository
 public interface DebateParticipantRepository extends JpaRepository<DebateParticipant, Integer> {
-    List<DebateParticipant> findByDebateId(Integer debateId);
     Optional<DebateParticipant> findByDebateIdAndUserId(Integer debateId, Integer userId);
     boolean existsByDebateIdAndUserIdAndStatusIn(Integer debateId, Integer userId, List<ParticipantStatus> statuses);
 
