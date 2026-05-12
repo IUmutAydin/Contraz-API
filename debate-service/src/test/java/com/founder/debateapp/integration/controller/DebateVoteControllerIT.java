@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -16,9 +17,9 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void castVote_liveDebate_observerVoter_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (300, 'Vote Live', 'vote-live-1', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (300, 'Vote Live', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         jdbcTemplate.execute("""
                 INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
@@ -35,14 +36,19 @@ class DebateVoteControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"side\": \"FOR\"}"))
                 .andExpect(status().isOk());
+
+        var outboxCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_type = 'VOTE' AND event_type = 'VOTE_CAST'",
+                Integer.class);
+        assertThat(outboxCount).isEqualTo(1);
     }
 
     @Test
     void castVote_nonObserver_returnsError() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (301, 'Vote Error', 'vote-error-1', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (301, 'Vote Error', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         jdbcTemplate.execute("""
                 INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
@@ -65,9 +71,9 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void castVote_notLive_returnsError() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (302, 'Draft Vote', 'draft-vote-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (302, 'Draft Vote', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(302, "Draft Vote", "DRAFT", "PUBLIC");
 
@@ -85,9 +91,9 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void votes_returnsCounts() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (303, 'Count Votes', 'count-votes-1', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (303, 'Count Votes', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(303, "Count Votes", "LIVE", "PUBLIC");
 
@@ -130,8 +136,6 @@ class DebateVoteControllerIT extends BaseIT {
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId)
                 .title(title)
-                .slug(title.toLowerCase().replace(" ", "-") + "-" + debateId)
-                .topic("topic")
                 .status(status)
                 .format("ONE_VS_ONE")
                 .visibility(visibility)

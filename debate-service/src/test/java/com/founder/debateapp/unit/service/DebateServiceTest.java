@@ -15,6 +15,7 @@ import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
+import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
@@ -45,21 +46,21 @@ class DebateServiceTest {
     @Mock private DebateMapper debateMapper;
     @Mock private EventMapper eventMapper;
     @Mock private OutboxHelper outboxHelper;
+    @Mock private DebateServiceHelper helper;
 
     @InjectMocks private DebateService debateService;
 
     private Debate buildDebate(Integer id, Integer creatorId, DebateStatus status) {
         return Debate.builder()
                 .id(id).creatorId(creatorId).title("Test Debate")
-                .slug("test-debate-" + System.currentTimeMillis())
-                .topic("topic").status(status).format(DebateFormat.ONE_VS_ONE)
+                .status(status).format(DebateFormat.ONE_VS_ONE)
                 .visibility(DebateVisibility.PUBLIC).maxParticipants(2).build();
     }
 
     private DebateCreateRequest buildCreateRequest() {
-        return new DebateCreateRequest(
-                "Test Debate", "topic", "desc", DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 2, null, 60, null, null, List.of("tag1"));
+        return new DebateCreateRequest(new DebateCreateRequest.Settings(
+                "Test Debate", "desc", DebateFormat.ONE_VS_ONE,
+                DebateVisibility.PUBLIC, "tr", 2, null, 60, null, List.of("tag1")));
     }
 
     private void setupCreateMocks() {
@@ -74,17 +75,18 @@ class DebateServiceTest {
             return p;
         });
         when(debateMapper.toResponse(any(Debate.class))).thenReturn(
-                new DebateResponse(1, "Test Debate", "slug", "topic", "desc",
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
-                        null, null, null, 60, null, null, List.of(),
-                        42, null, null, null, null, null));
+                DebateDetailResponse.builder()
+                        .id(1).title("Test Debate").status("DRAFT")
+                        .format("ONE_VS_ONE").visibility("PUBLIC").language("tr")
+                        .maxParticipants(2).durationMinutes(60).description("desc")
+                        .tags(List.of()).build());
     }
 
     @Test
     void create_validRequest_shouldSaveDebateAndCreatorParticipant() {
         var request = buildCreateRequest();
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
-        when(debateMapper.toEntity(request)).thenReturn(debate);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
 
         var result = debateService.create(42, request);
@@ -110,11 +112,11 @@ class DebateServiceTest {
 
     @Test
     void create_oneVsOne_shouldForceMaxParticipantsTo2() {
-        var request = new DebateCreateRequest(
-                "Test", "topic", null, DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 10, null, 60, null, null, List.of("tag1"));
+        var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
+                "Test", "desc", DebateFormat.ONE_VS_ONE,
+                DebateVisibility.PUBLIC, "tr", 10, null, 60, null, List.of("tag1")));
         var debate = Debate.builder().format(DebateFormat.ONE_VS_ONE).maxParticipants(10).build();
-        when(debateMapper.toEntity(request)).thenReturn(debate);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
 
         debateService.create(42, request);
@@ -126,11 +128,11 @@ class DebateServiceTest {
 
     @Test
     void create_teamFormat_shouldKeepProvidedMaxParticipants() {
-        var request = new DebateCreateRequest(
-                "Test", "topic", null, DebateFormat.TEAM,
-                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, null, List.of());
+        var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
+                "Test", "desc", DebateFormat.TEAM,
+                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, List.of()));
         var debate = Debate.builder().format(DebateFormat.TEAM).maxParticipants(6).build();
-        when(debateMapper.toEntity(request)).thenReturn(debate);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
 
         debateService.create(42, request);
@@ -143,11 +145,11 @@ class DebateServiceTest {
     @Test
     void create_withScheduledAt_shouldSetScheduledStatus() {
         var scheduledTime = Instant.now().plusSeconds(3600);
-        var request = new DebateCreateRequest(
-                "Scheduled", "topic", null, DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 2, scheduledTime, 60, null, null, null);
+        var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
+                "Scheduled", "desc", DebateFormat.ONE_VS_ONE,
+                DebateVisibility.PUBLIC, "tr", 2, scheduledTime, 60, null, null));
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
-        when(debateMapper.toEntity(request)).thenReturn(debate);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
 
         debateService.create(42, request);
@@ -160,26 +162,28 @@ class DebateServiceTest {
     @Test
     void update_draftDebate_ownerUpdate_shouldSaveAndPublish() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var request = new DebateUpdateRequest(
-                "Updated", "topic2", "desc2", DebateFormat.TEAM,
-                DebateVisibility.PUBLIC, "en", 4, null, 30, null, "rules", List.of());
+        when(helper.findActiveById(1)).thenReturn(debate);
+        var request = new DebateUpdateRequest(new DebateUpdateRequest.Settings(
+                "Updated", "desc2", DebateFormat.TEAM,
+                DebateVisibility.PUBLIC, "en", 4, null, 30, null, List.of()));
         when(debateMapper.toResponse(any())).thenReturn(
-                new DebateResponse(1, "Updated", "slug", "topic2", "desc2",
-                        "DRAFT", "TEAM", "PUBLIC", "en", 4,
-                        null, null, null, 30, null, "rules", List.of(),
-                        42, null, null, null, null, null));
+                DebateDetailResponse.builder().id(1).title("Updated").status("DRAFT")
+                        .format("TEAM").visibility("PUBLIC").language("en")
+                        .maxParticipants(4).durationMinutes(30).description("desc2")
+                        .tags(List.of()).build());
 
         debateService.update(1, 42, request);
 
-        verify(debateMapper).updateFromRequest(request, debate);
+        verify(debateMapper).updateFromRequest(any(DebateUpdateRequest.Settings.class), eq(debate));
         verify(outboxHelper).publishAndSave(eq(AggregateType.DEBATE), eq(1), eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test
     void update_liveDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new InvalidDebateStatusException("Debate can only be updated in DRAFT or SCHEDULED status"))
+                .when(helper).checkUpdatableStatus(debate);
 
         assertThatThrownBy(() -> debateService.update(1, 42, mock(DebateUpdateRequest.class)))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -190,7 +194,9 @@ class DebateServiceTest {
     @Test
     void update_completedDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.COMPLETED);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new InvalidDebateStatusException("Debate can only be updated in DRAFT or SCHEDULED status"))
+                .when(helper).checkUpdatableStatus(debate);
 
         assertThatThrownBy(() -> debateService.update(1, 42, mock(DebateUpdateRequest.class)))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -199,7 +205,8 @@ class DebateServiceTest {
     @Test
     void update_notOwner_shouldThrowNotCreator() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new NotCreatorException()).when(helper).checkOwnership(debate, 99);
 
         assertThatThrownBy(() -> debateService.update(1, 99, mock(DebateUpdateRequest.class)))
                 .isInstanceOf(NotCreatorException.class);
@@ -209,21 +216,20 @@ class DebateServiceTest {
     void update_toOneVsOne_shouldForceMaxParticipantsTo2() {
         var debate = Debate.builder().id(1).creatorId(42).status(DebateStatus.DRAFT)
                 .format(DebateFormat.TEAM).maxParticipants(6).build();
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var request = new DebateUpdateRequest(
-                "Title", "topic", null, DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, null, List.of());
+        when(helper.findActiveById(1)).thenReturn(debate);
+        var request = new DebateUpdateRequest(new DebateUpdateRequest.Settings(
+                "Title", null, DebateFormat.ONE_VS_ONE,
+                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, List.of()));
         doAnswer(inv -> {
             var d = inv.getArgument(1, Debate.class);
             d.setFormat(DebateFormat.ONE_VS_ONE);
             d.setMaxParticipants(6);
             return null;
-        }).when(debateMapper).updateFromRequest(eq(request), any(Debate.class));
+        }).when(debateMapper).updateFromRequest(any(DebateUpdateRequest.Settings.class), any(Debate.class));
         when(debateMapper.toResponse(any())).thenReturn(
-                new DebateResponse(1, "Title", "slug", "topic", null,
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
-                        null, null, null, 60, null, null, List.of(),
-                        42, null, null, null, null, null));
+                DebateDetailResponse.builder().id(1).title("Title").status("DRAFT")
+                        .format("ONE_VS_ONE").visibility("PUBLIC").language("tr")
+                        .maxParticipants(2).durationMinutes(60).build());
 
         debateService.update(1, 42, request);
 
@@ -235,24 +241,26 @@ class DebateServiceTest {
     @Test
     void patch_draftDebate_shouldUpdateAndPublish() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var request = new DebatePatchRequest("Patched", null, null, null, null, null, null, null, null, null, null, null);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        var request = new DebatePatchRequest(new DebatePatchRequest.Settings("Patched", null, null, null, null, null, null, null, null, null));
         when(debateMapper.toResponse(any())).thenReturn(
-                new DebateResponse(1, "Patched", "slug", "topic", "desc",
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
-                        null, null, null, 60, null, null, List.of(),
-                        42, null, null, null, null, null));
+                DebateDetailResponse.builder().id(1).title("Patched").status("DRAFT")
+                        .format("ONE_VS_ONE").visibility("PUBLIC").language("tr")
+                        .maxParticipants(2).durationMinutes(60).description("desc")
+                        .tags(List.of()).build());
 
         debateService.patch(1, 42, request);
 
-        verify(debateMapper).patchFromRequest(request, debate);
+        verify(debateMapper).patchFromRequest(any(DebatePatchRequest.Settings.class), eq(debate));
         verify(outboxHelper).publishAndSave(eq(AggregateType.DEBATE), eq(1), eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test
     void patch_liveDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new InvalidDebateStatusException("Debate can only be updated in DRAFT or SCHEDULED status"))
+                .when(helper).checkUpdatableStatus(debate);
 
         assertThatThrownBy(() -> debateService.patch(1, 42, mock(DebatePatchRequest.class)))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -262,19 +270,18 @@ class DebateServiceTest {
     void patch_toOneVsOne_shouldForceMaxParticipantsTo2() {
         var debate = Debate.builder().id(1).creatorId(42).status(DebateStatus.DRAFT)
                 .format(DebateFormat.TEAM).maxParticipants(8).build();
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var request = new DebatePatchRequest(null, null, null, DebateFormat.ONE_VS_ONE, null, null, null, null, null, null, null, null);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        var request = new DebatePatchRequest(new DebatePatchRequest.Settings(null, null, DebateFormat.ONE_VS_ONE, null, null, null, null, null, null, null));
         doAnswer(inv -> {
             var d = inv.getArgument(1, Debate.class);
             d.setFormat(DebateFormat.ONE_VS_ONE);
             d.setMaxParticipants(8);
             return null;
-        }).when(debateMapper).patchFromRequest(eq(request), any(Debate.class));
+        }).when(debateMapper).patchFromRequest(any(DebatePatchRequest.Settings.class), any(Debate.class));
         when(debateMapper.toResponse(any())).thenReturn(
-                new DebateResponse(1, "Title", "slug", "topic", null,
-                        "DRAFT", "ONE_VS_ONE", "PUBLIC", "tr", 2,
-                        null, null, null, 60, null, null, List.of(),
-                        42, null, null, null, null, null));
+                DebateDetailResponse.builder().id(1).title("Title").status("DRAFT")
+                        .format("ONE_VS_ONE").visibility("PUBLIC").language("tr")
+                        .maxParticipants(2).durationMinutes(60).build());
 
         debateService.patch(1, 42, request);
 
@@ -286,7 +293,7 @@ class DebateServiceTest {
     @Test
     void delete_draftDebate_shouldSoftDelete() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         debateService.delete(1, 42);
 
@@ -297,7 +304,7 @@ class DebateServiceTest {
     @Test
     void delete_liveDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.delete(1, 42))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -308,7 +315,7 @@ class DebateServiceTest {
     @Test
     void delete_cancelledDebate_shouldSucceed() {
         var debate = buildDebate(1, 42, DebateStatus.CANCELLED);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         debateService.delete(1, 42);
 
@@ -318,7 +325,7 @@ class DebateServiceTest {
     @Test
     void start_draftDebate_shouldSetLive() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         debateService.start(1, 42);
 
@@ -329,7 +336,7 @@ class DebateServiceTest {
     @Test
     void start_scheduledDebate_shouldSetLive() {
         var debate = buildDebate(1, 42, DebateStatus.SCHEDULED);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         debateService.start(1, 42);
 
@@ -339,10 +346,7 @@ class DebateServiceTest {
     @Test
     void start_moderatorCanStart_shouldSetLive() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var mod = DebateParticipant.builder().id(5).userId(99).role(ParticipantRole.MODERATOR).build();
-        when(participantRepository.findByDebateIdAndUserIdAndRoleIn(1, 99, List.of(ParticipantRole.CREATOR, ParticipantRole.MODERATOR)))
-                .thenReturn(Optional.of(mod));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         debateService.start(1, 99);
 
@@ -352,7 +356,7 @@ class DebateServiceTest {
     @Test
     void start_liveDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.start(1, 42))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -361,9 +365,8 @@ class DebateServiceTest {
     @Test
     void start_notCreatorOrModerator_shouldThrow() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        when(participantRepository.findByDebateIdAndUserIdAndRoleIn(eq(1), eq(99), anyList()))
-                .thenReturn(Optional.empty());
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new NotCreatorOrModeratorException()).when(helper).checkCreatorOrModerator(debate, 99);
 
         assertThatThrownBy(() -> debateService.start(1, 99))
                 .isInstanceOf(NotCreatorOrModeratorException.class);
@@ -372,7 +375,7 @@ class DebateServiceTest {
     @Test
     void end_liveDebate_forVotesWin_shouldCreateWinnerOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(7L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> {
@@ -396,7 +399,7 @@ class DebateServiceTest {
     @Test
     void end_liveDebate_againstVotesWin_shouldCreateWinnerOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(2L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(5L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -411,7 +414,7 @@ class DebateServiceTest {
     @Test
     void end_liveDebate_draw_shouldCreateDrawOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(5L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(5L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -427,7 +430,7 @@ class DebateServiceTest {
     @Test
     void end_liveDebate_noVotes_shouldCreateNoContestOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(0L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(0L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -442,7 +445,7 @@ class DebateServiceTest {
     @Test
     void end_notLiveDebate_shouldThrow() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.end(1, 42))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -452,7 +455,7 @@ class DebateServiceTest {
     @Test
     void cancel_liveDebate_shouldCreateCancelledOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(eventMapper.toDebateCancelledEvent(any())).thenReturn(mock(com.founder.debateapp.event.sync.DebateCancelledEvent.class));
 
@@ -467,7 +470,7 @@ class DebateServiceTest {
     @Test
     void cancel_completedDebate_shouldThrow() {
         var debate = buildDebate(1, 42, DebateStatus.COMPLETED);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.cancel(1, 42))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -477,14 +480,14 @@ class DebateServiceTest {
     @Test
     void findActiveById_existing_shouldReturn() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThat(debateService.findActiveById(1)).isEqualTo(debate);
     }
 
     @Test
     void findActiveById_notFound_shouldThrow() {
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.empty());
+        when(helper.findActiveById(1)).thenThrow(new DebateNotFoundException());
 
         assertThatThrownBy(() -> debateService.findActiveById(1))
                 .isInstanceOf(DebateNotFoundException.class);
@@ -494,10 +497,10 @@ class DebateServiceTest {
     void create_withExistingTags_shouldNotCreateNew() {
         var request = buildCreateRequest();
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
-        when(debateMapper.toEntity(request)).thenReturn(debate);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
         when(tagRepository.findByNameIgnoreCase("tag1")).thenReturn(Optional.of(
-                Tag.builder().id(1).name("tag1").slug("tag1").usageCount(5).build()));
+                Tag.builder().id(1).name("tag1").usageCount(5).build()));
 
         debateService.create(42, request);
 
@@ -508,7 +511,7 @@ class DebateServiceTest {
     void create_withNewTag_shouldCreateTag() {
         var request = buildCreateRequest();
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
-        when(debateMapper.toEntity(request)).thenReturn(debate);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
         when(tagRepository.findByNameIgnoreCase("tag1")).thenReturn(Optional.empty());
         when(tagRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));

@@ -15,6 +15,7 @@ public record ChatMessageResponse(
         Integer userId,
         String firstName,
         String lastName,
-        String userName
+        String userName,
+        String profilePictureId
     ) {}
 }

@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -16,9 +17,9 @@ class DebateParticipantControllerIT extends BaseIT {
     @Test
     void join_publicDebate_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (100, 'Join Test', 'join-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (100, 'Join Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(100, "Join Test", "DRAFT", "PUBLIC");
 
@@ -31,14 +32,19 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.status").value("ACCEPTED"))
                 .andExpect(jsonPath("$.side").value("OBSERVER"))
                 .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+
+        var outboxCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_type = 'PARTICIPANT' AND event_type = 'PARTICIPANT_JOINED'",
+                Integer.class);
+        assertThat(outboxCount).isEqualTo(1);
     }
 
     @Test
     void join_inviteOnlyDebate_returnsJoinRequested() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (101, 'Invite Only', 'invite-only-1', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                VALUES (101, 'Invite Only', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
                 """);
         seedMongoSession(101, "Invite Only", "DRAFT", "INVITE_ONLY");
 
@@ -55,9 +61,9 @@ class DebateParticipantControllerIT extends BaseIT {
     @Test
     void invite_byCreator_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (102, 'Invite Test', 'invite-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (102, 'Invite Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(102, "Invite Test", "DRAFT", "PUBLIC");
 
@@ -76,9 +82,9 @@ class DebateParticipantControllerIT extends BaseIT {
     @Test
     void accept_invitedParticipant_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (103, 'Accept Test', 'accept-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (103, 'Accept Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(103, "Accept Test", "DRAFT", "PUBLIC");
 
@@ -101,9 +107,9 @@ class DebateParticipantControllerIT extends BaseIT {
     @Test
     void leave_acceptedParticipant_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (104, 'Leave Test', 'leave-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (104, 'Leave Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(104, "Leave Test", "DRAFT", "PUBLIC");
 
@@ -124,9 +130,9 @@ class DebateParticipantControllerIT extends BaseIT {
     @Test
     void kick_byModerator_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (105, 'Kick Test', 'kick-test-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (105, 'Kick Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(105, "Kick Test", "DRAFT", "PUBLIC");
 
@@ -152,9 +158,9 @@ class DebateParticipantControllerIT extends BaseIT {
     @Test
     void assignModerator_byCreator_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (106, 'Mod Assign', 'mod-assign-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (106, 'Mod Assign', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(106, "Mod Assign", "DRAFT", "PUBLIC");
 
@@ -178,8 +184,6 @@ class DebateParticipantControllerIT extends BaseIT {
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId)
                 .title(title)
-                .slug(title.toLowerCase().replace(" ", "-") + "-" + debateId)
-                .topic("topic")
                 .status(status)
                 .format("ONE_VS_ONE")
                 .visibility(visibility)

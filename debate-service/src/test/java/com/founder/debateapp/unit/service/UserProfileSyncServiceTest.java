@@ -6,7 +6,7 @@ import com.founder.debateapp.event.kafka.UserCreatedEvent;
 import com.founder.debateapp.event.kafka.UserDeletedEvent;
 import com.founder.debateapp.event.kafka.UserSoftDeletedEvent;
 import com.founder.debateapp.event.kafka.UserUpdatedEvent;
-import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.service.sync.user.UserProfileSyncService;
@@ -35,7 +35,7 @@ class UserProfileSyncServiceTest {
     private UserProfileCacheService userProfileCacheService;
 
     @Mock
-    private EventMapper eventMapper;
+    private DocumentMapper documentMapper;
 
     @InjectMocks
     private UserProfileSyncService syncService;
@@ -44,11 +44,11 @@ class UserProfileSyncServiceTest {
     void syncUserCreated_validEvent_shouldUpsertWithoutCache() {
         var event = new UserCreatedEvent(1, "a@b.com", "John", "Doe", "johndoe", true);
         var doc = UserProfileDocument.builder().userId(1).build();
-        when(eventMapper.toUserProfileDocument(event)).thenReturn(doc);
+        when(documentMapper.toUserProfileDocument(event)).thenReturn(doc);
 
         syncService.syncUserCreated(event);
 
-        verify(eventMapper).toUserProfileDocument(event);
+        verify(documentMapper).toUserProfileDocument(event);
         verify(userProfileRepository).upsertByUserId(doc);
         verifyNoInteractions(userProfileCacheService);
     }
@@ -57,11 +57,11 @@ class UserProfileSyncServiceTest {
     void syncUserUpdated_validEvent_shouldUpsertBulkUpdateAndRefreshCache() {
         var event = new UserUpdatedEvent(1, "a@b.com", "John", "Doe", "johndoe", true);
         var doc = UserProfileDocument.builder().userId(1).build();
-        when(eventMapper.toUserProfileDocument(event)).thenReturn(doc);
+        when(documentMapper.toUserProfileDocument(event)).thenReturn(doc);
 
         syncService.syncUserUpdated(event);
 
-        verify(eventMapper).toUserProfileDocument(event);
+        verify(documentMapper).toUserProfileDocument(event);
         verify(userProfileRepository).upsertByUserId(doc);
         verify(userProfileRepository).bulkUpdateUserEmbed(
                 USER_EMBED_COLLECTIONS, 1, "John", "Doe", "johndoe");
@@ -72,7 +72,7 @@ class UserProfileSyncServiceTest {
     void syncUserUpdated_differentUser_shouldUseCorrectParams() {
         var event = new UserUpdatedEvent(42, "x@y.com", "Jane", "Smith", "janesmith", false);
         var doc = UserProfileDocument.builder().userId(42).build();
-        when(eventMapper.toUserProfileDocument(event)).thenReturn(doc);
+        when(documentMapper.toUserProfileDocument(event)).thenReturn(doc);
 
         syncService.syncUserUpdated(event);
 

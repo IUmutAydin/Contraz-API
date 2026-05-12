@@ -234,7 +234,7 @@ class UserEventConsumerIT {
         mongoTemplate.save(UserProfileDocument.builder()
                 .userId(5).firstName("Pro").lastName("File").userName("profile")
                 .email("pro@test.com").enabled(true).bio("Old bio")
-                .education("Old school").profilePictureUrl("old.jpg").location("Old town").build());
+                .education("Old school").profilePictureId("old.jpg").location("Old town").build());
         seedRedisProfile(5, "Pro", "File", "profile", "old.jpg");
 
         var event = new ProfileUpdatedEvent(5, "New bio", "MIT", "new.jpg", "Istanbul");
@@ -246,7 +246,7 @@ class UserEventConsumerIT {
             assertThat(doc).isNotNull();
             assertThat(doc.getBio()).isEqualTo("New bio");
             assertThat(doc.getEducation()).isEqualTo("MIT");
-            assertThat(doc.getProfilePictureUrl()).isEqualTo("new.jpg");
+            assertThat(doc.getProfilePictureId()).isEqualTo("new.jpg");
             assertThat(doc.getLocation()).isEqualTo("Istanbul");
         });
 
@@ -330,7 +330,7 @@ class UserEventConsumerIT {
                 .firstName(firstName)
                 .lastName(lastName)
                 .username(username)
-                .avatarUrl(avatarUrl)
+                .profilePictureId(avatarUrl)
                 .build();
         redisTemplate.opsForHash().putAll("user:profile:" + userId, profile.toMap());
     }

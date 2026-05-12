@@ -1,15 +1,15 @@
 package com.founder.debateapp.service.document;
 
-import com.founder.debateapp.document.debate.DebateChatDocument;
-import com.founder.debateapp.document.debate.embed.MessageItem;
+import com.founder.debateapp.document.debate.DebateMessageDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.dto.request.debate.ChatMessageEditRequest;
 import com.founder.debateapp.dto.request.debate.ChatMessageRequest;
 import com.founder.debateapp.dto.response.debate.ChatMessageResponse;
 import com.founder.debateapp.dto.response.debate.ChatPageResponse;
-import com.founder.debateapp.exception.error.debate.*;
+import com.founder.debateapp.exception.error.debate.MessageNotFoundException;
+import com.founder.debateapp.exception.error.debate.NotOwnerException;
 import com.founder.debateapp.mapper.DocumentMapper;
-import com.founder.debateapp.repository.mongo.DebateChatMongoRepository;
+import com.founder.debateapp.repository.mongo.DebateMessageMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,32 +20,30 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ChatService {
 
-    private final DebateChatMongoRepository repository;
+    private final DebateMessageMongoRepository repository;
     private final DocumentMapper documentMapper;
     private final DebateDocumentHelper helper;
 
     public ChatMessageResponse sendMessage(Integer debateId, Integer userId, ChatMessageRequest request) {
         helper.requireAcceptedForRead(debateId, userId);
         var userEmbed = helper.resolveUserEmbed(userId);
-        var doc = findOrCreate(debateId);
-        var msg = MessageItem.builder()
+        var msg = DebateMessageDocument.builder()
                 .messageId(UUID.randomUUID().toString())
+                .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(userEmbed)
                 .content(request.content())
                 .replyTo(request.replyTo())
                 .createdAt(Instant.now())
-                .deleted(false)
                 .build();
-        doc.getMessages().add(msg);
-        repository.save(doc);
+        repository.save(msg);
         return documentMapper.toChatMessageResponse(msg);
     }
 
     public ChatMessageResponse editMessage(Integer debateId, String messageId, Integer userId, ChatMessageEditRequest request) {
         helper.requireAcceptedParticipant(debateId, userId);
-        var msg = repository.findMessageById(debateId, messageId)
+        var msg = repository.findByMessageId(debateId, messageId)
                 .orElseThrow(MessageNotFoundException::new);
-        if (msg.getDeleted()) {
+        if (msg.isDeleted()) {
             throw new MessageNotFoundException();
         }
         if (!msg.getUser().getUserId().equals(userId)) {
@@ -53,14 +51,14 @@ public class ChatService {
         }
 
         repository.updateMessageContent(debateId, messageId, request.content(), Instant.now());
-        return repository.findMessageById(debateId, messageId)
+        return repository.findByMessageId(debateId, messageId)
                 .map(documentMapper::toChatMessageResponse)
                 .orElseThrow(MessageNotFoundException::new);
     }
 
     public void deleteMessage(Integer debateId, String messageId, Integer userId) {
         helper.requireAcceptedParticipant(debateId, userId);
-        var msg = repository.findMessageById(debateId, messageId)
+        var msg = repository.findByMessageId(debateId, messageId)
                 .orElseThrow(MessageNotFoundException::new);
         if (!msg.getUser().getUserId().equals(userId)) {
             throw new NotOwnerException();
@@ -85,7 +83,7 @@ public class ChatService {
             );
         }
 
-        var cursorMsg = repository.findMessageById(debateId, cursor)
+        var cursorMsg = repository.findByMessageId(debateId, cursor)
                 .orElseThrow(MessageNotFoundException::new);
         var cursorCreatedAt = cursorMsg.getCreatedAt();
 
@@ -108,12 +106,5 @@ public class ChatService {
                 hasOlder,
                 false
         );
-    }
-
-    private DebateChatDocument findOrCreate(Integer debateId) {
-        return repository.findByDebateId(debateId)
-                .orElseGet(() -> repository.save(DebateChatDocument.builder()
-                        .session(SessionEmbed.builder().debateId(debateId).build())
-                        .build()));
     }
 }

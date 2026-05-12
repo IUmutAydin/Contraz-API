@@ -51,7 +51,7 @@ class UserProfileCacheServiceTest {
                 .username("johndoe")
                 .firstName("John")
                 .lastName("Doe")
-                .avatarUrl("http://avatar.url")
+                .profilePictureId("http://avatar.url")
                 .build();
 
         service.upsertProfile(profile);
@@ -69,7 +69,7 @@ class UserProfileCacheServiceTest {
         verify(hashOps).put("user:profile:1", "firstName", "John");
         verify(hashOps).put("user:profile:1", "lastName", "Doe");
         verify(hashOps, never()).put(eq("user:profile:1"), eq("username"), any());
-        verify(hashOps, never()).put(eq("user:profile:1"), eq("avatarUrl"), any());
+        verify(hashOps, never()).put(eq("user:profile:1"), eq("profilePictureId"), any());
     }
 
     @Test
@@ -81,7 +81,7 @@ class UserProfileCacheServiceTest {
         verify(hashOps).put("user:profile:1", "firstName", "Jane");
         verify(hashOps).put("user:profile:1", "lastName", "Smith");
         verify(hashOps).put("user:profile:1", "username", "janesmith");
-        verify(hashOps).put("user:profile:1", "avatarUrl", "http://new.avatar");
+        verify(hashOps).put("user:profile:1", "profilePictureId", "http://new.avatar");
     }
 
     @Test

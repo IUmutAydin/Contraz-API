@@ -1,19 +1,22 @@
 package com.founder.debateapp.service.document;
 
-import com.founder.debateapp.document.debate.DebateActionDocument;
-import com.founder.debateapp.document.debate.embed.ArgumentItem;
+import com.founder.debateapp.document.debate.DebateArgumentDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
-import com.founder.debateapp.exception.error.debate.*;
+import com.founder.debateapp.exception.error.debate.ArgumentNotFoundException;
+import com.founder.debateapp.exception.error.debate.NotOwnerException;
 import com.founder.debateapp.mapper.DocumentMapper;
-import com.founder.debateapp.repository.mongo.DebateActionMongoRepository;
+import com.founder.debateapp.repository.mongo.DebateArgumentMongoRepository;
+import com.founder.debateapp.service.redis.DebateCacheService;
+import com.founder.debateapp.service.redis.ReactionCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,7 +24,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ArgumentService {
 
-    private final DebateActionMongoRepository repository;
+    private final DebateArgumentMongoRepository argumentRepository;
+    private final ReactionService reactionService;
+    private final ReactionCacheService reactionCacheService;
+    private final DebateCacheService debateCacheService;
     private final DocumentMapper documentMapper;
     private final DebateDocumentHelper helper;
 
@@ -30,17 +36,16 @@ public class ArgumentService {
         var participant = helper.requireSideParticipant(debateId, userId);
         var userEmbed = helper.resolveUserEmbed(userId);
 
-        var doc = findOrCreate(debateId);
-        var arg = ArgumentItem.builder()
+        var arg = DebateArgumentDocument.builder()
                 .argumentId(UUID.randomUUID().toString())
+                .session(SessionEmbed.builder().debateId(debateId).build())
                 .participantId(participant.getParticipantId())
                 .user(userEmbed)
                 .side(participant.getSide())
                 .content(request.content())
                 .createdAt(Instant.now())
                 .build();
-        doc.getArguments().add(arg);
-        repository.save(doc);
+        argumentRepository.save(arg);
         return documentMapper.toArgumentResponse(arg);
     }
 
@@ -48,14 +53,14 @@ public class ArgumentService {
         helper.requireLive(debateId);
         helper.requireSideParticipant(debateId, userId);
 
-        var arg = repository.findArgumentById(debateId, argumentId)
+        var arg = argumentRepository.findByArgumentId(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);
         if (!arg.getUser().getUserId().equals(userId)) {
             throw new NotOwnerException();
         }
 
-        repository.updateArgumentContent(debateId, argumentId, request.content(), Instant.now());
-        return repository.findArgumentById(debateId, argumentId)
+        argumentRepository.updateArgumentContent(debateId, argumentId, request.content(), Instant.now());
+        return argumentRepository.findByArgumentId(debateId, argumentId)
                 .map(documentMapper::toArgumentResponse)
                 .orElseThrow(ArgumentNotFoundException::new);
     }
@@ -63,12 +68,12 @@ public class ArgumentService {
     public void deleteArgument(Integer debateId, String argumentId, Integer userId) {
         helper.requireLive(debateId);
         helper.requireSideParticipant(debateId, userId);
-        var arg = repository.findArgumentById(debateId, argumentId)
+        var arg = argumentRepository.findByArgumentId(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);
         if (!arg.getUser().getUserId().equals(userId)) {
             throw new NotOwnerException();
         }
-        repository.softDeleteArgument(debateId, argumentId);
+        argumentRepository.softDeleteArgument(debateId, argumentId);
     }
 
     public ArgumentPageResponse getArguments(Integer debateId, Integer userId, String cursor, String direction, int limit) {
@@ -76,48 +81,39 @@ public class ArgumentService {
         int capped = Math.min(Math.max(limit, 1), 100);
         int fetchLimit = capped + 1;
 
-        Map<String, Map<String, Integer>> allCounts = repository.findReactionCountsGroupedByArgument(debateId);
+        List<DebateArgumentDocument> arguments;
+        boolean hasOlder = false;
+        boolean hasNewer = false;
 
         if (cursor == null) {
-            var arguments = repository.findRecentArguments(debateId, fetchLimit);
-            boolean hasOlder = arguments.size() > capped;
+            arguments = argumentRepository.findRecentArguments(debateId, fetchLimit);
+            hasOlder = arguments.size() > capped;
             if (hasOlder) arguments = arguments.subList(0, capped);
-            return documentMapper.toArgumentPageResponse(
-                    arguments.stream().map(a -> documentMapper.toArgumentResponse(a, allCounts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
-                    hasOlder,
-                    false
-            );
+        } else {
+            var cursorArg = argumentRepository.findByArgumentId(debateId, cursor)
+                    .orElseThrow(ArgumentNotFoundException::new);
+            var cursorCreatedAt = cursorArg.getCreatedAt();
+
+            if ("AFTER".equalsIgnoreCase(direction)) {
+                arguments = argumentRepository.findArgumentsAfter(debateId, cursorCreatedAt, fetchLimit);
+                hasNewer = arguments.size() > capped;
+                if (hasNewer) arguments = arguments.subList(0, capped);
+            } else {
+                arguments = argumentRepository.findArgumentsBefore(debateId, cursorCreatedAt, fetchLimit);
+                hasOlder = arguments.size() > capped;
+                if (hasOlder) arguments = arguments.subList(0, capped);
+            }
         }
 
-        var cursorArg = repository.findArgumentById(debateId, cursor)
-                .orElseThrow(ArgumentNotFoundException::new);
-        var cursorCreatedAt = cursorArg.getCreatedAt();
+        var argIds = arguments.stream().map(DebateArgumentDocument::getArgumentId).toList();
+        Map<String, Map<String, Integer>> counts = debateCacheService.isDebateCached(debateId)
+                ? reactionCacheService.getGroupedCounts(debateId, argIds)
+                : reactionService.findReactionCountsByArgumentIds(debateId, argIds);
 
-        if ("AFTER".equalsIgnoreCase(direction)) {
-            var arguments = repository.findArgumentsAfter(debateId, cursorCreatedAt, fetchLimit);
-            boolean hasNewer = arguments.size() > capped;
-            if (hasNewer) arguments = arguments.subList(0, capped);
-            return documentMapper.toArgumentPageResponse(
-                    arguments.stream().map(a -> documentMapper.toArgumentResponse(a, allCounts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
-                    false,
-                    hasNewer
-            );
-        }
-
-        var arguments = repository.findArgumentsBefore(debateId, cursorCreatedAt, fetchLimit);
-        boolean hasOlder = arguments.size() > capped;
-        if (hasOlder) arguments = arguments.subList(0, capped);
         return documentMapper.toArgumentPageResponse(
-                arguments.stream().map(a -> documentMapper.toArgumentResponse(a, allCounts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
+                arguments.stream().map(a -> documentMapper.toArgumentResponse(a, counts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
                 hasOlder,
-                false
+                hasNewer
         );
-    }
-
-    private DebateActionDocument findOrCreate(Integer debateId) {
-        return repository.findByDebateId(debateId)
-                .orElseGet(() -> repository.save(DebateActionDocument.builder()
-                        .session(SessionEmbed.builder().debateId(debateId).build())
-                        .build()));
     }
 }

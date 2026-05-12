@@ -143,10 +143,9 @@ class DebateChatControllerIT extends BaseIT {
     }
 
     private void seedLiveDebate(Integer debateId, Integer creatorId) {
-        jdbcTemplate.execute("INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at) OVERRIDING SYSTEM VALUE VALUES (" + debateId + ", 'Test', 'test-" + debateId + "', " + creatorId + ", 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())");
+        jdbcTemplate.execute("INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at) OVERRIDING SYSTEM VALUE VALUES (" + debateId + ", 'Test', " + creatorId + ", 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())");
         mongoTemplate.save(DebateSessionDocument.builder()
-                .debateId(debateId).title("Test").slug("test-" + debateId).topic("topic")
-                .status("LIVE").format("ONE_VS_ONE").visibility("PUBLIC")
+                .debateId(debateId).title("Test").status("LIVE").format("ONE_VS_ONE").visibility("PUBLIC")
                 .creator(UserEmbed.builder().userId(creatorId).firstName("John").lastName("Doe").build())
                 .tags(List.of()).build());
     }

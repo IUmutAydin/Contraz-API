@@ -63,9 +63,8 @@ class OutboxProcessorTest {
                 .build();
         when(outboxRepository.findAllByProcessedFalseOrderByCreatedAtAsc(any()))
                 .thenReturn(List.of(event));
-        var appEvent = new DebateCreatedEvent(1, "Title", "slug", "desc", "topic",
-                10, "John", "Doe", "johndoe", "DRAFT", "ONE_VS_ONE", "PUBLIC",
-                "en", 10, null, 60, null, null, List.of());
+        var appEvent = new DebateCreatedEvent(1, "Title", "desc", 10, "John", "Doe", "johndoe",
+                "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of());
         doReturn(appEvent).when(objectMapper).readValue(event.getPayload(), EventType.DEBATE_CREATED.getEventClass());
         when(outboxRepository.findById(1L)).thenReturn(Optional.of(event));
 
@@ -129,9 +128,8 @@ class OutboxProcessorTest {
                 .build();
         when(outboxRepository.findAllByProcessedFalseOrderByCreatedAtAsc(any()))
                 .thenReturn(List.of(event));
-        var appEvent = new DebateCreatedEvent(4, "Title", "slug", "desc", "topic",
-                10, "John", "Doe", "johndoe", "DRAFT", "ONE_VS_ONE", "PUBLIC",
-                "en", 10, null, 60, null, null, List.of());
+        var appEvent = new DebateCreatedEvent(4, "Title", "desc", 10, "John", "Doe", "johndoe",
+                "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of());
         doReturn(appEvent).when(objectMapper).readValue(event.getPayload(), EventType.DEBATE_CREATED.getEventClass());
         when(outboxRepository.findById(4L)).thenReturn(Optional.empty());
 

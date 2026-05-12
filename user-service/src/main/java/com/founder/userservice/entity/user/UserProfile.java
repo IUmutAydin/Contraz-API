@@ -28,7 +28,7 @@ public class UserProfile extends BaseEntity {
     private String education;
 
     @Column
-    private String profilePictureUrl;
+    private String profilePictureId;
 
     @Column
     private String location;

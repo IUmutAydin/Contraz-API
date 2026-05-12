@@ -9,6 +9,7 @@ import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.ReactionService;
+import com.founder.debateapp.service.redis.ReactionCacheService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/debates")
@@ -27,6 +27,7 @@ public class DebateActionController {
 
     private final ArgumentService argumentService;
     private final ReactionService reactionService;
+    private final ReactionCacheService reactionCacheService;
 
     @GetMapping("/{id}/arguments")
     public ResponseEntity<ArgumentPageResponse> arguments(
@@ -72,20 +73,30 @@ public class DebateActionController {
         return ResponseEntity.ok(reactionService.getReactionsByArgument(id, argId, currentUser.id()));
     }
 
-    @GetMapping("/{id}/argument/{argId}/reaction-counts")
-    public ResponseEntity<Map<String, Integer>> reactionCounts(
-            @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @PathVariable String argId) {
-        return ResponseEntity.ok(reactionService.getReactionCountsByArgument(id, argId, currentUser.id()));
-    }
-
     @PostMapping("/{id}/argument/{argId}/react")
     public ResponseEntity<ReactionResponse> addReaction(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer id,
             @PathVariable String argId,
             @RequestBody @Valid ReactionRequest request) {
-        return ResponseEntity.ok(reactionService.addReaction(id, argId, currentUser.id(), request));
+        return ResponseEntity.ok(reactionCacheService.addReaction(id, argId, currentUser.id(), request));
+    }
+
+    @PutMapping("/{id}/argument/{argId}/react")
+    public ResponseEntity<ReactionResponse> updateReaction(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Integer id,
+            @PathVariable String argId,
+            @RequestBody @Valid ReactionRequest request) {
+        return ResponseEntity.ok(reactionCacheService.updateReaction(id, argId, currentUser.id(), request));
+    }
+
+    @DeleteMapping("/{id}/argument/{argId}/react")
+    public ResponseEntity<Void> deleteReaction(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Integer id,
+            @PathVariable String argId) {
+        reactionCacheService.deleteReaction(id, argId, currentUser.id());
+        return ResponseEntity.noContent().build();
     }
 }

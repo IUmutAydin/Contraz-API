@@ -34,7 +34,8 @@ public record DebateDetailResponse(
         Integer userId,
         String firstName,
         String lastName,
-        String userName
+        String userName,
+        String profilePictureId
     ) {}
 
     @Builder

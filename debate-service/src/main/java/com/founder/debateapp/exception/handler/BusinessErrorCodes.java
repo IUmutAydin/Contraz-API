@@ -26,6 +26,7 @@ public enum BusinessErrorCodes {
     TAG_NOT_FOUND(414, NOT_FOUND, "Tag not found"),
     ONLY_OBSERVER_CAN_VOTE(415, FORBIDDEN, "Only observers can vote"),
     DUPLICATE_REACTION(416, BAD_REQUEST, "You have already reacted to this argument"),
+    REACTION_NOT_FOUND(417, NOT_FOUND, "Reaction not found"),
     ;
 
     @Getter

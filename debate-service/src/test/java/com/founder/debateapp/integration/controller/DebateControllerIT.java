@@ -26,18 +26,18 @@ class DebateControllerIT extends BaseIT {
     void create_validRequest_returns200() throws Exception {
         var createJson = """
                 {
-                    "title": "Test Debate",
-                    "topic": "Test Topic",
-                    "description": "desc",
-                    "format": "ONE_VS_ONE",
-                    "visibility": "PUBLIC",
-                    "language": "tr",
-                    "maxParticipants": 2,
-                    "scheduledAt": null,
-                    "durationMinutes": 60,
-                    "coverImageUrl": null,
-                    "rules": null,
-                    "tags": []
+                    "settings": {
+                        "title": "Test Debate",
+                        "description": "desc",
+                        "format": "ONE_VS_ONE",
+                        "visibility": "PUBLIC",
+                        "language": "tr",
+                        "maxParticipants": 2,
+                        "scheduledAt": null,
+                        "durationMinutes": 60,
+                        "rules": null,
+                        "tags": []
+                    }
                 }
                 """;
 
@@ -50,7 +50,6 @@ class DebateControllerIT extends BaseIT {
                         .content(createJson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Test Debate"))
-                .andExpect(jsonPath("$.topic").value("Test Topic"))
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andReturn();
 
@@ -64,6 +63,11 @@ class DebateControllerIT extends BaseIT {
                 "SELECT COUNT(*) FROM debate_participants WHERE debate_id = ? AND user_id = 1 AND role = 'CREATOR' AND status = 'ACCEPTED'",
                 Integer.class, debateId);
         assertThat(creatorCount).isEqualTo(1);
+
+        var outboxCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'DEBATE_CREATED' AND processed = false",
+                Integer.class, String.valueOf(debateId));
+        assertThat(outboxCount).isEqualTo(1);
     }
 
     @Test
@@ -77,26 +81,26 @@ class DebateControllerIT extends BaseIT {
     @Test
     void update_draftDebate_owner_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (10, 'Original Title', 'original-title-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (10, 'Original Title', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         seedMongoSession(10, "Original Title", "DRAFT", "PUBLIC");
 
         var updateJson = """
                 {
-                    "title": "Updated Title",
-                    "topic": "Updated Topic",
-                    "description": "updated desc",
-                    "format": "ONE_VS_ONE",
-                    "visibility": "PUBLIC",
-                    "language": "tr",
-                    "maxParticipants": 2,
-                    "scheduledAt": null,
-                    "durationMinutes": 60,
-                    "coverImageUrl": null,
-                    "rules": null,
-                    "tags": []
+                    "settings": {
+                        "title": "Updated Title",
+                        "description": "updated desc",
+                        "format": "ONE_VS_ONE",
+                        "visibility": "PUBLIC",
+                        "language": "tr",
+                        "maxParticipants": 2,
+                        "scheduledAt": null,
+                        "durationMinutes": 60,
+                        "rules": null,
+                        "tags": []
+                    }
                 }
                 """;
 
@@ -114,9 +118,9 @@ class DebateControllerIT extends BaseIT {
     @Test
     void update_notOwner_returns403() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (11, 'Owner Debate', 'owner-debate-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (11, 'Owner Debate', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
 
         var updateJson = """
@@ -157,6 +161,11 @@ class DebateControllerIT extends BaseIT {
         var deleted = jdbcTemplate.queryForObject(
                 "SELECT deleted FROM debates WHERE debate_id = 12", Boolean.class);
         assertThat(deleted).isTrue();
+
+        var outboxCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_id = '12' AND event_type = 'DEBATE_DELETED'",
+                Integer.class);
+        assertThat(outboxCount).isEqualTo(1);
     }
 
     @Test
@@ -233,8 +242,6 @@ class DebateControllerIT extends BaseIT {
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId)
                 .title(title)
-                .slug(title.toLowerCase().replace(" ", "-") + "-" + debateId)
-                .topic("topic")
                 .status(status)
                 .format("ONE_VS_ONE")
                 .visibility(visibility)

@@ -7,9 +7,12 @@ import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.DebateOutcome;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ResultType;
+import com.founder.debateapp.mapper.CacheMapper;
+import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
+import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ParticipantDocumentService;
 import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.query.DebateQueryService;
@@ -20,6 +23,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.time.Instant;
 import java.util.List;
@@ -31,25 +36,18 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class DebateQueryServiceTest {
 
-    @Mock
-    private SessionService sessionService;
-
-    @Mock
-    private ParticipantDocumentService participantDocumentService;
-
-    @Mock
-    private VoteService voteService;
-
-    @Mock
-    private DebateCacheService debateCacheService;
-
-    @Mock
-    private DebateOutcomeRepository outcomeRepository;
-
-    @Mock
-    private DocumentMapper documentMapper;
+    @Mock private SessionService sessionService;
+    @Mock private DebateDocumentHelper helper;
+    @Mock private ParticipantDocumentService participantDocumentService;
+    @Mock private VoteService voteService;
+    @Mock private DebateCacheService debateCacheService;
+    @Mock private DebateOutcomeRepository outcomeRepository;
+    @Mock private DocumentMapper documentMapper;
+    @Mock private DebateMapper debateMapper;
+    @Mock private CacheMapper cacheMapper;
 
     @InjectMocks
     private DebateQueryService debateQueryService;
@@ -57,7 +55,7 @@ class DebateQueryServiceTest {
     @Test
     void votes_liveDebateCacheHit_shouldReturnCachedVotes() {
         var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
-        when(sessionService.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
         var cached = new VoteCountResponse(15, 10, 25);
         when(debateCacheService.getCachedVoteCounts(1)).thenReturn(cached);
 
@@ -70,7 +68,7 @@ class DebateQueryServiceTest {
     @Test
     void votes_liveDebateCacheMiss_shouldCallVoteService() {
         var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
-        when(sessionService.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
         when(debateCacheService.getCachedVoteCounts(1)).thenReturn(null);
         var liveVotes = new VoteCountResponse(5, 3, 8);
         when(voteService.getVoteCounts(1)).thenReturn(liveVotes);
@@ -84,7 +82,7 @@ class DebateQueryServiceTest {
     @Test
     void votes_nonLiveDebate_shouldCallVoteServiceDirectly() {
         var session = DebateSessionDocument.builder().debateId(1).status("COMPLETED").build();
-        when(sessionService.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
         var completedVotes = new VoteCountResponse(20, 8, 28);
         when(voteService.getVoteCounts(1)).thenReturn(completedVotes);
 
@@ -100,15 +98,12 @@ class DebateQueryServiceTest {
         var cached = CachedLiveDebate.builder()
                 .id("1")
                 .title("Live Debate")
-                .topic("Topic")
                 .status("LIVE")
                 .format("ONE_VS_ONE")
                 .visibility("PUBLIC")
                 .tags("science,tech")
-                .creatorId(10)
-                .creatorFirstName("John")
-                .creatorLastName("Doe")
-                .creatorUserName("johndoe")
+                .creator(CachedLiveDebate.Creator.builder()
+                        .userId(10).firstName("John").lastName("Doe").userName("johndoe").build())
                 .scheduledAt("2025-01-01T00:00:00Z")
                 .startedAt("2025-01-01T01:00:00Z")
                 .durationMinutes(60)
@@ -117,6 +112,8 @@ class DebateQueryServiceTest {
         when(debateCacheService.getAllCachedLiveDebates()).thenReturn(List.of(cached));
         when(debateCacheService.isParticipantsCached(1)).thenReturn(true);
         when(debateCacheService.getCachedParticipantCount(1)).thenReturn(42);
+        var listResponse = DebateListResponse.builder().debateId(1).title("Live Debate").participantCount(42).build();
+        when(cacheMapper.toListResponse(cached)).thenReturn(listResponse);
 
         var result = debateQueryService.liveDebates();
 
@@ -131,17 +128,16 @@ class DebateQueryServiceTest {
         var cached = CachedLiveDebate.builder()
                 .id("2")
                 .title("No Cache")
-                .topic("Topic")
                 .status("LIVE")
                 .format("TEAM")
                 .visibility("PUBLIC")
-                .creatorId(20)
-                .creatorFirstName("Jane")
-                .creatorLastName("Smith")
-                .creatorUserName("janesmith")
+                .creator(CachedLiveDebate.Creator.builder()
+                        .userId(20).firstName("Jane").lastName("Smith").userName("janesmith").build())
                 .build();
         when(debateCacheService.getAllCachedLiveDebates()).thenReturn(List.of(cached));
         when(debateCacheService.isParticipantsCached(2)).thenReturn(false);
+        var listResponse = DebateListResponse.builder().debateId(2).title("No Cache").participantCount(null).build();
+        when(cacheMapper.toListResponse(cached)).thenReturn(listResponse);
 
         var result = debateQueryService.liveDebates();
 
@@ -156,11 +152,12 @@ class DebateQueryServiceTest {
                 .debateId(1)
                 .status("COMPLETED")
                 .build();
-        when(sessionService.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(debateCacheService.isParticipantsCached(1)).thenReturn(false);
         when(participantDocumentService.countAcceptedParticipants(1)).thenReturn(30L);
 
         var response = DebateDetailResponse.builder()
-                .debateId(1)
+                .id(1)
                 .title("Test Debate")
                 .status("COMPLETED")
                 .build();
@@ -176,11 +173,14 @@ class DebateQueryServiceTest {
                 .decidedAt(Instant.parse("2025-01-01T02:00:00Z"))
                 .build();
         when(outcomeRepository.findByDebateId(1)).thenReturn(Optional.of(outcomeEntity));
+        var outcomeResponse = DebateDetailResponse.Outcome.builder()
+                .winningSide("FOR").resultType("WINNER").totalVotesCast(100).build();
+        when(debateMapper.toOutcome(outcomeEntity)).thenReturn(outcomeResponse);
 
         var result = debateQueryService.detail(1, 10);
 
         assertThat(result).isNotNull();
-        assertThat(result.debateId()).isEqualTo(1);
+        assertThat(result.id()).isEqualTo(1);
         assertThat(result.outcome()).isNotNull();
         assertThat(result.outcome().winningSide()).isEqualTo("FOR");
         assertThat(result.outcome().resultType()).isEqualTo("WINNER");
@@ -193,12 +193,12 @@ class DebateQueryServiceTest {
                 .debateId(2)
                 .status("LIVE")
                 .build();
-        when(sessionService.findByDebateIdWithReadAccess(2, 10)).thenReturn(session);
+        when(helper.findByDebateIdWithReadAccess(2, 10)).thenReturn(session);
         when(debateCacheService.isParticipantsCached(2)).thenReturn(false);
         when(participantDocumentService.countAcceptedParticipants(2)).thenReturn(5L);
 
         var response = DebateDetailResponse.builder()
-                .debateId(2)
+                .id(2)
                 .title("Live Debate")
                 .status("LIVE")
                 .build();
@@ -217,12 +217,12 @@ class DebateQueryServiceTest {
                 .debateId(3)
                 .status("LIVE")
                 .build();
-        when(sessionService.findByDebateIdWithReadAccess(3, 10)).thenReturn(session);
+        when(helper.findByDebateIdWithReadAccess(3, 10)).thenReturn(session);
         when(debateCacheService.isParticipantsCached(3)).thenReturn(true);
         when(debateCacheService.getCachedParticipantCount(3)).thenReturn(15);
 
         var response = DebateDetailResponse.builder()
-                .debateId(3)
+                .id(3)
                 .status("LIVE")
                 .build();
         when(documentMapper.toDetailResponse(session, 15)).thenReturn(response);
@@ -231,14 +231,14 @@ class DebateQueryServiceTest {
         var result = debateQueryService.detail(3, 10);
 
         assertThat(result).isNotNull();
-        assertThat(result.debateId()).isEqualTo(3);
+        assertThat(result.id()).isEqualTo(3);
         verify(participantDocumentService, never()).countAcceptedParticipants(anyInt());
     }
 
     @Test
     void votes_scheduledDebate_shouldCallVoteServiceDirectly() {
         var session = DebateSessionDocument.builder().debateId(5).status("SCHEDULED").build();
-        when(sessionService.findByDebateIdWithReadAccess(5, 10)).thenReturn(session);
+        when(helper.findByDebateIdWithReadAccess(5, 10)).thenReturn(session);
         var votes = new VoteCountResponse(0, 0, 0);
         when(voteService.getVoteCounts(5)).thenReturn(votes);
 

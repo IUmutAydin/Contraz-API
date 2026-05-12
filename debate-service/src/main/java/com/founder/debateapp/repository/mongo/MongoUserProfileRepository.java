@@ -1,7 +1,6 @@
 package com.founder.debateapp.repository.mongo;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
-import com.mongodb.client.result.UpdateResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -9,105 +8,115 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 
 @Repository
 @RequiredArgsConstructor
 public class MongoUserProfileRepository {
 
-    private final MongoTemplate mongoTemplate;
+    private enum EmbedTarget {
+        MESSAGE("debate_messages", "user", "user.userId"),
+        ARGUMENT("debate_arguments", "user", "user.userId"),
+        REACTION("debate_reactions", "user", "user.userId"),
+        SESSION("debate_sessions", "creator", "creator.userId"),
+        PARTICIPANT("debate_participants", "participants.$.user", "participants.user.userId");
 
-    public UserProfileDocument save(UserProfileDocument document) {
-        return mongoTemplate.save(document);
+        final String collection;
+        final String fieldPrefix;
+        final String criteriaField;
+
+        EmbedTarget(String collection, String fieldPrefix, String criteriaField) {
+            this.collection = collection;
+            this.fieldPrefix = fieldPrefix;
+            this.criteriaField = criteriaField;
+        }
     }
 
+    private final MongoTemplate mongoTemplate;
+
     public Optional<UserProfileDocument> findByUserId(Integer userId) {
-        var query = new Query(Criteria.where("userId").is(userId));
-        return Optional.ofNullable(mongoTemplate.findOne(query, UserProfileDocument.class));
+        return Optional.ofNullable(mongoTemplate.findOne(
+                new Query(Criteria.where("userId").is(userId)), UserProfileDocument.class));
     }
 
     public void upsertByUserId(UserProfileDocument document) {
-        var query = new Query(Criteria.where("userId").is(document.getUserId()));
-        var update = new Update()
-                .set("firstName", document.getFirstName())
-                .set("lastName", document.getLastName())
-                .set("userName", document.getUserName())
-                .set("email", document.getEmail())
-                .set("enabled", document.getEnabled())
-                .set("updatedAt", document.getUpdatedAt());
-        mongoTemplate.upsert(query, update, UserProfileDocument.class);
+        mongoTemplate.upsert(
+                new Query(Criteria.where("userId").is(document.getUserId())),
+                new Update()
+                        .set("firstName", document.getFirstName())
+                        .set("lastName", document.getLastName())
+                        .set("userName", document.getUserName())
+                        .set("email", document.getEmail())
+                        .set("enabled", document.getEnabled())
+                        .set("updatedAt", document.getUpdatedAt()),
+                UserProfileDocument.class);
     }
 
     public void partialUpdate(Integer userId, String bio, String education,
                                String profilePictureId, String location) {
-        var query = new Query(Criteria.where("userId").is(userId));
         var update = new Update();
         if (bio != null) update.set("bio", bio);
         if (education != null) update.set("education", education);
         if (profilePictureId != null) update.set("profilePictureId", profilePictureId);
         if (location != null) update.set("location", location);
-        mongoTemplate.updateFirst(query, update, UserProfileDocument.class);
+        mongoTemplate.updateFirst(
+                new Query(Criteria.where("userId").is(userId)), update, UserProfileDocument.class);
     }
 
     public void markDeleted(Integer userId) {
-        var query = new Query(Criteria.where("userId").is(userId));
-        var update = new Update()
-                .set("deleted", true)
-                .set("firstName", "[Deleted User]")
-                .set("lastName", "")
-                .set("userName", "[Deleted User]")
-                .set("enabled", false);
-        mongoTemplate.updateFirst(query, update, UserProfileDocument.class);
+        mongoTemplate.updateFirst(
+                new Query(Criteria.where("userId").is(userId)),
+                new Update()
+                        .set("deleted", true)
+                        .set("firstName", "[Deleted User]")
+                        .set("lastName", "")
+                        .set("userName", "[Deleted User]")
+                        .set("email", null)
+                        .set("enabled", false)
+                        .set("bio", null)
+                        .set("education", null)
+                        .set("profilePictureId", null)
+                        .set("location", null)
+                        .set("interestedTags", null),
+                UserProfileDocument.class);
     }
 
     public void deleteByUserId(Integer userId) {
-        var query = new Query(Criteria.where("userId").is(userId));
-        mongoTemplate.remove(query, UserProfileDocument.class);
+        mongoTemplate.remove(
+                new Query(Criteria.where("userId").is(userId)), UserProfileDocument.class);
     }
 
-    public void updateManyUserEmbed(String collectionName, Integer userId,
-                                      String firstName, String lastName, String userName) {
-        var query = new Query(Criteria.where("user.userId").is(userId));
-        var update = new Update()
-                .set("user.firstName", firstName)
-                .set("user.lastName", lastName)
-                .set("user.userName", userName);
-
-        mongoTemplate.updateMulti(query, update, collectionName);
-    }
-
-    public void anonymizeUserEmbed(String collectionName, Integer userId) {
-        var query = new Query(Criteria.where("user.userId").is(userId));
-        var update = new Update()
-                .set("user.firstName", "[Deleted User]")
-                .set("user.lastName", "")
-                .set("user.userName", "[Deleted User]");
-        mongoTemplate.updateMulti(query, update, collectionName);
-    }
-
-    public void bulkUpdateUserEmbed(List<String> collectionNames, Integer userId,
-                                     String firstName, String lastName, String userName) {
-        var update = new Update()
-                .set("user.firstName", firstName)
-                .set("user.lastName", lastName)
-                .set("user.userName", userName);
-        for (String collection : collectionNames) {
+    public void propagateUserUpdate(Integer userId, String firstName, String lastName, String userName) {
+        for (var target : EmbedTarget.values()) {
             mongoTemplate.updateMulti(
-                    new Query(Criteria.where("user.userId").is(userId)),
-                    update, collection);
+                    new Query(Criteria.where(target.criteriaField).is(userId)),
+                    new Update()
+                            .set(target.fieldPrefix + ".firstName", firstName)
+                            .set(target.fieldPrefix + ".lastName", lastName)
+                            .set(target.fieldPrefix + ".userName", userName),
+                    target.collection);
         }
     }
 
-    public void bulkAnonymizeUserEmbed(List<String> collectionNames, Integer userId) {
-        var update = new Update()
-                .set("user.firstName", "[Deleted User]")
-                .set("user.lastName", "")
-                .set("user.userName", "[Deleted User]");
-        for (String collection : collectionNames) {
+    public void propagateProfilePicture(Integer userId, String profilePictureId) {
+        for (var target : EmbedTarget.values()) {
             mongoTemplate.updateMulti(
-                    new Query(Criteria.where("user.userId").is(userId)),
-                    update, collection);
+                    new Query(Criteria.where(target.criteriaField).is(userId)),
+                    new Update().set(target.fieldPrefix + ".profilePictureId", profilePictureId),
+                    target.collection);
+        }
+    }
+
+    public void anonymizeAllEmbeds(Integer userId) {
+        for (var target : EmbedTarget.values()) {
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where(target.criteriaField).is(userId)),
+                    new Update()
+                            .set(target.fieldPrefix + ".firstName", "[Deleted User]")
+                            .set(target.fieldPrefix + ".lastName", "")
+                            .set(target.fieldPrefix + ".userName", "[Deleted User]")
+                            .set(target.fieldPrefix + ".profilePictureId", null),
+                    target.collection);
         }
     }
 }

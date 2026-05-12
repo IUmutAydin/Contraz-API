@@ -13,10 +13,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -76,6 +73,12 @@ public class DebateCacheService {
             }
         }
         return results;
+    }
+
+    public List<Integer> getAllCachedLiveDebateIds() {
+        var ids = redisTemplate.opsForSet().members(LIVE_IDS_KEY);
+        if (ids == null || ids.isEmpty()) return List.of();
+        return ids.stream().map(id -> Integer.parseInt(id.toString())).toList();
     }
 
     public void invalidateDebate(Integer debateId) {

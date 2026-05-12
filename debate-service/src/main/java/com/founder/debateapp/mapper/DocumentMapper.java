@@ -1,5 +1,8 @@
 package com.founder.debateapp.mapper;
 
+import com.founder.debateapp.document.debate.DebateArgumentDocument;
+import com.founder.debateapp.document.debate.DebateMessageDocument;
+import com.founder.debateapp.document.debate.DebateReactionDocument;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.*;
 import com.founder.debateapp.document.user.UserProfileDocument;
@@ -26,30 +29,31 @@ public interface DocumentMapper {
 
     @Mapping(source = "user", target = "user")
     @Mapping(target = "reactionCounts", ignore = true)
-    ArgumentResponse toArgumentResponse(ArgumentItem item);
+    ArgumentResponse toArgumentResponse(DebateArgumentDocument doc);
 
-    default ArgumentResponse toArgumentResponse(ArgumentItem item, Map<String, Integer> reactionCounts) {
+    default ArgumentResponse toArgumentResponse(DebateArgumentDocument doc, Map<String, Integer> reactionCounts) {
         return ArgumentResponse.builder()
-                .argumentId(item.getArgumentId())
-                .participantId(item.getParticipantId())
+                .argumentId(doc.getArgumentId())
+                .participantId(doc.getParticipantId())
                 .user(new ArgumentResponse.UserInfo(
-                        item.getUser().getUserId(),
-                        item.getUser().getFirstName(),
-                        item.getUser().getLastName(),
-                        item.getUser().getUserName()))
-                .side(item.getSide())
-                .content(item.getContent())
-                .createdAt(item.getCreatedAt())
-                .updatedAt(item.getUpdatedAt())
+                        doc.getUser().getUserId(),
+                        doc.getUser().getFirstName(),
+                        doc.getUser().getLastName(),
+                        doc.getUser().getUserName(),
+                        doc.getUser().getProfilePictureId()))
+                .side(doc.getSide())
+                .content(doc.getContent())
+                .createdAt(doc.getCreatedAt())
+                .updatedAt(doc.getUpdatedAt())
                 .reactionCounts(reactionCounts != null ? reactionCounts : Map.of())
                 .build();
     }
 
     @Mapping(source = "user", target = "user")
-    ReactionResponse toReactionResponse(ReactionItem item);
+    ReactionResponse toReactionResponse(DebateReactionDocument doc);
 
     @Mapping(source = "user", target = "user")
-    ChatMessageResponse toChatMessageResponse(MessageItem item);
+    ChatMessageResponse toChatMessageResponse(DebateMessageDocument doc);
 
     @Mapping(source = "participantId", target = "id")
     @Mapping(source = "user", target = "user")
@@ -96,6 +100,7 @@ public interface DocumentMapper {
                         .firstName(doc.getCreator().getFirstName())
                         .lastName(doc.getCreator().getLastName())
                         .userName(doc.getCreator().getUserName())
+                        .profilePictureId(doc.getCreator().getProfilePictureId())
                         .build())
                 .createdAt(doc.getCreatedAt())
                 .updatedAt(doc.getUpdatedAt())

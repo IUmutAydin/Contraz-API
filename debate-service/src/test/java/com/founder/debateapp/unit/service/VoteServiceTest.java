@@ -5,9 +5,8 @@ import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.EventMapper;
-import com.founder.debateapp.repository.debate.DebateParticipantRepository;
-import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
+import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.vote.VoteService;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
@@ -28,21 +27,20 @@ import static org.mockito.Mockito.*;
 class VoteServiceTest {
 
     @Mock private VoteRepository voteRepository;
-    @Mock private DebateRepository debateRepository;
-    @Mock private DebateParticipantRepository participantRepository;
     @Mock private EventMapper eventMapper;
     @Mock private OutboxHelper outboxHelper;
+    @Mock private DebateServiceHelper helper;
 
     @InjectMocks private VoteService voteService;
 
     private Debate buildLiveDebate(Integer id) {
-        return Debate.builder().id(id).creatorId(1).title("Debate").slug("debate")
+        return Debate.builder().id(id).creatorId(1).title("Debate")
                 .status(DebateStatus.LIVE).visibility(DebateVisibility.PUBLIC).build();
     }
 
     private DebateParticipant buildObserver(Integer debateId, Integer userId, ParticipantStatus status) {
         return DebateParticipant.builder()
-                .id(1).debate(Debate.builder().id(debateId).build())
+                .id(1).debate(Debate.builder().id(debateId).title("d").build())
                 .userId(userId).side(ParticipantSide.OBSERVER)
                 .role(ParticipantRole.PARTICIPANT).status(status).build();
     }
@@ -50,9 +48,9 @@ class VoteServiceTest {
     @Test
     void castVote_observerFirstVote_shouldCreateVote() {
         var debate = buildLiveDebate(1);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
         var participant = buildObserver(1, 10, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
+        when(helper.requireAcceptedObserver(1, 10)).thenReturn(participant);
         when(voteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.empty());
         when(voteRepository.save(any())).thenAnswer(inv -> {
             var v = inv.getArgument(0, Vote.class);
@@ -70,9 +68,9 @@ class VoteServiceTest {
     @Test
     void castVote_changeVote_shouldUpdateSide() {
         var debate = buildLiveDebate(1);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
         var participant = buildObserver(1, 10, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
+        when(helper.requireAcceptedObserver(1, 10)).thenReturn(participant);
         var existingVote = Vote.builder().id(1).debate(debate).voterId(10).side(ParticipantSide.FOR).build();
         when(voteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.of(existingVote));
         when(voteRepository.save(any())).thenReturn(existingVote);
@@ -86,9 +84,10 @@ class VoteServiceTest {
 
     @Test
     void castVote_notLiveDebate_shouldThrowDebateNotLive() {
-        var debate = Debate.builder().id(1).creatorId(1).title("d").slug("d")
+        var debate = Debate.builder().id(1).creatorId(1).title("d")
                 .status(DebateStatus.DRAFT).build();
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
                 .isInstanceOf(DebateNotLiveException.class);
@@ -98,7 +97,7 @@ class VoteServiceTest {
 
     @Test
     void castVote_debateNotFound_shouldThrowDebateNotFound() {
-        when(debateRepository.findByIdAndDeletedFalse(99)).thenReturn(Optional.empty());
+        when(helper.findActiveById(99)).thenThrow(new DebateNotFoundException());
 
         assertThatThrownBy(() -> voteService.castVote(99, 10, new VoteRequest(ParticipantSide.FOR)))
                 .isInstanceOf(DebateNotFoundException.class);
@@ -107,19 +106,8 @@ class VoteServiceTest {
     @Test
     void castVote_notParticipant_shouldThrowNotParticipant() {
         var debate = buildLiveDebate(1);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
-                .isInstanceOf(NotParticipantException.class);
-    }
-
-    @Test
-    void castVote_notAcceptedParticipant_shouldThrowNotParticipant() {
-        var debate = buildLiveDebate(1);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var participant = buildObserver(1, 10, ParticipantStatus.INVITED);
-        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(helper.requireAcceptedObserver(1, 10)).thenThrow(new NotParticipantException());
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
                 .isInstanceOf(NotParticipantException.class);
@@ -128,11 +116,8 @@ class VoteServiceTest {
     @Test
     void castVote_nonObserver_shouldThrowOnlyObserverCanVote() {
         var debate = buildLiveDebate(1);
-        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
-        var participant = DebateParticipant.builder()
-                .id(1).debate(debate).userId(10).side(ParticipantSide.FOR)
-                .role(ParticipantRole.PARTICIPANT).status(ParticipantStatus.ACCEPTED).build();
-        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(helper.requireAcceptedObserver(1, 10)).thenThrow(new OnlyObserverCanVoteException());
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
                 .isInstanceOf(OnlyObserverCanVoteException.class);
