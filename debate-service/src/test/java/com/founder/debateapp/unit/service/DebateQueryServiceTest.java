@@ -25,6 +25,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
@@ -246,5 +248,76 @@ class DebateQueryServiceTest {
 
         assertThat(result).isEqualTo(votes);
         verify(debateCacheService, never()).getCachedVoteCounts(anyInt());
+    }
+
+    @Test
+    void list_withFilters_shouldDelegateToSessionService() {
+        var pageable = PageRequest.of(0, 10);
+        var tags = List.of("science", "tech");
+        var doc = DebateSessionDocument.builder().debateId(1).status("DRAFT").build();
+        var docPage = new PageImpl<>(List.of(doc), pageable, 1);
+        when(sessionService.search("DRAFT", "PUBLIC", "ONE_VS_ONE", tags, "search", true, pageable))
+                .thenReturn(docPage);
+        when(participantDocumentService.countAcceptedParticipants(1)).thenReturn(5L);
+        var response = DebateListResponse.builder().debateId(1).build();
+        when(documentMapper.toListResponse(doc, 5)).thenReturn(response);
+
+        var result = debateQueryService.list("DRAFT", "PUBLIC", "ONE_VS_ONE", tags, "search", pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        verify(sessionService).search("DRAFT", "PUBLIC", "ONE_VS_ONE", tags, "search", true, pageable);
+    }
+
+    @Test
+    void list_liveDebate_cachedParticipants_shouldUseRedisCount() {
+        var pageable = PageRequest.of(0, 10);
+        var doc = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
+        var docPage = new PageImpl<>(List.of(doc), pageable, 1);
+        when(sessionService.search(null, null, null, null, null, true, pageable))
+                .thenReturn(docPage);
+        when(debateCacheService.isParticipantsCached(1)).thenReturn(true);
+        when(debateCacheService.getCachedParticipantCount(1)).thenReturn(5);
+        var response = DebateListResponse.builder().debateId(1).participantCount(5).build();
+        when(documentMapper.toListResponse(doc, 5)).thenReturn(response);
+
+        var result = debateQueryService.list(null, null, null, null, null, pageable);
+
+        assertThat(result.getContent().get(0).participantCount()).isEqualTo(5);
+        verify(participantDocumentService, never()).countAcceptedParticipants(anyInt());
+    }
+
+    @Test
+    void list_liveDebate_noCache_shouldUseMongoCount() {
+        var pageable = PageRequest.of(0, 10);
+        var doc = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
+        var docPage = new PageImpl<>(List.of(doc), pageable, 1);
+        when(sessionService.search(null, null, null, null, null, true, pageable))
+                .thenReturn(docPage);
+        when(debateCacheService.isParticipantsCached(1)).thenReturn(false);
+        when(participantDocumentService.countAcceptedParticipants(1)).thenReturn(3L);
+        var response = DebateListResponse.builder().debateId(1).participantCount(3).build();
+        when(documentMapper.toListResponse(doc, 3)).thenReturn(response);
+
+        var result = debateQueryService.list(null, null, null, null, null, pageable);
+
+        assertThat(result.getContent().get(0).participantCount()).isEqualTo(3);
+        verify(debateCacheService, never()).getCachedParticipantCount(anyInt());
+    }
+
+    @Test
+    void list_completedDebate_shouldUseMongoCount() {
+        var pageable = PageRequest.of(0, 10);
+        var doc = DebateSessionDocument.builder().debateId(1).status("COMPLETED").build();
+        var docPage = new PageImpl<>(List.of(doc), pageable, 1);
+        when(sessionService.search(null, null, null, null, null, true, pageable))
+                .thenReturn(docPage);
+        when(participantDocumentService.countAcceptedParticipants(1)).thenReturn(3L);
+        var response = DebateListResponse.builder().debateId(1).participantCount(3).build();
+        when(documentMapper.toListResponse(doc, 3)).thenReturn(response);
+
+        var result = debateQueryService.list(null, null, null, null, null, pageable);
+
+        assertThat(result.getContent().get(0).participantCount()).isEqualTo(3);
+        verify(debateCacheService, never()).isParticipantsCached(anyInt());
     }
 }

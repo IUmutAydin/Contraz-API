@@ -2,11 +2,13 @@ package com.founder.debateapp.service.redis;
 
 import com.founder.debateapp.config.RedisProperties;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import com.founder.debateapp.service.redis.cache.CachedParticipant;
+import com.founder.debateapp.service.redis.cache.CachedUserProfile;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -14,6 +16,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.*;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
 @Slf4j
 @Service
@@ -30,6 +36,7 @@ public class DebateCacheService {
     private final RedisProperties redisProperties;
     private final CacheMapper cacheMapper;
     private final SessionService sessionService;
+    private final UserProfileCacheService userProfileCacheService;
 
     public void upsertLiveDebate(Integer debateId) {
         sessionService.findByDebateId(debateId)
@@ -156,6 +163,51 @@ public class DebateCacheService {
     public int getCachedParticipantCount(Integer debateId) {
         var count = redisTemplate.opsForSet().size(PARTICIPANT_IDS_KEY_PREFIX + debateId);
         return count != null ? count.intValue() : 0;
+    }
+
+    public List<Integer> getCachedParticipantIds(Integer debateId) {
+        var ids = redisTemplate.opsForSet().members(PARTICIPANT_IDS_KEY_PREFIX + debateId);
+        if (ids == null || ids.isEmpty()) return List.of();
+        return ids.stream().map(id -> Integer.parseInt(id.toString())).toList();
+    }
+
+    public CachedParticipant getCachedParticipant(Integer debateId, Integer userId) {
+        Map<Object, Object> raw = redisTemplate.opsForHash().entries(PARTICIPANT_KEY_PREFIX + debateId + ":" + userId);
+        if (raw.isEmpty()) return null;
+        return CachedParticipant.fromMap(toStringMap(raw));
+    }
+
+    public Page<ParticipantResponse> getLiveParticipants(Integer debateId, String status, Pageable pageable) {
+        var userIds = getCachedParticipantIds(debateId);
+        if (userIds.isEmpty()) return Page.empty(pageable);
+
+        var profiles = userProfileCacheService.getOrLoadBatch(new LinkedHashSet<>(userIds));
+
+        var participants = new ArrayList<ParticipantResponse>();
+        for (Integer uid : userIds) {
+            var cached = getCachedParticipant(debateId, uid);
+            if (cached == null) continue;
+            if (status != null && !status.equals(cached.status())) continue;
+
+            var profile = profiles.get(uid);
+            participants.add(new ParticipantResponse(
+                    null,
+                    new ParticipantResponse.UserInfo(
+                            uid,
+                            profile != null ? profile.firstName() : null,
+                            profile != null ? profile.lastName() : null,
+                            profile != null ? profile.username() : null,
+                            profile != null ? profile.profilePictureId() : null),
+                    cached.side(),
+                    cached.role(),
+                    cached.status()));
+        }
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), participants.size());
+        if (start >= participants.size()) return Page.empty(pageable);
+
+        return new PageImpl<>(participants.subList(start, end), pageable, participants.size());
     }
 
     public void warmUp(List<DebateSessionDocument> liveDebates) {

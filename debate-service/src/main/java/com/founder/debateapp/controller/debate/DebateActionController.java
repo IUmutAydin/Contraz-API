@@ -9,6 +9,7 @@ import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.ReactionService;
+import com.founder.debateapp.service.query.DebateQueryService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,6 +27,7 @@ import java.util.List;
 public class DebateActionController {
 
     private final ArgumentService argumentService;
+    private final DebateQueryService debateQueryService;
     private final ReactionService reactionService;
     private final ReactionCacheService reactionCacheService;
 
@@ -36,7 +38,7 @@ public class DebateActionController {
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false, defaultValue = "BEFORE") String direction,
             @RequestParam(defaultValue = "20") int limit) {
-        return ResponseEntity.ok(argumentService.getArguments(id, currentUser.id(), cursor, direction, limit));
+        return ResponseEntity.ok(debateQueryService.arguments(id, currentUser.id(), cursor, direction, limit));
     }
 
     @PostMapping("/{id}/argument")

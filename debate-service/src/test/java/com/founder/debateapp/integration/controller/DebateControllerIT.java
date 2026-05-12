@@ -125,10 +125,18 @@ class DebateControllerIT extends BaseIT {
 
         var updateJson = """
                 {
-                    "title": "Updated Title",
-                    "topic": "Updated Topic",
-                    "format": "ONE_VS_ONE",
-                    "visibility": "PUBLIC"
+                    "settings": {
+                        "title": "Updated Title",
+                        "description": "desc",
+                        "format": "ONE_VS_ONE",
+                        "visibility": "PUBLIC",
+                        "language": "tr",
+                        "maxParticipants": 2,
+                        "scheduledAt": null,
+                        "durationMinutes": 60,
+                        "rules": null,
+                        "tags": []
+                    }
                 }
                 """;
 
@@ -146,9 +154,9 @@ class DebateControllerIT extends BaseIT {
     @Test
     void delete_draftDebate_returns204() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, slug, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (12, 'Delete Me', 'delete-me-1', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (12, 'Delete Me', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
 
         mockMvc.perform(delete("/debates/12")
@@ -236,6 +244,64 @@ class DebateControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].title").value("Live Cached Debate"))
                 .andExpect(jsonPath("$[0].status").value("LIVE"));
+    }
+
+    @Test
+    void patch_draftDebate_owner_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (13, 'Patchable Title', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(13, "Patchable Title", "DRAFT", "PUBLIC");
+
+        var patchJson = """
+                {
+                    "settings": {
+                        "title": "Patched Title",
+                        "format": "TEAM"
+                    }
+                }
+                """;
+
+        mockMvc.perform(patch("/debates/13")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(patchJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Patched Title"))
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @Test
+    void delete_notOwner_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (14, 'Not Yours', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(14, "Not Yours", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(delete("/debates/14")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "99")
+                        .header("X-User-Email", "other@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(412));
+    }
+
+    @Test
+    void detail_notFound_returns404() throws Exception {
+        mockMvc.perform(get("/debates/9999")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNotFound());
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {

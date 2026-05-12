@@ -14,9 +14,9 @@
 - **Cross-service FK YASAK** — tüm user referansları plain `Integer`
 - **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline
 - **MongoDB stream/filter YASAK** — Document liste alanlarına karşı Java stream/filter/anyMatch yok. MongoTemplate `exists()`, aggregation veya `elemMatch` kullan
-- **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil
+- **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil (istisna: Reaction'lar LIVE debate'lerde Redis-first source of truth, COMPLETED'de MongoDB)
 - **UserEmbed enrichment:** Listener'lar MongoDB'den `UserProfileDocument` okuyarak user isimlerini doldurur
-- **SyncErrorHandler:** 4 listener dosyası da merkezi `syncErrorHandler.handle()` kullanır
+- **SyncErrorHandler:** 5+ listener dosyası merkezi `syncErrorHandler.handle()` kullanır (mongo: 2, redis: 1, reaction: 1, outbox: 1)
 - **EventType:** Her enum değeri kendi `Class<?> eventClass` field'ını taşır (ayrı map yok)
 - **Oy kuralı:** SADECE `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir
 - **ParticipantSide:** FOR, AGAINST, OBSERVER (MODERATOR kaldırıldı — role ayrı)
@@ -39,7 +39,7 @@ com.founder.debateapp/
 │   │   ├── DebateController.java          ← CRUD, lifecycle (start/end/cancel)
 │   │   ├── DebateParticipantController.java ← Join/invite/accept/leave/kick/moderator
 │   │   ├── DebateVoteController.java      ← Vote cast, vote counts
-│   │   ├── DebateActionController.java    ← Argument CRUD + reactions
+│   │   ├── DebateActionController.java    ← Argument CRUD + reactions (add/update/delete)
 │   │   ├── DebateChatController.java      ← Chat send/edit/delete
 │   │   └── DebateSessionController.java   ← Live session queries
 │   └── presence/
@@ -48,11 +48,12 @@ com.founder.debateapp/
 │   ├── debate/
 │   │   ├── DebateSessionDocument.java     ← Tartışma session (debateId unique)
 │   │   ├── DebateParticipantDocument.java ← Participant + event listesi
-│   │   ├── DebateChatDocument.java        ← Chat mesajları
-│   │   ├── DebateActionDocument.java      ← Argument + reaction
+│   │   ├── DebateMessageDocument.java     ← Tekil chat mesajı (collection: debate_messages)
+│   │   ├── DebateArgumentDocument.java    ← Tekil argument (collection: debate_arguments)
+│   │   ├── DebateReactionDocument.java    ← Tekil reaction (collection: debate_reactions)
+│   │   ├── ReactionType.java              ← LIKE, DISLIKE, INSIGHTFUL, vb.
 │   │   └── embed/
 │   │       ├── ArgumentItem.java          ← Argument embed
-│   │       ├── EventItem.java             ← Lifecycle event embed
 │   │       ├── MessageItem.java           ← Chat mesaj embed
 │   │       ├── ParticipantItem.java       ← Participant embed
 │   │       ├── ReactionItem.java          ← Reaction embed
@@ -61,8 +62,8 @@ com.founder.debateapp/
 │   └── user/
 │       └── UserProfileDocument.java       ← Kafka consumer upsert (userId unique)
 ├── dto/
-│   ├── request/debate/                    ← 14 request record (Validation annotations)
-│   └── response/debate/                   ← 12 response record (@Builder)
+│   ├── request/debate/                    ← 11 request record (Validation annotations)
+│   └── response/debate/                   ← 10 response record (@Builder)
 ├── entity/
 │   ├── BaseEntity.java                    ← createdAt, updatedAt, deleted
 │   ├── debate/
@@ -92,7 +93,7 @@ com.founder.debateapp/
 │   │   └── UserDeletedEvent.java
 │   └── sync/                              ← 24 internal outbox event record (ileride produce edilebilir)
 ├── exception/
-│   ├── error/debate/                      ← 16 domain exception
+│   ├── error/debate/                      ← 19 domain exception
 │   └── handler/
 │       ├── BusinessErrorCodes.java        ← 400-416 arası debate error code'ları
 │       ├── DebateExceptionHandler.java    ← @Order(1) domain handler
@@ -105,12 +106,13 @@ com.founder.debateapp/
 │   └── EventMapper.java                   ← Entity → Event record + Kafka event → UserProfileDocument
 ├── repository/
 │   ├── debate/                            ← 5 JPA repository (Debate, Participant, Vote, Tag, Outcome)
-│   ├── mongo/                             ← 5 MongoTemplate repository (extend yok)
-│   │   ├── DebateActionMongoRepository.java     ← Argument + reaction queries
-│   │   ├── DebateChatMongoRepository.java       ← Chat queries
+│   ├── mongo/                             ← 6 MongoTemplate repository (extend yok)
+│   │   ├── DebateArgumentMongoRepository.java    ← Argument queries, cursor-based pagination
+│   │   ├── DebateMessageMongoRepository.java     ← Chat message queries, cursor-based pagination
+│   │   ├── DebateReactionMongoRepository.java    ← Reaction queries, aggregation grouped counts
 │   │   ├── DebateParticipantMongoRepository.java ← Participant queries
-│   │   ├── DebateSessionMongoRepository.java    ← Session queries
-│   │   └── MongoUserProfileRepository.java      ← UserProfile CRUD + upsert + anonimleştirme
+│   │   ├── DebateSessionMongoRepository.java     ← Session queries
+│   │   └── MongoUserProfileRepository.java       ← UserProfile CRUD + upsert + EmbedTarget propagation (5 collection)
 │   └── outbox/
 │       └── OutboxEventRepository.java     ← Outbox event JPA
 ├── security/
@@ -119,40 +121,43 @@ com.founder.debateapp/
 │   └── SecurityConfig.java                ← HeaderAuthFilter config
 └── service/
     ├── core/                              ← PG-First servisleri
-    │   ├── debate/DebateService.java      ← CRUD, lifecycle, outbox publish
+    │   ├── debate/
+    │   │   ├── DebateService.java         ← CRUD, lifecycle, outbox publish
+    │   │   └── DebateServiceHelper.java   ← PG validation (ownership, status, capacity)
     │   ├── participant/ParticipantService.java ← Join/invite/accept/kick/leave/moderator
     │   └── vote/VoteService.java          ← Vote cast (OBSERVER-only)
-    ├── document/                          ← Mongo-First servisleri
-    │   └── debate/
-    │       ├── ArgumentService.java       ← Argument CRUD (MongoDB direkt)
-    │       ├── ChatService.java           ← Chat CRUD (MongoDB direkt)
-    │       ├── ReactionService.java       ← Reaction ekleme (elemMatch duplicate prevention)
-    │       ├── ParticipantDocumentService.java ← Participant document sorguları
-    │       └── SessionService.java        ← Session document sorguları
+    ├── document/                          ← Mongo-First + MongoDB read servisleri
+    │   ├── ArgumentService.java           ← Argument CRUD (MongoDB direkt), reaction counts: LIVE→Redis, COMPLETED→MongoDB
+    │   ├── ChatService.java               ← Chat CRUD (MongoDB direkt, DebateMessageMongoRepository)
+    │   ├── ReactionService.java           ← MongoDB read-only + internal flush ops (save, updateType, delete)
+    │   ├── DebateDocumentHelper.java      ← Mongo validation (requireLive, requireAcceptedParticipant, resolveUserEmbed)
+    │   ├── ParticipantDocumentService.java ← Participant document sorguları
+    │   └── SessionService.java            ← Session document sorguları
     ├── query/
     │   └── DebateQueryService.java        ← Read orchestration (Redis → MongoDB)
     ├── redis/
     │   ├── DebateCacheService.java        ← Live debate cache
+    │   ├── ReactionCacheService.java      ← Redis-first reaction write + grouped counts read
     │   ├── UserProfileCacheService.java   ← Lazy user profile cache
     │   ├── PresenceService.java           ← Heartbeat + online tracking
-    │   ├── RateLimitService.java          ← Rate limit (wired değil)
-    │   ├── RedisPublisher.java            ← Pub/sub broadcast
     │   └── cache/                         ← Cache DTO'lar (@Builder)
     │       ├── CachedLiveDebate.java
     │       ├── CachedParticipant.java
     │       └── CachedUserProfile.java
     └── sync/
         ├── listener/
-        │   ├── SyncErrorHandler.java      ← Merkezi hata yönetimi
+        │   ├── SyncErrorHandler.java      ← Merkezi hata yönetimi (5+ listener)
         │   ├── mongo/
         │   │   ├── MongoDebateSessionListener.java  ← Debate lifecycle → MongoDB
         │   │   └── MongoParticipantListener.java    ← Participant events → MongoDB
         │   └── redis/
-        │       ├── RedisDebateCacheListener.java    ← Debate/participant → Redis cache
-        │       └── RedisBroadcastListener.java      ← Pub/sub broadcast
+        │       └── RedisDebateCacheListener.java    ← Debate/participant → Redis cache
         ├── outbox/
         │   ├── OutboxHelper.java          ← Event publish + outbox save
         │   └── OutboxProcessor.java       ← @Scheduled fallback processor
+        ├── reaction/
+        │   ├── PendingReaction.java       ← Flush queue DTO (record: operation, argumentId, userId, type, createdAt)
+        │   └── ReactionSyncProcessor.java ← @Scheduled(5s) flush + @EventListener(COMPLETED/CANCELLED) final flush, ConcurrentHashMap race protection
         └── user/
             └── UserProfileSyncService.java ← Kafka event → MongoDB + Redis sync (EventMapper kullanır)
 
@@ -178,7 +183,7 @@ src/main/resources/
 | Spring Boot 4.0.5 | Framework |
 | PostgreSQL 17 | Primary DB (debate_db) |
 | MongoDB 7.0 | Document read store |
-| Redis 7 | Cache + presence + pub/sub |
+| Redis 7 | Cache + presence + reaction-first-write |
 | Flyway | DB Migration |
 | MapStruct 1.6.3 | DTO ↔ Entity mapping |
 | Kafka 7.6.1 | Event consumer (user.events) |
@@ -188,14 +193,15 @@ src/main/resources/
 
 ## 4. Servis İçeriği Hakkında Özet
 
-Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, reaction ve presence işlemlerini yönetir. PG-First (transactional) ve Mongo-First (document) olmak üzere iki yazma pattern'i kullanır. Outbox pattern ile PG yazmalarını MongoDB ve Redis'e senkronize eder. Kafka consumer (`UserEventConsumer`) ile user-service'ten gelen event'leri dinleyip MongoDB ve Redis'i sync eder.
+Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, reaction ve presence işlemlerini yönetir. PG-First (transactional), Mongo-First (document) ve Redis-First (reaction) olmak üzere üç yazma pattern'i kullanır. Outbox pattern ile PG yazmalarını MongoDB ve Redis'e senkronize eder. Kafka consumer (`UserEventConsumer`) ile user-service'ten gelen event'leri dinleyip MongoDB ve Redis'i sync eder.
 
 ### Data Flow Pattern'leri
 
 | Pattern | Akış | Kullanım |
 |---------|------|----------|
 | **PG-First** | Write → PG + OutboxEvent → @TransactionalEventListener → MongoDB + Redis | Debate, Participant, Vote |
-| **Mongo-First** | Write → MongoDB direkt | Argument, Chat, Reaction |
+| **Mongo-First** | Write → MongoDB direkt | Argument, Chat |
+| **Redis-First** | Write → Redis (LIVE) → scheduled flush → MongoDB | Reaction |
 | **Read** | GET → Redis → miss → MongoDB aggregation | Tüm read endpoint'leri |
 | **Kafka Consume** | user.events → UserEventConsumer → UserProfileSyncService → MongoDB + Redis | User sync |
 
@@ -225,15 +231,19 @@ Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, 
 | POST | `/debates/{id}/vote` | Oy ver |
 | POST | `/debates/{id}/argument` | Argument ekle |
 | PUT | `/debates/{id}/argument/{argId}` | Argument güncelle |
-| POST | `/debates/{id}/argument/{argId}/react` | Reaction ekle |
+| DELETE | `/debates/{id}/argument/{argId}` | Argument sil |
+| GET | `/debates/{id}/arguments` | Argument listesi (cursor-based pagination) |
+| POST | `/debates/{id}/argument/{argId}/react` | Reaction ekle (Redis-first) |
+| PUT | `/debates/{id}/argument/{argId}/react` | Reaction güncelle (Redis-first) |
+| DELETE | `/debates/{id}/argument/{argId}/react` | Reaction sil (Redis-first) |
+| GET | `/debates/{id}/argument/{argId}/reactions` | Reaction listesi (MongoDB) |
 | POST | `/debates/{id}/chat` | Mesaj gönder |
 | PUT | `/debates/{id}/chat/{msgId}` | Mesaj düzenle |
 | DELETE | `/debates/{id}/chat/{msgId}` | Mesaj sil |
+| GET | `/debates/{id}/chat` | Chat mesajları (cursor-based pagination) |
 | PATCH | `/debates/{id}/side/{userId}` | Taraf değiştir |
 | GET | `/debates/{id}/participants` | Participant listesi |
 | GET | `/debates/{id}/participants/live` | Canlı participant'lar (Redis) |
-| GET | `/debates/{id}/arguments` | Argument listesi |
-| GET | `/debates/{id}/chat` | Chat mesajları |
 | GET | `/debates/{id}/votes` | Oy sayıları |
 | POST | `/presence/heartbeat` | Heartbeat |
 | GET | `/presence/online` | Online kullanıcılar |
@@ -244,22 +254,27 @@ Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, 
 |----------|------------|----------|
 | DebateSessionDocument | `debateId` | Tartışma session projeksiyonu |
 | DebateParticipantDocument | `session.debateId` | Participant + event listesi |
-| DebateChatDocument | `debateId` | Chat mesajları |
-| DebateActionDocument | `debateId` | Argument + reaction |
+| DebateMessageDocument | `session.debateId` + `messageId` (unique compound) | Tekil chat mesajı |
+| DebateArgumentDocument | `session.debateId` + `argumentId` (UUID, unique compound) | Tekil argument |
+| DebateReactionDocument | `session.debateId` + `argumentId` + `user.userId` (unique compound) | Tekil reaction |
 | UserProfileDocument | `userId` | Kafka consumer upsert |
 
 ### Redis Key Yapısı
 
-| Key Pattern | Type | TTL |
-|-------------|------|-----|
-| `debate:live:{id}` | Hash | 2h |
-| `debate:live:ids` | Set | 2h |
-| `debate:votes:{id}` | Hash | 2h |
-| `debate:participant:{id}:{userId}` | Hash | 2h |
-| `debate:participants:{id}` | Set | 2h |
-| `user:profile:{userId}` | Hash | 2h |
-| `presence:user:{userId}` | Hash | 60s |
-| `presence:online` | Set | 60s |
+| Key Pattern | Type | TTL | Açıklama |
+|-------------|------|-----|----------|
+| `debate:live:{id}` | Hash | 2h | Live debate cache |
+| `debate:live:ids` | Set | 2h | Cached live debate ID'leri |
+| `debate:votes:{id}` | Hash | 2h | Vote sayıları |
+| `debate:participant:{id}:{userId}` | Hash | 2h | Participant cache |
+| `debate:participants:{id}` | Set | 2h | Participant ID set |
+| `user:profile:{userId}` | Hash | 2h | User profile cache |
+| `presence:user:{userId}` | Hash | 60s | Heartbeat tracking |
+| `presence:online` | Set | 60s | Online user set |
+| `debate:reactions:{id}` | Hash | 2h | Grouped reaction counts (field: {argId}:{type}) |
+| `debate:reaction:user:{id}:{userId}` | Hash | 2h | Duplicate check (field: argId → type) |
+| `debate:reaction:users:{id}` | Set | 2h | Cleanup index |
+| `debate:reactions:pending:{id}` | List | 2h | MongoDB flush queue |
 
 ### Outbox Pattern
 
@@ -269,14 +284,45 @@ CoreService.save() + OutboxHelper.publishAndSave() — same @Transactional
     → OutboxProcessor (@Scheduled 30s) — fallback for missed events
 ```
 
+### Reaction Sync Pattern
+
+```
+LIVE debate:
+    addReaction/updateReaction/deleteReaction → ReactionCacheService → Redis (counts + pending queue)
+    ReactionSyncProcessor @Scheduled(5s) → flush pending → ReactionService (MongoDB)
+
+COMPLETED/CANCELLED:
+    @TransactionalEventListener(DEBATE_COMPLETED/CANCELLED) → final flush → delete Redis keys
+
+ArgumentService.getArguments():
+    isDebateCached(debateId) → Redis (ReactionCacheService.getGroupedCounts)
+    else → MongoDB (ReactionService.findReactionCountsByArgumentIds)
+```
+
 ### Deleted User Handling
 
 | Katman | Soft Delete | Hard Delete |
 |--------|-------------|-------------|
 | PG | DOKUNMA | DOKUNMA |
-| MongoDB user_profiles | `deleted=true`, `[Deleted User]` | Document sil |
-| MongoDB (tüm UserEmbed'ler) | `[Deleted User]` | `[Deleted User]` |
+| MongoDB user_profiles | `deleted=true`, `[Deleted User]`, tüm PII null (email, bio, education, profilePictureId, location, interestedTags) | Document sil |
+| MongoDB (tüm UserEmbed'ler) | `anonymizeAllEmbeds()` → `[Deleted User]`, profilePictureId=null | `[Deleted User]` |
 | Redis user:profile | Invalidate | Invalidate |
+
+### MongoUserProfileRepository — EmbedTarget
+
+5 collections'a user update propagation:
+- `MESSAGE` → `debate_messages` (field: `user`, criteria: `user.userId`)
+- `ARGUMENT` → `debate_arguments` (field: `user`, criteria: `user.userId`)
+- `REACTION` → `debate_reactions` (field: `user`, criteria: `user.userId`)
+- `SESSION` → `debate_sessions` (field: `creator`, criteria: `creator.userId`)
+- `PARTICIPANT` → `debate_participants` (field: `participants.$.user`, criteria: `participants.user.userId`)
+
+| Metot | Açıklama |
+|-------|----------|
+| `propagateUserUpdate()` | firstName, lastName, userName → tüm 5 collection |
+| `propagateProfilePicture()` | profilePictureId → tüm 5 collection |
+| `anonymizeAllEmbeds()` | `[Deleted User]` + profilePictureId=null → tüm 5 collection |
+| `markDeleted()` | deleted=true + `[Deleted User]` + tüm PII null (email, bio, education, profilePictureId, location, interestedTags) |
 
 ### Enums
 
@@ -288,6 +334,7 @@ CoreService.save() + OutboxHelper.publishAndSave() — same @Transactional
 | DebateStatus | DRAFT, SCHEDULED, LIVE, COMPLETED, CANCELLED |
 | DebateFormat | ONE_VS_ONE, TEAM, FREE_FOR_ALL, PANEL |
 | DebateVisibility | PUBLIC, INVITE_ONLY |
+| ReactionType | LIKE, DISLIKE, INSIGHTFUL, vb. |
 
 ---
 
@@ -297,7 +344,6 @@ CoreService.save() + OutboxHelper.publishAndSave() — same @Transactional
 |---------|----------|
 | Redis Lazy Cache | `UserProfileCacheService.getOrLoad(userId)` → Redis → miss → MongoDB → cache write |
 | Redis presence:online cleanup | Stale entry temizleme (`goOffline()` hiç çağrılmıyor) |
-| RateLimitService wiring | `isAllowed()` hiçbir filter/interceptor'dan çağrılmıyor |
 | WebSocket (STOMP) | Real-time tartışma iletişimi (Redis pub/sub altyapısı hazır) |
 | Bootstrap sync | Mevcut user'lar için MongoDB `user_profiles` batch populate |
 
@@ -305,35 +351,57 @@ CoreService.save() + OutboxHelper.publishAndSave() — same @Transactional
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-Test yok. redis-infra branch'inde 33 test dosyası vardı, microservice geçişinde kayboldu. Referans: `git show d7e9e46:<monolith-path>` ile erişilebilir.
+33 test dosyası mevcut (21 unit + 6 integration + 6 config). Document normalization ve Redis-first reaction değişiklikleri sonrası güncellenmeli.
 
-### Unit Test Planı
+### Mevcut Testler
+
+#### Unit Tests (21)
 
 | Sınıf | Kapsam |
 |-------|--------|
 | DebateServiceTest | CRUD, access control, status transitions |
 | ParticipantServiceTest | join/invite/accept/approve/decline/leave/kick, side validation |
 | VoteServiceTest | cast vote, OBSERVER-only kuralı, double vote prevention |
-| ArgumentServiceTest | add/update, Mongo-First, UserEmbed |
-| ChatServiceTest | send/edit/delete, Mongo-First |
-| ReactionServiceTest | add, duplicate prevention (elemMatch) |
+| ArgumentServiceTest | add/update/delete, Mongo-First, reaction counts (LIVE→Redis, COMPLETED→MongoDB) |
+| ChatServiceTest | send/edit/delete, Mongo-First (DebateMessageMongoRepository) |
+| ReactionServiceTest | MongoDB read-only + flush ops (save, updateType, delete) |
+| ReactionCacheServiceTest | Redis-first add/update/delete, grouped counts, pending queue |
+| ReactionSyncProcessorTest | scheduled flush, final flush (COMPLETED/CANCELLED), ConcurrentHashMap race protection |
 | DebateCacheServiceTest | cache read/write/invalidate |
 | UserProfileCacheServiceTest | getOrLoad (lazy cache), invalidate |
 | PresenceServiceTest | heartbeat, online tracking, stale cleanup |
 | UserProfileSyncServiceTest | 5 event type, MongoDB upsert, Redis invalidate, anonimleştirme |
-| OutboxHelperTest / OutboxProcessorTest | event publishing, fallback |
+| OutboxHelperTest | event publishing |
+| OutboxProcessorTest | fallback processing |
+| DebateQueryServiceTest | read orchestration (Redis → MongoDB) |
+| MongoDebateSessionListenerTest | debate lifecycle → MongoDB sync |
+| MongoParticipantListenerTest | participant events → MongoDB sync |
+| RedisDebateCacheListenerTest | debate/participant → Redis cache |
+| SyncErrorHandlerTest | error handling |
+| MongoUserProfileRepositoryTest | EmbedTarget propagation (5 collection), markDeleted full PII nulling |
 
-### Integration Test Planı
+#### Integration Tests (6)
 
 | Sınıf | Kapsam | Container |
 |-------|--------|-----------|
 | DebateControllerIT | CRUD, lifecycle, access control | PG + MongoDB + Redis |
 | DebateParticipantControllerIT | join/invite/accept/leave/kick | PG + MongoDB + Redis |
 | DebateVoteControllerIT | cast vote, counts, double vote | PG + MongoDB + Redis |
-| DebateChatControllerIT | send/edit/delete | MongoDB |
-| DebateActionControllerIT | arguments + reactions | MongoDB |
+| DebateChatControllerIT | send/edit/delete (DebateMessageDocument) | MongoDB |
+| DebateActionControllerIT | arguments + reactions (Redis-first add/update/delete) | MongoDB + Redis |
 | PresenceControllerIT | heartbeat, online users | Redis |
 | UserEventConsumerIT | Kafka event → MongoDB + Redis sync | PG + MongoDB + Redis + Kafka |
+
+#### Test Config (6)
+
+| Sınıf | Amaç |
+|-------|------|
+| BaseIT | Ortak integration test altyapısı |
+| PostgresTestContainer | PostgreSQL Testcontainers |
+| MongoTestContainer | MongoDB Testcontainers |
+| RedisTestContainer | Redis Testcontainers |
+| KafkaTestContainer | Kafka Testcontainers |
+| TestKafkaConfig | Kafka test konfigürasyonu |
 
 ---
 
@@ -348,6 +416,4 @@ Test yok. redis-infra branch'inde 33 test dosyası vardı, microservice geçişi
 | 5 | `RedisDebateCacheListener.cacheProfileIfMissing()` eksik veri yazıyor — `avatarUrl` her zaman null | MEDIUM |
 | 6 | `RedisConfig` JSON serializer ile `incrementVote()` raw Long uyumsuzluğu — kırılgan | MEDIUM |
 | 7 | `DebateCacheService.warmUp()` hiç çağrılmıyor — restart sonrası live debate cache boş | MEDIUM |
-| 7 | Redis pub/sub mesajları publish ediliyor ama `MessageListener` yok — dead code | LOW |
-| 8 | `RateLimitService` bean var ama hiçbir filter/interceptor'a wired değil | LOW |
-| 9 | `templates/` dizininde user-service'e ait email şablonları duruyor (monolith artifact) | LOW |
+| 8 | `templates/` dizininde user-service'e ait email şablonları duruyor (monolith artifact) | LOW |

@@ -1,7 +1,10 @@
 package com.founder.debateapp.integration.controller;
 
 import com.founder.debateapp.config.BaseIT;
+import com.founder.debateapp.document.debate.DebateParticipantDocument;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.ParticipantItem;
+import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -177,7 +180,66 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("MODERATOR"))
-                .andExpect(jsonPath("$.userId").value(2));
+                .andExpect(jsonPath("$.id").value(204));
+    }
+
+    @Test
+    void removeModerator_byCreator_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (107, 'Remove Mod', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(107, "Remove Mod", "DRAFT", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (205, 107, 2, 'OBSERVER', 'MODERATOR', 'ACCEPTED', NOW())
+                """);
+
+        mockMvc.perform(delete("/debates/107/moderator/2")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("PARTICIPANT"))
+                .andExpect(jsonPath("$.id").value(205));
+    }
+
+    @Test
+    void getParticipants_returnsPage() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (108, 'Participants Page', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(108, "Participants Page", "DRAFT", "PUBLIC");
+
+        mongoTemplate.save(DebateParticipantDocument.builder()
+                .session(SessionEmbed.builder().debateId(108).build())
+                .participants(List.of(
+                        ParticipantItem.builder()
+                                .participantId(1)
+                                .user(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").build())
+                                .side("OBSERVER").role("CREATOR").status("ACCEPTED").build(),
+                        ParticipantItem.builder()
+                                .participantId(2)
+                                .user(UserEmbed.builder().userId(2).firstName("Jane").lastName("Smith").build())
+                                .side("FOR").role("PARTICIPANT").status("ACCEPTED").build()
+                ))
+                .build());
+
+        mockMvc.perform(get("/debates/108/participants")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(2));
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {

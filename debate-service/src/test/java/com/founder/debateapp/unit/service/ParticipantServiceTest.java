@@ -50,7 +50,7 @@ class ParticipantServiceTest {
     }
 
     private ParticipantResponse buildParticipantResponse(Integer id, Integer userId, String side, String role, String status) {
-        return new ParticipantResponse(id, new ParticipantResponse.UserInfo(userId, "John", "Doe", "johndoe"), side, role, status, null);
+        return new ParticipantResponse(id, new ParticipantResponse.UserInfo(userId, "John", "Doe", "johndoe", null), side, role, status, null);
     }
 
     private void stubSaveWithId(DebateParticipant participant, Integer id) {

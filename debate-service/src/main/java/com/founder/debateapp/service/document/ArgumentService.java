@@ -4,20 +4,16 @@ import com.founder.debateapp.document.debate.DebateArgumentDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
-import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.exception.error.debate.ArgumentNotFoundException;
 import com.founder.debateapp.exception.error.debate.NotOwnerException;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateArgumentMongoRepository;
-import com.founder.debateapp.service.redis.DebateCacheService;
-import com.founder.debateapp.service.redis.ReactionCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -25,9 +21,6 @@ import java.util.UUID;
 public class ArgumentService {
 
     private final DebateArgumentMongoRepository argumentRepository;
-    private final ReactionService reactionService;
-    private final ReactionCacheService reactionCacheService;
-    private final DebateCacheService debateCacheService;
     private final DocumentMapper documentMapper;
     private final DebateDocumentHelper helper;
 
@@ -76,44 +69,20 @@ public class ArgumentService {
         argumentRepository.softDeleteArgument(debateId, argumentId);
     }
 
-    public ArgumentPageResponse getArguments(Integer debateId, Integer userId, String cursor, String direction, int limit) {
-        helper.requireAcceptedForRead(debateId, userId);
-        int capped = Math.min(Math.max(limit, 1), 100);
-        int fetchLimit = capped + 1;
+    public List<DebateArgumentDocument> findRecentArguments(Integer debateId, int limit) {
+        return argumentRepository.findRecentArguments(debateId, limit);
+    }
 
-        List<DebateArgumentDocument> arguments;
-        boolean hasOlder = false;
-        boolean hasNewer = false;
+    public List<DebateArgumentDocument> findArgumentsBefore(Integer debateId, Instant cursor, int limit) {
+        return argumentRepository.findArgumentsBefore(debateId, cursor, limit);
+    }
 
-        if (cursor == null) {
-            arguments = argumentRepository.findRecentArguments(debateId, fetchLimit);
-            hasOlder = arguments.size() > capped;
-            if (hasOlder) arguments = arguments.subList(0, capped);
-        } else {
-            var cursorArg = argumentRepository.findByArgumentId(debateId, cursor)
-                    .orElseThrow(ArgumentNotFoundException::new);
-            var cursorCreatedAt = cursorArg.getCreatedAt();
+    public List<DebateArgumentDocument> findArgumentsAfter(Integer debateId, Instant cursor, int limit) {
+        return argumentRepository.findArgumentsAfter(debateId, cursor, limit);
+    }
 
-            if ("AFTER".equalsIgnoreCase(direction)) {
-                arguments = argumentRepository.findArgumentsAfter(debateId, cursorCreatedAt, fetchLimit);
-                hasNewer = arguments.size() > capped;
-                if (hasNewer) arguments = arguments.subList(0, capped);
-            } else {
-                arguments = argumentRepository.findArgumentsBefore(debateId, cursorCreatedAt, fetchLimit);
-                hasOlder = arguments.size() > capped;
-                if (hasOlder) arguments = arguments.subList(0, capped);
-            }
-        }
-
-        var argIds = arguments.stream().map(DebateArgumentDocument::getArgumentId).toList();
-        Map<String, Map<String, Integer>> counts = debateCacheService.isDebateCached(debateId)
-                ? reactionCacheService.getGroupedCounts(debateId, argIds)
-                : reactionService.findReactionCountsByArgumentIds(debateId, argIds);
-
-        return documentMapper.toArgumentPageResponse(
-                arguments.stream().map(a -> documentMapper.toArgumentResponse(a, counts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
-                hasOlder,
-                hasNewer
-        );
+    public DebateArgumentDocument findByArgumentIdOrThrow(Integer debateId, String argumentId) {
+        return argumentRepository.findByArgumentId(debateId, argumentId)
+                .orElseThrow(ArgumentNotFoundException::new);
     }
 }

@@ -1,17 +1,19 @@
+// ChatService birim testleri — MongoDB direkt mesaj CRUD işlemleri
 package com.founder.debateapp.unit.service;
 
-import com.founder.debateapp.document.debate.DebateChatDocument;
-import com.founder.debateapp.document.debate.embed.MessageItem;
+import com.founder.debateapp.document.debate.DebateMessageDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.request.debate.ChatMessageEditRequest;
 import com.founder.debateapp.dto.request.debate.ChatMessageRequest;
 import com.founder.debateapp.dto.response.debate.ChatMessageResponse;
 import com.founder.debateapp.dto.response.debate.ChatPageResponse;
+import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
 import com.founder.debateapp.exception.error.debate.MessageNotFoundException;
 import com.founder.debateapp.exception.error.debate.NotOwnerException;
+import com.founder.debateapp.exception.error.debate.NotParticipantException;
 import com.founder.debateapp.mapper.DocumentMapper;
-import com.founder.debateapp.repository.mongo.DebateChatMongoRepository;
+import com.founder.debateapp.repository.mongo.DebateMessageMongoRepository;
 import com.founder.debateapp.service.document.ChatService;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import org.junit.jupiter.api.Test;
@@ -19,8 +21,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 
 import java.time.Instant;
 import java.util.List;
@@ -32,88 +32,136 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class ChatServiceTest {
 
-    @Mock private DebateChatMongoRepository repository;
-    @Mock private DocumentMapper documentMapper;
-    @Mock private DebateDocumentHelper helper;
+    @Mock
+    private DebateMessageMongoRepository repository;
 
-    @InjectMocks private ChatService chatService;
+    @Mock
+    private DocumentMapper documentMapper;
+
+    @Mock
+    private DebateDocumentHelper helper;
+
+    @InjectMocks
+    private ChatService service;
 
     private UserEmbed buildUserEmbed(Integer userId) {
-        return UserEmbed.builder().userId(userId).firstName("John").lastName("Doe").userName("johndoe").build();
+        return UserEmbed.builder()
+                .userId(userId)
+                .firstName("John")
+                .lastName("Doe")
+                .userName("johndoe")
+                .profilePictureId("pp-1")
+                .build();
     }
 
-    private MessageItem buildMessage(String msgId, Integer userId) {
-        return MessageItem.builder().messageId(msgId)
-                .user(buildUserEmbed(userId)).content("Hello world").createdAt(Instant.now())
-                .deleted(false).build();
+    private DebateMessageDocument buildMessage(String messageId, Integer userId) {
+        return DebateMessageDocument.builder()
+                .messageId(messageId)
+                .session(SessionEmbed.builder().debateId(1).build())
+                .user(buildUserEmbed(userId))
+                .content("Hello world")
+                .createdAt(Instant.now())
+                .deleted(false)
+                .build();
     }
 
-    private ChatMessageResponse buildMessageResponse(String msgId, Integer userId) {
-        return new ChatMessageResponse(msgId,
-                new ChatMessageResponse.UserInfo(userId, "John", "Doe", "johndoe"),
-                "Hello world", null, Instant.now(), null, false);
+    private DebateMessageDocument buildMessageWithCreatedAt(String messageId, Integer userId, Instant createdAt) {
+        return DebateMessageDocument.builder()
+                .messageId(messageId)
+                .session(SessionEmbed.builder().debateId(1).build())
+                .user(buildUserEmbed(userId))
+                .content("Hello world")
+                .createdAt(createdAt)
+                .deleted(false)
+                .build();
+    }
+
+    private ChatMessageResponse buildMessageResponse(String messageId, Integer userId) {
+        return new ChatMessageResponse(
+                messageId,
+                new ChatMessageResponse.UserInfo(userId, "John", "Doe", "johndoe", "pp-1"),
+                "Hello world", null, Instant.now(), null, false
+        );
+    }
+
+    private ChatMessageResponse buildMessageResponseWithContent(String messageId, Integer userId, String content) {
+        return new ChatMessageResponse(
+                messageId,
+                new ChatMessageResponse.UserInfo(userId, "John", "Doe", "johndoe", "pp-1"),
+                content, null, Instant.now(), null, false
+        );
     }
 
     @Test
-    void sendMessage_publicDebate_shouldSendAndReturn() {
+    void sendMessage_success_shouldCreateDocumentAndSave() {
         var userEmbed = buildUserEmbed(10);
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
-        when(repository.findByDebateId(1)).thenReturn(Optional.empty());
-        when(repository.save(any(DebateChatDocument.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(DebateMessageDocument.class))).thenAnswer(inv -> inv.getArgument(0));
         var response = buildMessageResponse("msg-1", 10);
-        when(documentMapper.toChatMessageResponse(any(MessageItem.class))).thenReturn(response);
+        when(documentMapper.toChatMessageResponse(any(DebateMessageDocument.class))).thenReturn(response);
 
-        var result = chatService.sendMessage(1, 10, new ChatMessageRequest("Hello world", null));
+        var result = service.sendMessage(1, 10, new ChatMessageRequest("Hello world", null));
 
         assertThat(result).isNotNull();
+        assertThat(result.messageId()).isEqualTo("msg-1");
         assertThat(result.content()).isEqualTo("Hello world");
         assertThat(result.user().userId()).isEqualTo(10);
-        verify(repository, times(2)).save(any(DebateChatDocument.class));
+        assertThat(result.user().firstName()).isEqualTo("John");
+        assertThat(result.deleted()).isFalse();
+        verify(helper).requireAcceptedForRead(1, 10);
+        verify(helper).resolveUserEmbed(10);
+        verify(repository).save(any(DebateMessageDocument.class));
+        verify(documentMapper).toChatMessageResponse(any(DebateMessageDocument.class));
     }
 
     @Test
-    void sendMessage_debateNotFound_shouldThrowDebateNotFound() {
-        doThrow(new com.founder.debateapp.exception.error.debate.DebateAccessDeniedException())
-                .when(helper).requireAcceptedForRead(99, 10);
+    void sendMessage_accessDenied_shouldThrow() {
+        doThrow(new DebateAccessDeniedException()).when(helper).requireAcceptedForRead(99, 10);
 
-        assertThatThrownBy(() -> chatService.sendMessage(99, 10, new ChatMessageRequest("Hello world", null)))
-                .isInstanceOf(com.founder.debateapp.exception.error.debate.DebateAccessDeniedException.class);
+        assertThatThrownBy(() -> service.sendMessage(99, 10, new ChatMessageRequest("Hello", null)))
+                .isInstanceOf(DebateAccessDeniedException.class);
+
+        verify(helper).requireAcceptedForRead(99, 10);
+        verify(repository, never()).save(any());
     }
 
     @Test
-    void editMessage_ownerEdits_shouldUpdateAndReturn() {
-        var sessionDoc = DebateChatDocument.builder()
-                .session(SessionEmbed.builder().debateId(1).build())
-                .build();
-        when(repository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
-        var existingMsg = buildMessage("msg-1", 10);
-        when(repository.findMessageById(1, "msg-1")).thenReturn(Optional.of(existingMsg));
+    void editMessage_success_shouldUpdateContent() {
+        var now = Instant.now();
+        var existingMsg = buildMessageWithCreatedAt("msg-1", 10, now);
+        when(repository.findByMessageId(1, "msg-1"))
+                .thenReturn(Optional.of(existingMsg))
+                .thenReturn(Optional.of(existingMsg));
         doNothing().when(repository).updateMessageContent(eq(1), eq("msg-1"), eq("edited content"), any());
-        var updatedMsg = MessageItem.builder().messageId("msg-1")
-                .user(buildUserEmbed(10)).content("edited content")
-                .createdAt(existingMsg.getCreatedAt()).deleted(false).build();
-        updatedMsg.setEditedAt(Instant.now());
-        when(repository.findMessageById(1, "msg-1")).thenReturn(Optional.of(updatedMsg));
-        var response = new ChatMessageResponse("msg-1",
-                new ChatMessageResponse.UserInfo(10, "John", "Doe", "johndoe"),
-                "edited content", null, existingMsg.getCreatedAt(), Instant.now(), false);
-        when(documentMapper.toChatMessageResponse(updatedMsg)).thenReturn(response);
+        var response = buildMessageResponseWithContent("msg-1", 10, "edited content");
+        when(documentMapper.toChatMessageResponse(existingMsg)).thenReturn(response);
 
-        var result = chatService.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited content"));
+        var result = service.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited content"));
 
         assertThat(result.content()).isEqualTo("edited content");
+        assertThat(result.messageId()).isEqualTo("msg-1");
+        verify(helper).requireAcceptedParticipant(1, 10);
         verify(repository).updateMessageContent(eq(1), eq("msg-1"), eq("edited content"), any());
+    }
+
+    @Test
+    void editMessage_notFound_shouldThrowMessageNotFound() {
+        when(repository.findByMessageId(1, "missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.editMessage(1, "missing", 10, new ChatMessageEditRequest("edited")))
+                .isInstanceOf(MessageNotFoundException.class);
+
+        verify(repository, never()).updateMessageContent(anyInt(), anyString(), anyString(), any());
     }
 
     @Test
     void editMessage_notOwner_shouldThrowNotOwner() {
         var otherMsg = buildMessage("msg-1", 20);
-        when(repository.findMessageById(1, "msg-1")).thenReturn(Optional.of(otherMsg));
+        when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(otherMsg));
 
-        assertThatThrownBy(() -> chatService.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited")))
+        assertThatThrownBy(() -> service.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited")))
                 .isInstanceOf(NotOwnerException.class);
 
         verify(repository, never()).updateMessageContent(anyInt(), anyString(), anyString(), any());
@@ -121,46 +169,74 @@ class ChatServiceTest {
 
     @Test
     void editMessage_deletedMessage_shouldThrowMessageNotFound() {
-        var deletedMsg = MessageItem.builder().messageId("msg-1")
-                .user(buildUserEmbed(10)).content("old").createdAt(Instant.now()).deleted(true).build();
-        when(repository.findMessageById(1, "msg-1")).thenReturn(Optional.of(deletedMsg));
+        var deletedMsg = DebateMessageDocument.builder()
+                .messageId("msg-1")
+                .session(SessionEmbed.builder().debateId(1).build())
+                .user(buildUserEmbed(10))
+                .content("old")
+                .createdAt(Instant.now())
+                .deleted(true)
+                .build();
+        when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(deletedMsg));
 
-        assertThatThrownBy(() -> chatService.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited")))
+        assertThatThrownBy(() -> service.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited")))
                 .isInstanceOf(MessageNotFoundException.class);
 
         verify(repository, never()).updateMessageContent(anyInt(), anyString(), anyString(), any());
     }
 
     @Test
-    void editMessage_messageNotFound_shouldThrowMessageNotFound() {
-        when(repository.findMessageById(1, "missing")).thenReturn(Optional.empty());
+    void editMessage_notParticipant_shouldThrowNotParticipant() {
+        doThrow(new NotParticipantException()).when(helper).requireAcceptedParticipant(99, 10);
 
-        assertThatThrownBy(() -> chatService.editMessage(1, "missing", 10, new ChatMessageEditRequest("edited")))
-                .isInstanceOf(MessageNotFoundException.class);
+        assertThatThrownBy(() -> service.editMessage(99, "msg-1", 10, new ChatMessageEditRequest("edited")))
+                .isInstanceOf(NotParticipantException.class);
 
-        verify(repository, never()).updateMessageContent(anyInt(), anyString(), anyString(), any());
+        verify(repository, never()).findByMessageId(anyInt(), anyString());
     }
 
     @Test
-    void deleteMessage_ownerDeletes_shouldMarkDeleted() {
+    void deleteMessage_success_shouldSoftDelete() {
         var existingMsg = buildMessage("msg-1", 10);
-        when(repository.findMessageById(1, "msg-1")).thenReturn(Optional.of(existingMsg));
+        when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(existingMsg));
         doNothing().when(repository).softDeleteMessage(1, "msg-1");
 
-        chatService.deleteMessage(1, "msg-1", 10);
+        service.deleteMessage(1, "msg-1", 10);
 
+        verify(helper).requireAcceptedParticipant(1, 10);
+        verify(repository).findByMessageId(1, "msg-1");
         verify(repository).softDeleteMessage(1, "msg-1");
+    }
+
+    @Test
+    void deleteMessage_notFound_shouldThrowMessageNotFound() {
+        when(repository.findByMessageId(1, "missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.deleteMessage(1, "missing", 10))
+                .isInstanceOf(MessageNotFoundException.class);
+
+        verify(repository, never()).softDeleteMessage(anyInt(), anyString());
     }
 
     @Test
     void deleteMessage_notOwner_shouldThrowNotOwner() {
         var otherMsg = buildMessage("msg-1", 20);
-        when(repository.findMessageById(1, "msg-1")).thenReturn(Optional.of(otherMsg));
+        when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(otherMsg));
 
-        assertThatThrownBy(() -> chatService.deleteMessage(1, "msg-1", 10))
+        assertThatThrownBy(() -> service.deleteMessage(1, "msg-1", 10))
                 .isInstanceOf(NotOwnerException.class);
 
         verify(repository, never()).softDeleteMessage(anyInt(), anyString());
+    }
+
+    @Test
+    void deleteMessage_notParticipant_shouldThrowNotParticipant() {
+        doThrow(new NotParticipantException()).when(helper).requireAcceptedParticipant(99, 10);
+
+        assertThatThrownBy(() -> service.deleteMessage(99, "msg-1", 10))
+                .isInstanceOf(NotParticipantException.class);
+
+        verify(repository, never()).findByMessageId(anyInt(), anyString());
     }
 
     @Test
@@ -175,26 +251,187 @@ class ChatServiceTest {
         var pageResponse = new ChatPageResponse(List.of(resp1, resp2), false, false);
         when(documentMapper.toChatPageResponse(anyList(), eq(false), eq(false))).thenReturn(pageResponse);
 
-        var result = chatService.getMessages(1, 10, null, null, 100);
+        var result = service.getMessages(1, 10, null, null, 100);
 
         assertThat(result.messages()).hasSize(2);
+        assertThat(result.messages().get(0).messageId()).isEqualTo("m1");
+        assertThat(result.messages().get(1).messageId()).isEqualTo("m2");
         assertThat(result.hasOlder()).isFalse();
         assertThat(result.hasNewer()).isFalse();
+        verify(repository).findRecentMessages(1, 101);
+    }
+
+    @Test
+    void getMessages_noCursor_hasOlder_shouldIndicateMoreOlderMessages() {
+        var messages = new java.util.ArrayList<DebateMessageDocument>();
+        for (int i = 0; i < 101; i++) {
+            messages.add(buildMessage("m" + i, 10));
+        }
+        when(repository.findRecentMessages(1, 101)).thenReturn(messages);
+        var response = buildMessageResponse("m0", 10);
+        when(documentMapper.toChatMessageResponse(any(DebateMessageDocument.class))).thenReturn(response);
+        var pageResponse = new ChatPageResponse(List.of(response), true, false);
+        when(documentMapper.toChatPageResponse(anyList(), eq(true), eq(false))).thenReturn(pageResponse);
+
+        var result = service.getMessages(1, 10, null, null, 100);
+
+        assertThat(result.hasOlder()).isTrue();
+        assertThat(result.hasNewer()).isFalse();
+        verify(repository).findRecentMessages(1, 101);
+    }
+
+    @Test
+    void getMessages_withCursorBefore_shouldReturnOlder() {
+        var cursorCreatedAt = Instant.parse("2025-06-01T12:00:00Z");
+        var cursorMsg = buildMessageWithCreatedAt("cursor-1", 10, cursorCreatedAt);
+        when(repository.findByMessageId(1, "cursor-1")).thenReturn(Optional.of(cursorMsg));
+        var olderMsg = buildMessageWithCreatedAt("older-1", 20, Instant.parse("2025-06-01T11:00:00Z"));
+        when(repository.findMessagesBefore(1, cursorCreatedAt, 101)).thenReturn(List.of(olderMsg));
+        var olderResp = buildMessageResponse("older-1", 20);
+        when(documentMapper.toChatMessageResponse(olderMsg)).thenReturn(olderResp);
+        var pageResponse = new ChatPageResponse(List.of(olderResp), false, false);
+        when(documentMapper.toChatPageResponse(anyList(), eq(false), eq(false))).thenReturn(pageResponse);
+
+        var result = service.getMessages(1, 10, "cursor-1", "BEFORE", 100);
+
+        assertThat(result.messages()).hasSize(1);
+        assertThat(result.hasOlder()).isFalse();
+        assertThat(result.hasNewer()).isFalse();
+        verify(repository).findMessagesBefore(1, cursorCreatedAt, 101);
+        verify(repository, never()).findMessagesAfter(anyInt(), any(), anyInt());
     }
 
     @Test
     void getMessages_withCursorAfter_shouldReturnNewer() {
-        var cursor = buildMessage("cursor-1", 10);
-        when(repository.findMessageById(1, "cursor-1")).thenReturn(Optional.of(cursor));
-        var newerMsg = buildMessage("newer-1", 20);
-        when(repository.findMessagesAfter(1, cursor.getCreatedAt(), 101)).thenReturn(List.of(newerMsg));
-        var resp = buildMessageResponse("newer-1", 20);
-        when(documentMapper.toChatMessageResponse(newerMsg)).thenReturn(resp);
-        var pageResponse = new ChatPageResponse(List.of(resp), false, false);
+        var cursorCreatedAt = Instant.parse("2025-06-01T12:00:00Z");
+        var cursorMsg = buildMessageWithCreatedAt("cursor-1", 10, cursorCreatedAt);
+        when(repository.findByMessageId(1, "cursor-1")).thenReturn(Optional.of(cursorMsg));
+        var newerMsg = buildMessageWithCreatedAt("newer-1", 20, Instant.parse("2025-06-01T13:00:00Z"));
+        when(repository.findMessagesAfter(1, cursorCreatedAt, 101)).thenReturn(List.of(newerMsg));
+        var newerResp = buildMessageResponse("newer-1", 20);
+        when(documentMapper.toChatMessageResponse(newerMsg)).thenReturn(newerResp);
+        var pageResponse = new ChatPageResponse(List.of(newerResp), false, false);
         when(documentMapper.toChatPageResponse(anyList(), eq(false), eq(false))).thenReturn(pageResponse);
 
-        var result = chatService.getMessages(1, 10, "cursor-1", "AFTER", 100);
+        var result = service.getMessages(1, 10, "cursor-1", "AFTER", 100);
 
         assertThat(result.messages()).hasSize(1);
+        assertThat(result.hasOlder()).isFalse();
+        assertThat(result.hasNewer()).isFalse();
+        verify(repository).findMessagesAfter(1, cursorCreatedAt, 101);
+        verify(repository, never()).findMessagesBefore(anyInt(), any(), anyInt());
+    }
+
+    @Test
+    void getMessages_withCursorAfter_hasNewer_shouldIndicateMoreNewerMessages() {
+        var cursorCreatedAt = Instant.parse("2025-06-01T12:00:00Z");
+        var cursorMsg = buildMessageWithCreatedAt("cursor-1", 10, cursorCreatedAt);
+        when(repository.findByMessageId(1, "cursor-1")).thenReturn(Optional.of(cursorMsg));
+        var messages = new java.util.ArrayList<DebateMessageDocument>();
+        for (int i = 0; i < 101; i++) {
+            messages.add(buildMessageWithCreatedAt("newer-" + i, 20, cursorCreatedAt.plusSeconds(1 + i)));
+        }
+        when(repository.findMessagesAfter(1, cursorCreatedAt, 101)).thenReturn(messages);
+        var response = buildMessageResponse("newer-0", 20);
+        when(documentMapper.toChatMessageResponse(any(DebateMessageDocument.class))).thenReturn(response);
+        var pageResponse = new ChatPageResponse(List.of(response), false, true);
+        when(documentMapper.toChatPageResponse(anyList(), eq(false), eq(true))).thenReturn(pageResponse);
+
+        var result = service.getMessages(1, 10, "cursor-1", "AFTER", 100);
+
+        assertThat(result.hasOlder()).isFalse();
+        assertThat(result.hasNewer()).isTrue();
+        verify(repository).findMessagesAfter(1, cursorCreatedAt, 101);
+    }
+
+    @Test
+    void getMessages_withCursorBefore_hasOlder_shouldIndicateMoreOlderMessages() {
+        var cursorCreatedAt = Instant.parse("2025-06-01T12:00:00Z");
+        var cursorMsg = buildMessageWithCreatedAt("cursor-1", 10, cursorCreatedAt);
+        when(repository.findByMessageId(1, "cursor-1")).thenReturn(Optional.of(cursorMsg));
+        var messages = new java.util.ArrayList<DebateMessageDocument>();
+        for (int i = 0; i < 101; i++) {
+            messages.add(buildMessageWithCreatedAt("older-" + i, 20, cursorCreatedAt.minusSeconds(1 + i)));
+        }
+        when(repository.findMessagesBefore(1, cursorCreatedAt, 101)).thenReturn(messages);
+        var response = buildMessageResponse("older-0", 20);
+        when(documentMapper.toChatMessageResponse(any(DebateMessageDocument.class))).thenReturn(response);
+        var pageResponse = new ChatPageResponse(List.of(response), true, false);
+        when(documentMapper.toChatPageResponse(anyList(), eq(true), eq(false))).thenReturn(pageResponse);
+
+        var result = service.getMessages(1, 10, "cursor-1", "BEFORE", 100);
+
+        assertThat(result.hasOlder()).isTrue();
+        assertThat(result.hasNewer()).isFalse();
+        verify(repository).findMessagesBefore(1, cursorCreatedAt, 101);
+    }
+
+    @Test
+    void getMessages_cursorNotFound_shouldThrowMessageNotFound() {
+        when(repository.findByMessageId(1, "missing-cursor")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getMessages(1, 10, "missing-cursor", "BEFORE", 100))
+                .isInstanceOf(MessageNotFoundException.class);
+
+        verify(repository, never()).findMessagesBefore(anyInt(), any(), anyInt());
+    }
+
+    @Test
+    void getMessages_accessDenied_shouldThrow() {
+        doThrow(new DebateAccessDeniedException()).when(helper).requireAcceptedForRead(99, 10);
+
+        assertThatThrownBy(() -> service.getMessages(99, 10, null, null, 100))
+                .isInstanceOf(DebateAccessDeniedException.class);
+
+        verify(repository, never()).findRecentMessages(anyInt(), anyInt());
+    }
+
+    @Test
+    void getMessages_zeroLimit_shouldCapToMinimumOne() {
+        var msg1 = buildMessage("m1", 10);
+        when(repository.findRecentMessages(1, 2)).thenReturn(List.of(msg1));
+        var resp1 = buildMessageResponse("m1", 10);
+        when(documentMapper.toChatMessageResponse(msg1)).thenReturn(resp1);
+        var pageResponse = new ChatPageResponse(List.of(resp1), false, false);
+        when(documentMapper.toChatPageResponse(anyList(), eq(false), eq(false))).thenReturn(pageResponse);
+
+        var result = service.getMessages(1, 10, null, null, 0);
+
+        assertThat(result.messages()).hasSize(1);
+        verify(repository).findRecentMessages(1, 2);
+    }
+
+    @Test
+    void getMessages_excessiveLimit_shouldCapToMaximum100() {
+        var msg1 = buildMessage("m1", 10);
+        when(repository.findRecentMessages(1, 101)).thenReturn(List.of(msg1));
+        var resp1 = buildMessageResponse("m1", 10);
+        when(documentMapper.toChatMessageResponse(msg1)).thenReturn(resp1);
+        var pageResponse = new ChatPageResponse(List.of(resp1), false, false);
+        when(documentMapper.toChatPageResponse(anyList(), eq(false), eq(false))).thenReturn(pageResponse);
+
+        var result = service.getMessages(1, 10, null, null, 500);
+
+        assertThat(result.messages()).hasSize(1);
+        verify(repository).findRecentMessages(1, 101);
+    }
+
+    @Test
+    void getMessages_nullDirection_shouldDefaultToBefore() {
+        var cursorCreatedAt = Instant.parse("2025-06-01T12:00:00Z");
+        var cursorMsg = buildMessageWithCreatedAt("cursor-1", 10, cursorCreatedAt);
+        when(repository.findByMessageId(1, "cursor-1")).thenReturn(Optional.of(cursorMsg));
+        var olderMsg = buildMessageWithCreatedAt("older-1", 20, Instant.parse("2025-06-01T11:00:00Z"));
+        when(repository.findMessagesBefore(1, cursorCreatedAt, 101)).thenReturn(List.of(olderMsg));
+        var olderResp = buildMessageResponse("older-1", 20);
+        when(documentMapper.toChatMessageResponse(olderMsg)).thenReturn(olderResp);
+        var pageResponse = new ChatPageResponse(List.of(olderResp), false, false);
+        when(documentMapper.toChatPageResponse(anyList(), eq(false), eq(false))).thenReturn(pageResponse);
+
+        var result = service.getMessages(1, 10, "cursor-1", null, 100);
+
+        assertThat(result.messages()).hasSize(1);
+        verify(repository).findMessagesBefore(1, cursorCreatedAt, 101);
+        verify(repository, never()).findMessagesAfter(anyInt(), any(), anyInt());
     }
 }

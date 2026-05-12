@@ -40,7 +40,7 @@ public class ReactionCacheService {
         var userEmbed = helper.resolveUserEmbed(userId);
 
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
-        if (Boolean.TRUE.equals(redisTemplate.opsForHash().hasKey(userHashKey, argumentId))) {
+        if (redisTemplate.opsForHash().hasKey(userHashKey, argumentId)) {
             throw new DuplicateReactionException();
         }
 

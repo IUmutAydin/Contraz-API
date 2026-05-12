@@ -22,6 +22,7 @@ import org.springframework.data.redis.core.SetOperations;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -277,5 +278,149 @@ class DebateCacheServiceTest {
 
         verify(sessionService, never()).findByDebateId(any());
         verifyNoInteractions(hashOps);
+    }
+
+    private Map<Object, Object> rawDebateMap(String id) {
+        Map<Object, Object> map = new HashMap<>();
+        map.put("id", id);
+        map.put("title", "Test Debate");
+        map.put("status", "LIVE");
+        map.put("format", "ONE_VS_ONE");
+        map.put("visibility", "PUBLIC");
+        map.put("tags", "");
+        map.put("creatorId", "100");
+        map.put("creatorFirstName", "John");
+        map.put("creatorLastName", "Doe");
+        map.put("creatorUserName", "johndoe");
+        map.put("scheduledAt", "");
+        map.put("startedAt", "");
+        map.put("durationMinutes", "30");
+        map.put("createdAt", "");
+        return map;
+    }
+
+    @Test
+    void getAllCachedLiveDebates_withData_shouldReturnParsedDebates() {
+        when(setOps.members("debate:live:ids")).thenReturn(Set.of("1", "2"));
+        when(hashOps.entries("debate:live:1")).thenReturn(rawDebateMap("1"));
+        when(hashOps.entries("debate:live:2")).thenReturn(rawDebateMap("2"));
+
+        var result = service.getAllCachedLiveDebates();
+
+        assertThat(result).hasSize(2);
+        assertThat(result).extracting(CachedLiveDebate::id)
+                .containsExactlyInAnyOrder("1", "2");
+        assertThat(result).allSatisfy(d -> assertThat(d.title()).isEqualTo("Test Debate"));
+        verify(setOps, never()).remove(anyString(), any());
+    }
+
+    @Test
+    void getAllCachedLiveDebates_staleId_shouldRemoveFromSet() {
+        when(setOps.members("debate:live:ids")).thenReturn(Set.of("1"));
+        when(hashOps.entries("debate:live:1")).thenReturn(Map.of());
+
+        var result = service.getAllCachedLiveDebates();
+
+        assertThat(result).isEmpty();
+        verify(setOps).remove("debate:live:ids", "1");
+    }
+
+    @Test
+    void getAllCachedLiveDebates_emptySet_shouldReturnEmptyList() {
+        when(setOps.members("debate:live:ids")).thenReturn(Set.of());
+
+        var result = service.getAllCachedLiveDebates();
+
+        assertThat(result).isEmpty();
+        verify(hashOps, never()).entries(anyString());
+    }
+
+    @Test
+    void getAllCachedLiveDebateIds_withData_shouldReturnIntegerList() {
+        when(setOps.members("debate:live:ids")).thenReturn(Set.of("1", "2"));
+
+        var result = service.getAllCachedLiveDebateIds();
+
+        assertThat(result).containsExactlyInAnyOrder(1, 2);
+    }
+
+    @Test
+    void getAllCachedLiveDebateIds_emptySet_shouldReturnEmptyList() {
+        when(setOps.members("debate:live:ids")).thenReturn(Set.of());
+
+        var result = service.getAllCachedLiveDebateIds();
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void isParticipantsCached_exists_shouldReturnTrue() {
+        when(redisTemplate.hasKey("debate:participants:1")).thenReturn(true);
+
+        var result = service.isParticipantsCached(1);
+
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    void isParticipantsCached_notExists_shouldReturnFalse() {
+        when(redisTemplate.hasKey("debate:participants:1")).thenReturn(false);
+
+        var result = service.isParticipantsCached(1);
+
+        assertThat(result).isFalse();
+    }
+
+    @Test
+    void getCachedParticipantCount_withMembers_shouldReturnCount() {
+        when(setOps.size("debate:participants:1")).thenReturn(5L);
+
+        var result = service.getCachedParticipantCount(1);
+
+        assertThat(result).isEqualTo(5);
+    }
+
+    @Test
+    void getCachedParticipantCount_nullResult_shouldReturnZero() {
+        when(setOps.size("debate:participants:1")).thenReturn(null);
+
+        var result = service.getCachedParticipantCount(1);
+
+        assertThat(result).isZero();
+    }
+
+    @Test
+    void warmUp_multipleDebates_shouldCacheEach() {
+        var doc1 = createSessionDocument();
+        var doc2 = DebateSessionDocument.builder()
+                .debateId(2)
+                .title("Another Debate")
+                .status("LIVE")
+                .format("ONE_VS_ONE")
+                .visibility("PUBLIC")
+                .creator(UserEmbed.builder().userId(200).firstName("Jane").lastName("Doe").userName("janedoe").build())
+                .durationMinutes(45)
+                .build();
+        var cached1 = createCachedLiveDebate();
+        var cached2 = CachedLiveDebate.builder()
+                .id("2")
+                .title("Another Debate")
+                .status("LIVE")
+                .format("ONE_VS_ONE")
+                .visibility("PUBLIC")
+                .tags("")
+                .creator(CachedLiveDebate.Creator.builder().userId(200).firstName("Jane").lastName("Doe").userName("janedoe").build())
+                .durationMinutes(45)
+                .build();
+        when(cacheMapper.toCachedLiveDebate(doc1)).thenReturn(cached1);
+        when(cacheMapper.toCachedLiveDebate(doc2)).thenReturn(cached2);
+
+        service.warmUp(List.of(doc1, doc2));
+
+        verify(cacheMapper).toCachedLiveDebate(doc1);
+        verify(cacheMapper).toCachedLiveDebate(doc2);
+        verify(hashOps, times(2)).putAll(anyString(), anyMap());
+        verify(redisTemplate, times(2)).expire(anyString(), any(Duration.class));
+        verify(setOps, times(2)).add(anyString(), anyString());
     }
 }

@@ -31,6 +31,7 @@
 | 19 | **`@Transactional` import:** `org.springframework.transaction.annotation.Transactional` (jakarta değil) |
 | 20 | **Logging:** Sadece İngilizce |
 | 21 | **Import:** Inner class/enum tam path yazılmaz — `import static` veya `import` ile import edilip kısa isim kullanılır |
+| 22 | **Boolean wrapper YASAK:** `Boolean.TRUE.equals(x)`, `Boolean.FALSE.equals(x)` kullanılmaz. Spring `Boolean` dönerse direkt if koşuluna yazılır: `if (ops.hasKey(...))` |
 
 ---
 
@@ -154,10 +155,13 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
 | Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ⏳ |
 | Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync | ✅ |
+| Phase 5.5 — Document Normalization | Wrapper docs → ayrı collections (messages, arguments, reactions) | ✅ |
+| Phase 5.6 — Redis-First Reactions | LIVE→Redis write/read, COMPLETED→MongoDB, scheduled flush | ✅ |
+| Phase 5.7 — profilePictureId | UserEmbed + tüm DTO'lara PP eklendi, Kafka ile sync | ✅ |
 | Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ (user-service ✅, debate-service planlandı) |
 | Phase 6.5 — Swagger | Gateway aggregation, secrets hardening | ✅ |
 | Phase 7 — Rate Limit | RateLimitService wiring + filter | Planlandı |
-| Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
+| Phase 8 — WebSocket | STOMP tabanlı real-time iletişim (listener/ws/ altında yeni listener'lar) | Planlandı |
 | Phase 9+ | Spaces, Social, Media, Notifications, Agentic | Planlanmadı |
 
 ---
@@ -166,14 +170,14 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 
 ### Mevcut Durum
 
-user-service'de 56 test mevcut (35 unit + 16 integration + 5 Kafka IT). debate-service'de test yok.
+user-service'de 56 test mevcut (35 unit + 16 integration + 5 Kafka IT). debate-service'de test dosyaları mevcut ancak document normalization ve Redis-first reaction değişiklikleri sonrası güncellenmeli.
 
 ### Test Planı Özeti
 
 | Servis | Unit Test | Integration Test | Container |
 |--------|-----------|-----------------|-----------|
 | user-service | AuthenticationService, UserService, JwtService, UserMapper | AuthController, UserController | PostgreSQL |
-| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, Cache services, Outbox | Tüm controller'lar + Kafka consumer IT | PG + MongoDB + Redis + Kafka |
+| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, ReactionCacheService, ReactionSyncProcessor, DebateCacheService, UserProfileSyncService, Outbox | Tüm controller'lar + Kafka consumer IT | PG + MongoDB + Redis + Kafka |
 
 Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 

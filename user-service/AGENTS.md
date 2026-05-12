@@ -143,7 +143,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | Entity | Key Fields |
 |--------|-----------|
 | User | id, firstName, lastName, email (unique), password, accountLocked, enabled, roles (ManyToMany → Role) |
-| UserProfile | id, userId, bio, education, location, avatarUrl |
+| UserProfile | id, userId, bio, education, location, profilePictureId |
 | Token | id, token, type (TokenType), status (TokenStatus), createdAt, expiresAt, validatedAt, user (ManyToOne → User) |
 | Role | id, name (USER, ADMIN) |
 

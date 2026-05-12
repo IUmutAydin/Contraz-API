@@ -190,4 +190,27 @@ class RedisDebateCacheListenerTest {
         verify(debateCacheService, never()).addParticipantToSet(anyInt(), anyInt());
         verify(userProfileCacheService).upsertProfile(any(CachedUserProfile.class));
     }
+
+    @Test
+    void handleParticipantInvited_shouldCacheParticipantAndUpsertProfile() {
+        setupSyncErrorHandler();
+        var event = new ParticipantInvitedEvent(1, 1, 2, "Test", "User", "testuser", "OBSERVER", "PARTICIPANT", "INVITED");
+
+        listener.handleParticipantInvited(event);
+
+        verify(debateCacheService).cacheParticipant(1, 2, "OBSERVER", "PARTICIPANT", "INVITED");
+        verify(userProfileCacheService).upsertProfile(any(CachedUserProfile.class));
+        verify(debateCacheService, never()).addParticipantToSet(anyInt(), anyInt());
+    }
+
+    @Test
+    void handleParticipantDeclined_shouldCacheWithNullSideAndRole() {
+        setupSyncErrorHandler();
+        var event = new ParticipantDeclinedEvent(1, 1, 2, "DECLINED");
+
+        listener.handleParticipantDeclined(event);
+
+        verify(debateCacheService).cacheParticipant(1, 2, null, null, "DECLINED");
+        verify(userProfileCacheService, never()).upsertProfile(any(CachedUserProfile.class));
+    }
 }
