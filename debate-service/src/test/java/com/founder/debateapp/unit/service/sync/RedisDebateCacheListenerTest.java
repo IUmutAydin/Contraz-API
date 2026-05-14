@@ -2,8 +2,6 @@ package com.founder.debateapp.unit.service.sync;
 
 import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.redis.DebateCacheService;
-import com.founder.debateapp.service.redis.UserProfileCacheService;
-import com.founder.debateapp.service.redis.cache.CachedUserProfile;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.debate.DebateCacheListener;
 import org.junit.jupiter.api.Test;
@@ -19,7 +17,6 @@ import static org.mockito.Mockito.*;
 class DebateCacheListenerTest {
 
     @Mock private DebateCacheService debateCacheService;
-    @Mock private UserProfileCacheService userProfileCacheService;
     @Mock private SyncErrorHandler syncErrorHandler;
 
     @InjectMocks private DebateCacheListener listener;
@@ -114,7 +111,6 @@ class DebateCacheListenerTest {
 
         verify(debateCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         verify(debateCacheService).addParticipantToSet(10, 20);
-        verify(userProfileCacheService).upsertProfile(any(CachedUserProfile.class));
     }
 
     @Test
@@ -176,7 +172,6 @@ class DebateCacheListenerTest {
 
         verify(debateCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         verify(debateCacheService).addParticipantToSet(10, 20);
-        verify(userProfileCacheService).upsertProfile(any(CachedUserProfile.class));
     }
 
     @Test
@@ -188,18 +183,16 @@ class DebateCacheListenerTest {
 
         verify(debateCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED");
         verify(debateCacheService, never()).addParticipantToSet(anyInt(), anyInt());
-        verify(userProfileCacheService).upsertProfile(any(CachedUserProfile.class));
     }
 
     @Test
-    void handleParticipantInvited_shouldCacheParticipantAndUpsertProfile() {
+    void handleParticipantInvited_shouldCacheParticipant() {
         setupSyncErrorHandler();
         var event = new ParticipantInvitedEvent(1, 1, 2, "Test", "User", "testuser", "OBSERVER", "PARTICIPANT", "INVITED");
 
         listener.handleParticipantInvited(event);
 
         verify(debateCacheService).cacheParticipant(1, 2, "OBSERVER", "PARTICIPANT", "INVITED");
-        verify(userProfileCacheService).upsertProfile(any(CachedUserProfile.class));
         verify(debateCacheService, never()).addParticipantToSet(anyInt(), anyInt());
     }
 
@@ -211,6 +204,5 @@ class DebateCacheListenerTest {
         listener.handleParticipantDeclined(event);
 
         verify(debateCacheService).cacheParticipant(1, 2, null, null, "DECLINED");
-        verify(userProfileCacheService, never()).upsertProfile(any(CachedUserProfile.class));
     }
 }

@@ -400,41 +400,6 @@ class DebateCacheServiceTest {
     }
 
     @Test
-    void warmUp_multipleDebates_shouldCacheEach() {
-        var doc1 = createSessionDocument();
-        var doc2 = DebateSessionDocument.builder()
-                .debateId(2)
-                .title("Another Debate")
-                .status("LIVE")
-                .format("ONE_VS_ONE")
-                .visibility("PUBLIC")
-                .creator(UserEmbed.builder().userId(200).firstName("Jane").lastName("Doe").userName("janedoe").build())
-                .durationMinutes(45)
-                .build();
-        var cached1 = createCachedLiveDebate();
-        var cached2 = CachedLiveDebate.builder()
-                .id("2")
-                .title("Another Debate")
-                .status("LIVE")
-                .format("ONE_VS_ONE")
-                .visibility("PUBLIC")
-                .tags("")
-                .creator(CachedLiveDebate.Creator.builder().userId(200).firstName("Jane").lastName("Doe").userName("janedoe").build())
-                .durationMinutes(45)
-                .build();
-        when(cacheMapper.toCachedLiveDebate(doc1)).thenReturn(cached1);
-        when(cacheMapper.toCachedLiveDebate(doc2)).thenReturn(cached2);
-
-        service.warmUp(List.of(doc1, doc2));
-
-        verify(cacheMapper).toCachedLiveDebate(doc1);
-        verify(cacheMapper).toCachedLiveDebate(doc2);
-        verify(hashOps, times(2)).putAll(anyString(), anyMap());
-        verify(redisTemplate, times(2)).expire(anyString(), any(Duration.class));
-        verify(setOps, times(2)).add(anyString(), anyString());
-    }
-
-    @Test
     void getCachedParticipant_shouldReturnFromHash() {
         Map<Object, Object> raw = Map.of("side", "FOR", "role", "PARTICIPANT", "status", "ACCEPTED");
         when(hashOps.entries("debate:participant:1:10")).thenReturn(raw);

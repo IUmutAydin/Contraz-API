@@ -9,6 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import static com.founder.debateapp.service.redis.RedisHelper.*;
+
 import java.time.Duration;
 import java.util.*;
 
@@ -108,12 +110,6 @@ public class UserProfileCacheService {
             }
         }
 
-        return result;
-    }
-
-    private Map<String, String> toStringMap(Map<Object, Object> raw) {
-        Map<String, String> result = new HashMap<>();
-        raw.forEach((k, v) -> result.put(k.toString(), v != null ? v.toString() : ""));
         return result;
     }
 }

@@ -141,6 +141,7 @@ com.founder.debateapp/
     ├── query/
     │   └── DebateQueryService.java        ← Read orchestration (Redis → MongoDB)
     ├── redis/
+    │   ├── RedisHelper.java               ← Ortak utility (toStringMap, toLong, safeGet)
     │   ├── DebateCacheService.java        ← Live debate cache
     │   ├── ReactionCacheService.java      ← Redis-first reaction write + grouped counts read
     │   ├── UserProfileCacheService.java   ← Lazy user profile cache (getOrLoad)
@@ -421,9 +422,5 @@ UserEventConsumer (ack-mode: record):
 
 | # | Sorun | Öncelik |
 |---|-------|---------|
-| 1 | `RedisProperties` prefix uyumsuzluğu — config sessizce ignore ediliyor | HIGH |
-| 2 | `presence:online` Set sürekli büyüyor — `goOffline()` hiç çağrılmıyor, stale entry'ler birikiyor | HIGH |
-| 3 | `DebateService.create()` tek transaction'da 2 outbox event fırlatıyor — event'ler birleştirilmeli | MEDIUM |
-| 4 | `DebateCacheListener.cacheProfileIfMissing()` eksik veri yazıyor — `avatarUrl` her zaman null | MEDIUM |
-| 5 | `RedisConfig` JSON serializer ile `incrementVote()` raw Long uyumsuzluğu — kırılgan | MEDIUM |
-| 6 | `DebateCacheService.warmUp()` hiç çağrılmıyor — restart sonrası live debate cache boş | MEDIUM |
+| 1 | `presence:online` Set stale entry cleanup — WS faz'ında Sorted Set refactor ile çözülecek | MEDIUM |
+| 2 | `RedisConfig` String serializer ile `incrementVote()` raw Long — tutarlı ama kırılgan, `RedisHelper` ile merkezi parse | LOW |

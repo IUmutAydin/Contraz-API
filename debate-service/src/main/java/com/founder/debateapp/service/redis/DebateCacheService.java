@@ -21,6 +21,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import static com.founder.debateapp.service.redis.RedisHelper.*;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -210,22 +212,4 @@ public class DebateCacheService {
         return new PageImpl<>(participants.subList(start, end), pageable, participants.size());
     }
 
-    public void warmUp(List<DebateSessionDocument> liveDebates) {
-        log.info("Warming up debate cache...");
-        liveDebates.forEach(this::cacheLiveDebate);
-        log.info("Debate cache warm-up completed, cached {} debates", liveDebates.size());
-    }
-
-    private Map<String, String> toStringMap(Map<Object, Object> raw) {
-        Map<String, String> result = new HashMap<>();
-        raw.forEach((k, v) -> result.put(k.toString(), v != null ? v.toString() : ""));
-        return result;
-    }
-
-    private long toLong(Object val) {
-        if (val == null) return 0;
-        String s = val.toString();
-        if (s.isBlank()) return 0;
-        return Long.parseLong(s);
-    }
 }

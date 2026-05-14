@@ -1,8 +1,6 @@
 package com.founder.debateapp.service.sync.debate;
 
 import com.founder.debateapp.service.redis.DebateCacheService;
-import com.founder.debateapp.service.redis.UserProfileCacheService;
-import com.founder.debateapp.service.redis.cache.CachedUserProfile;
 import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +16,6 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class DebateCacheListener {
 
     private final DebateCacheService debateCacheService;
-    private final UserProfileCacheService userProfileCacheService;
     private final SyncErrorHandler syncErrorHandler;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -87,7 +84,6 @@ public class DebateCacheListener {
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
             debateCacheService.addParticipantToSet(event.debateId(), event.userId());
-            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached joined participant userId={} for debate id={}", event.userId(), event.debateId());
         });
     }
@@ -99,7 +95,6 @@ public class DebateCacheListener {
             debateCacheService.cacheParticipant(
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
-            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached join-requested participant userId={} for debate id={} (no Set add)",
                     event.userId(), event.debateId());
         });
@@ -113,7 +108,6 @@ public class DebateCacheListener {
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
             debateCacheService.addParticipantToSet(event.debateId(), event.userId());
-            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached accepted participant userId={} for debate id={}", event.userId(), event.debateId());
         });
     }
@@ -125,7 +119,6 @@ public class DebateCacheListener {
             debateCacheService.cacheParticipant(
                     event.debateId(), event.userId(),
                     event.side(), event.role(), event.status());
-            upsertProfile(event.userId(), event.firstName(), event.lastName(), event.userName());
             log.debug("Cached invited participant userId={} for debate id={}", event.userId(), event.debateId());
         });
     }
@@ -187,14 +180,5 @@ public class DebateCacheListener {
             log.debug("Updated role to PARTICIPANT for userId={} in debate id={} cache",
                     event.userId(), event.debateId());
         });
-    }
-
-    private void upsertProfile(Integer userId, String firstName, String lastName, String userName) {
-        userProfileCacheService.upsertProfile(CachedUserProfile.builder()
-                .userId(userId)
-                .username(userName)
-                .firstName(firstName)
-                .lastName(lastName)
-                .build());
     }
 }
