@@ -142,7 +142,7 @@ class UserEventProducerIT {
                 .user(user)
                 .bio("Full-stack developer")
                 .education("MIT")
-                .profilePictureUrl("https://example.com/avatar.png")
+                .profilePictureId("https://example.com/avatar.png")
                 .location("Istanbul")
                 .build();
 
@@ -155,7 +155,7 @@ class UserEventProducerIT {
         assertThat(event.userId()).isEqualTo(1);
         assertThat(event.bio()).isEqualTo("Full-stack developer");
         assertThat(event.education()).isEqualTo("MIT");
-        assertThat(event.profilePictureUrl()).isEqualTo("https://example.com/avatar.png");
+        assertThat(event.profilePictureId()).isEqualTo("https://example.com/avatar.png");
         assertThat(event.location()).isEqualTo("Istanbul");
     }
 

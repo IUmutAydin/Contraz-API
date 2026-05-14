@@ -4,12 +4,14 @@ import com.founder.userservice.dto.request.AuthenticationRequest;
 import com.founder.userservice.dto.request.RegistrationRequest;
 import com.founder.userservice.dto.response.AuthenticationResponse;
 import com.founder.userservice.entity.role.Role;
+import com.founder.userservice.entity.user.RefreshToken;
 import com.founder.userservice.entity.user.Token;
 import com.founder.userservice.entity.user.TokenStatus;
 import com.founder.userservice.entity.user.TokenType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.AccountAlreadyActivatedException;
 import com.founder.userservice.exception.error.ActivationTokenException;
+import com.founder.userservice.exception.error.RefreshTokenException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
 import com.founder.userservice.kafka.UserEventProducer;
 import com.founder.userservice.mapper.UserMapper;
@@ -19,6 +21,7 @@ import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.security.JwtService;
 import com.founder.userservice.service.AuthenticationService;
 import com.founder.userservice.service.EmailService;
+import com.founder.userservice.service.RefreshTokenService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -59,6 +62,8 @@ class AuthenticationServiceTest {
     private AuthenticationManager authenticationManager;
     @Mock
     private JwtService jwtService;
+    @Mock
+    private RefreshTokenService refreshTokenService;
     @Mock
     private UserEventProducer userEventProducer;
 
@@ -117,15 +122,66 @@ class AuthenticationServiceTest {
                 .roles(List.of())
                 .build();
         var auth = mock(Authentication.class);
+        var refreshToken = RefreshToken.builder()
+                .id(1)
+                .token("rt-uuid")
+                .user(user)
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .build();
 
         when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
                 .thenReturn(auth);
         when(auth.getPrincipal()).thenReturn(user);
         when(jwtService.generateToken(anyMap(), eq(user))).thenReturn("jwt-token");
+        when(refreshTokenService.create(user)).thenReturn(refreshToken);
 
         var response = authenticationService.authenticate(request);
 
-        assertThat(response).isEqualTo(new AuthenticationResponse("jwt-token"));
+        assertThat(response.token()).isEqualTo("jwt-token");
+        assertThat(response.refreshToken()).isEqualTo("rt-uuid");
+        verify(refreshTokenService).create(user);
+    }
+
+    @Test
+    void refreshToken_success() {
+        var user = User.builder()
+                .id(1)
+                .email("john@example.com")
+                .firstName("John")
+                .lastName("Doe")
+                .roles(List.of())
+                .build();
+        var rotatedToken = RefreshToken.builder()
+                .id(2)
+                .token("new-rt-uuid")
+                .user(user)
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .build();
+
+        when(refreshTokenService.validateAndRotate("old-rt-uuid")).thenReturn(rotatedToken);
+        when(jwtService.generateToken(anyMap(), eq(user))).thenReturn("new-jwt");
+
+        var response = authenticationService.refreshToken("old-rt-uuid");
+
+        assertThat(response.token()).isEqualTo("new-jwt");
+        assertThat(response.refreshToken()).isEqualTo("new-rt-uuid");
+        verify(refreshTokenService).validateAndRotate("old-rt-uuid");
+    }
+
+    @Test
+    void refreshToken_invalidToken_throwsException() {
+        when(refreshTokenService.validateAndRotate("invalid"))
+                .thenThrow(new RefreshTokenException("Invalid refresh token"));
+
+        assertThatThrownBy(() -> authenticationService.refreshToken("invalid"))
+                .isInstanceOf(RefreshTokenException.class)
+                .hasMessage("Invalid refresh token");
+    }
+
+    @Test
+    void logout_success() {
+        authenticationService.logout("rt-uuid");
+        verify(refreshTokenService).revoke("rt-uuid");
     }
 
     @Test

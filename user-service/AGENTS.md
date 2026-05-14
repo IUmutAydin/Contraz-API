@@ -11,6 +11,8 @@
 - **UserPrincipal** — `record(Integer id, String email, Collection authorities)`
 - **JwtService** — sadece token generate (register/authenticate endpoint'leri)
 - `/auth/**` endpoint'ler public (gateway JWT kontrolü yapmaz)
+- **Refresh Token**: Opaque UUID, DB-stored (`refresh_tokens`), 7 gün expiry, token rotation
+- **Logout**: Refresh token revoke, access token doğal expire (blacklist yok)
 - **MapStruct** — DTO ↔ Entity dönüşümleri sadece mapper üzerinden
 - **BaseEntity** — `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY`
 - Token: 6 haneli numeric kod, 10 dakika expiry, `SecureRandom`
@@ -33,6 +35,7 @@ com.founder.userservice/
 │   ├── request/                           ← Java records + Jakarta Validation
 │   │   ├── AuthenticationRequest.java     ← Login
 │   │   ├── RegistrationRequest.java       ← Kayıt
+│   │   ├── RefreshTokenRequest.java       ← Refresh/Logout
 │   │   ├── DeleteAccountRequest.java      ← Hesap silme (password)
 │   │   ├── EmailChangeRequest.java        ← Email değişiklik talebi
 │   │   ├── EmailChangeConfirmRequest.java ← Email onayı
@@ -74,6 +77,7 @@ com.founder.userservice/
 │   ├── user/
 │   │   ├── UserRepository.java            ← findByEmail, existsByEmail
 │   │   ├── UserProfileRepository.java     ← findByUserId
+│   │   ├── RefreshTokenRepository.java    ← findByTokenAndStatus, revokeAllByUserId
 │   │   └── TokenRepository.java           ← token CRUD
 │   └── role/
 │       └── RoleRepository.java            ← findByName
@@ -84,7 +88,8 @@ com.founder.userservice/
 │   ├── SecurityConfig.java                ← HeaderAuthFilter + public /auth/**
 │   └── UserDetailsServiceImpl.java        ← Email ile User yükle
 └── service/
-    ├── AuthenticationService.java         ← register, authenticate, activate, resendActivation
+    ├── AuthenticationService.java         ← register, authenticate, activate, resendActivation, refreshToken, logout
+    ├── RefreshTokenService.java           ← create, validateAndRotate, revoke, revokeAll
     ├── UserService.java                   ← CRUD, profile, email/password, soft/hard delete
     └── EmailService.java                  ← Async email (Thymeleaf)
 
@@ -126,7 +131,9 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | Method | Path | Auth | Açıklama |
 |--------|------|------|----------|
 | POST | `/auth/register` | Public | Kayıt |
-| POST | `/auth/authenticate` | Public | Giriş → JWT |
+| POST | `/auth/authenticate` | Public | Giriş → JWT + Refresh Token |
+| POST | `/auth/refresh` | Public | Refresh token ile yeni token çifti |
+| POST | `/auth/logout` | Public | Refresh token revoke |
 | GET | `/auth/activate-account` | Public | Hesap aktivasyonu (token) |
 | POST | `/auth/resend-activation` | Public | Aktivasyon email tekrar gönder |
 | GET | `/user/me` | Header | Kullanıcı bilgisi |
@@ -145,6 +152,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | User | id, firstName, lastName, email (unique), password, accountLocked, enabled, roles (ManyToMany → Role) |
 | UserProfile | id, userId, bio, education, location, profilePictureId |
 | Token | id, token, type (TokenType), status (TokenStatus), createdAt, expiresAt, validatedAt, user (ManyToOne → User) |
+| RefreshToken | id, token (UUID), status (TokenStatus), createdAt, expiresAt, user (ManyToOne → User) |
 | Role | id, name (USER, ADMIN) |
 
 ### Kafka Events
@@ -168,7 +176,6 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 
 | Özellik | Açıklama |
 |---------|----------|
-| Refresh Token + Logout | JWT refresh mekanizması ve logout |
 | Password Reset via Email | Şifre sıfırlama email'i ile |
 | Account Lockout Policy | Başarısız giriş denemesi limiti |
 
@@ -176,17 +183,18 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-56 test mevcut (35 unit + 16 integration + 5 Kafka IT).
+66 test mevcut (45 unit + 16 integration + 5 Kafka IT).
 
 ### Mevcut Testler
 
 | Kategori | Sınıf | Test Sayısı | Kapsam |
 |----------|-------|-------------|--------|
-| Unit | AuthenticationServiceTest | 9 | register, authenticate, activate, resend |
+| Unit | AuthenticationServiceTest | 12 | register, authenticate, activate, resend, refreshToken, logout |
+| Unit | RefreshTokenServiceTest | 7 | create, rotate, validate, revoke, revokeAll |
 | Unit | UserServiceTest | 20 | CRUD, delete, email/password change |
 | Unit | JwtServiceTest | 2 | token generation |
 | Unit | UserMapperTest | 4 | toUser, toResponse, update, patch |
-| Integration | AuthenticationControllerIT | 8 | register/authenticate/activate endpoints |
+| Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints |
 | Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows |
 | Kafka IT | UserEventProducerIT | 5 | 5 event type, Testcontainers Kafka |
 

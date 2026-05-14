@@ -1,13 +1,14 @@
 package com.founder.userservice.integration.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.founder.userservice.config.BaseIT;
 import com.founder.userservice.dto.request.AuthenticationRequest;
+import com.founder.userservice.dto.request.RefreshTokenRequest;
 import com.founder.userservice.dto.request.RegistrationRequest;
 import com.founder.userservice.entity.user.TokenStatus;
+import com.founder.userservice.repository.user.RefreshTokenRepository;
 import com.founder.userservice.repository.user.TokenRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
@@ -21,6 +22,8 @@ class AuthenticationControllerIT extends BaseIT {
 
     @Autowired
     TokenRepository tokenRepository;
+    @Autowired
+    RefreshTokenRepository refreshTokenRepository;
 
     @Test
     void register_validRequest_returns202() throws Exception {
@@ -63,15 +66,21 @@ class AuthenticationControllerIT extends BaseIT {
     }
 
     @Test
-    void authenticate_validCredentials_returns200() throws Exception {
+    void authenticate_validCredentials_returnsTokenPair() throws Exception {
         saveUser("john@example.com", "John", "Doe");
         var request = new AuthenticationRequest("john@example.com", "Password123");
 
-        mockMvc.perform(post("/auth/authenticate")
+        var result = mockMvc.perform(post("/auth/authenticate")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty());
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        String refreshToken = body.get("refreshToken").asText();
+        assertThat(refreshToken).isNotBlank();
     }
 
     @Test
@@ -90,6 +99,78 @@ class AuthenticationControllerIT extends BaseIT {
         var request = new AuthenticationRequest("nobody@example.com", "Password123");
 
         mockMvc.perform(post("/auth/authenticate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshToken_validToken_returnsNewTokenPair() throws Exception {
+        var rt = authenticateAndGetRefreshToken("john@example.com", "John", "Doe");
+        var request = new RefreshTokenRequest(rt);
+
+        var result = mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        String newRefreshToken = body.get("refreshToken").asText();
+        assertThat(newRefreshToken).isNotEqualTo(rt);
+    }
+
+    @Test
+    void refreshToken_invalidToken_returns401() throws Exception {
+        var request = new RefreshTokenRequest("invalid-token");
+
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid refresh token"));
+    }
+
+    @Test
+    void refreshToken_reusedToken_returns401() throws Exception {
+        var rt = authenticateAndGetRefreshToken("john@example.com", "John", "Doe");
+
+        var request = new RefreshTokenRequest(rt);
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid refresh token"));
+    }
+
+    @Test
+    void logout_validToken_returns204() throws Exception {
+        var rt = authenticateAndGetRefreshToken("john@example.com", "John", "Doe");
+        var request = new RefreshTokenRequest(rt);
+
+        mockMvc.perform(post("/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logout_invalidToken_returns401() throws Exception {
+        var request = new RefreshTokenRequest("invalid-token");
+
+        mockMvc.perform(post("/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isUnauthorized());
@@ -120,5 +201,19 @@ class AuthenticationControllerIT extends BaseIT {
         mockMvc.perform(get("/auth/activate-account")
                         .param("token", "999999"))
                 .andExpect(status().isBadRequest());
+    }
+
+    private String authenticateAndGetRefreshToken(String email, String firstName, String lastName) throws Exception {
+        saveUser(email, firstName, lastName);
+        var request = new AuthenticationRequest(email, "Password123");
+
+        var result = mockMvc.perform(post("/auth/authenticate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        return body.get("refreshToken").asText();
     }
 }
