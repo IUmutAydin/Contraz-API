@@ -45,6 +45,7 @@ public class AuthenticationService {
     private final EmailService emailService;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final UserEventProducer userEventProducer;
 
     @Transactional(rollbackFor = MessagingException.class)
@@ -81,7 +82,25 @@ public class AuthenticationService {
         claims.put("fullname", user.fullName());
 
         var jwtToken = jwtService.generateToken(claims, user);
-        return new AuthenticationResponse(jwtToken);
+        var refreshToken = refreshTokenService.create(user);
+        return new AuthenticationResponse(jwtToken, refreshToken.getToken());
+    }
+
+    @Transactional
+    public AuthenticationResponse refreshToken(String refreshTokenStr) {
+        var refreshToken = refreshTokenService.validateAndRotate(refreshTokenStr);
+        var user = refreshToken.getUser();
+
+        var claims = new HashMap<String, Object>();
+        claims.put("userId", user.getId());
+        claims.put("fullname", user.fullName());
+
+        var jwtToken = jwtService.generateToken(claims, user);
+        return new AuthenticationResponse(jwtToken, refreshToken.getToken());
+    }
+
+    public void logout(String refreshTokenStr) {
+        refreshTokenService.revoke(refreshTokenStr);
     }
 
     @Transactional

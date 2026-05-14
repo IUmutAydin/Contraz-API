@@ -98,4 +98,16 @@ public class UserExceptionHandler {
                         .build()
         );
     }
+
+    @ExceptionHandler(RefreshTokenException.class)
+    public ResponseEntity<ExceptionResponse> handleException(RefreshTokenException exp) {
+        return ResponseEntity.status(UNAUTHORIZED).body(
+                ExceptionResponse.builder()
+                        .timestamp(Instant.now())
+                        .businessErrorCode(313)
+                        .businessErrorDescription("Refresh token is invalid or expired")
+                        .error(exp.getMessage())
+                        .build()
+        );
+    }
 }

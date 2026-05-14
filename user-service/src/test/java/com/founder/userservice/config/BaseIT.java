@@ -58,7 +58,7 @@ public abstract class BaseIT {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE tokens, user_profiles, user_role, users RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE refresh_tokens, tokens, user_profiles, user_role, users RESTART IDENTITY CASCADE");
         if (roleRepository.findByName("USER").isEmpty()) {
             roleRepository.save(Role.builder().name("USER").build());
         }

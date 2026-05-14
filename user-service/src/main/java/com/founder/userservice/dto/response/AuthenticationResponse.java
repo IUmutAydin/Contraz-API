@@ -1,3 +1,3 @@
 package com.founder.userservice.dto.response;
 
-public record AuthenticationResponse(String token) {}
+public record AuthenticationResponse(String token, String refreshToken) {}

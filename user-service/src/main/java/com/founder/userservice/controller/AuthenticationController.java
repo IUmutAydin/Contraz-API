@@ -1,6 +1,7 @@
 package com.founder.userservice.controller;
 
 import com.founder.userservice.dto.request.AuthenticationRequest;
+import com.founder.userservice.dto.request.RefreshTokenRequest;
 import com.founder.userservice.dto.request.RegistrationRequest;
 import com.founder.userservice.dto.response.AuthenticationResponse;
 import com.founder.userservice.service.AuthenticationService;
@@ -29,6 +30,19 @@ public class AuthenticationController {
     @ResponseStatus(HttpStatus.OK)
     public ResponseEntity<AuthenticationResponse> authenticate(@Valid @RequestBody AuthenticationRequest request) {
         return ResponseEntity.ok(authenticationService.authenticate(request));
+    }
+
+    @PostMapping("/refresh")
+    @ResponseStatus(HttpStatus.OK)
+    public ResponseEntity<AuthenticationResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authenticationService.refreshToken(request.refreshToken()));
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authenticationService.logout(request.refreshToken());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/activate-account")
