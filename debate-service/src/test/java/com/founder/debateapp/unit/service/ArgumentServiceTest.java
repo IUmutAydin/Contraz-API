@@ -1,4 +1,3 @@
-// ArgumentService unit test — Mongo-First argument CRUD with Redis/MongoDB reaction counts split
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.debate.DebateArgumentDocument;
@@ -6,7 +5,6 @@ import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
-import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse.UserInfo;
 import com.founder.debateapp.exception.error.debate.ArgumentNotFoundException;
@@ -17,12 +15,8 @@ import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateArgumentMongoRepository;
 import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
-import com.founder.debateapp.service.document.ReactionService;
-import com.founder.debateapp.service.redis.DebateCacheService;
-import com.founder.debateapp.service.redis.ReactionCacheService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,15 +30,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,15 +42,6 @@ class ArgumentServiceTest {
 
     @Mock
     private DebateArgumentMongoRepository argumentRepository;
-
-    @Mock
-    private ReactionService reactionService;
-
-    @Mock
-    private ReactionCacheService reactionCacheService;
-
-    @Mock
-    private DebateCacheService debateCacheService;
 
     @Mock
     private DocumentMapper documentMapper;
@@ -226,150 +207,57 @@ class ArgumentServiceTest {
     }
 
     @Test
-    void getArguments_noCursor_shouldReturnRecent() {
+    void findRecentArguments_shouldDelegateToRepository() {
         var doc1 = buildArgumentDoc("arg-1", 10, "content1");
         var doc2 = buildArgumentDoc("arg-2", 10, "content2");
-        var r1 = buildArgumentResponse("arg-1");
-        var r2 = buildArgumentResponse("arg-2");
-        var page = new ArgumentPageResponse(List.of(r1, r2), false, false);
+        when(argumentRepository.findRecentArguments(1, 10)).thenReturn(List.of(doc1, doc2));
 
-        doNothing().when(helper).requireAcceptedForRead(1, 10);
-        when(argumentRepository.findRecentArguments(1, 11)).thenReturn(List.of(doc1, doc2));
-        when(debateCacheService.isDebateCached(1)).thenReturn(false);
-        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList()))
-                .thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), ArgumentMatchers.<Map<String, Integer>>any()))
-                .thenReturn(r1, r2);
-        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(page);
+        var result = service.findRecentArguments(1, 10);
 
-        var result = service.getArguments(1, 10, null, null, 10);
-
-        assertThat(result).isEqualTo(page);
-        assertThat(result.arguments()).hasSize(2);
-        verify(argumentRepository).findRecentArguments(1, 11);
-        verify(reactionService).findReactionCountsByArgumentIds(eq(1), anyList());
-        verify(reactionCacheService, never()).getGroupedCounts(anyInt(), anyList());
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).getArgumentId()).isEqualTo("arg-1");
+        verify(argumentRepository).findRecentArguments(1, 10);
     }
 
     @Test
-    void getArguments_cursorBefore_shouldReturnOlder() {
-        var cursorDoc = buildArgumentDoc("cursor-1", 10, "cursor content");
-        var doc1 = buildArgumentDoc("arg-1", 10, "older content");
-        var r1 = buildArgumentResponse("arg-1");
-        var page = new ArgumentPageResponse(List.of(r1), true, false);
+    void findArgumentsBefore_shouldDelegateToRepository() {
+        var cursor = Instant.now();
+        var doc = buildArgumentDoc("arg-1", 10, "older");
+        when(argumentRepository.findArgumentsBefore(eq(1), eq(cursor), eq(10))).thenReturn(List.of(doc));
 
-        doNothing().when(helper).requireAcceptedForRead(1, 10);
-        when(argumentRepository.findByArgumentId(1, "cursor-1")).thenReturn(Optional.of(cursorDoc));
-        when(argumentRepository.findArgumentsBefore(eq(1), any(Instant.class), eq(11)))
-                .thenReturn(List.of(doc1));
-        when(debateCacheService.isDebateCached(1)).thenReturn(false);
-        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList()))
-                .thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), ArgumentMatchers.<Map<String, Integer>>any()))
-                .thenReturn(r1);
-        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(page);
+        var result = service.findArgumentsBefore(1, cursor, 10);
 
-        var result = service.getArguments(1, 10, "cursor-1", "BEFORE", 10);
-
-        assertThat(result).isEqualTo(page);
-        verify(argumentRepository).findArgumentsBefore(eq(1), any(Instant.class), eq(11));
+        assertThat(result).hasSize(1);
+        verify(argumentRepository).findArgumentsBefore(1, cursor, 10);
     }
 
     @Test
-    void getArguments_cursorAfter_shouldReturnNewer() {
-        var cursorDoc = buildArgumentDoc("cursor-1", 10, "cursor content");
-        var doc1 = buildArgumentDoc("arg-1", 10, "newer content");
-        var r1 = buildArgumentResponse("arg-1");
-        var page = new ArgumentPageResponse(List.of(r1), false, false);
+    void findArgumentsAfter_shouldDelegateToRepository() {
+        var cursor = Instant.now();
+        var doc = buildArgumentDoc("arg-1", 10, "newer");
+        when(argumentRepository.findArgumentsAfter(eq(1), eq(cursor), eq(10))).thenReturn(List.of(doc));
 
-        doNothing().when(helper).requireAcceptedForRead(1, 10);
-        when(argumentRepository.findByArgumentId(1, "cursor-1")).thenReturn(Optional.of(cursorDoc));
-        when(argumentRepository.findArgumentsAfter(eq(1), any(Instant.class), eq(11)))
-                .thenReturn(List.of(doc1));
-        when(debateCacheService.isDebateCached(1)).thenReturn(false);
-        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList()))
-                .thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), ArgumentMatchers.<Map<String, Integer>>any()))
-                .thenReturn(r1);
-        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(page);
+        var result = service.findArgumentsAfter(1, cursor, 10);
 
-        var result = service.getArguments(1, 10, "cursor-1", "AFTER", 10);
-
-        assertThat(result).isEqualTo(page);
-        verify(argumentRepository).findArgumentsAfter(eq(1), any(Instant.class), eq(11));
+        assertThat(result).hasSize(1);
+        verify(argumentRepository).findArgumentsAfter(1, cursor, 10);
     }
 
     @Test
-    void getArguments_liveDebate_shouldUseRedisCounts() {
-        var doc1 = buildArgumentDoc("arg-1", 10, "content1");
-        var r1 = buildArgumentResponse("arg-1");
-        var page = new ArgumentPageResponse(List.of(r1), false, false);
+    void findByArgumentIdOrThrow_found_shouldReturnDoc() {
+        var doc = buildArgumentDoc("arg-1", 10, "content");
+        when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
 
-        doNothing().when(helper).requireAcceptedForRead(1, 10);
-        when(argumentRepository.findRecentArguments(1, 11)).thenReturn(List.of(doc1));
-        when(debateCacheService.isDebateCached(1)).thenReturn(true);
-        when(reactionCacheService.getGroupedCounts(eq(1), anyList()))
-                .thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), ArgumentMatchers.<Map<String, Integer>>any()))
-                .thenReturn(r1);
-        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(page);
+        var result = service.findByArgumentIdOrThrow(1, "arg-1");
 
-        var result = service.getArguments(1, 10, null, null, 10);
-
-        assertThat(result).isEqualTo(page);
-        verify(reactionCacheService).getGroupedCounts(eq(1), anyList());
-        verify(reactionService, never()).findReactionCountsByArgumentIds(anyInt(), anyList());
+        assertThat(result).isEqualTo(doc);
     }
 
     @Test
-    void getArguments_completedDebate_shouldUseMongoCounts() {
-        var doc1 = buildArgumentDoc("arg-1", 10, "content1");
-        var r1 = buildArgumentResponse("arg-1");
-        var page = new ArgumentPageResponse(List.of(r1), false, false);
+    void findByArgumentIdOrThrow_notFound_shouldThrowArgumentNotFound() {
+        when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.empty());
 
-        doNothing().when(helper).requireAcceptedForRead(1, 10);
-        when(argumentRepository.findRecentArguments(1, 11)).thenReturn(List.of(doc1));
-        when(debateCacheService.isDebateCached(1)).thenReturn(false);
-        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList()))
-                .thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), ArgumentMatchers.<Map<String, Integer>>any()))
-                .thenReturn(r1);
-        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(page);
-
-        var result = service.getArguments(1, 10, null, null, 10);
-
-        assertThat(result).isEqualTo(page);
-        verify(reactionService).findReactionCountsByArgumentIds(eq(1), anyList());
-        verify(reactionCacheService, never()).getGroupedCounts(anyInt(), anyList());
-    }
-
-    @Test
-    void getArguments_pagination_hasOlderSetWhenMoreThanLimit() {
-        var docs = java.util.stream.IntStream.range(0, 11)
-                .mapToObj(i -> buildArgumentDoc("arg-" + i, 10, "content" + i))
-                .toList();
-        var responses = docs.subList(0, 10).stream()
-                .map(d -> buildArgumentResponse(d.getArgumentId()))
-                .toList();
-        var page = new ArgumentPageResponse(responses, true, false);
-
-        doNothing().when(helper).requireAcceptedForRead(1, 10);
-        when(argumentRepository.findRecentArguments(1, 11)).thenReturn(docs);
-        when(debateCacheService.isDebateCached(1)).thenReturn(false);
-        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList()))
-                .thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), anyMap()))
-                .thenReturn(buildArgumentResponse("arg-a"), buildArgumentResponse("arg-b"),
-                        buildArgumentResponse("arg-c"), buildArgumentResponse("arg-d"),
-                        buildArgumentResponse("arg-e"), buildArgumentResponse("arg-f"),
-                        buildArgumentResponse("arg-g"), buildArgumentResponse("arg-h"),
-                        buildArgumentResponse("arg-i"), buildArgumentResponse("arg-j"));
-        when(documentMapper.toArgumentPageResponse(anyList(), eq(true), eq(false))).thenReturn(page);
-
-        var result = service.getArguments(1, 10, null, null, 10);
-
-        assertThat(result.hasOlder()).isTrue();
-        assertThat(result.hasNewer()).isFalse();
-        verify(documentMapper).toArgumentPageResponse(anyList(), eq(true), eq(false));
+        assertThatThrownBy(() -> service.findByArgumentIdOrThrow(1, "arg-1"))
+                .isInstanceOf(ArgumentNotFoundException.class);
     }
 }

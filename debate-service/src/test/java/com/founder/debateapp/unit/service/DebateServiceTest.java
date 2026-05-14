@@ -478,22 +478,6 @@ class DebateServiceTest {
     }
 
     @Test
-    void findActiveById_existing_shouldReturn() {
-        var debate = buildDebate(1, 42, DebateStatus.DRAFT);
-        when(helper.findActiveById(1)).thenReturn(debate);
-
-        assertThat(debateService.findActiveById(1)).isEqualTo(debate);
-    }
-
-    @Test
-    void findActiveById_notFound_shouldThrow() {
-        when(helper.findActiveById(1)).thenThrow(new DebateNotFoundException());
-
-        assertThatThrownBy(() -> debateService.findActiveById(1))
-                .isInstanceOf(DebateNotFoundException.class);
-    }
-
-    @Test
     void create_withExistingTags_shouldNotCreateNew() {
         var request = buildCreateRequest();
         var debate = buildDebate(null, null, DebateStatus.DRAFT);

@@ -60,17 +60,16 @@ class ParticipantDocumentServiceTest {
     }
 
     @Test
-    void getParticipantsWithAccess_shouldCheckAccessThenReturn() {
+    void getParticipantsPaginated_shouldDelegateToRepository() {
         var pageable = PageRequest.of(0, 10);
         var item = ParticipantItem.builder().participantId(1).build();
         var itemPage = new PageImpl<>(List.of(item), pageable, 1);
-        var response = new ParticipantResponse(1, null, null, null, null, null);
+        var response = new ParticipantResponse(1, null, null, null, null);
         when(repository.findParticipants(1, null, pageable)).thenReturn(itemPage);
         when(documentMapper.toParticipantResponse(item)).thenReturn(response);
 
-        var result = service.getParticipantsWithAccess(1, 10, null, pageable);
+        var result = service.getParticipantsPaginated(1, null, pageable);
 
-        verify(helper).requireReadAccess(1, 10);
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).id()).isEqualTo(1);
     }

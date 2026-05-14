@@ -1,8 +1,14 @@
 package com.founder.debateapp.unit.service;
 
+import com.founder.debateapp.document.debate.DebateArgumentDocument;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.SessionEmbed;
+import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
+import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
+import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.DebateOutcome;
 import com.founder.debateapp.entity.debate.ParticipantSide;
@@ -12,11 +18,14 @@ import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
+import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ParticipantDocumentService;
+import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.query.DebateQueryService;
 import com.founder.debateapp.service.redis.DebateCacheService;
+import com.founder.debateapp.service.redis.ReactionCacheService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,10 +39,13 @@ import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -43,7 +55,10 @@ class DebateQueryServiceTest {
 
     @Mock private SessionService sessionService;
     @Mock private DebateDocumentHelper helper;
+    @Mock private ArgumentService argumentService;
     @Mock private ParticipantDocumentService participantDocumentService;
+    @Mock private ReactionService reactionService;
+    @Mock private ReactionCacheService reactionCacheService;
     @Mock private VoteService voteService;
     @Mock private DebateCacheService debateCacheService;
     @Mock private DebateOutcomeRepository outcomeRepository;
@@ -319,5 +334,211 @@ class DebateQueryServiceTest {
 
         assertThat(result.getContent().get(0).participantCount()).isEqualTo(3);
         verify(debateCacheService, never()).isParticipantsCached(anyInt());
+    }
+
+    private DebateArgumentDocument buildArgDoc(String argId, Instant createdAt) {
+        return DebateArgumentDocument.builder()
+                .argumentId(argId)
+                .session(SessionEmbed.builder().debateId(1).build())
+                .user(UserEmbed.builder().userId(10).build())
+                .content("content")
+                .side("FOR")
+                .createdAt(createdAt)
+                .build();
+    }
+
+    private ArgumentResponse buildArgResponse(String argId) {
+        return ArgumentResponse.builder()
+                .argumentId(argId)
+                .participantId(1)
+                .user(new ArgumentResponse.UserInfo(10, "Test", "User", "testuser", null))
+                .side("FOR")
+                .content("content")
+                .createdAt(Instant.now())
+                .reactionCounts(Map.of())
+                .build();
+    }
+
+    @Test
+    void arguments_noCursor_shouldReturnRecent() {
+        var now = Instant.now();
+        var doc1 = buildArgDoc("arg-1", now.minusSeconds(10));
+        var doc2 = buildArgDoc("arg-2", now);
+        var r1 = buildArgResponse("arg-1");
+        var r2 = buildArgResponse("arg-2");
+
+        when(argumentService.findRecentArguments(1, 11)).thenReturn(List.of(doc1, doc2));
+        when(debateCacheService.isDebateCached(1)).thenReturn(false);
+        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList())).thenReturn(Map.of());
+        when(documentMapper.toArgumentResponse(eq(doc1), eq(Map.of()))).thenReturn(r1);
+        when(documentMapper.toArgumentResponse(eq(doc2), eq(Map.of()))).thenReturn(r2);
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false)))
+                .thenReturn(new ArgumentPageResponse(List.of(r1, r2), false, false));
+
+        var result = debateQueryService.arguments(1, 10, null, null, 10);
+
+        assertThat(result.arguments()).hasSize(2);
+        verify(argumentService).findRecentArguments(1, 11);
+    }
+
+    @Test
+    void arguments_cursorBefore_shouldReturnOlder() {
+        var cursorTime = Instant.now();
+        var doc1 = buildArgDoc("arg-1", cursorTime.minusSeconds(60));
+        var r1 = buildArgResponse("arg-1");
+        var cursorArg = buildArgDoc("cursor-1", cursorTime);
+
+        when(argumentService.findByArgumentIdOrThrow(1, "cursor-1")).thenReturn(cursorArg);
+        when(argumentService.findArgumentsBefore(eq(1), eq(cursorTime), eq(11))).thenReturn(List.of(doc1));
+        when(debateCacheService.isDebateCached(1)).thenReturn(false);
+        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList())).thenReturn(Map.of());
+        when(documentMapper.toArgumentResponse(eq(doc1), eq(Map.of()))).thenReturn(r1);
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false)))
+                .thenReturn(new ArgumentPageResponse(List.of(r1), false, false));
+
+        var result = debateQueryService.arguments(1, 10, "cursor-1", "BEFORE", 10);
+
+        assertThat(result.arguments()).hasSize(1);
+        verify(argumentService).findArgumentsBefore(eq(1), eq(cursorTime), eq(11));
+    }
+
+    @Test
+    void arguments_cursorAfter_shouldReturnNewer() {
+        var cursorTime = Instant.now();
+        var doc1 = buildArgDoc("arg-1", cursorTime.plusSeconds(60));
+        var r1 = buildArgResponse("arg-1");
+        var cursorArg = buildArgDoc("cursor-1", cursorTime);
+
+        when(argumentService.findByArgumentIdOrThrow(1, "cursor-1")).thenReturn(cursorArg);
+        when(argumentService.findArgumentsAfter(eq(1), eq(cursorTime), eq(11))).thenReturn(List.of(doc1));
+        when(debateCacheService.isDebateCached(1)).thenReturn(false);
+        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList())).thenReturn(Map.of());
+        when(documentMapper.toArgumentResponse(eq(doc1), eq(Map.of()))).thenReturn(r1);
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false)))
+                .thenReturn(new ArgumentPageResponse(List.of(r1), false, false));
+
+        var result = debateQueryService.arguments(1, 10, "cursor-1", "AFTER", 10);
+
+        assertThat(result.arguments()).hasSize(1);
+        verify(argumentService).findArgumentsAfter(eq(1), eq(cursorTime), eq(11));
+    }
+
+    @Test
+    void arguments_liveDebate_shouldUseRedisCounts() {
+        var now = Instant.now();
+        var doc1 = buildArgDoc("arg-1", now);
+        var r1 = buildArgResponse("arg-1");
+
+        when(argumentService.findRecentArguments(1, 11)).thenReturn(List.of(doc1));
+        when(debateCacheService.isDebateCached(1)).thenReturn(true);
+        when(reactionCacheService.getGroupedCounts(eq(1), anyList())).thenReturn(Map.of());
+        when(documentMapper.toArgumentResponse(eq(doc1), eq(Map.of()))).thenReturn(r1);
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false)))
+                .thenReturn(new ArgumentPageResponse(List.of(r1), false, false));
+
+        debateQueryService.arguments(1, 10, null, null, 10);
+
+        verify(reactionCacheService).getGroupedCounts(eq(1), anyList());
+        verify(reactionService, never()).findReactionCountsByArgumentIds(anyInt(), anyList());
+    }
+
+    @Test
+    void arguments_completedDebate_shouldUseMongoCounts() {
+        var now = Instant.now();
+        var doc1 = buildArgDoc("arg-1", now);
+        var r1 = buildArgResponse("arg-1");
+
+        when(argumentService.findRecentArguments(1, 11)).thenReturn(List.of(doc1));
+        when(debateCacheService.isDebateCached(1)).thenReturn(false);
+        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList())).thenReturn(Map.of());
+        when(documentMapper.toArgumentResponse(eq(doc1), eq(Map.of()))).thenReturn(r1);
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false)))
+                .thenReturn(new ArgumentPageResponse(List.of(r1), false, false));
+
+        debateQueryService.arguments(1, 10, null, null, 10);
+
+        verify(reactionService).findReactionCountsByArgumentIds(eq(1), anyList());
+        verify(reactionCacheService, never()).getGroupedCounts(anyInt(), anyList());
+    }
+
+    @Test
+    void arguments_pagination_hasOlderSetWhenMoreThanLimit() {
+        var now = Instant.now();
+        var docs = java.util.stream.IntStream.range(0, 11)
+                .mapToObj(i -> buildArgDoc("arg-" + i, now.minusSeconds(i)))
+                .toList();
+        var responses = docs.subList(0, 10).stream()
+                .map(d -> buildArgResponse(d.getArgumentId()))
+                .toList();
+
+        when(argumentService.findRecentArguments(1, 11)).thenReturn(docs);
+        when(debateCacheService.isDebateCached(1)).thenReturn(false);
+        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList())).thenReturn(Map.of());
+        for (int i = 0; i < 10; i++) {
+            when(documentMapper.toArgumentResponse(eq(docs.get(i)), eq(Map.of())))
+                    .thenReturn(responses.get(i));
+        }
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(true), eq(false)))
+                .thenReturn(new ArgumentPageResponse(responses, true, false));
+
+        var result = debateQueryService.arguments(1, 10, null, null, 10);
+
+        assertThat(result.hasOlder()).isTrue();
+        assertThat(result.hasNewer()).isFalse();
+    }
+
+    @Test
+    void arguments_pagination_noOlderWhenExactLimit() {
+        var now = Instant.now();
+        var docs = java.util.stream.IntStream.range(0, 10)
+                .mapToObj(i -> buildArgDoc("arg-" + i, now.minusSeconds(i)))
+                .toList();
+        var responses = docs.stream()
+                .map(d -> buildArgResponse(d.getArgumentId()))
+                .toList();
+
+        when(argumentService.findRecentArguments(1, 11)).thenReturn(docs);
+        when(debateCacheService.isDebateCached(1)).thenReturn(false);
+        when(reactionService.findReactionCountsByArgumentIds(eq(1), anyList())).thenReturn(Map.of());
+        for (int i = 0; i < 10; i++) {
+            when(documentMapper.toArgumentResponse(eq(docs.get(i)), eq(Map.of())))
+                    .thenReturn(responses.get(i));
+        }
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false)))
+                .thenReturn(new ArgumentPageResponse(responses, false, false));
+
+        var result = debateQueryService.arguments(1, 10, null, null, 10);
+
+        assertThat(result.hasOlder()).isFalse();
+    }
+
+    @Test
+    void participants_liveDebate_shouldReadFromRedis() {
+        var pageable = PageRequest.of(0, 10);
+        var redisPage = new PageImpl<ParticipantResponse>(List.of(), pageable, 0);
+
+        when(debateCacheService.isParticipantsCached(1)).thenReturn(true);
+        when(debateCacheService.getLiveParticipants(1, null, pageable)).thenReturn(redisPage);
+
+        var result = debateQueryService.participants(1, 10, null, pageable);
+
+        assertThat(result).isNotNull();
+        verify(debateCacheService).getLiveParticipants(1, null, pageable);
+        verify(participantDocumentService, never()).getParticipantsPaginated(anyInt(), anyString(), any());
+    }
+
+    @Test
+    void participants_completedDebate_shouldReadFromMongo() {
+        var pageable = PageRequest.of(0, 10);
+        var mongoPage = new PageImpl<ParticipantResponse>(List.of(), pageable, 0);
+
+        when(debateCacheService.isParticipantsCached(1)).thenReturn(false);
+        when(participantDocumentService.getParticipantsPaginated(1, null, pageable)).thenReturn(mongoPage);
+
+        var result = debateQueryService.participants(1, 10, null, pageable);
+
+        assertThat(result).isNotNull();
+        verify(participantDocumentService).getParticipantsPaginated(1, null, pageable);
+        verify(debateCacheService, never()).getLiveParticipants(anyInt(), anyString(), any());
     }
 }

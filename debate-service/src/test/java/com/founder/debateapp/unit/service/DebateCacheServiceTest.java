@@ -3,11 +3,15 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.config.RedisProperties;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.redis.DebateCacheService;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
+import com.founder.debateapp.service.redis.cache.CachedParticipant;
+import com.founder.debateapp.service.redis.cache.CachedUserProfile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,12 +20,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.SetOperations;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +53,9 @@ class DebateCacheServiceTest {
 
     @Mock
     private SessionService sessionService;
+
+    @Mock
+    private UserProfileCacheService userProfileCacheService;
 
     @Mock
     private HashOperations<String, Object, Object> hashOps;
@@ -422,5 +432,76 @@ class DebateCacheServiceTest {
         verify(hashOps, times(2)).putAll(anyString(), anyMap());
         verify(redisTemplate, times(2)).expire(anyString(), any(Duration.class));
         verify(setOps, times(2)).add(anyString(), anyString());
+    }
+
+    @Test
+    void getCachedParticipant_shouldReturnFromHash() {
+        Map<Object, Object> raw = Map.of("side", "FOR", "role", "PARTICIPANT", "status", "ACCEPTED");
+        when(hashOps.entries("debate:participant:1:10")).thenReturn(raw);
+
+        var result = service.getCachedParticipant(1, 10);
+
+        assertThat(result).isNotNull();
+        assertThat(result.side()).isEqualTo("FOR");
+        assertThat(result.role()).isEqualTo("PARTICIPANT");
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void getCachedParticipant_notCached_shouldReturnNull() {
+        when(hashOps.entries("debate:participant:1:10")).thenReturn(Map.of());
+
+        var result = service.getCachedParticipant(1, 10);
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    void getCachedParticipantIds_shouldReturnSetMembers() {
+        when(setOps.members("debate:participants:1")).thenReturn(Set.of((Object) "10", (Object) "20"));
+
+        var result = service.getCachedParticipantIds(1);
+
+        assertThat(result).containsExactlyInAnyOrder(10, 20);
+    }
+
+    @Test
+    void getLiveParticipants_shouldAssembleWithProfiles() {
+        var pageable = PageRequest.of(0, 10);
+        when(setOps.members("debate:participants:1")).thenReturn(Set.of((Object) "10", (Object) "20"));
+
+        Map<Object, Object> hash10 = Map.of("side", "FOR", "role", "PARTICIPANT", "status", "ACCEPTED");
+        Map<Object, Object> hash20 = Map.of("side", "AGAINST", "role", "PARTICIPANT", "status", "ACCEPTED");
+        when(hashOps.entries("debate:participant:1:10")).thenReturn(hash10);
+        when(hashOps.entries("debate:participant:1:20")).thenReturn(hash20);
+
+        var profile10 = CachedUserProfile.builder().userId(10).firstName("John").lastName("Doe").username("john").profilePictureId(null).build();
+        var profile20 = CachedUserProfile.builder().userId(20).firstName("Jane").lastName("Smith").username("jane").profilePictureId(null).build();
+        when(userProfileCacheService.getOrLoadBatch(any(LinkedHashSet.class)))
+                .thenReturn(Map.of(10, profile10, 20, profile20));
+
+        var result = service.getLiveParticipants(1, null, pageable);
+
+        assertThat(result.getContent()).hasSize(2);
+        assertThat(result.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void getLiveParticipants_withStatus_shouldFilter() {
+        var pageable = PageRequest.of(0, 10);
+        when(setOps.members("debate:participants:1")).thenReturn(Set.of((Object) "10", (Object) "20"));
+
+        Map<Object, Object> hash10 = Map.of("side", "FOR", "role", "PARTICIPANT", "status", "ACCEPTED");
+        Map<Object, Object> hash20 = Map.of("side", "AGAINST", "role", "PARTICIPANT", "status", "KICKED");
+        when(hashOps.entries("debate:participant:1:10")).thenReturn(hash10);
+        when(hashOps.entries("debate:participant:1:20")).thenReturn(hash20);
+
+        when(userProfileCacheService.getOrLoadBatch(any(LinkedHashSet.class)))
+                .thenReturn(Map.of());
+
+        var result = service.getLiveParticipants(1, "ACCEPTED", pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getTotalElements()).isEqualTo(1);
     }
 }
