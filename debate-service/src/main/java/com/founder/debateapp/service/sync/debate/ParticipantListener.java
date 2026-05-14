@@ -1,11 +1,11 @@
-package com.founder.debateapp.service.sync.listener.mongo;
+package com.founder.debateapp.service.sync.debate;
 
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ParticipantDocumentService;
 import com.founder.debateapp.event.sync.*;
-import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
+import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +17,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class MongoParticipantListener {
+public class ParticipantListener {
 
     private final ParticipantDocumentService participantDocumentService;
     private final DocumentMapper documentMapper;

@@ -84,7 +84,7 @@ public class ReactionCacheService {
 
         redisTemplate.opsForHash().put(userHashKey, argumentId, newType);
 
-        var pending = new PendingReaction("UPDATE", argumentId, userId, newType, null);
+        var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
         pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         var userEmbed = helper.resolveUserEmbed(userId);
@@ -112,7 +112,7 @@ public class ReactionCacheService {
             redisTemplate.opsForSet().remove(USERS_KEY_PREFIX + debateId, userId.toString());
         }
 
-        var pending = new PendingReaction("DELETE", argumentId, userId, null, null);
+        var pending = new PendingReaction("DELETE", argumentId, userId, null, Instant.now());
         long ttl = redisProperties.getCache().getDebateTtlSeconds();
         pushPending(debateId, pending, Duration.ofSeconds(ttl));
 

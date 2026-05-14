@@ -4,8 +4,8 @@ import com.founder.debateapp.event.sync.*;
 import com.founder.debateapp.service.redis.DebateCacheService;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.service.redis.cache.CachedUserProfile;
-import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
-import com.founder.debateapp.service.sync.listener.redis.RedisDebateCacheListener;
+import com.founder.debateapp.service.sync.SyncErrorHandler;
+import com.founder.debateapp.service.sync.debate.DebateCacheListener;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,13 +16,13 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class RedisDebateCacheListenerTest {
+class DebateCacheListenerTest {
 
     @Mock private DebateCacheService debateCacheService;
     @Mock private UserProfileCacheService userProfileCacheService;
     @Mock private SyncErrorHandler syncErrorHandler;
 
-    @InjectMocks private RedisDebateCacheListener listener;
+    @InjectMocks private DebateCacheListener listener;
 
     private void setupSyncErrorHandler() {
         doAnswer(inv -> {

@@ -8,8 +8,8 @@ import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ParticipantDocumentService;
-import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
-import com.founder.debateapp.service.sync.listener.mongo.MongoParticipantListener;
+import com.founder.debateapp.service.sync.SyncErrorHandler;
+import com.founder.debateapp.service.sync.debate.ParticipantListener;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +21,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class MongoParticipantListenerTest {
+class ParticipantListenerTest {
 
     @Mock private ParticipantDocumentService participantDocumentService;
     @Mock private DocumentMapper documentMapper;
@@ -29,7 +29,7 @@ class MongoParticipantListenerTest {
     @Mock private OutboxHelper outboxHelper;
     @Mock private SyncErrorHandler syncErrorHandler;
 
-    @InjectMocks private MongoParticipantListener listener;
+    @InjectMocks private ParticipantListener listener;
 
     private void setupSyncErrorHandler() {
         doAnswer(inv -> {

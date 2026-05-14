@@ -34,7 +34,7 @@ spring:
           com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.debateapp.event.kafka.UserSoftDeletedEvent,
           com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.event.kafka.UserDeletedEvent
     listener:
-      ack-mode: manual_immediate
+      ack-mode: record
   mail:
     host: mail-dev
     port: 1025

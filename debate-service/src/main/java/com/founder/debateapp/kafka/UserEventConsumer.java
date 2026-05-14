@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 
 @Slf4j
@@ -18,53 +17,33 @@ public class UserEventConsumer {
     private final UserProfileSyncService userProfileSyncService;
 
     @KafkaHandler
-    public void handleUserCreated(UserCreatedEvent event, Acknowledgment ack) {
+    public void handleUserCreated(UserCreatedEvent event) {
         log.info("Processing UserCreated: userId={}", event.userId());
-        try {
-            userProfileSyncService.syncUserCreated(event);
-        } finally {
-            ack.acknowledge();
-        }
+        userProfileSyncService.syncUserCreated(event);
     }
 
     @KafkaHandler
-    public void handleUserUpdated(UserUpdatedEvent event, Acknowledgment ack) {
+    public void handleUserUpdated(UserUpdatedEvent event) {
         log.info("Processing UserUpdated: userId={}", event.userId());
-        try {
-            userProfileSyncService.syncUserUpdated(event);
-        } finally {
-            ack.acknowledge();
-        }
+        userProfileSyncService.syncUserUpdated(event);
     }
 
     @KafkaHandler
-    public void handleProfileUpdated(ProfileUpdatedEvent event, Acknowledgment ack) {
+    public void handleProfileUpdated(ProfileUpdatedEvent event) {
         log.info("Processing ProfileUpdated: userId={}", event.userId());
-        try {
-            userProfileSyncService.syncProfileUpdated(event);
-        } finally {
-            ack.acknowledge();
-        }
+        userProfileSyncService.syncProfileUpdated(event);
     }
 
     @KafkaHandler
-    public void handleUserSoftDeleted(UserSoftDeletedEvent event, Acknowledgment ack) {
+    public void handleUserSoftDeleted(UserSoftDeletedEvent event) {
         log.info("Processing UserSoftDeleted: userId={}", event.userId());
-        try {
-            userProfileSyncService.syncUserSoftDeleted(event);
-        } finally {
-            ack.acknowledge();
-        }
+        userProfileSyncService.syncUserSoftDeleted(event);
     }
 
     @KafkaHandler
-    public void handleUserDeleted(UserDeletedEvent event, Acknowledgment ack) {
+    public void handleUserDeleted(UserDeletedEvent event) {
         log.info("Processing UserDeleted: userId={}", event.userId());
-        try {
-            userProfileSyncService.syncUserDeleted(event);
-        } finally {
-            ack.acknowledge();
-        }
+        userProfileSyncService.syncUserDeleted(event);
     }
 
     @KafkaHandler(isDefault = true)

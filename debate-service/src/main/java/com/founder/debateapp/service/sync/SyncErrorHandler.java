@@ -1,4 +1,4 @@
-package com.founder.debateapp.service.sync.listener;
+package com.founder.debateapp.service.sync;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

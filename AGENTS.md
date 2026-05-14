@@ -20,7 +20,7 @@
 | 8 | Response DTO + Cache DTO → `@Builder` |
 | 9 | **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline |
 | 10 | **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil |
-| 11 | **Kafka:** user-service producer, debate-service consumer, JSON serialization |
+| 11 | **Kafka:** user-service producer, debate-service consumer, JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
 | 12 | **Downstream auth:** X-Gateway-Secret doğrula, X-User-* header'larını oku, JWT yok |
 | 13 | Her servis kendi PostgreSQL instance'ına sahip |
 | 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
@@ -80,7 +80,7 @@ C:\Debate-App\
 | Java | 21 | Dil |
 | PostgreSQL | 17 | Primary DB (servis başına ayrı) |
 | MongoDB | 7.0 | Read store (sadece debate-service) |
-| Redis | 7 | Cache + presence (sadece debate-service) |
+| Redis | 7 | Cache + presence + reaction-first-write (sadece debate-service) |
 | Kafka | 7.6.1 | Inter-service mesajlaşma |
 | Flyway | managed | DB Migration (sadece PG) |
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
@@ -116,9 +116,9 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 
 ### Inter-Service Communication
 
-| Topic | Producer | Consumer | Events |
-|-------|----------|----------|--------|
-| `user.events` | user-service | debate-service | UserCreated, UserUpdated, ProfileUpdated, UserSoftDeleted, UserDeleted |
+| Topic | Producer | Consumer | Events | Error Handling |
+|-------|----------|----------|--------|----------------|
+| `user.events` | user-service | debate-service | UserCreated, UserUpdated, ProfileUpdated, UserSoftDeleted, UserDeleted | `DefaultErrorHandler` (3 retry, 2s backoff) → DLT (`user.events.DLT`) |
 
 ### Development Commands
 
@@ -154,30 +154,30 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 2 — Debate Core | CRUD, participant, vote, outbox, MongoDB, Redis | ✅ |
 | Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
 | Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ⏳ |
-| Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync | ✅ |
+| Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync, `DefaultErrorHandler` + DLT | ✅ |
 | Phase 5.5 — Document Normalization | Wrapper docs → ayrı collections (messages, arguments, reactions) | ✅ |
 | Phase 5.6 — Redis-First Reactions | LIVE→Redis write/read, COMPLETED→MongoDB, scheduled flush | ✅ |
 | Phase 5.7 — profilePictureId | UserEmbed + tüm DTO'lara PP eklendi, Kafka ile sync | ✅ |
-| Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ (user-service ✅, debate-service planlandı) |
+| Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ (user-service ✅, debate-service devam ediyor) |
 | Phase 6.5 — Swagger | Gateway aggregation, secrets hardening | ✅ |
 | Phase 7 — Rate Limit | RateLimitService wiring + filter | Planlandı |
-| Phase 8 — WebSocket | STOMP tabanlı real-time iletişim (listener/ws/ altında yeni listener'lar) | Planlandı |
-| Phase 9+ | Spaces, Social, Media, Notifications, Agentic | Planlanmadı |
+| Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
 
 ---
 
-## 6. Test Özeti ve Eksik Kısımlar
+## 6. Test Özeti
 
 ### Mevcut Durum
 
-user-service'de 56 test mevcut (35 unit + 16 integration + 5 Kafka IT). debate-service'de test dosyaları mevcut ancak document normalization ve Redis-first reaction değişiklikleri sonrası güncellenmeli.
+- **user-service:** 56 test (35 unit + 16 integration + 5 Kafka IT)
+- **debate-service:** 32 test (22 unit + 5 integration + 5 config)
 
 ### Test Planı Özeti
 
 | Servis | Unit Test | Integration Test | Container |
 |--------|-----------|-----------------|-----------|
 | user-service | AuthenticationService, UserService, JwtService, UserMapper | AuthController, UserController | PostgreSQL |
-| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, ReactionCacheService, ReactionSyncProcessor, DebateCacheService, UserProfileSyncService, Outbox | Tüm controller'lar + Kafka consumer IT | PG + MongoDB + Redis + Kafka |
+| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, ReactionCacheService, ReactionSyncProcessor, DebateCacheService, UserProfileSyncService, Outbox | Tüm controller'lar | PG + MongoDB + Redis |
 
 Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 
@@ -188,7 +188,5 @@ Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 | # | Sorun | Öncelik |
 |---|-------|---------|
 | 1 | `RedisProperties` prefix uyumsuzluğu — config sessizce ignore ediliyor | HIGH |
-| 2 | `UserProfileCacheService` write-only — `getOrLoad()` yok | HIGH |
-| 3 | `presence:online` Set stale entry birikiyor | HIGH |
-| 4 | `RateLimitService` wired değil | LOW |
-| 5 | debate-service templates/ dizininde monolith artifact şablonlar | LOW |
+| 2 | `presence:online` Set stale entry birikiyor — `goOffline()` hiç çağrılmıyor | HIGH |
+| 3 | `RateLimitService` wired değil | LOW |

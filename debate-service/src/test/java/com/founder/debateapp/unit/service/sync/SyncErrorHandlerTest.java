@@ -1,6 +1,6 @@
 package com.founder.debateapp.unit.service.sync;
 
-import com.founder.debateapp.service.sync.listener.SyncErrorHandler;
+import com.founder.debateapp.service.sync.SyncErrorHandler;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
