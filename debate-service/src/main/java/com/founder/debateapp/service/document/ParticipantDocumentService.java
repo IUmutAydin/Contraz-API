@@ -1,0 +1,46 @@
+package com.founder.debateapp.service.document;
+
+import com.founder.debateapp.document.debate.embed.ParticipantItem;
+import com.founder.debateapp.dto.response.debate.ParticipantResponse;
+import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+
+import com.founder.debateapp.exception.error.debate.NotParticipantException;
+
+@Service
+@RequiredArgsConstructor
+public class ParticipantDocumentService {
+
+    private final DebateParticipantMongoRepository repository;
+    private final DocumentMapper documentMapper;
+    private final DebateDocumentHelper helper;
+
+    public void addParticipant(Integer debateId, ParticipantItem item) {
+        repository.addParticipant(debateId, item);
+    }
+
+    public void updateParticipantStatus(Integer debateId, Integer participantId, String status) {
+        repository.updateParticipantStatus(debateId, participantId, status);
+    }
+
+    public void updateParticipantRole(Integer debateId, Integer participantId, String role) {
+        repository.updateParticipantRole(debateId, participantId, role);
+    }
+
+    public void updateParticipantSide(Integer debateId, Integer participantId, String side) {
+        repository.updateParticipantSide(debateId, participantId, side);
+    }
+
+    public Page<ParticipantResponse> getParticipantsPaginated(Integer debateId, String status, Pageable pageable) {
+        return repository.findParticipants(debateId, status, pageable)
+                .map(documentMapper::toParticipantResponse);
+    }
+
+    public long countAcceptedParticipants(Integer debateId) {
+        return repository.countAcceptedParticipants(debateId);
+    }
+}

@@ -1,0 +1,30 @@
+package com.founder.debateapp.repository.debate;
+
+import com.founder.debateapp.entity.debate.DebateParticipant;
+import com.founder.debateapp.entity.debate.ParticipantRole;
+import com.founder.debateapp.entity.debate.ParticipantSide;
+import com.founder.debateapp.entity.debate.ParticipantStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface DebateParticipantRepository extends JpaRepository<DebateParticipant, Integer> {
+    Optional<DebateParticipant> findByDebateIdAndUserId(Integer debateId, Integer userId);
+    boolean existsByDebateIdAndUserIdAndStatusIn(Integer debateId, Integer userId, List<ParticipantStatus> statuses);
+
+    @Query("SELECT p FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.userId = :userId AND p.role IN :roles")
+    Optional<DebateParticipant> findByDebateIdAndUserIdAndRoleIn(
+            @Param("debateId") Integer debateId,
+            @Param("userId") Integer userId,
+            @Param("roles") List<ParticipantRole> roles);
+
+    @Query("SELECT COUNT(p) FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.status = 'ACCEPTED' AND p.side <> :excludeSide")
+    long countAcceptedByDebateIdAndSideNot(
+            @Param("debateId") Integer debateId,
+            @Param("excludeSide") ParticipantSide excludeSide);
+}

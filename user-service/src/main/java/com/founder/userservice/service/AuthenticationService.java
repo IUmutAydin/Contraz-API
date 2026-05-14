@@ -1,0 +1,160 @@
+package com.founder.userservice.service;
+
+import com.founder.userservice.dto.request.AuthenticationRequest;
+import com.founder.userservice.dto.request.RegistrationRequest;
+import com.founder.userservice.dto.response.AuthenticationResponse;
+import com.founder.userservice.entity.role.Role;
+import com.founder.userservice.entity.user.Token;
+import com.founder.userservice.entity.user.TokenStatus;
+import com.founder.userservice.entity.user.TokenType;
+import com.founder.userservice.entity.user.User;
+import com.founder.userservice.exception.error.AccountAlreadyActivatedException;
+import com.founder.userservice.exception.error.ActivationTokenException;
+import com.founder.userservice.exception.error.UserAlreadyExistsException;
+import com.founder.userservice.kafka.UserEventProducer;
+import com.founder.userservice.mapper.UserMapper;
+import com.founder.userservice.repository.role.RoleRepository;
+import com.founder.userservice.repository.user.TokenRepository;
+import com.founder.userservice.repository.user.UserRepository;
+import com.founder.userservice.security.JwtService;
+import jakarta.mail.MessagingException;
+import org.springframework.transaction.annotation.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+
+import static com.founder.userservice.entity.user.TokenType.ACTIVATION;
+
+@Service
+@RequiredArgsConstructor
+public class AuthenticationService {
+
+    private final PasswordEncoder passwordEncoder;
+    private final UserMapper userMapper;
+    private final RoleRepository roleRepository;
+    private final UserRepository userRepository;
+    private final TokenRepository tokenRepository;
+    private final EmailService emailService;
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final UserEventProducer userEventProducer;
+
+    @Transactional(rollbackFor = MessagingException.class)
+    public void register(RegistrationRequest request) throws MessagingException {
+        if (userRepository.existsByEmail(request.email())) {
+            throw new UserAlreadyExistsException("Email is already registered");
+        }
+
+        var userRole = roleRepository.findByName("USER")
+                .orElseThrow(() -> new IllegalStateException("User role not found"));
+
+        User user = userMapper.toUser(request);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setRoles(List.of(userRole));
+        user.setAccountLocked(false);
+        user.setEnabled(false);
+
+        userRepository.save(user);
+        generateAndSendToken(user, ACTIVATION);
+        userEventProducer.publishUserCreated(user);
+    }
+
+    public AuthenticationResponse authenticate(AuthenticationRequest request) {
+        var auth = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        request.email(),
+                        request.password()
+                )
+        );
+
+        var claims = new HashMap<String, Object>();
+        var user = (User) auth.getPrincipal();
+        claims.put("userId", user.getId());
+        claims.put("fullname", user.fullName());
+
+        var jwtToken = jwtService.generateToken(claims, user);
+        return new AuthenticationResponse(jwtToken);
+    }
+
+    @Transactional
+    public void activate(String code) {
+        var token = validateToken(code, ACTIVATION);
+        var user = token.getUser();
+
+        user.setEnabled(true);
+        userRepository.save(user);
+
+        token.setStatus(TokenStatus.USED);
+        token.setValidatedAt(LocalDateTime.now());
+        tokenRepository.save(token);
+
+        userEventProducer.publishUserUpdated(user);
+    }
+
+    @Transactional(rollbackFor = MessagingException.class)
+    public void resendActivation(String email) throws MessagingException {
+        var user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        if (user.isEnabled()) {
+            throw new AccountAlreadyActivatedException("Account is already activated");
+        }
+
+        generateAndSendToken(user, ACTIVATION);
+    }
+
+    private String generateAndSendToken(User user, TokenType type) throws MessagingException {
+        revokeExistingToken(user.getId());
+        String code = generateActivationCode(6);
+
+        var token = Token.builder()
+                .token(code)
+                .type(type)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+
+        tokenRepository.save(token);
+        emailService.sendActivationEmail(user.getEmail(), code);
+        return code;
+    }
+
+    private Token validateToken(String code, TokenType expectedType) {
+        var token = tokenRepository.findByTokenAndTypeAndStatus(code, expectedType, TokenStatus.PENDING)
+                .orElseThrow(() -> new ActivationTokenException("Invalid verification code"));
+
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
+            token.setStatus(TokenStatus.EXPIRED);
+            tokenRepository.save(token);
+            throw new ActivationTokenException("Verification code has expired");
+        }
+
+        return token;
+    }
+
+    private void revokeExistingToken(Integer userId) {
+        tokenRepository.findByUserIdAndStatus(userId, TokenStatus.PENDING)
+                .ifPresent(t -> {
+                    t.setStatus(TokenStatus.REVOKED);
+                    tokenRepository.save(t);
+                });
+    }
+
+    private String generateActivationCode(int length) {
+        var codeBuilder = new StringBuilder();
+        var sr = new SecureRandom();
+        for (int i = 0; i < length; i++) {
+            codeBuilder.append(Integer.toString(sr.nextInt(0, 10)));
+        }
+        return codeBuilder.toString();
+    }
+}

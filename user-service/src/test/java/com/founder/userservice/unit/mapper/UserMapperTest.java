@@ -1,0 +1,92 @@
+package com.founder.userservice.unit.mapper;
+
+import com.founder.userservice.dto.request.RegistrationRequest;
+import com.founder.userservice.dto.request.UserPatchRequest;
+import com.founder.userservice.dto.request.UserUpdateRequest;
+import com.founder.userservice.dto.response.UserResponse;
+import com.founder.userservice.entity.user.User;
+import com.founder.userservice.mapper.UserMapper;
+import com.founder.userservice.mapper.UserMapperImpl;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class UserMapperTest {
+
+    private final UserMapper mapper = new UserMapperImpl();
+
+    @Test
+    void toUser_shouldMapRegistrationRequest() {
+        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+
+        var user = mapper.toUser(request);
+
+        assertThat(user.getFirstName()).isEqualTo("John");
+        assertThat(user.getLastName()).isEqualTo("Doe");
+        assertThat(user.getEmail()).isEqualTo("john@example.com");
+        assertThat(user.getPassword()).isEqualTo("Password123");
+    }
+
+    @Test
+    void toResponse_shouldMapUser() {
+        var user = User.builder()
+                .id(1)
+                .firstName("John")
+                .lastName("Doe")
+                .email("john@example.com")
+                .userName("johndoe")
+                .enabled(true)
+                .birthDate(LocalDate.of(1995, 1, 1))
+                .build();
+
+        var response = mapper.toResponse(user);
+
+        assertThat(response.id()).isEqualTo(1);
+        assertThat(response.firstName()).isEqualTo("John");
+        assertThat(response.lastName()).isEqualTo("Doe");
+        assertThat(response.email()).isEqualTo("john@example.com");
+        assertThat(response.userName()).isNull();
+        assertThat(response.enabled()).isTrue();
+        assertThat(response.birthDate()).isEqualTo(LocalDate.of(1995, 1, 1));
+    }
+
+    @Test
+    void updateFromRequest_shouldUpdateNonNullFields() {
+        var user = User.builder()
+                .id(1)
+                .firstName("Old")
+                .lastName("Name")
+                .email("old@example.com")
+                .userName("olduser")
+                .build();
+        var request = new UserUpdateRequest("New", "Name", "newuser", null, null);
+
+        mapper.updateFromRequest(request, user);
+
+        assertThat(user.getFirstName()).isEqualTo("New");
+        assertThat(user.getLastName()).isEqualTo("Name");
+        assertThat(user.getUserNameField()).isEqualTo("newuser");
+        assertThat(user.getEmail()).isEqualTo("old@example.com");
+    }
+
+    @Test
+    void patchFromRequest_shouldIgnoreNullFields() {
+        var user = User.builder()
+                .id(1)
+                .firstName("Old")
+                .lastName("Name")
+                .userName("olduser")
+                .birthDate(LocalDate.of(2000, 1, 1))
+                .build();
+        var request = new UserPatchRequest("Patched", null, null, null);
+
+        mapper.patchFromRequest(request, user);
+
+        assertThat(user.getFirstName()).isEqualTo("Patched");
+        assertThat(user.getLastName()).isEqualTo("Name");
+        assertThat(user.getUserNameField()).isEqualTo("olduser");
+        assertThat(user.getBirthDate()).isEqualTo(LocalDate.of(2000, 1, 1));
+    }
+}

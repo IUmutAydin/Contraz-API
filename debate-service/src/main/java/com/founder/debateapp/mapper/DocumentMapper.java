@@ -1,0 +1,146 @@
+package com.founder.debateapp.mapper;
+
+import com.founder.debateapp.document.debate.DebateArgumentDocument;
+import com.founder.debateapp.document.debate.DebateMessageDocument;
+import com.founder.debateapp.document.debate.DebateReactionDocument;
+import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.*;
+import com.founder.debateapp.document.user.UserProfileDocument;
+import com.founder.debateapp.dto.response.debate.*;
+import com.founder.debateapp.event.kafka.UserCreatedEvent;
+import com.founder.debateapp.event.kafka.UserUpdatedEvent;
+import com.founder.debateapp.event.sync.DebateCreatedEvent;
+import com.founder.debateapp.event.sync.DebateUpdatedEvent;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
+import org.mapstruct.ReportingPolicy;
+
+import java.util.List;
+import java.util.Map;
+
+@Mapper(componentModel = "spring",
+        unmappedTargetPolicy = ReportingPolicy.IGNORE,
+        nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+public interface DocumentMapper {
+
+    UserEmbed toUserEmbed(UserProfileDocument profile);
+
+    @Mapping(source = "user", target = "user")
+    @Mapping(target = "reactionCounts", ignore = true)
+    ArgumentResponse toArgumentResponse(DebateArgumentDocument doc);
+
+    default ArgumentResponse toArgumentResponse(DebateArgumentDocument doc, Map<String, Integer> reactionCounts) {
+        return ArgumentResponse.builder()
+                .argumentId(doc.getArgumentId())
+                .participantId(doc.getParticipantId())
+                .user(new ArgumentResponse.UserInfo(
+                        doc.getUser().getUserId(),
+                        doc.getUser().getFirstName(),
+                        doc.getUser().getLastName(),
+                        doc.getUser().getUserName(),
+                        doc.getUser().getProfilePictureId()))
+                .side(doc.getSide())
+                .content(doc.getContent())
+                .createdAt(doc.getCreatedAt())
+                .updatedAt(doc.getUpdatedAt())
+                .reactionCounts(reactionCounts != null ? reactionCounts : Map.of())
+                .build();
+    }
+
+    @Mapping(source = "user", target = "user")
+    ReactionResponse toReactionResponse(DebateReactionDocument doc);
+
+    @Mapping(source = "user", target = "user")
+    ChatMessageResponse toChatMessageResponse(DebateMessageDocument doc);
+
+    @Mapping(source = "participantId", target = "id")
+    @Mapping(source = "user", target = "user")
+    ParticipantResponse toParticipantResponse(ParticipantItem item);
+
+    DebateListResponse.CreatorInfo toCreatorInfo(UserEmbed embed);
+
+    default DebateListResponse toListResponse(DebateSessionDocument doc, int participantCount) {
+        return DebateListResponse.builder()
+                .debateId(doc.getDebateId())
+                .title(doc.getTitle())
+                .description(doc.getDescription())
+                .status(doc.getStatus())
+                .format(doc.getFormat())
+                .visibility(doc.getVisibility())
+                .tags(doc.getTags())
+                .creator(toCreatorInfo(doc.getCreator()))
+                .scheduledAt(doc.getScheduledAt())
+                .startedAt(doc.getStartedAt())
+                .durationMinutes(doc.getDurationMinutes())
+                .createdAt(doc.getCreatedAt())
+                .participantCount(participantCount)
+                .build();
+    }
+
+    default DebateDetailResponse toDetailResponse(DebateSessionDocument doc, int participantCount) {
+        return DebateDetailResponse.builder()
+                .id(doc.getDebateId())
+                .title(doc.getTitle())
+                .description(doc.getDescription())
+                .status(doc.getStatus())
+                .format(doc.getFormat())
+                .visibility(doc.getVisibility())
+                .language(doc.getLanguage())
+                .maxParticipants(doc.getMaxParticipants())
+                .scheduledAt(doc.getScheduledAt())
+                .startedAt(doc.getStartedAt())
+                .endedAt(doc.getEndedAt())
+                .durationMinutes(doc.getDurationMinutes())
+                .rules(doc.getRules())
+                .tags(doc.getTags())
+                .creator(DebateDetailResponse.CreatorInfo.builder()
+                        .userId(doc.getCreator().getUserId())
+                        .firstName(doc.getCreator().getFirstName())
+                        .lastName(doc.getCreator().getLastName())
+                        .userName(doc.getCreator().getUserName())
+                        .profilePictureId(doc.getCreator().getProfilePictureId())
+                        .build())
+                .createdAt(doc.getCreatedAt())
+                .updatedAt(doc.getUpdatedAt())
+                .participantCount(participantCount)
+                .build();
+    }
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "startedAt", ignore = true)
+    @Mapping(target = "endedAt", ignore = true)
+    @Mapping(target = "deleted", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    DebateSessionDocument toDebateSessionDocument(DebateCreatedEvent event, UserEmbed creator);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "debateId", ignore = true)
+    @Mapping(target = "creator", ignore = true)
+    @Mapping(target = "startedAt", ignore = true)
+    @Mapping(target = "endedAt", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    void updateFromEvent(DebateUpdatedEvent event, @MappingTarget DebateSessionDocument doc);
+
+    ParticipantItem toParticipantItem(Integer participantId, UserEmbed user, String side, String role, String status);
+
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "enabled", target = "enabled")
+    @Mapping(target = "deleted", expression = "java(false)")
+    UserProfileDocument toUserProfileDocument(UserCreatedEvent event);
+
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "enabled", target = "enabled")
+    UserProfileDocument toUserProfileDocument(UserUpdatedEvent event);
+
+    default ChatPageResponse toChatPageResponse(List<ChatMessageResponse> messages, boolean hasOlder, boolean hasNewer) {
+        return new ChatPageResponse(messages, hasOlder, hasNewer);
+    }
+
+    default ArgumentPageResponse toArgumentPageResponse(List<ArgumentResponse> arguments, boolean hasOlder, boolean hasNewer) {
+        return new ArgumentPageResponse(arguments, hasOlder, hasNewer);
+    }
+}

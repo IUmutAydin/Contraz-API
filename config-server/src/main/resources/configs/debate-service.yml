@@ -1,0 +1,58 @@
+server:
+  port: 8088
+  servlet:
+    context-path: /api/v1
+
+spring:
+  application:
+    name: debate-service
+  datasource:
+    url: jdbc:postgresql://postgres-debate:5432/debate_db
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  data:
+    mongodb:
+      database: debate_db
+  kafka:
+    consumer:
+      group-id: debate-service-group
+      enable-auto-commit: false
+      properties:
+        spring.json.type.mapping: >
+          com.founder.userservice.kafka.event.UserCreatedEvent:com.founder.debateapp.event.kafka.UserCreatedEvent,
+          com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.debateapp.event.kafka.UserUpdatedEvent,
+          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.debateapp.event.kafka.ProfileUpdatedEvent,
+          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.debateapp.event.kafka.UserSoftDeletedEvent,
+          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.event.kafka.UserDeletedEvent
+    listener:
+      ack-mode: record
+  mail:
+    host: mail-dev
+    port: 1025
+
+redis:
+  presence:
+    user-ttl-seconds: 60
+    heartbeat-interval-seconds: 30
+  cache:
+    debate-ttl-seconds: 7200
+    profile-ttl-seconds: 43200
+
+logging:
+  level:
+    com.founder.debateapp: DEBUG
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs/debate

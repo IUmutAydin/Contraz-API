@@ -1,35 +1,41 @@
 services:
-  postgres:
+  # ──────────────────── Infrastructure ────────────────────
+
+  postgres-user:
     image: postgres:17-alpine
-    container_name: debate-app-postgres
+    container_name: debate-app-postgres-user
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_USER_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_user_data:/var/lib/postgresql/data
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_USER_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
     restart: unless-stopped
 
-  redis:
-    image: redis:7-alpine
-    container_name: debate-app-redis
+  postgres-debate:
+    image: postgres:17-alpine
+    container_name: debate-app-postgres-debate
+    environment:
+      POSTGRES_DB: ${POSTGRES_DEBATE_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "6379:6379"
+      - "5433:5432"
     volumes:
-      - redis_data:/data
+      - postgres_debate_data:/var/lib/postgresql/data
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DEBATE_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -51,6 +57,88 @@ services:
       retries: 5
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: debate-app-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: debate-app-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - debate-network
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: debate-app-kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    networks:
+      - debate-network
+    depends_on:
+      - zookeeper
+    restart: unless-stopped
+
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: debate-app-kafka-init
+    depends_on:
+      - kafka
+    networks:
+      - debate-network
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        echo "Waiting for Kafka to be ready..."
+        until kafka-topics --bootstrap-server kafka:9092 --list > /dev/null 2>&1; do
+          sleep 2
+        done
+        echo "Creating topics..."
+        kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists --topic user.events --partitions 3 --replication-factor 1
+        echo "Topics created."
+
+  kafka-ui:
+    image: tchiotludo/akhq:latest
+    container_name: debate-app-kafka-ui
+    ports:
+      - "8084:8080"
+    environment:
+      AKHQ_CONFIGURATION: |
+        akhq:
+          connections:
+            docker:
+              properties:
+                bootstrap.servers: "kafka:9092"
+    networks:
+      - debate-network
+    depends_on:
+      - kafka
+    restart: unless-stopped
+
   mail-dev:
     image: maildev/maildev
     container_name: debate-app-maildev
@@ -60,33 +148,12 @@ services:
     networks:
       - debate-network
 
-#  app:
-#    image: debate-app-api:latest
-#    build:
-#      context: .
-#      dockerfile: Dockerfile
-#    container_name: debate-app-api
-#    ports:
-#      - "8080:8080"
-#    environment:
-#      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
-#      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-#      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-#      SPRING_DATA_REDIS_HOST: redis
-#      SPRING_MAIL_HOST: maildev
-#    networks:
-#      - debate-network
-#    depends_on:
-#      postgres:
-#        condition: service_healthy
-#      redis:
-#        condition: service_healthy
-
 networks:
   debate-network:
     driver: bridge
 
 volumes:
-  postgres_data:
+  postgres_user_data:
+  postgres_debate_data:
   redis_data:
   mongo_data:

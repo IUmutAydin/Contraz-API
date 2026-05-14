@@ -1,0 +1,223 @@
+package com.founder.userservice.unit.service;
+
+import com.founder.userservice.dto.request.AuthenticationRequest;
+import com.founder.userservice.dto.request.RegistrationRequest;
+import com.founder.userservice.dto.response.AuthenticationResponse;
+import com.founder.userservice.entity.role.Role;
+import com.founder.userservice.entity.user.Token;
+import com.founder.userservice.entity.user.TokenStatus;
+import com.founder.userservice.entity.user.TokenType;
+import com.founder.userservice.entity.user.User;
+import com.founder.userservice.exception.error.AccountAlreadyActivatedException;
+import com.founder.userservice.exception.error.ActivationTokenException;
+import com.founder.userservice.exception.error.UserAlreadyExistsException;
+import com.founder.userservice.kafka.UserEventProducer;
+import com.founder.userservice.mapper.UserMapper;
+import com.founder.userservice.repository.role.RoleRepository;
+import com.founder.userservice.repository.user.TokenRepository;
+import com.founder.userservice.repository.user.UserRepository;
+import com.founder.userservice.security.JwtService;
+import com.founder.userservice.service.AuthenticationService;
+import com.founder.userservice.service.EmailService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AuthenticationServiceTest {
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+    @Mock
+    private UserMapper userMapper;
+    @Mock
+    private RoleRepository roleRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private TokenRepository tokenRepository;
+    @Mock
+    private EmailService emailService;
+    @Mock
+    private AuthenticationManager authenticationManager;
+    @Mock
+    private JwtService jwtService;
+    @Mock
+    private UserEventProducer userEventProducer;
+
+    @InjectMocks
+    private AuthenticationService authenticationService;
+
+    @Test
+    void register_success() throws Exception {
+        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+        var role = Role.builder().id(1).name("USER").build();
+        var user = User.builder()
+                .id(1)
+                .firstName("John")
+                .lastName("Doe")
+                .email("john@example.com")
+                .build();
+
+        when(userRepository.existsByEmail("john@example.com")).thenReturn(false);
+        when(roleRepository.findByName("USER")).thenReturn(Optional.of(role));
+        when(userMapper.toUser(request)).thenReturn(user);
+        when(passwordEncoder.encode("Password123")).thenReturn("encodedPassword");
+        when(userRepository.save(any(User.class))).thenReturn(user);
+
+        authenticationService.register(request);
+
+        verify(userRepository).save(argThat(u ->
+                !u.isEnabled() &&
+                !u.isAccountLocked() &&
+                u.getRoles().contains(role)
+        ));
+        verify(tokenRepository).save(any(Token.class));
+        verify(emailService).sendActivationEmail(eq("john@example.com"), anyString());
+        verify(userEventProducer).publishUserCreated(any(User.class));
+    }
+
+    @Test
+    void register_duplicateEmail_throwsException() {
+        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+        when(userRepository.existsByEmail("john@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> authenticationService.register(request))
+                .isInstanceOf(UserAlreadyExistsException.class)
+                .hasMessage("Email is already registered");
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void authenticate_success() {
+        var request = new AuthenticationRequest("john@example.com", "Password123");
+        var user = User.builder()
+                .id(1)
+                .email("john@example.com")
+                .firstName("John")
+                .lastName("Doe")
+                .roles(List.of())
+                .build();
+        var auth = mock(Authentication.class);
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(auth);
+        when(auth.getPrincipal()).thenReturn(user);
+        when(jwtService.generateToken(anyMap(), eq(user))).thenReturn("jwt-token");
+
+        var response = authenticationService.authenticate(request);
+
+        assertThat(response).isEqualTo(new AuthenticationResponse("jwt-token"));
+    }
+
+    @Test
+    void activate_success() {
+        var user = User.builder().id(1).email("john@example.com").enabled(false).build();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.ACTIVATION)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.ACTIVATION, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+        when(userRepository.save(any(User.class))).thenReturn(user);
+        when(tokenRepository.save(any(Token.class))).thenReturn(token);
+
+        authenticationService.activate("123456");
+
+        assertThat(user.isEnabled()).isTrue();
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
+        verify(userEventProducer).publishUserUpdated(user);
+    }
+
+    @Test
+    void activate_invalidToken_throwsException() {
+        when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.ACTIVATION, TokenStatus.PENDING))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authenticationService.activate("999999"))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Invalid verification code");
+    }
+
+    @Test
+    void activate_expiredToken_throwsException() {
+        var user = User.builder().id(1).build();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.ACTIVATION)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now().minusMinutes(20))
+                .expiresAt(LocalDateTime.now().minusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.ACTIVATION, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+
+        assertThatThrownBy(() -> authenticationService.activate("123456"))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Verification code has expired");
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
+        verify(tokenRepository).save(token);
+    }
+
+    @Test
+    void resendActivation_success() throws Exception {
+        var user = User.builder().id(1).email("john@example.com").enabled(false).build();
+
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findByUserIdAndStatus(eq(1), eq(TokenStatus.PENDING)))
+                .thenReturn(Optional.empty());
+        when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authenticationService.resendActivation("john@example.com");
+
+        verify(tokenRepository).save(any(Token.class));
+        verify(emailService).sendActivationEmail(eq("john@example.com"), anyString());
+    }
+
+    @Test
+    void resendActivation_alreadyActivated_throwsException() {
+        var user = User.builder().id(1).email("john@example.com").enabled(true).build();
+
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> authenticationService.resendActivation("john@example.com"))
+                .isInstanceOf(AccountAlreadyActivatedException.class)
+                .hasMessage("Account is already activated");
+    }
+
+    @Test
+    void resendActivation_userNotFound_throwsException() {
+        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authenticationService.resendActivation("nobody@example.com"))
+                .isInstanceOf(org.springframework.security.core.userdetails.UsernameNotFoundException.class);
+    }
+}
