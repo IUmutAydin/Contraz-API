@@ -457,7 +457,7 @@ class DebateServiceTest {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(eventMapper.toDebateCancelledEvent(any())).thenReturn(mock(com.founder.debateapp.event.sync.DebateCancelledEvent.class));
+        when(eventMapper.toDebateCancelledEvent(any())).thenReturn(mock(com.founder.debateapp.event.DebateCancelledEvent.class));
 
         debateService.cancel(1, 42);
 

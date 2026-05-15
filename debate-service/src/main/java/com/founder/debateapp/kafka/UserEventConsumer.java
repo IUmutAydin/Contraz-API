@@ -1,6 +1,6 @@
 package com.founder.debateapp.kafka;
 
-import com.founder.debateapp.event.kafka.*;
+import com.founder.debateapp.kafka.inbound.*;
 import com.founder.debateapp.service.sync.user.UserProfileSyncService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

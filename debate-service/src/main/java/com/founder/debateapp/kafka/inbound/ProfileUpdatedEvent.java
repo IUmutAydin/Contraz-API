@@ -1,4 +1,4 @@
-package com.founder.debateapp.event.kafka;
+package com.founder.debateapp.kafka.inbound;
 
 public record ProfileUpdatedEvent(
         Integer userId,

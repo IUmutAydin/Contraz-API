@@ -1,6 +1,6 @@
 package com.founder.debateapp.unit.service.sync;
 
-import com.founder.debateapp.event.sync.*;
+import com.founder.debateapp.event.*;
 import com.founder.debateapp.service.redis.DebateCacheService;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.debate.DebateCacheListener;

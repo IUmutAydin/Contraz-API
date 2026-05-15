@@ -1,6 +1,6 @@
 package com.founder.debateapp.service.sync.user;
 
-import com.founder.debateapp.event.kafka.*;
+import com.founder.debateapp.kafka.inbound.*;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.redis.UserProfileCacheService;

@@ -3,7 +3,7 @@ package com.founder.debateapp.mapper;
 import com.founder.debateapp.entity.debate.Debate;
 import com.founder.debateapp.entity.debate.DebateParticipant;
 import com.founder.debateapp.entity.debate.Vote;
-import com.founder.debateapp.event.sync.*;
+import com.founder.debateapp.event.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;

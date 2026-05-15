@@ -1,6 +1,6 @@
-package com.founder.debateapp.event.sync;
+package com.founder.debateapp.event;
 
-public record ParticipantLeftEvent(
+public record ParticipantDeclinedEvent(
         Integer participantId,
         Integer debateId,
         Integer userId,

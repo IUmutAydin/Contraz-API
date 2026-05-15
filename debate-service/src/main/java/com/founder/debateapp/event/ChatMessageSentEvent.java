@@ -1,11 +1,12 @@
-package com.founder.debateapp.event.sync;
+package com.founder.debateapp.event;
 
 import java.time.Instant;
 
-public record ChatMessageEditedEvent(
+public record ChatMessageSentEvent(
         Integer debateId,
         String messageId,
         Integer userId,
         String content,
-        Instant editedAt
+        String replyTo,
+        Instant createdAt
 ) {}

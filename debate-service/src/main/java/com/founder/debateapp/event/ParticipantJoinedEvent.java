@@ -1,11 +1,13 @@
-package com.founder.debateapp.event.sync;
+package com.founder.debateapp.event;
 
-public record ParticipantModeratorRemovedEvent(
+public record ParticipantJoinedEvent(
         Integer participantId,
         Integer debateId,
         Integer userId,
         String firstName,
         String lastName,
         String userName,
-        String role
+        String side,
+        String role,
+        String status
 ) {}

@@ -3,7 +3,7 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.entity.outbox.OutboxEvent;
-import com.founder.debateapp.event.sync.DebateCreatedEvent;
+import com.founder.debateapp.event.DebateCreatedEvent;
 import com.founder.debateapp.repository.outbox.OutboxEventRepository;
 import com.founder.debateapp.service.sync.outbox.OutboxProcessor;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -4,7 +4,7 @@ import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ParticipantDocumentService;
-import com.founder.debateapp.event.sync.*;
+import com.founder.debateapp.event.*;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;

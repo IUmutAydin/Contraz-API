@@ -2,8 +2,8 @@ package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.debate.DebateReactionDocument;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
-import com.founder.debateapp.event.sync.DebateCancelledEvent;
-import com.founder.debateapp.event.sync.DebateCompletedEvent;
+import com.founder.debateapp.event.DebateCancelledEvent;
+import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.redis.DebateCacheService;

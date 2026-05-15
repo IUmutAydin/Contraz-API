@@ -1,13 +1,11 @@
-package com.founder.debateapp.event.sync;
+package com.founder.debateapp.event;
 
-public record ParticipantKickedEvent(
+public record ParticipantModeratorAssignedEvent(
         Integer participantId,
         Integer debateId,
         Integer userId,
         String firstName,
         String lastName,
         String userName,
-        String side,
-        String role,
-        String status
+        String role
 ) {}

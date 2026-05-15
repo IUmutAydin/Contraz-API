@@ -1,7 +1,7 @@
 package com.founder.debateapp.service.sync.debate;
 
 import com.founder.debateapp.service.redis.DebateCacheService;
-import com.founder.debateapp.event.sync.*;
+import com.founder.debateapp.event.*;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

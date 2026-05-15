@@ -1,11 +1,13 @@
-package com.founder.debateapp.event.sync;
+package com.founder.debateapp.event;
 
-public record ParticipantModeratorAssignedEvent(
+public record ParticipantAcceptedEvent(
         Integer participantId,
         Integer debateId,
         Integer userId,
         String firstName,
         String lastName,
         String userName,
-        String role
+        String side,
+        String role,
+        String status
 ) {}

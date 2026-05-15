@@ -57,7 +57,7 @@ class VoteServiceTest {
             ReflectionTestUtils.setField(v, "id", 1);
             return v;
         });
-        when(eventMapper.toVoteCastEvent(any(Vote.class))).thenReturn(mock(com.founder.debateapp.event.sync.VoteCastEvent.class));
+        when(eventMapper.toVoteCastEvent(any(Vote.class))).thenReturn(mock(com.founder.debateapp.event.VoteCastEvent.class));
 
         voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR));
 
@@ -74,7 +74,7 @@ class VoteServiceTest {
         var existingVote = Vote.builder().id(1).debate(debate).voterId(10).side(ParticipantSide.FOR).build();
         when(voteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.of(existingVote));
         when(voteRepository.save(any())).thenReturn(existingVote);
-        when(eventMapper.toVoteCastEvent(any(Vote.class), eq("FOR"))).thenReturn(mock(com.founder.debateapp.event.sync.VoteCastEvent.class));
+        when(eventMapper.toVoteCastEvent(any(Vote.class), eq("FOR"))).thenReturn(mock(com.founder.debateapp.event.VoteCastEvent.class));
 
         voteService.castVote(1, 10, new VoteRequest(ParticipantSide.AGAINST));
 
