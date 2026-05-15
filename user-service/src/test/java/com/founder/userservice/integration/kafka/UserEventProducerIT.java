@@ -1,8 +1,6 @@
 package com.founder.userservice.integration.kafka;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.founder.userservice.entity.user.User;
-import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.kafka.UserEventProducer;
 import com.founder.userservice.kafka.event.UserCreatedEvent;
 import com.founder.userservice.kafka.event.UserDeletedEvent;
@@ -23,8 +21,6 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
-import com.founder.userservice.mapper.EventMapper;
-import com.founder.userservice.mapper.EventMapperImpl;
 import org.springframework.kafka.support.serializer.JsonSerializer;
 import org.testcontainers.containers.KafkaContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -38,7 +34,6 @@ import java.util.Map;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.awaitility.Awaitility.await;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
@@ -66,7 +61,7 @@ class UserEventProducerIT {
         producerProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
         ProducerFactory<String, Object> pf = new DefaultKafkaProducerFactory<>(producerProps);
         KafkaTemplate<String, Object> kafkaTemplate = new KafkaTemplate<>(pf);
-        userEventProducer = new UserEventProducer(kafkaTemplate, new EventMapperImpl());
+        userEventProducer = new UserEventProducer(kafkaTemplate);
 
         objectMapper = new ObjectMapper().findAndRegisterModules();
 
@@ -104,90 +99,76 @@ class UserEventProducerIT {
 
     @Test
     void should_PublishUserCreatedEvent_When_ValidUserProvided() throws Exception {
-        var user = buildUser();
+        var event = new UserCreatedEvent(1, "john@test.com", "John", "Doe", "johndoe", false);
 
-        userEventProducer.publishUserCreated(user);
+        userEventProducer.handleUserCreated(event);
 
         var record = awaitRecord();
         assertThat(record.topic()).isEqualTo("user.events");
         assertThat(record.key()).isEqualTo("1");
 
-        var event = objectMapper.readValue(record.value(), UserCreatedEvent.class);
-        assertThat(event.userId()).isEqualTo(1);
-        assertThat(event.email()).isEqualTo("john@test.com");
-        assertThat(event.firstName()).isEqualTo("John");
-        assertThat(event.lastName()).isEqualTo("Doe");
+        var received = objectMapper.readValue(record.value(), UserCreatedEvent.class);
+        assertThat(received.userId()).isEqualTo(1);
+        assertThat(received.email()).isEqualTo("john@test.com");
+        assertThat(received.firstName()).isEqualTo("John");
+        assertThat(received.lastName()).isEqualTo("Doe");
     }
 
     @Test
     void should_PublishUserUpdatedEvent_When_ValidUserProvided() throws Exception {
-        var user = buildUser();
+        var event = new UserUpdatedEvent(1, "john@test.com", "John", "Doe", "johndoe", true);
 
-        userEventProducer.publishUserUpdated(user);
+        userEventProducer.handleUserUpdated(event);
 
         var record = awaitRecord();
         assertThat(record.key()).isEqualTo("1");
 
-        var event = objectMapper.readValue(record.value(), UserUpdatedEvent.class);
-        assertThat(event.userId()).isEqualTo(1);
-        assertThat(event.email()).isEqualTo("john@test.com");
-        assertThat(event.firstName()).isEqualTo("John");
+        var received = objectMapper.readValue(record.value(), UserUpdatedEvent.class);
+        assertThat(received.userId()).isEqualTo(1);
+        assertThat(received.email()).isEqualTo("john@test.com");
+        assertThat(received.firstName()).isEqualTo("John");
     }
 
     @Test
     void should_PublishProfileUpdatedEvent_When_ValidProfileProvided() throws Exception {
-        var user = buildUser();
-        var profile = UserProfile.builder()
-                .id(1)
-                .user(user)
-                .bio("Full-stack developer")
-                .education("MIT")
-                .profilePictureId("https://example.com/avatar.png")
-                .location("Istanbul")
-                .build();
+        var event = new ProfileUpdatedEvent(1, "Full-stack developer", "MIT", "https://example.com/avatar.png", "Istanbul");
 
-        userEventProducer.publishProfileUpdated(profile);
+        userEventProducer.handleProfileUpdated(event);
 
         var record = awaitRecord();
         assertThat(record.key()).isEqualTo("1");
 
-        var event = objectMapper.readValue(record.value(), ProfileUpdatedEvent.class);
-        assertThat(event.userId()).isEqualTo(1);
-        assertThat(event.bio()).isEqualTo("Full-stack developer");
-        assertThat(event.education()).isEqualTo("MIT");
-        assertThat(event.profilePictureId()).isEqualTo("https://example.com/avatar.png");
-        assertThat(event.location()).isEqualTo("Istanbul");
+        var received = objectMapper.readValue(record.value(), ProfileUpdatedEvent.class);
+        assertThat(received.userId()).isEqualTo(1);
+        assertThat(received.bio()).isEqualTo("Full-stack developer");
+        assertThat(received.education()).isEqualTo("MIT");
+        assertThat(received.profilePictureId()).isEqualTo("https://example.com/avatar.png");
+        assertThat(received.location()).isEqualTo("Istanbul");
     }
 
     @Test
     void should_PublishUserSoftDeletedEvent_When_UserIdProvided() throws Exception {
-        userEventProducer.publishUserSoftDeleted(1);
+        var event = new UserSoftDeletedEvent(1);
+
+        userEventProducer.handleUserSoftDeleted(event);
 
         var record = awaitRecord();
         assertThat(record.key()).isEqualTo("1");
 
-        var event = objectMapper.readValue(record.value(), UserSoftDeletedEvent.class);
-        assertThat(event.userId()).isEqualTo(1);
+        var received = objectMapper.readValue(record.value(), UserSoftDeletedEvent.class);
+        assertThat(received.userId()).isEqualTo(1);
     }
 
     @Test
     void should_PublishUserDeletedEvent_When_UserIdProvided() throws Exception {
-        userEventProducer.publishUserDeleted(1);
+        var event = new UserDeletedEvent(1);
+
+        userEventProducer.handleUserDeleted(event);
 
         var record = awaitRecord();
         assertThat(record.key()).isEqualTo("1");
 
-        var event = objectMapper.readValue(record.value(), UserDeletedEvent.class);
-        assertThat(event.userId()).isEqualTo(1);
-    }
-
-    private User buildUser() {
-        return User.builder()
-                .id(1)
-                .email("john@test.com")
-                .firstName("John")
-                .lastName("Doe")
-                .userName("johndoe")
-                .build();
+        var received = objectMapper.readValue(record.value(), UserDeletedEvent.class);
+        assertThat(received.userId()).isEqualTo(1);
     }
 }

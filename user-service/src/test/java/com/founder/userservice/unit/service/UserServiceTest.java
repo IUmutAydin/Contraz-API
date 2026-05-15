@@ -11,7 +11,10 @@ import com.founder.userservice.exception.error.IncorrectPasswordException;
 import com.founder.userservice.exception.error.PasswordMismatchException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
 import com.founder.userservice.exception.error.UserNotFoundException;
-import com.founder.userservice.kafka.UserEventProducer;
+import com.founder.userservice.kafka.event.UserDeletedEvent;
+import com.founder.userservice.kafka.event.UserSoftDeletedEvent;
+import com.founder.userservice.kafka.event.UserUpdatedEvent;
+import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.user.TokenRepository;
 import com.founder.userservice.repository.user.UserRepository;
@@ -22,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
@@ -45,7 +49,9 @@ class UserServiceTest {
     @Mock
     private UserMapper userMapper;
     @Mock
-    private UserEventProducer userEventProducer;
+    private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private EventMapper eventMapper;
     @Mock
     private EmailService emailService;
 
@@ -99,12 +105,13 @@ class UserServiceTest {
         when(userRepository.findById(1)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
         when(userMapper.toResponse(user)).thenReturn(response);
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", "NewFirst", "NewLast", "newuser", true));
 
         var result = userService.updateUser(1, request);
 
         assertThat(result).isEqualTo(response);
         verify(userMapper).updateFromRequest(request, user);
-        verify(userEventProducer).publishUserUpdated(user);
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
     }
 
     @Test
@@ -130,12 +137,13 @@ class UserServiceTest {
         when(userRepository.findById(1)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
         when(userMapper.toResponse(user)).thenReturn(response);
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", "Patched", "User", null, true));
 
         var result = userService.patchUser(1, request);
 
         assertThat(result).isEqualTo(response);
         verify(userMapper).patchFromRequest(request, user);
-        verify(userEventProducer).publishUserUpdated(user);
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
     }
 
     @Test
@@ -144,12 +152,13 @@ class UserServiceTest {
 
         when(userRepository.findById(1)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
+        when(eventMapper.toUserSoftDeletedEvent(1)).thenReturn(new UserSoftDeletedEvent(1));
 
         userService.delete(1);
 
         assertThat(user.isDeleted()).isTrue();
         assertThat(user.isEnabled()).isFalse();
-        verify(userEventProducer).publishUserSoftDeleted(1);
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserSoftDeletedEvent.class));
     }
 
     @Test
@@ -158,11 +167,12 @@ class UserServiceTest {
 
         when(userRepository.findById(1)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
+        when(eventMapper.toUserDeletedEvent(1)).thenReturn(new UserDeletedEvent(1));
 
         userService.deletePermanently(1, "Password123");
 
         verify(userRepository).delete(user);
-        verify(userEventProducer).publishUserDeleted(1);
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserDeletedEvent.class));
     }
 
     @Test
@@ -237,11 +247,12 @@ class UserServiceTest {
 
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, null, true));
 
         userService.confirmEmailChange(new EmailChangeConfirmRequest("123456"));
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
-        verify(userEventProducer).publishUserUpdated(user);
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
     }
 
     @Test
@@ -334,11 +345,12 @@ class UserServiceTest {
 
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, null, true));
 
         userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456"));
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
-        verify(userEventProducer).publishUserUpdated(user);
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
     }
 
     @Test

@@ -11,13 +11,14 @@ import com.founder.userservice.exception.error.IncorrectPasswordException;
 import com.founder.userservice.exception.error.PasswordMismatchException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
 import com.founder.userservice.exception.error.UserNotFoundException;
-import com.founder.userservice.kafka.UserEventProducer;
+import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.user.TokenRepository;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +34,8 @@ public class UserService {
     private final TokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
-    private final UserEventProducer userEventProducer;
+    private final ApplicationEventPublisher eventPublisher;
+    private final EventMapper eventMapper;
     private final EmailService emailService;
 
     public UserResponse getUserInfo(Integer userId) {
@@ -55,7 +57,7 @@ public class UserService {
 
         userMapper.updateFromRequest(request, user);
         user = userRepository.save(user);
-        userEventProducer.publishUserUpdated(user);
+        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
         return userMapper.toResponse(user);
     }
 
@@ -66,7 +68,7 @@ public class UserService {
 
         userMapper.patchFromRequest(request, user);
         user = userRepository.save(user);
-        userEventProducer.publishUserUpdated(user);
+        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
         return userMapper.toResponse(user);
     }
 
@@ -78,7 +80,7 @@ public class UserService {
         user.setDeleted(true);
         user.setEnabled(false);
         userRepository.save(user);
-        userEventProducer.publishUserSoftDeleted(userId);
+        eventPublisher.publishEvent(eventMapper.toUserSoftDeletedEvent(userId));
     }
 
     @Transactional
@@ -91,7 +93,7 @@ public class UserService {
         }
 
         userRepository.delete(user);
-        userEventProducer.publishUserDeleted(userId);
+        eventPublisher.publishEvent(eventMapper.toUserDeletedEvent(userId));
     }
 
     @Transactional
@@ -136,7 +138,7 @@ public class UserService {
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
-        userEventProducer.publishUserUpdated(user);
+        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
     }
 
     @Transactional
@@ -181,7 +183,7 @@ public class UserService {
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
-        userEventProducer.publishUserUpdated(user);
+        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
     }
 
     private String generateActivationCode(int length) {

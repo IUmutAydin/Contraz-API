@@ -13,7 +13,9 @@ import com.founder.userservice.exception.error.AccountAlreadyActivatedException;
 import com.founder.userservice.exception.error.ActivationTokenException;
 import com.founder.userservice.exception.error.RefreshTokenException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
-import com.founder.userservice.kafka.UserEventProducer;
+import com.founder.userservice.kafka.event.UserCreatedEvent;
+import com.founder.userservice.kafka.event.UserUpdatedEvent;
+import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.TokenRepository;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -65,7 +68,9 @@ class AuthenticationServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
     @Mock
-    private UserEventProducer userEventProducer;
+    private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private EventMapper eventMapper;
 
     @InjectMocks
     private AuthenticationService authenticationService;
@@ -86,6 +91,7 @@ class AuthenticationServiceTest {
         when(userMapper.toUser(request)).thenReturn(user);
         when(passwordEncoder.encode("Password123")).thenReturn("encodedPassword");
         when(userRepository.save(any(User.class))).thenReturn(user);
+        when(eventMapper.toUserCreatedEvent(user)).thenReturn(new UserCreatedEvent(1, "john@example.com", "John", "Doe", null, false));
 
         authenticationService.register(request);
 
@@ -96,7 +102,7 @@ class AuthenticationServiceTest {
         ));
         verify(tokenRepository).save(any(Token.class));
         verify(emailService).sendActivationEmail(eq("john@example.com"), anyString());
-        verify(userEventProducer).publishUserCreated(any(User.class));
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserCreatedEvent.class));
     }
 
     @Test
@@ -201,12 +207,13 @@ class AuthenticationServiceTest {
                 .thenReturn(Optional.of(token));
         when(userRepository.save(any(User.class))).thenReturn(user);
         when(tokenRepository.save(any(Token.class))).thenReturn(token);
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "john@example.com", null, null, null, true));
 
         authenticationService.activate("123456");
 
         assertThat(user.isEnabled()).isTrue();
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
-        verify(userEventProducer).publishUserUpdated(user);
+        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
     }
 
     @Test
