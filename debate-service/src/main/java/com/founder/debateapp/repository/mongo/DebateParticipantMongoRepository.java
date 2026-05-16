@@ -2,6 +2,9 @@ package com.founder.debateapp.repository.mongo;
 
 import com.founder.debateapp.document.debate.DebateParticipantDocument;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
+import com.founder.debateapp.entity.debate.ParticipantRole;
+import com.founder.debateapp.entity.debate.ParticipantSide;
+import com.founder.debateapp.entity.debate.ParticipantStatus;
 import lombok.RequiredArgsConstructor;
 import org.bson.Document;
 import org.springframework.data.domain.Page;
@@ -63,8 +66,10 @@ public class DebateParticipantMongoRepository {
                 DebateParticipantDocument.class);
     }
 
-    public Page<ParticipantItem> findParticipants(Integer debateId, String status, Pageable pageable) {
-        long total = countParticipants(debateId, status);
+    public Page<ParticipantItem> findParticipants(Integer debateId, ParticipantStatus status,
+                                                    ParticipantRole role, ParticipantSide side,
+                                                    Pageable pageable) {
+        long total = countParticipants(debateId, status, role, side);
         if (total == 0) return new PageImpl<>(List.of(), pageable, 0);
 
         var aggBuilder = new ArrayList<AggregationOperation>();
@@ -72,7 +77,13 @@ public class DebateParticipantMongoRepository {
         aggBuilder.add(Aggregation.unwind("participants"));
         aggBuilder.add(Aggregation.replaceRoot("participants"));
         if (status != null) {
-            aggBuilder.add(Aggregation.match(Criteria.where("status").is(status)));
+            aggBuilder.add(Aggregation.match(Criteria.where("status").is(status.name())));
+        }
+        if (role != null) {
+            aggBuilder.add(Aggregation.match(Criteria.where("role").is(role.name())));
+        }
+        if (side != null) {
+            aggBuilder.add(Aggregation.match(Criteria.where("side").is(side.name())));
         }
         aggBuilder.add(Aggregation.sort(Sort.by(Sort.Direction.ASC, "createdAt")));
         aggBuilder.add(Aggregation.skip(pageable.getOffset()));
@@ -80,7 +91,7 @@ public class DebateParticipantMongoRepository {
 
         var results = mongoTemplate.aggregate(
                 Aggregation.newAggregation(aggBuilder), DebateParticipantDocument.class, ParticipantItem.class);
-        return new PageImpl<>(results.getMappedResults(), pageable, total);
+        return new org.springframework.data.domain.PageImpl<>(results.getMappedResults(), pageable, total);
     }
 
     public Optional<ParticipantItem> findActiveParticipant(Integer debateId, Integer userId) {
@@ -128,8 +139,8 @@ public class DebateParticipantMongoRepository {
         }
     }
 
-    private long countParticipants(Integer debateId, String status) {
-        if (status == null) {
+    private long countParticipants(Integer debateId, ParticipantStatus status, ParticipantRole role, ParticipantSide side) {
+        if (status == null && role == null && side == null) {
             var agg = Aggregation.newAggregation(
                     Aggregation.match(Criteria.where("session.debateId").is(debateId)),
                     Aggregation.project().and("participants").size().as("total")
@@ -138,14 +149,22 @@ public class DebateParticipantMongoRepository {
             var doc = result.getUniqueMappedResult();
             return doc != null ? ((Number) doc.get("total")).longValue() : 0;
         }
-        var agg = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("session.debateId").is(debateId)),
-                Aggregation.unwind("participants"),
-                Aggregation.replaceRoot("participants"),
-                Aggregation.match(Criteria.where("status").is(status)),
-                Aggregation.count().as("total")
-        );
-        var result = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, Document.class);
+        var aggBuilder = new ArrayList<AggregationOperation>();
+        aggBuilder.add(Aggregation.match(Criteria.where("session.debateId").is(debateId)));
+        aggBuilder.add(Aggregation.unwind("participants"));
+        aggBuilder.add(Aggregation.replaceRoot("participants"));
+        if (status != null) {
+            aggBuilder.add(Aggregation.match(Criteria.where("status").is(status.name())));
+        }
+        if (role != null) {
+            aggBuilder.add(Aggregation.match(Criteria.where("role").is(role.name())));
+        }
+        if (side != null) {
+            aggBuilder.add(Aggregation.match(Criteria.where("side").is(side.name())));
+        }
+        aggBuilder.add(Aggregation.count().as("total"));
+        var result = mongoTemplate.aggregate(
+                Aggregation.newAggregation(aggBuilder), DebateParticipantDocument.class, Document.class);
         var doc = result.getUniqueMappedResult();
         return doc != null ? ((Number) doc.get("total")).longValue() : 0;
     }

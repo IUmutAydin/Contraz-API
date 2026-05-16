@@ -43,6 +43,7 @@ public interface DocumentMapper {
                         doc.getUser().getProfilePictureId()))
                 .side(doc.getSide())
                 .content(doc.getContent())
+                .replyTo(doc.getReplyTo())
                 .createdAt(doc.getCreatedAt())
                 .updatedAt(doc.getUpdatedAt())
                 .reactionCounts(reactionCounts != null ? reactionCounts : Map.of())

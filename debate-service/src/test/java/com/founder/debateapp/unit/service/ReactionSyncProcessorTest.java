@@ -6,7 +6,7 @@ import com.founder.debateapp.event.DebateCancelledEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ReactionService;
-import com.founder.debateapp.service.redis.DebateCacheService;
+import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
@@ -45,7 +45,7 @@ class ReactionSyncProcessorTest {
     @Mock private ReactionCacheService reactionCacheService;
     @Mock private ReactionService reactionService;
     @Mock private DebateDocumentHelper helper;
-    @Mock private DebateCacheService debateCacheService;
+    @Mock private DebateLiveCacheService liveCacheService;
 
     @InjectMocks private ReactionSyncProcessor processor;
 
@@ -56,7 +56,7 @@ class ReactionSyncProcessorTest {
 
     @Test
     void flushPendingReactions_emptyLiveIds_shouldDoNothing() {
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of());
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of());
 
         processor.flushPendingReactions();
 
@@ -66,7 +66,7 @@ class ReactionSyncProcessorTest {
 
     @Test
     void flushPendingReactions_nullLiveIds_shouldDoNothing() {
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(null);
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(null);
 
         processor.flushPendingReactions();
 
@@ -79,7 +79,7 @@ class ReactionSyncProcessorTest {
         var pendingAdd = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
         var userEmbed = UserEmbed.builder().userId(10).firstName("John").lastName("Doe").build();
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1, 2));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1, 2));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pendingAdd));
         when(reactionCacheService.getPendingItems(2)).thenReturn(List.of(pendingAdd));
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
@@ -95,7 +95,7 @@ class ReactionSyncProcessorTest {
         var pending = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
         var userEmbed = UserEmbed.builder().userId(10).firstName("John").lastName("Doe").build();
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
 
@@ -116,7 +116,7 @@ class ReactionSyncProcessorTest {
     void flushForDebate_updateOperation_shouldCallUpdateType() {
         var pending = new PendingReaction("UPDATE", "arg1", 10, "HEART", Instant.now());
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
 
         processor.flushPendingReactions();
@@ -129,7 +129,7 @@ class ReactionSyncProcessorTest {
     void flushForDebate_deleteOperation_shouldCallDelete() {
         var pending = new PendingReaction("DELETE", "arg1", 10, null, Instant.now());
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
 
         processor.flushPendingReactions();
@@ -146,7 +146,7 @@ class ReactionSyncProcessorTest {
         var deleteOp = new PendingReaction("DELETE", "arg3", 30, null, now);
         var userEmbed = UserEmbed.builder().userId(10).build();
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(addOp, updateOp, deleteOp));
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
 
@@ -165,7 +165,7 @@ class ReactionSyncProcessorTest {
         var addOp = new PendingReaction("ADD", "arg1", 10, "FIRE", now);
         var updateOp = new PendingReaction("UPDATE", "arg2", 20, "HEART", now);
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(addOp, updateOp));
         when(helper.resolveUserEmbed(10)).thenThrow(new RuntimeException("boom"));
 
@@ -183,7 +183,7 @@ class ReactionSyncProcessorTest {
         var updateOp = new PendingReaction("UPDATE", "arg3", 30, "HEART", now);
         var userEmbed10 = UserEmbed.builder().userId(10).build();
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(addOp1, addOp2, updateOp));
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed10);
         when(helper.resolveUserEmbed(20)).thenThrow(new RuntimeException("boom"));
@@ -201,7 +201,7 @@ class ReactionSyncProcessorTest {
         var addOp = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
         var userEmbed = UserEmbed.builder().userId(10).build();
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(addOp));
         when(helper.resolveUserEmbed(10))
                 .thenThrow(new RuntimeException("boom"))
@@ -221,7 +221,7 @@ class ReactionSyncProcessorTest {
         var expiredTime = Instant.now().minus(Duration.ofMinutes(6));
         var pending = new PendingReaction("ADD", "arg1", 10, "LIKE", expiredTime);
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
 
         processor.flushPendingReactions();
@@ -237,7 +237,7 @@ class ReactionSyncProcessorTest {
         var expired = new PendingReaction("ADD", "arg1", 10, "LIKE", expiredTime);
         var valid = new PendingReaction("UPDATE", "arg2", 20, "HEART", now);
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(expired, valid));
 
         processor.flushPendingReactions();
@@ -253,7 +253,7 @@ class ReactionSyncProcessorTest {
         var pending = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
         var userEmbed = UserEmbed.builder().userId(10).build();
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
         doThrow(new DuplicateKeyException("dup"))
@@ -266,7 +266,7 @@ class ReactionSyncProcessorTest {
 
     @Test
     void flushForDebate_emptyPending_shouldReturnEarly() {
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of());
 
         processor.flushPendingReactions();
@@ -281,7 +281,7 @@ class ReactionSyncProcessorTest {
         Set<Integer> flushing = (Set<Integer>) ReflectionTestUtils.getField(processor, "flushing");
         flushing.add(1);
 
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
 
         processor.flushPendingReactions();
 
@@ -290,7 +290,7 @@ class ReactionSyncProcessorTest {
 
     @Test
     void flushForDebate_exception_shouldRemoveFromFlushingSet() {
-        when(debateCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
+        when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenThrow(new RuntimeException("redis down"));
 
         processor.flushPendingReactions();

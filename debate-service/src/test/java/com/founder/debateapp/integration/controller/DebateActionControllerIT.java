@@ -36,7 +36,7 @@ class DebateActionControllerIT extends BaseIT {
         seedParticipant(debateId, userId, "FOR");
         seedUserProfile(userId);
 
-        var request = new ArgumentCreateRequest("My argument content");
+        var request = new ArgumentCreateRequest("My argument content", null);
 
         mockMvc.perform(post("/debates/{id}/argument", debateId)
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -62,7 +62,7 @@ class DebateActionControllerIT extends BaseIT {
         seedParticipant(debateId, userId, "OBSERVER");
         seedUserProfile(userId);
 
-        var request = new ArgumentCreateRequest("Should fail");
+        var request = new ArgumentCreateRequest("Should fail", null);
 
         mockMvc.perform(post("/debates/{id}/argument", debateId)
                         .header("X-Gateway-Secret", GATEWAY_SECRET)

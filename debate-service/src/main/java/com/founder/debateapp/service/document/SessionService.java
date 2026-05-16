@@ -1,6 +1,9 @@
 package com.founder.debateapp.service.document;
 
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.entity.debate.DebateFormat;
+import com.founder.debateapp.entity.debate.DebateStatus;
+import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
 import com.founder.debateapp.repository.mongo.DebateSessionMongoRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +29,7 @@ public class SessionService {
                 .orElseThrow(DebateNotFoundException::new);
     }
 
-    public Page<DebateSessionDocument> search(String status, String visibility, String format,
+    public Page<DebateSessionDocument> search(DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                                 List<String> tags, String search,
                                                 boolean excludeDeleted, Pageable pageable) {
         return repository.search(status, visibility, format, tags, search, excludeDeleted, pageable);

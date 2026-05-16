@@ -3,6 +3,9 @@ package com.founder.debateapp.controller.debate;
 import com.founder.debateapp.dto.request.debate.ChangeSideRequest;
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
+import com.founder.debateapp.entity.debate.ParticipantRole;
+import com.founder.debateapp.entity.debate.ParticipantSide;
+import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.participant.ParticipantService;
 import com.founder.debateapp.service.query.DebateQueryService;
@@ -11,6 +14,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -30,9 +35,11 @@ public class DebateParticipantController {
     public ResponseEntity<Page<ParticipantResponse>> participants(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer id,
-            @RequestParam(required = false) String status,
-            Pageable pageable) {
-        return ResponseEntity.ok(debateQueryService.participants(id, currentUser.id(), status, pageable));
+            @RequestParam(required = false) ParticipantStatus status,
+            @RequestParam(required = false) ParticipantRole role,
+            @RequestParam(required = false) ParticipantSide side,
+            @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(debateQueryService.participants(id, currentUser.id(), status, role, side, pageable));
     }
 
     @PostMapping("/{id}/join")

@@ -1,9 +1,12 @@
 package com.founder.debateapp.repository.mongo;
 
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.entity.debate.DebateFormat;
+import com.founder.debateapp.entity.debate.DebateStatus;
+import com.founder.debateapp.entity.debate.DebateVisibility;
+import com.founder.debateapp.util.PageUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -28,19 +31,19 @@ public class DebateSessionMongoRepository {
         return Optional.ofNullable(mongoTemplate.findOne(query, DebateSessionDocument.class));
     }
 
-    public Page<DebateSessionDocument> search(String status, String visibility, String format,
+    public Page<DebateSessionDocument> search(DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                                 List<String> tags, String search,
                                                 boolean excludeDeleted, Pageable pageable) {
         var criteria = new Criteria();
 
         if (status != null) {
-            criteria.and("status").is(status);
+            criteria.and("status").is(status.name());
         }
         if (visibility != null) {
-            criteria.and("visibility").is(visibility);
+            criteria.and("visibility").is(visibility.name());
         }
         if (format != null) {
-            criteria.and("format").is(format);
+            criteria.and("format").is(format.name());
         }
         if (tags != null && !tags.isEmpty()) {
             criteria.and("tags").all(tags);
@@ -52,16 +55,7 @@ public class DebateSessionMongoRepository {
             criteria.and("deleted").ne(true);
         }
 
-        var query = new Query(criteria).with(pageable);
-        var total = mongoTemplate.count(query, DebateSessionDocument.class);
-        var content = mongoTemplate.find(query, DebateSessionDocument.class);
-        return new PageImpl<>(content, pageable, total);
-    }
-
-    public List<DebateSessionDocument> findByStatus(String status) {
-        return mongoTemplate.find(
-                new Query(Criteria.where("status").is(status)),
-                DebateSessionDocument.class
-        );
+        var query = new Query(criteria);
+        return PageUtils.queryPage(mongoTemplate, query, DebateSessionDocument.class, pageable);
     }
 }

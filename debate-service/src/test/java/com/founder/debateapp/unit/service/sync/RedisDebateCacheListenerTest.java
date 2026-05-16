@@ -1,7 +1,9 @@
 package com.founder.debateapp.unit.service.sync;
 
 import com.founder.debateapp.event.*;
-import com.founder.debateapp.service.redis.DebateCacheService;
+import com.founder.debateapp.service.redis.DebateLiveCacheService;
+import com.founder.debateapp.service.redis.DebateParticipantCacheService;
+import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.debate.DebateCacheListener;
 import org.junit.jupiter.api.Test;
@@ -16,7 +18,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class DebateCacheListenerTest {
 
-    @Mock private DebateCacheService debateCacheService;
+    @Mock private DebateLiveCacheService liveCacheService;
+    @Mock private DebateParticipantCacheService participantCacheService;
+    @Mock private DebateVoteCacheService voteCacheService;
     @Mock private SyncErrorHandler syncErrorHandler;
 
     @InjectMocks private DebateCacheListener listener;
@@ -36,7 +40,7 @@ class DebateCacheListenerTest {
 
         listener.handleDebateStarted(event);
 
-        verify(debateCacheService).upsertLiveDebate(1);
+        verify(liveCacheService).upsertLiveDebate(1);
     }
 
     @Test
@@ -47,7 +51,7 @@ class DebateCacheListenerTest {
 
         listener.handleDebateUpdated(event);
 
-        verify(debateCacheService).refreshLiveDebate(1);
+        verify(liveCacheService).refreshLiveDebate(1);
     }
 
     @Test
@@ -57,7 +61,7 @@ class DebateCacheListenerTest {
 
         listener.handleDebateCompleted(event);
 
-        verify(debateCacheService).invalidateDebate(1);
+        verify(liveCacheService).invalidateDebate(1);
     }
 
     @Test
@@ -67,7 +71,7 @@ class DebateCacheListenerTest {
 
         listener.handleDebateCancelled(event);
 
-        verify(debateCacheService).invalidateDebate(1);
+        verify(liveCacheService).invalidateDebate(1);
     }
 
     @Test
@@ -77,7 +81,7 @@ class DebateCacheListenerTest {
 
         listener.handleDebateDeleted(event);
 
-        verify(debateCacheService).invalidateDebate(1);
+        verify(liveCacheService).invalidateDebate(1);
     }
 
     @Test
@@ -87,8 +91,8 @@ class DebateCacheListenerTest {
 
         listener.handleVoteCast(event);
 
-        verify(debateCacheService).incrementVote(10, "FOR");
-        verify(debateCacheService, never()).decrementVote(anyInt(), anyString());
+        verify(voteCacheService).incrementVote(10, "FOR");
+        verify(voteCacheService, never()).decrementVote(anyInt(), anyString());
     }
 
     @Test
@@ -98,8 +102,8 @@ class DebateCacheListenerTest {
 
         listener.handleVoteCast(event);
 
-        verify(debateCacheService).decrementVote(10, "FOR");
-        verify(debateCacheService).incrementVote(10, "AGAINST");
+        verify(voteCacheService).decrementVote(10, "FOR");
+        verify(voteCacheService).incrementVote(10, "AGAINST");
     }
 
     @Test
@@ -109,8 +113,8 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantJoined(event);
 
-        verify(debateCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
-        verify(debateCacheService).addParticipantToSet(10, 20);
+        verify(participantCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        verify(participantCacheService).addParticipantToSet(10, 20);
     }
 
     @Test
@@ -120,7 +124,7 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantLeft(event);
 
-        verify(debateCacheService).removeParticipant(10, 20);
+        verify(participantCacheService).removeParticipant(10, 20);
     }
 
     @Test
@@ -130,7 +134,7 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantKicked(event);
 
-        verify(debateCacheService).removeParticipant(10, 20);
+        verify(participantCacheService).removeParticipant(10, 20);
     }
 
     @Test
@@ -140,7 +144,7 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantSideChanged(event);
 
-        verify(debateCacheService).updateParticipantSide(10, 20, "FOR");
+        verify(participantCacheService).updateParticipantSide(10, 20, "FOR");
     }
 
     @Test
@@ -150,7 +154,7 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantModeratorAssigned(event);
 
-        verify(debateCacheService).updateParticipantRole(10, 20, "MODERATOR");
+        verify(participantCacheService).updateParticipantRole(10, 20, "MODERATOR");
     }
 
     @Test
@@ -160,7 +164,7 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantModeratorRemoved(event);
 
-        verify(debateCacheService).updateParticipantRole(10, 20, "PARTICIPANT");
+        verify(participantCacheService).updateParticipantRole(10, 20, "PARTICIPANT");
     }
 
     @Test
@@ -170,8 +174,8 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantAccepted(event);
 
-        verify(debateCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
-        verify(debateCacheService).addParticipantToSet(10, 20);
+        verify(participantCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        verify(participantCacheService).addParticipantToSet(10, 20);
     }
 
     @Test
@@ -181,8 +185,8 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantJoinRequested(event);
 
-        verify(debateCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED");
-        verify(debateCacheService, never()).addParticipantToSet(anyInt(), anyInt());
+        verify(participantCacheService).cacheParticipant(10, 20, "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED");
+        verify(participantCacheService, never()).addParticipantToSet(anyInt(), anyInt());
     }
 
     @Test
@@ -192,8 +196,8 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantInvited(event);
 
-        verify(debateCacheService).cacheParticipant(1, 2, "OBSERVER", "PARTICIPANT", "INVITED");
-        verify(debateCacheService, never()).addParticipantToSet(anyInt(), anyInt());
+        verify(participantCacheService).cacheParticipant(1, 2, "OBSERVER", "PARTICIPANT", "INVITED");
+        verify(participantCacheService, never()).addParticipantToSet(anyInt(), anyInt());
     }
 
     @Test
@@ -203,6 +207,6 @@ class DebateCacheListenerTest {
 
         listener.handleParticipantDeclined(event);
 
-        verify(debateCacheService).cacheParticipant(1, 2, null, null, "DECLINED");
+        verify(participantCacheService).cacheParticipant(1, 2, null, null, "DECLINED");
     }
 }

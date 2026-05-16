@@ -27,6 +27,7 @@ public class DebateArgumentDocument {
     private UserEmbed user;
     private String side;
     private String content;
+    private String replyTo;
     private Instant createdAt;
     private Instant updatedAt;
     private boolean deleted;

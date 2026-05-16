@@ -2,6 +2,9 @@ package com.founder.debateapp.service.document;
 
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
+import com.founder.debateapp.entity.debate.ParticipantRole;
+import com.founder.debateapp.entity.debate.ParticipantSide;
+import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +38,10 @@ public class ParticipantDocumentService {
         repository.updateParticipantSide(debateId, participantId, side);
     }
 
-    public Page<ParticipantResponse> getParticipantsPaginated(Integer debateId, String status, Pageable pageable) {
-        return repository.findParticipants(debateId, status, pageable)
+    public Page<ParticipantResponse> getParticipantsPaginated(Integer debateId, ParticipantStatus status,
+                                                                ParticipantRole role, ParticipantSide side,
+                                                                Pageable pageable) {
+        return repository.findParticipants(debateId, status, role, side, pageable)
                 .map(documentMapper::toParticipantResponse);
     }
 

@@ -4,16 +4,21 @@ import com.founder.debateapp.document.debate.DebateArgumentDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
+import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.exception.error.debate.ArgumentNotFoundException;
 import com.founder.debateapp.exception.error.debate.NotOwnerException;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateArgumentMongoRepository;
+import com.founder.debateapp.service.redis.DebateLiveCacheService;
+import com.founder.debateapp.service.redis.ReactionCacheService;
+import com.founder.debateapp.service.document.ReactionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -23,6 +28,9 @@ public class ArgumentService {
     private final DebateArgumentMongoRepository argumentRepository;
     private final DocumentMapper documentMapper;
     private final DebateDocumentHelper helper;
+    private final DebateLiveCacheService liveCacheService;
+    private final ReactionCacheService reactionCacheService;
+    private final ReactionService reactionService;
 
     public ArgumentResponse addArgument(Integer debateId, Integer userId, ArgumentCreateRequest request) {
         helper.requireLive(debateId);
@@ -36,6 +44,7 @@ public class ArgumentService {
                 .user(userEmbed)
                 .side(participant.getSide())
                 .content(request.content())
+                .replyTo(request.replyTo())
                 .createdAt(Instant.now())
                 .build();
         argumentRepository.save(arg);
@@ -84,5 +93,44 @@ public class ArgumentService {
     public DebateArgumentDocument findByArgumentIdOrThrow(Integer debateId, String argumentId) {
         return argumentRepository.findByArgumentId(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);
+    }
+
+    public ArgumentPageResponse getArguments(Integer debateId, String cursor, String direction, int limit) {
+        int capped = Math.min(Math.max(limit, 1), 100);
+        int fetchLimit = capped + 1;
+
+        List<DebateArgumentDocument> arguments;
+        boolean hasOlder = false;
+        boolean hasNewer = false;
+
+        if (cursor == null) {
+            arguments = argumentRepository.findRecentArguments(debateId, fetchLimit);
+            hasOlder = arguments.size() > capped;
+            if (hasOlder) arguments = arguments.subList(0, capped);
+        } else {
+            var cursorArg = findByArgumentIdOrThrow(debateId, cursor);
+            var cursorCreatedAt = cursorArg.getCreatedAt();
+
+            if ("AFTER".equalsIgnoreCase(direction)) {
+                arguments = argumentRepository.findArgumentsAfter(debateId, cursorCreatedAt, fetchLimit);
+                hasNewer = arguments.size() > capped;
+                if (hasNewer) arguments = arguments.subList(0, capped);
+            } else {
+                arguments = argumentRepository.findArgumentsBefore(debateId, cursorCreatedAt, fetchLimit);
+                hasOlder = arguments.size() > capped;
+                if (hasOlder) arguments = arguments.subList(0, capped);
+            }
+        }
+
+        var argIds = arguments.stream().map(DebateArgumentDocument::getArgumentId).toList();
+        Map<String, Map<String, Integer>> counts = liveCacheService.isDebateCached(debateId)
+                ? reactionCacheService.getGroupedCounts(debateId, argIds)
+                : reactionService.findReactionCountsByArgumentIds(debateId, argIds);
+
+        return documentMapper.toArgumentPageResponse(
+                arguments.stream().map(a -> documentMapper.toArgumentResponse(a, counts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
+                hasOlder,
+                hasNewer
+        );
     }
 }

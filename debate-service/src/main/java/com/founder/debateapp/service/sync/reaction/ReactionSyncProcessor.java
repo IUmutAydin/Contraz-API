@@ -4,7 +4,7 @@ import com.founder.debateapp.document.debate.DebateReactionDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ReactionService;
-import com.founder.debateapp.service.redis.DebateCacheService;
+import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
 import com.founder.debateapp.event.DebateCancelledEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
@@ -33,14 +33,14 @@ public class ReactionSyncProcessor {
     private final ReactionCacheService reactionCacheService;
     private final ReactionService reactionService;
     private final DebateDocumentHelper helper;
-    private final DebateCacheService debateCacheService;
+    private final DebateLiveCacheService liveCacheService;
     private final SyncErrorHandler syncErrorHandler;
 
     private final Set<Integer> flushing = ConcurrentHashMap.newKeySet();
 
     @Scheduled(fixedDelay = 5000, initialDelay = 10000)
     public void flushPendingReactions() {
-        var liveIds = debateCacheService.getAllCachedLiveDebateIds();
+        var liveIds = liveCacheService.getAllCachedLiveDebateIds();
         if (liveIds == null || liveIds.isEmpty()) return;
 
         for (Integer debateId : liveIds) {

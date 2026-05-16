@@ -12,6 +12,7 @@ public record ArgumentResponse(
     UserInfo user,
     String side,
     String content,
+    String replyTo,
     Instant createdAt,
     Instant updatedAt,
     Map<String, Integer> reactionCounts

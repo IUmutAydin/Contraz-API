@@ -19,9 +19,4 @@ public final class RedisHelper {
         if (s.isBlank()) return 0;
         return Long.parseLong(s);
     }
-
-    public static String safeGet(Map<Object, Object> raw, String field) {
-        Object val = raw.get(field);
-        return val != null ? val.toString() : null;
-    }
 }
