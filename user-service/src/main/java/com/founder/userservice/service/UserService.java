@@ -134,6 +134,8 @@ public class UserService {
         }
 
         User user = token.getUser();
+        user.setEmail(request.newEmail());
+        userRepository.save(user);
         token.setStatus(TokenStatus.USED);
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
@@ -179,6 +181,8 @@ public class UserService {
         }
 
         User user = token.getUser();
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
         token.setStatus(TokenStatus.USED);
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);

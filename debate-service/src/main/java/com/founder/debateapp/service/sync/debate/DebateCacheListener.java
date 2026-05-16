@@ -1,10 +1,12 @@
 package com.founder.debateapp.service.sync.debate;
 
+import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
+import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -20,6 +22,7 @@ public class DebateCacheListener {
     private final DebateLiveCacheService liveCacheService;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
+    private final OutboxHelper outboxHelper;
     private final SyncErrorHandler syncErrorHandler;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -75,6 +78,7 @@ public class DebateCacheListener {
                 voteCacheService.decrementVote(event.debateId(), event.previousSide());
             }
             voteCacheService.incrementVote(event.debateId(), event.side());
+            outboxHelper.markProcessed(String.valueOf(event.voteId()), AggregateType.VOTE);
             log.debug("Updated vote cache for debate id={}: previousSide={}, newSide={}",
                     event.debateId(), event.previousSide(), event.side());
         });

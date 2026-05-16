@@ -1,11 +1,13 @@
 package com.founder.debateapp.unit.service.sync;
 
+import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.debate.DebateCacheListener;
+import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,6 +23,7 @@ class DebateCacheListenerTest {
     @Mock private DebateLiveCacheService liveCacheService;
     @Mock private DebateParticipantCacheService participantCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
+    @Mock private OutboxHelper outboxHelper;
     @Mock private SyncErrorHandler syncErrorHandler;
 
     @InjectMocks private DebateCacheListener listener;
@@ -93,6 +96,7 @@ class DebateCacheListenerTest {
 
         verify(voteCacheService).incrementVote(10, "FOR");
         verify(voteCacheService, never()).decrementVote(anyInt(), anyString());
+        verify(outboxHelper).markProcessed("1", AggregateType.VOTE);
     }
 
     @Test
@@ -104,6 +108,7 @@ class DebateCacheListenerTest {
 
         verify(voteCacheService).decrementVote(10, "FOR");
         verify(voteCacheService).incrementVote(10, "AGAINST");
+        verify(outboxHelper).markProcessed("1", AggregateType.VOTE);
     }
 
     @Test

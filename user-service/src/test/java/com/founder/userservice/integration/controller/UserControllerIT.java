@@ -145,7 +145,7 @@ class UserControllerIT extends BaseIT {
                 .user(user)
                 .build());
 
-        var request = new PasswordChangeConfirmRequest(code);
+        var request = new PasswordChangeConfirmRequest(code, "NewPassword456");
 
         mockMvc.perform(post("/user/me/confirm-password")
                         .header("X-Gateway-Secret", "test-gateway-secret")

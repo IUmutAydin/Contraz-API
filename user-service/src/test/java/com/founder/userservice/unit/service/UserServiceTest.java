@@ -247,11 +247,13 @@ class UserServiceTest {
 
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
-        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, null, true));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "new@example.com", null, null, null, true));
 
-        userService.confirmEmailChange(new EmailChangeConfirmRequest("123456"));
+        userService.confirmEmailChange(new EmailChangeConfirmRequest("123456", "new@example.com"));
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
+        assertThat(user.getEmail()).isEqualTo("new@example.com");
         verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
     }
 
@@ -260,7 +262,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("999999")))
+        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("999999", "new@example.com")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Invalid email change token");
     }
@@ -281,7 +283,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
 
-        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("123456")))
+        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("123456", "new@example.com")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Email change token has expired");
 
@@ -345,11 +347,14 @@ class UserServiceTest {
 
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
+        when(passwordEncoder.encode("NewPassword456")).thenReturn("encodedNewPass");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, null, true));
 
-        userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456"));
+        userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456", "NewPassword456"));
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
+        assertThat(user.getPassword()).isEqualTo("encodedNewPass");
         verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
     }
 
@@ -358,7 +363,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("999999")))
+        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("999999", "NewPassword456")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Invalid password change token");
     }
@@ -379,7 +384,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
 
-        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456")))
+        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456", "NewPassword456")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Password change token has expired");
 
