@@ -11,6 +11,8 @@ import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.AccountAlreadyActivatedException;
 import com.founder.userservice.exception.error.ActivationTokenException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
+import com.founder.userservice.entity.outbox.EventType;
+import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.role.RoleRepository;
@@ -20,7 +22,6 @@ import com.founder.userservice.security.JwtService;
 import jakarta.mail.MessagingException;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -47,7 +48,7 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final OutboxHelper outboxHelper;
     private final EventMapper eventMapper;
 
     @Transactional(rollbackFor = MessagingException.class)
@@ -67,7 +68,7 @@ public class AuthenticationService {
 
         userRepository.save(user);
         generateAndSendToken(user, ACTIVATION);
-        eventPublisher.publishEvent(eventMapper.toUserCreatedEvent(user));
+        outboxHelper.saveOutbox(user.getId(), EventType.USER_CREATED, eventMapper.toUserCreatedEvent(user));
     }
 
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
@@ -117,7 +118,7 @@ public class AuthenticationService {
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
-        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
+        outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
     }
 
     @Transactional(rollbackFor = MessagingException.class)

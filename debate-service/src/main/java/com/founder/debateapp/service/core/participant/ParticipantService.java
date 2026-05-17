@@ -3,14 +3,13 @@ package com.founder.debateapp.service.core.participant;
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.*;
-import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
-import com.founder.debateapp.service.sync.outbox.OutboxHelper;
+import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +38,7 @@ public class ParticipantService {
             var status = resolveJoinStatus(debate, participant.getStatus());
             participant.setStatus(status);
             participant.setSide(ParticipantSide.OBSERVER);
-            return saveAndPublish(participant, status);
+            return saveParticipant(participant, status);
         }
 
         var status = debate.getVisibility() == DebateVisibility.PUBLIC
@@ -50,7 +49,7 @@ public class ParticipantService {
                 .role(ParticipantRole.PARTICIPANT)
                 .status(status)
                 .build();
-        return saveAndPublish(participant, status);
+        return saveParticipant(participant, status);
     }
 
     @Transactional
@@ -66,7 +65,7 @@ public class ParticipantService {
                 .status(ParticipantStatus.INVITED)
                 .build();
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_INVITED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.PARTICIPANT_INVITED,
                 eventMapper.toParticipantInvitedEvent(participant));
         return debateMapper.toParticipantResponse(participant);
     }
@@ -80,7 +79,7 @@ public class ParticipantService {
         }
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_ACCEPTED,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_ACCEPTED,
                 eventMapper.toParticipantAcceptedEvent(participant));
         return debateMapper.toParticipantResponse(participant);
     }
@@ -96,7 +95,7 @@ public class ParticipantService {
         }
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_ACCEPTED,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_ACCEPTED,
                 eventMapper.toParticipantAcceptedEvent(participant));
         return debateMapper.toParticipantResponse(participant);
     }
@@ -107,7 +106,7 @@ public class ParticipantService {
                 .orElseThrow(() -> new NotParticipantException("No pending invitation found"));
         participant.setStatus(ParticipantStatus.DECLINED);
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_DECLINED,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_DECLINED,
                 eventMapper.toParticipantDeclinedEvent(participant));
     }
 
@@ -123,7 +122,7 @@ public class ParticipantService {
             participant.setRole(ParticipantRole.PARTICIPANT);
         }
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_LEFT,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_LEFT,
                 eventMapper.toParticipantLeftEvent(participant));
     }
 
@@ -141,7 +140,7 @@ public class ParticipantService {
             participant.setRole(ParticipantRole.PARTICIPANT);
         }
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_KICKED,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_KICKED,
                 eventMapper.toParticipantKickedEvent(participant));
     }
 
@@ -156,7 +155,7 @@ public class ParticipantService {
         }
         participant.setRole(ParticipantRole.MODERATOR);
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_MODERATOR_ASSIGNED,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_MODERATOR_ASSIGNED,
                 eventMapper.toParticipantModeratorAssignedEvent(participant));
         return debateMapper.toParticipantResponse(participant);
     }
@@ -172,7 +171,7 @@ public class ParticipantService {
         }
         participant.setRole(ParticipantRole.PARTICIPANT);
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_MODERATOR_REMOVED,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_MODERATOR_REMOVED,
                 eventMapper.toParticipantModeratorRemovedEvent(participant));
         return debateMapper.toParticipantResponse(participant);
     }
@@ -191,19 +190,19 @@ public class ParticipantService {
         }
         participant.setSide(newSide);
         participantRepository.save(participant);
-        publishEvent(participant, EventType.PARTICIPANT_SIDE_CHANGED,
+        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_SIDE_CHANGED,
                 eventMapper.toParticipantSideChangedEvent(participant));
         return debateMapper.toParticipantResponse(participant);
     }
 
-    private ParticipantResponse saveAndPublish(DebateParticipant participant, ParticipantStatus status) {
+    private ParticipantResponse saveParticipant(DebateParticipant participant, ParticipantStatus status) {
         participantRepository.save(participant);
         var eventType = status == ParticipantStatus.ACCEPTED
                 ? EventType.PARTICIPANT_JOINED : EventType.PARTICIPANT_JOIN_REQUESTED;
         var event = status == ParticipantStatus.ACCEPTED
                 ? eventMapper.toParticipantJoinedEvent(participant)
                 : eventMapper.toParticipantJoinRequestedEvent(participant);
-        publishEvent(participant, eventType, event);
+        outboxHelper.saveOutbox(participant.getDebate().getId(), eventType, event);
         return debateMapper.toParticipantResponse(participant);
     }
 
@@ -219,9 +218,5 @@ public class ParticipantService {
         return status == ParticipantStatus.INVITED
                 || status == ParticipantStatus.ACCEPTED
                 || status == ParticipantStatus.JOIN_REQUESTED;
-    }
-
-    private void publishEvent(DebateParticipant participant, EventType eventType, Object event) {
-        outboxHelper.publishAndSave(AggregateType.PARTICIPANT, participant.getId(), eventType, event);
     }
 }

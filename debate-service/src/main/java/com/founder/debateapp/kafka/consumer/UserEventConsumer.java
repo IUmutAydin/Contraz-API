@@ -1,4 +1,4 @@
-package com.founder.debateapp.kafka;
+package com.founder.debateapp.kafka.consumer;
 
 import com.founder.debateapp.kafka.inbound.*;
 import com.founder.debateapp.service.sync.user.UserProfileSyncService;

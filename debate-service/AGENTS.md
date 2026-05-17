@@ -1,7 +1,7 @@
 # AGENTS.md — debate-service
 
 > Port: 8088 | Package: `com.founder.debateapp` | DB: PostgreSQL (`debate_db`) + MongoDB + Redis
-> Kafka: **Consumer only** — `user.events` topic, `DefaultErrorHandler` (3 retry → DLT)
+> Kafka: **Producer + Consumer** — `user.events` topic (consumer), `debate.events` topic (producer + consumer), `DefaultErrorHandler` (3 retry → DLT)
 > **NO JwtService** — sadece HeaderAuthFilter
 
 ---
@@ -16,7 +16,6 @@
 - **MongoDB stream/filter YASAK** — Document liste alanlarına karşı Java stream/filter/anyMatch yok. MongoTemplate `exists()`, aggregation veya `elemMatch` kullan
 - **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil (istisna: Reaction'lar LIVE debate'lerde Redis-first source of truth, COMPLETED'de MongoDB)
 - **UserEmbed enrichment:** Listener'lar MongoDB'den `UserProfileDocument` okuyarak user isimlerini doldurur
-- **SyncErrorHandler:** Outbox listener'ları (DebateSession, Participant, DebateCache) için merkezi `syncErrorHandler.handle()` — Kafka listener'ları `DefaultErrorHandler` kullanır (ayrı mekanizma)
 - **EventType:** Her enum değeri kendi `Class<?> eventClass` field'ını taşır (ayrı map yok)
 - **Oy kuralı:** SADECE `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir
 - **ParticipantSide:** FOR, AGAINST, OBSERVER (MODERATOR kaldırıldı — role ayrı)
@@ -103,7 +102,11 @@ com.founder.debateapp/
 │       ├── GlobalExceptionHandler.java    ← @Order() catch-all
 │       └── ExceptionResponse.java
 ├── kafka/
-│   └── UserEventConsumer.java             ← @KafkaListener + @KafkaHandler, ack-mode: record
+│   ├── UserEventConsumer.java             ← @KafkaListener (user.events, groupId: debate-service-group)
+│   ├── DebateMongoConsumer.java           ← @KafkaListener (debate.events, groupId: debate-mongo-sync) → MongoDB
+│   ├── DebateCacheConsumer.java           ← @KafkaListener (debate.events, groupId: debate-redis-sync) → Redis
+│   ├── DebateLifecycleConsumer.java       ← @KafkaListener (debate.events, groupId: debate-reaction-sync) → reaction final flush
+│   └── inbound/                           ← User event records (kafka.inbound package)
 ├── mapper/
 │   ├── DebateMapper.java                  ← Entity ↔ DTO
 │   ├── CacheMapper.java                   ← Entity/Document ↔ Cache DTO
@@ -151,11 +154,6 @@ com.founder.debateapp/
     │       ├── CachedParticipant.java
     │       └── CachedUserProfile.java
     └── sync/
-        ├── SyncErrorHandler.java          ← Merkezi hata yönetimi (outbox listener'ları)
-        ├── debate/
-        │   ├── DebateSessionListener.java ← Debate lifecycle → MongoDB
-        │   ├── ParticipantListener.java   ← Participant events → MongoDB
-        │   └── DebateCacheListener.java   ← Debate/participant → Redis cache
         ├── outbox/
         │   ├── OutboxHelper.java          ← Event publish + outbox save
         │   └── OutboxProcessor.java       ← @Scheduled(30s) fallback processor
@@ -186,7 +184,7 @@ src/main/resources/
 | Redis 7 | Cache + presence + reaction-first-write |
 | Flyway | DB Migration |
 | MapStruct 1.6.3 | DTO ↔ Entity mapping |
-| Kafka 7.6.1 | Event consumer (user.events), DefaultErrorHandler + DLT |
+| Kafka 7.6.1 | Producer + Consumer (user.events, debate.events), DefaultErrorHandler + DLT |
 | Testcontainers 1.20.4 | Integration testleri |
 
 ---
@@ -199,7 +197,7 @@ Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, 
 
 | Pattern | Akış | Kullanım |
 |---------|------|----------|
-| **PG-First** | Write → PG + OutboxEvent → @TransactionalEventListener → MongoDB + Redis | Debate, Participant, Vote |
+| **PG-First** | Write → PG + OutboxEvent → OutboxProcessor (@Scheduled 2s) → Kafka (debate.events) → Consumer (MongoDB/Redis) | Debate, Participant, Vote |
 | **Mongo-First** | Write → MongoDB direkt | Argument, Chat |
 | **Redis-First** | Write → Redis (LIVE) → scheduled flush → MongoDB | Reaction |
 | **Read** | GET → Redis → miss → MongoDB aggregation | Tüm read endpoint'leri |
@@ -279,9 +277,11 @@ Debate-service; tartışma CRUD, participant yönetimi, oylama, argument, chat, 
 ### Outbox Pattern
 
 ```
-CoreService.save() + OutboxHelper.publishAndSave() — same @Transactional
-    → @TransactionalEventListener(AFTER_COMMIT) + @Async → Listener → MongoDB/Redis
-    → OutboxProcessor (@Scheduled 30s) — fallback for missed events
+CoreService.save() + OutboxHelper.saveOutbox() — same @Transactional
+    → OutboxProcessor (@Scheduled 2s) → KafkaTemplate.send() blocking → "debate.events" topic
+    → 3 consumer groups: debate-mongo-sync (MongoDB), debate-redis-sync (Redis), debate-reaction-sync (reaction flush)
+
+Future: debate-ws-gateway consumer group for WebSocket broadcast (Phase 8)
 ```
 
 ### Reaction Sync Pattern
@@ -310,6 +310,10 @@ UserEventConsumer (ack-mode: record):
     Exception → KafkaConfig.DefaultErrorHandler:
         3 retry (FixedBackOff 2s interval)
         Tüm retry'lar başarısız → DeadLetterPublishingRecoverer → user.events.DLT topic
+
+DebateInternal (debate.events):
+    All consumer groups share DefaultErrorHandler from KafkaConfig
+    3 retry (FixedBackOff 2s interval) → DLT
 ```
 
 ### Deleted User Handling
@@ -385,10 +389,8 @@ UserEventConsumer (ack-mode: record):
 | OutboxHelperTest | event publishing |
 | OutboxProcessorTest | fallback processing |
 | DebateQueryServiceTest | read orchestration (Redis → MongoDB) |
-| DebateSessionListenerTest | debate lifecycle → MongoDB sync |
-| ParticipantListenerTest | participant events → MongoDB sync |
-| DebateCacheListenerTest | debate/participant → Redis cache |
-| SyncErrorHandlerTest | error handling |
+| DebateMongoConsumerTest | debate lifecycle + participant events → MongoDB sync via Kafka |
+| DebateCacheConsumerTest | debate/participant → Redis cache via Kafka |
 | MongoUserProfileRepositoryTest | EmbedTarget propagation (5 collection), markDeleted |
 | CacheMapperTest | DTO ↔ Cache mapping |
 | DebateDocumentHelperTest | Mongo validation helper |

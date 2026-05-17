@@ -2,6 +2,7 @@ package com.founder.userservice.service;
 
 import com.founder.userservice.dto.request.*;
 import com.founder.userservice.dto.response.UserResponse;
+import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.Token;
 import com.founder.userservice.entity.user.TokenStatus;
 import com.founder.userservice.entity.user.TokenType;
@@ -11,6 +12,7 @@ import com.founder.userservice.exception.error.IncorrectPasswordException;
 import com.founder.userservice.exception.error.PasswordMismatchException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
 import com.founder.userservice.exception.error.UserNotFoundException;
+import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.user.UserRepository;
@@ -18,7 +20,6 @@ import com.founder.userservice.repository.user.TokenRepository;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -34,7 +35,7 @@ public class UserService {
     private final TokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
-    private final ApplicationEventPublisher eventPublisher;
+    private final OutboxHelper outboxHelper;
     private final EventMapper eventMapper;
     private final EmailService emailService;
 
@@ -57,7 +58,7 @@ public class UserService {
 
         userMapper.updateFromRequest(request, user);
         user = userRepository.save(user);
-        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
+        outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
         return userMapper.toResponse(user);
     }
 
@@ -68,7 +69,7 @@ public class UserService {
 
         userMapper.patchFromRequest(request, user);
         user = userRepository.save(user);
-        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
+        outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
         return userMapper.toResponse(user);
     }
 
@@ -80,7 +81,7 @@ public class UserService {
         user.setDeleted(true);
         user.setEnabled(false);
         userRepository.save(user);
-        eventPublisher.publishEvent(eventMapper.toUserSoftDeletedEvent(userId));
+        outboxHelper.saveOutbox(userId, EventType.USER_SOFT_DELETED, eventMapper.toUserSoftDeletedEvent(userId));
     }
 
     @Transactional
@@ -93,7 +94,7 @@ public class UserService {
         }
 
         userRepository.delete(user);
-        eventPublisher.publishEvent(eventMapper.toUserDeletedEvent(userId));
+        outboxHelper.saveOutbox(userId, EventType.USER_DELETED, eventMapper.toUserDeletedEvent(userId));
     }
 
     @Transactional
@@ -140,7 +141,7 @@ public class UserService {
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
-        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
+        outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
     }
 
     @Transactional
@@ -187,7 +188,7 @@ public class UserService {
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
 
-        eventPublisher.publishEvent(eventMapper.toUserUpdatedEvent(user));
+        outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
     }
 
     private String generateActivationCode(int length) {

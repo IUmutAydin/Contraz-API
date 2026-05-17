@@ -10,8 +10,4 @@ import java.util.Optional;
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
 
     List<OutboxEvent> findAllByProcessedFalseOrderByCreatedAtAsc(Pageable pageable);
-
-    Optional<OutboxEvent> findTopByAggregateTypeAndAggregateIdAndProcessedFalse(
-            AggregateType aggregateType, String aggregateId
-    );
 }

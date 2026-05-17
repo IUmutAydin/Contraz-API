@@ -23,16 +23,36 @@ spring:
     mongodb:
       database: debate_db
   kafka:
+    producer:
+      properties:
+        spring.json.add.type.headers: true
     consumer:
       group-id: debate-service-group
       enable-auto-commit: false
       properties:
         spring.json.type.mapping: >
-          com.founder.userservice.kafka.event.UserCreatedEvent:com.founder.debateapp.event.kafka.UserCreatedEvent,
-          com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.debateapp.event.kafka.UserUpdatedEvent,
-          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.debateapp.event.kafka.ProfileUpdatedEvent,
-          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.debateapp.event.kafka.UserSoftDeletedEvent,
-          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.event.kafka.UserDeletedEvent
+          com.founder.userservice.kafka.event.UserCreatedEvent:com.founder.debateapp.kafka.inbound.UserCreatedEvent,
+          com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.debateapp.kafka.inbound.UserUpdatedEvent,
+          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.debateapp.kafka.inbound.ProfileUpdatedEvent,
+          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.debateapp.kafka.inbound.UserSoftDeletedEvent,
+          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.kafka.inbound.UserDeletedEvent,
+          com.founder.debateapp.event.DebateCreatedEvent:com.founder.debateapp.event.DebateCreatedEvent,
+          com.founder.debateapp.event.DebateUpdatedEvent:com.founder.debateapp.event.DebateUpdatedEvent,
+          com.founder.debateapp.event.DebateStartedEvent:com.founder.debateapp.event.DebateStartedEvent,
+          com.founder.debateapp.event.DebateCompletedEvent:com.founder.debateapp.event.DebateCompletedEvent,
+          com.founder.debateapp.event.DebateCancelledEvent:com.founder.debateapp.event.DebateCancelledEvent,
+          com.founder.debateapp.event.DebateDeletedEvent:com.founder.debateapp.event.DebateDeletedEvent,
+          com.founder.debateapp.event.ParticipantJoinedEvent:com.founder.debateapp.event.ParticipantJoinedEvent,
+          com.founder.debateapp.event.ParticipantInvitedEvent:com.founder.debateapp.event.ParticipantInvitedEvent,
+          com.founder.debateapp.event.ParticipantAcceptedEvent:com.founder.debateapp.event.ParticipantAcceptedEvent,
+          com.founder.debateapp.event.ParticipantDeclinedEvent:com.founder.debateapp.event.ParticipantDeclinedEvent,
+          com.founder.debateapp.event.ParticipantLeftEvent:com.founder.debateapp.event.ParticipantLeftEvent,
+          com.founder.debateapp.event.ParticipantKickedEvent:com.founder.debateapp.event.ParticipantKickedEvent,
+          com.founder.debateapp.event.ParticipantJoinRequestedEvent:com.founder.debateapp.event.ParticipantJoinRequestedEvent,
+          com.founder.debateapp.event.ParticipantModeratorAssignedEvent:com.founder.debateapp.event.ParticipantModeratorAssignedEvent,
+          com.founder.debateapp.event.ParticipantModeratorRemovedEvent:com.founder.debateapp.event.ParticipantModeratorRemovedEvent,
+          com.founder.debateapp.event.ParticipantSideChangedEvent:com.founder.debateapp.event.ParticipantSideChangedEvent,
+          com.founder.debateapp.event.VoteCastEvent:com.founder.debateapp.event.VoteCastEvent
     listener:
       ack-mode: record
   mail:

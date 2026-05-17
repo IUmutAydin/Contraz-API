@@ -6,21 +6,15 @@ import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
-import com.founder.debateapp.event.DebateCancelledEvent;
-import com.founder.debateapp.event.DebateCompletedEvent;
-import com.founder.debateapp.service.sync.SyncErrorHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
@@ -34,7 +28,6 @@ public class ReactionSyncProcessor {
     private final ReactionService reactionService;
     private final DebateDocumentHelper helper;
     private final DebateLiveCacheService liveCacheService;
-    private final SyncErrorHandler syncErrorHandler;
 
     private final Set<Integer> flushing = ConcurrentHashMap.newKeySet();
 
@@ -45,28 +38,18 @@ public class ReactionSyncProcessor {
 
         for (Integer debateId : liveIds) {
             if (flushing.contains(debateId)) continue;
-            syncErrorHandler.handle("reaction-flush for debateId=" + debateId, () -> flushForDebate(debateId));
+            try {
+                flushForDebate(debateId);
+            } catch (Exception e) {
+                log.error("Failed reaction-flush for debateId={}", debateId, e);
+            }
         }
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async
-    public void handleDebateCompleted(DebateCompletedEvent event) {
-        syncErrorHandler.handle("reaction-final-flush for debateId=" + event.debateId(), () -> {
-            flushForDebate(event.debateId());
-            reactionCacheService.deleteReactionKeys(event.debateId());
-            log.info("Final reaction flush completed for completed debateId={}", event.debateId());
-        });
-    }
-
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async
-    public void handleDebateCancelled(DebateCancelledEvent event) {
-        syncErrorHandler.handle("reaction-final-flush for debateId=" + event.debateId(), () -> {
-            flushForDebate(event.debateId());
-            reactionCacheService.deleteReactionKeys(event.debateId());
-            log.info("Final reaction flush completed for cancelled debateId={}", event.debateId());
-        });
+    public void finalFlush(Integer debateId) {
+        flushForDebate(debateId);
+        reactionCacheService.deleteReactionKeys(debateId);
+        log.info("Final reaction flush completed for debateId={}", debateId);
     }
 
     private void flushForDebate(Integer debateId) {

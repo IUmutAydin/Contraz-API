@@ -5,7 +5,6 @@ import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
-import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DebateMapper;
@@ -19,7 +18,7 @@ import com.founder.debateapp.event.DebateStartedEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateDeletedEvent;
 import com.founder.debateapp.service.core.DebateServiceHelper;
-import com.founder.debateapp.service.sync.outbox.OutboxHelper;
+import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,7 +61,7 @@ public class DebateService {
                 .build();
         participantRepository.save(creatorParticipant);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_CREATED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CREATED,
                 eventMapper.toDebateCreatedEvent(debate));
 
         return debateMapper.toResponse(debate);
@@ -78,7 +77,7 @@ public class DebateService {
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_UPDATED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_UPDATED,
                 eventMapper.toDebateUpdatedEvent(debate));
 
         return debateMapper.toResponse(debate);
@@ -96,7 +95,7 @@ public class DebateService {
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_UPDATED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_UPDATED,
                 eventMapper.toDebateUpdatedEvent(debate));
 
         return debateMapper.toResponse(debate);
@@ -112,7 +111,7 @@ public class DebateService {
         debate.setDeleted(true);
         debateRepository.save(debate);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_DELETED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_DELETED,
                 new DebateDeletedEvent(debate.getId()));
     }
 
@@ -127,7 +126,7 @@ public class DebateService {
         debate.setStartedAt(Instant.now());
         debateRepository.save(debate);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_STARTED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_STARTED,
                 new DebateStartedEvent(debate.getId(), "LIVE", debate.getStartedAt()));
     }
 
@@ -173,7 +172,7 @@ public class DebateService {
         debate.setEndedAt(Instant.now());
         debateRepository.save(debate);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_COMPLETED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_COMPLETED,
                 new DebateCompletedEvent(debate.getId(), "COMPLETED", debate.getEndedAt()));
     }
 
@@ -198,7 +197,7 @@ public class DebateService {
         debate.setStatus(DebateStatus.CANCELLED);
         debateRepository.save(debate);
 
-        outboxHelper.publishAndSave(AggregateType.DEBATE, debate.getId(), EventType.DEBATE_CANCELLED,
+        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CANCELLED,
                 eventMapper.toDebateCancelledEvent(debate));
     }
 

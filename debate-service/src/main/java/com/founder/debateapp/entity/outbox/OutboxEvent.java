@@ -21,12 +21,8 @@ public class OutboxEvent {
     @Column(name = "event_id")
     private Long id;
 
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "aggregate_type", nullable = false, columnDefinition = "aggregate_type")
-    private AggregateType aggregateType;
-
-    @Column(name = "aggregate_id", nullable = false, length = 50)
-    private String aggregateId;
+    @Column(name = "debate_id", nullable = false)
+    private Integer debateId;
 
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "event_type", nullable = false, columnDefinition = "event_type")

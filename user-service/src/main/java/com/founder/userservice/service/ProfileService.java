@@ -2,15 +2,16 @@ package com.founder.userservice.service;
 
 import com.founder.userservice.dto.request.ProfileUpdateRequest;
 import com.founder.userservice.dto.response.ProfileResponse;
+import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.exception.error.UserNotFoundException;
+import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.ProfileMapper;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +23,7 @@ public class ProfileService {
     private final UserRepository userRepository;
     private final ProfileMapper profileMapper;
     private final EventMapper eventMapper;
-    private final ApplicationEventPublisher eventPublisher;
+    private final OutboxHelper outboxHelper;
 
     public ProfileResponse getProfile(Integer userId) {
         return userProfileRepository.findByUser_Id(userId)
@@ -44,7 +45,7 @@ public class ProfileService {
         profileMapper.updateFromRequest(request, profile);
         profile = userProfileRepository.save(profile);
 
-        eventPublisher.publishEvent(eventMapper.toProfileUpdatedEvent(profile));
+        outboxHelper.saveOutbox(userId, EventType.PROFILE_UPDATED, eventMapper.toProfileUpdatedEvent(profile));
         return profileMapper.toResponse(profile);
     }
 }

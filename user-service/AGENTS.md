@@ -1,7 +1,7 @@
 # AGENTS.md — user-service
 
 > Port: 8081 | Package: `com.founder.userservice` | DB: PostgreSQL (`user_db`)
-> Kafka: **Producer only** — `user.events` topic
+> Kafka: **Producer** — Outbox pattern + @Scheduled processor → `user.events` topic
 
 ---
 
@@ -56,6 +56,10 @@ com.founder.userservice/
 │   │   └── TokenStatus.java              ← PENDING, USED, EXPIRED, REVOKED
 │   └── role/
 │       └── Role.java                      ← USER, ADMIN
+│   └── outbox/
+│       ├── OutboxEvent.java               ← Outbox event entity
+│       ├── EventType.java                 ← 5 değer (USER_CREATED, USER_UPDATED, PROFILE_UPDATED, USER_SOFT_DELETED, USER_DELETED)
+│       └── AggregateType.java             ← USER
 ├── exception/
 │   ├── error/                             ← 6 domain exception
 │   └── handler/
@@ -63,7 +67,8 @@ com.founder.userservice/
 │       ├── UserExceptionHandler.java      ← User domain handler
 │       └── ExceptionResponse.java
 ├── kafka/
-│   ├── UserEventProducer.java             ← user.events topic producer (EventMapper kullanır)
+│   ├── OutboxHelper.java                  ← Outbox DB kayıt (saveOutbox only)
+│   ├── OutboxProcessor.java               ← @Scheduled(2s) outbox → KafkaTemplate.send() blocking
 │   └── event/                             ← 5 event record
 │       ├── UserCreatedEvent.java          ← enabled alanı içerir
 │       ├── UserUpdatedEvent.java          ← enabled alanı içerir
@@ -81,6 +86,8 @@ com.founder.userservice/
 │   │   └── TokenRepository.java           ← token CRUD
 │   └── role/
 │       └── RoleRepository.java            ← findByName
+│   └── outbox/
+│       └── OutboxEventRepository.java     ← Outbox event JPA
 ├── security/
 │   ├── HeaderAuthFilter.java              ← X-Gateway-Secret doğrula
 │   ├── UserPrincipal.java                 ← record(id, email, authorities)
@@ -98,7 +105,8 @@ src/main/resources/
 ├── db/migration/
 │   ├── V1__create_enums.sql               ← token_type, token_status
 │   ├── V2__create_tables.sql              ← role, users, user_role, tokens
-│   └── V3__create_user_profiles.sql       ← user_profiles
+│   ├── V3__create_user_profiles.sql       ← user_profiles
+│   └── V5__create_outbox_events.sql       ← outbox_events tablosu
 └── templates/
     ├── activate_account.html              ← Aktivasyon email şablonu
     ├── email_change.html                  ← Email değişiklik şablonu
@@ -165,6 +173,16 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | UserSoftDeletedEvent | delete() (soft, default) |
 | UserDeletedEvent | deletePermanently() (hard, ?permanent=true) |
 
+> Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → OutboxProcessor (@Scheduled 2s) → KafkaTemplate.send() blocking → markProcessed
+
+### Outbox Pattern
+```
+Service.save() + OutboxHelper.saveOutbox() — same @Transactional
+    → COMMIT
+    → OutboxProcessor (@Scheduled 2s) → SELECT unprocessed → KafkaTemplate.send().get() blocking → markProcessed
+    → On failure: event remains unprocessed, retried next cycle
+```
+
 ### Soft/Hard Delete
 
 - `DELETE /user/me` (default) → soft delete: `enabled=false`, `deleted=true` → `UserSoftDeletedEvent`
@@ -196,7 +214,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | Unit | UserMapperTest | 4 | toUser, toResponse, update, patch |
 | Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints |
 | Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows |
-| Kafka IT | UserEventProducerIT | 5 | 5 event type, Testcontainers Kafka |
+| Kafka IT | OutboxProcessorIT | 5 | 5 event type, outbox→Kafka flow, Testcontainers Kafka |
 
 ### Test Altyapısı
 
