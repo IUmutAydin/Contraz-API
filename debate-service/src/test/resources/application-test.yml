@@ -29,11 +29,7 @@ spring:
       host: localhost
       port: 6379
   kafka:
-    bootstrap-servers: ${spring.kafka.bootstrap-servers:localhost:9092}
-    consumer:
-      group-id: debate-service-group-test
-      auto-offset-reset: earliest
-      enable-auto-commit: false
+    bootstrap-servers: localhost:9092
 
 server:
   servlet:

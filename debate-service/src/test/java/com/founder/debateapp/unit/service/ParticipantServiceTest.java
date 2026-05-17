@@ -9,7 +9,7 @@ import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
-import com.founder.debateapp.service.sync.outbox.OutboxHelper;
+import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -74,7 +74,7 @@ class ParticipantServiceTest {
 
         assertThat(result.status()).isEqualTo("ACCEPTED");
         assertThat(result.side()).isEqualTo("OBSERVER");
-        verify(outboxHelper).publishAndSave(any(), anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_JOINED), any());
+        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_JOINED), any());
     }
 
     @Test
@@ -185,7 +185,7 @@ class ParticipantServiceTest {
         var result = participantService.accept(1, 20);
 
         assertThat(result.status()).isEqualTo("ACCEPTED");
-        verify(outboxHelper).publishAndSave(any(), anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_ACCEPTED), any());
+        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_ACCEPTED), any());
     }
 
     @Test
@@ -250,7 +250,7 @@ class ParticipantServiceTest {
         participantService.leave(1, 20);
 
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.LEFT);
-        verify(outboxHelper).publishAndSave(any(), anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
+        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
     }
 
     @Test

@@ -1,0 +1,51 @@
+package com.founder.debateapp.unit.service;
+
+import com.founder.debateapp.event.DebateCancelledEvent;
+import com.founder.debateapp.event.DebateCompletedEvent;
+import com.founder.debateapp.event.DebateCreatedEvent;
+import com.founder.debateapp.kafka.consumer.ReactionFlushConsumer;
+import com.founder.debateapp.service.sync.reaction.ReactionSyncProcessor;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.List;
+
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class ReactionFlushConsumerTest {
+
+    @Mock private ReactionSyncProcessor reactionSyncProcessor;
+
+    @InjectMocks private ReactionFlushConsumer consumer;
+
+    @Test
+    void handleDebateCompleted_shouldCallFinalFlush() {
+        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now());
+
+        consumer.handleDebateCompleted(event);
+
+        verify(reactionSyncProcessor).finalFlush(1);
+    }
+
+    @Test
+    void handleDebateCancelled_shouldCallFinalFlush() {
+        var event = new DebateCancelledEvent(1, "CANCELLED");
+
+        consumer.handleDebateCancelled(event);
+
+        verify(reactionSyncProcessor).finalFlush(1);
+    }
+
+    @Test
+    void unknown_shouldIgnore() {
+        consumer.unknown(new DebateCreatedEvent(1, "Title", "desc", 10, "John", "Doe", "johndoe",
+                "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of()));
+
+        verifyNoInteractions(reactionSyncProcessor);
+    }
+}

@@ -8,7 +8,6 @@ import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
-import com.founder.debateapp.service.sync.SyncErrorHandler;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import com.founder.debateapp.service.sync.reaction.ReactionSyncProcessor;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +50,6 @@ class ReactionSyncProcessorTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(processor, "syncErrorHandler", new SyncErrorHandler());
     }
 
     @Test
@@ -309,7 +307,7 @@ class ReactionSyncProcessorTest {
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
 
-        processor.handleDebateCompleted(new DebateCompletedEvent(1, "COMPLETED", now));
+        processor.finalFlush(1);
 
         verify(reactionService).save(any(DebateReactionDocument.class));
         verify(reactionCacheService).clearPending(1, 1);
@@ -322,7 +320,7 @@ class ReactionSyncProcessorTest {
 
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
 
-        processor.handleDebateCancelled(new DebateCancelledEvent(1, "CANCELLED"));
+        processor.finalFlush(1);
 
         verify(reactionService).delete(1, "arg1", 10);
         verify(reactionCacheService).clearPending(1, 1);

@@ -15,6 +15,7 @@ import com.founder.userservice.exception.error.RefreshTokenException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
 import com.founder.userservice.kafka.event.UserCreatedEvent;
 import com.founder.userservice.kafka.event.UserUpdatedEvent;
+import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.role.RoleRepository;
@@ -29,7 +30,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -68,7 +68,7 @@ class AuthenticationServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private OutboxHelper outboxHelper;
     @Mock
     private EventMapper eventMapper;
 
@@ -102,7 +102,7 @@ class AuthenticationServiceTest {
         ));
         verify(tokenRepository).save(any(Token.class));
         verify(emailService).sendActivationEmail(eq("john@example.com"), anyString());
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserCreatedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_CREATED), any());
     }
 
     @Test
@@ -213,7 +213,7 @@ class AuthenticationServiceTest {
 
         assertThat(user.isEnabled()).isTrue();
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
     }
 
     @Test

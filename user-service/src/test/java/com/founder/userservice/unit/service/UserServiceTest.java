@@ -14,6 +14,7 @@ import com.founder.userservice.exception.error.UserNotFoundException;
 import com.founder.userservice.kafka.event.UserDeletedEvent;
 import com.founder.userservice.kafka.event.UserSoftDeletedEvent;
 import com.founder.userservice.kafka.event.UserUpdatedEvent;
+import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.user.TokenRepository;
@@ -25,7 +26,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
@@ -49,7 +49,7 @@ class UserServiceTest {
     @Mock
     private UserMapper userMapper;
     @Mock
-    private ApplicationEventPublisher eventPublisher;
+    private OutboxHelper outboxHelper;
     @Mock
     private EventMapper eventMapper;
     @Mock
@@ -111,7 +111,7 @@ class UserServiceTest {
 
         assertThat(result).isEqualTo(response);
         verify(userMapper).updateFromRequest(request, user);
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
     }
 
     @Test
@@ -143,7 +143,7 @@ class UserServiceTest {
 
         assertThat(result).isEqualTo(response);
         verify(userMapper).patchFromRequest(request, user);
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
     }
 
     @Test
@@ -158,7 +158,7 @@ class UserServiceTest {
 
         assertThat(user.isDeleted()).isTrue();
         assertThat(user.isEnabled()).isFalse();
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserSoftDeletedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_SOFT_DELETED), any());
     }
 
     @Test
@@ -172,7 +172,7 @@ class UserServiceTest {
         userService.deletePermanently(1, "Password123");
 
         verify(userRepository).delete(user);
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserDeletedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_DELETED), any());
     }
 
     @Test
@@ -254,7 +254,7 @@ class UserServiceTest {
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
         assertThat(user.getEmail()).isEqualTo("new@example.com");
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
     }
 
     @Test
@@ -355,7 +355,7 @@ class UserServiceTest {
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
         assertThat(user.getPassword()).isEqualTo("encodedNewPass");
-        verify(eventPublisher).publishEvent(any(com.founder.userservice.kafka.event.UserUpdatedEvent.class));
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
     }
 
     @Test

@@ -12,24 +12,25 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReactionSyncProcessor {
 
-    private static final Duration MAX_PENDING_AGE = Duration.ofMinutes(5);
-
     private final ReactionCacheService reactionCacheService;
     private final ReactionService reactionService;
     private final DebateDocumentHelper helper;
     private final DebateLiveCacheService liveCacheService;
 
-    private final Set<Integer> flushing = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<Integer, Lock> locks = new ConcurrentHashMap<>();
+
+    private Lock getLock(Integer debateId) {
+        return locks.computeIfAbsent(debateId, k -> new ReentrantLock());
+    }
 
     @Scheduled(fixedDelay = 5000, initialDelay = 10000)
     public void flushPendingReactions() {
@@ -37,59 +38,58 @@ public class ReactionSyncProcessor {
         if (liveIds == null || liveIds.isEmpty()) return;
 
         for (Integer debateId : liveIds) {
-            if (flushing.contains(debateId)) continue;
+            Lock lock = getLock(debateId);
+            if (!lock.tryLock()) continue;
             try {
-                flushForDebate(debateId);
+                doFlush(debateId);
             } catch (Exception e) {
                 log.error("Failed reaction-flush for debateId={}", debateId, e);
+            } finally {
+                lock.unlock();
             }
         }
     }
 
     public void finalFlush(Integer debateId) {
-        flushForDebate(debateId);
-        reactionCacheService.deleteReactionKeys(debateId);
-        log.info("Final reaction flush completed for debateId={}", debateId);
-    }
-
-    private void flushForDebate(Integer debateId) {
-        if (!flushing.add(debateId)) return;
-
+        Lock lock = getLock(debateId);
+        lock.lock();
         try {
-            var items = reactionCacheService.getPendingItems(debateId);
-            if (items.isEmpty()) return;
-
-            int processed = 0;
-            for (var item : items) {
-                if (isExpired(item)) {
-                    log.warn("Evicting expired pending reaction: op={} argId={} userId={}",
-                            item.operation(), item.argumentId(), item.userId());
-                    processed++;
-                    continue;
-                }
-                try {
-                    applyOperation(debateId, item);
-                    processed++;
-                } catch (Exception e) {
-                    log.error("Failed to flush {} for debateId={} argId={} userId={}, stopping batch",
-                            item.operation(), debateId, item.argumentId(), item.userId(), e);
-                    break;
-                }
+            boolean complete = doFlush(debateId);
+            if (!complete) {
+                throw new RuntimeException("Pending reactions remain for debateId=" + debateId);
             }
-
-            if (processed > 0) {
-                reactionCacheService.clearPending(debateId, processed);
-            }
-            log.debug("Flushed {}/{} pending reactions for debateId={}",
-                    processed, items.size(), debateId);
+            reactionCacheService.deleteReactionKeys(debateId);
+            log.info("Final reaction flush completed for debateId={}", debateId);
         } finally {
-            flushing.remove(debateId);
+            lock.unlock();
+            locks.remove(debateId);
         }
     }
 
-    private boolean isExpired(PendingReaction item) {
-        return item.createdAt() != null
-                && Duration.between(item.createdAt(), Instant.now()).compareTo(MAX_PENDING_AGE) > 0;
+    private boolean doFlush(Integer debateId) {
+        var items = reactionCacheService.getPendingItems(debateId);
+        if (items.isEmpty()) return true;
+
+        int processed = 0;
+        boolean complete = true;
+        for (var item : items) {
+            try {
+                applyOperation(debateId, item);
+                processed++;
+            } catch (Exception e) {
+                log.error("Failed to flush {} for debateId={} argId={} userId={}, stopping batch",
+                        item.operation(), debateId, item.argumentId(), item.userId(), e);
+                complete = false;
+                break;
+            }
+        }
+
+        if (processed > 0) {
+            reactionCacheService.clearPending(debateId, processed);
+        }
+        log.debug("Flushed {}/{} pending reactions for debateId={}",
+                processed, items.size(), debateId);
+        return complete;
     }
 
     private void applyOperation(Integer debateId, PendingReaction pending) {

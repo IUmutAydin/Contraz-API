@@ -8,7 +8,7 @@ import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.vote.VoteService;
-import com.founder.debateapp.service.sync.outbox.OutboxHelper;
+import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -62,7 +62,7 @@ class VoteServiceTest {
         voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR));
 
         verify(voteRepository).save(any(Vote.class));
-        verify(outboxHelper).publishAndSave(any(), anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CAST), any());
+        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CAST), any());
     }
 
     @Test

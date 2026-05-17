@@ -1,16 +1,14 @@
-package com.founder.debateapp.unit.service.sync;
+package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
-import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.event.*;
+import com.founder.debateapp.kafka.consumer.DebateMongoConsumer;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateSessionMongoRepository;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ParticipantDocumentService;
-import com.founder.debateapp.service.sync.SyncErrorHandler;
-import com.founder.debateapp.service.sync.debate.DebateSessionListener;
-import com.founder.debateapp.service.sync.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,134 +19,188 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class DebateSessionListenerTest {
+class DebateMongoConsumerTest {
 
     @Mock private DebateSessionMongoRepository sessionRepository;
     @Mock private ParticipantDocumentService participantDocumentService;
     @Mock private DocumentMapper documentMapper;
     @Mock private DebateDocumentHelper helper;
-    @Mock private OutboxHelper outboxHelper;
-    @Mock private SyncErrorHandler syncErrorHandler;
 
-    @InjectMocks private DebateSessionListener listener;
+    @InjectMocks private DebateMongoConsumer consumer;
 
-    private void setupSyncErrorHandler() {
-        doAnswer(inv -> {
-            Runnable action = inv.getArgument(1, Runnable.class);
-            action.run();
-            return null;
-        }).when(syncErrorHandler).handle(anyString(), any(Runnable.class));
+    private UserEmbed buildUserEmbed(Integer userId) {
+        return UserEmbed.builder().userId(userId).firstName("John").lastName("Doe").userName("johndoe").build();
     }
 
     private DebateSessionDocument buildSessionDoc(Integer debateId) {
         return DebateSessionDocument.builder()
                 .debateId(debateId).title("Test")
                 .status("DRAFT").format("ONE_VS_ONE").visibility("PUBLIC")
-                .creator(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").userName("johndoe").build())
+                .creator(buildUserEmbed(1))
                 .tags(List.of()).deleted(false).build();
     }
 
     @Test
     void handleDebateCreated_shouldSaveSessionAndAddCreatorParticipant() {
-        setupSyncErrorHandler();
         var event = new DebateCreatedEvent(1, "Test", "desc", 10, "John", "Doe", "johndoe",
                 "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of());
-        var creator = UserEmbed.builder().userId(10).firstName("John").lastName("Doe").userName("johndoe").build();
+        var creator = buildUserEmbed(10);
         when(helper.resolveUserEmbed(10)).thenReturn(creator);
         var sessionDoc = buildSessionDoc(1);
         when(documentMapper.toDebateSessionDocument(event, creator)).thenReturn(sessionDoc);
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
 
-        listener.handleDebateCreated(event);
+        consumer.handleDebateCreated(event);
 
         verify(sessionRepository).save(any(DebateSessionDocument.class));
-        verify(participantDocumentService).addParticipant(eq(1), any());
-        verify(outboxHelper).markProcessed("1", AggregateType.DEBATE);
+        verify(participantDocumentService).addParticipant(eq(1), any(ParticipantItem.class));
     }
 
     @Test
     void handleDebateUpdated_shouldUpdateSession() {
-        setupSyncErrorHandler();
         var sessionDoc = buildSessionDoc(1);
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var event = new DebateUpdatedEvent(1, "Updated", "desc", "DRAFT", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, List.of("tag1"), false);
 
-        listener.handleDebateUpdated(event);
+        consumer.handleDebateUpdated(event);
 
         verify(documentMapper).updateFromEvent(event, sessionDoc);
-        verify(outboxHelper).markProcessed("1", AggregateType.DEBATE);
     }
 
     @Test
-    void handleDebateUpdated_sessionNotFound_shouldMarkProcessed() {
-        setupSyncErrorHandler();
+    void handleDebateUpdated_sessionNotFound_shouldDoNothing() {
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.empty());
         var event = new DebateUpdatedEvent(1, "Updated", "desc", "DRAFT", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, List.of(), false);
 
-        listener.handleDebateUpdated(event);
+        consumer.handleDebateUpdated(event);
 
-        verify(outboxHelper).markProcessed("1", AggregateType.DEBATE);
         verify(sessionRepository, never()).save(any());
     }
 
     @Test
     void handleDebateStarted_shouldUpdateStatusAndStartedAt() {
-        setupSyncErrorHandler();
         var sessionDoc = buildSessionDoc(1);
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var startedAt = Instant.now();
         var event = new DebateStartedEvent(1, "LIVE", startedAt);
 
-        listener.handleDebateStarted(event);
+        consumer.handleDebateStarted(event);
 
-        verify(outboxHelper).markProcessed("1", AggregateType.DEBATE);
+        verify(sessionRepository).save(sessionDoc);
     }
 
     @Test
     void handleDebateCompleted_shouldUpdateStatusAndEndedAt() {
-        setupSyncErrorHandler();
         var sessionDoc = buildSessionDoc(1);
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var endedAt = Instant.now();
         var event = new DebateCompletedEvent(1, "COMPLETED", endedAt);
 
-        listener.handleDebateCompleted(event);
+        consumer.handleDebateCompleted(event);
 
-        verify(outboxHelper).markProcessed("1", AggregateType.DEBATE);
+        verify(sessionRepository).save(sessionDoc);
     }
 
     @Test
     void handleDebateCancelled_shouldUpdateStatus() {
-        setupSyncErrorHandler();
         var sessionDoc = buildSessionDoc(1);
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var event = new DebateCancelledEvent(1, "CANCELLED");
 
-        listener.handleDebateCancelled(event);
+        consumer.handleDebateCancelled(event);
 
-        verify(outboxHelper).markProcessed("1", AggregateType.DEBATE);
+        verify(sessionRepository).save(sessionDoc);
     }
 
     @Test
     void handleDebateDeleted_shouldSetDeletedTrue() {
-        setupSyncErrorHandler();
         var sessionDoc = buildSessionDoc(1);
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var event = new DebateDeletedEvent(1);
 
-        listener.handleDebateDeleted(event);
+        consumer.handleDebateDeleted(event);
 
-        verify(outboxHelper).markProcessed("1", AggregateType.DEBATE);
+        verify(sessionRepository).save(sessionDoc);
+    }
+
+    @Test
+    void handleParticipantJoined_shouldAddParticipant() {
+        var user = buildUserEmbed(20);
+        when(helper.resolveUserEmbed(20)).thenReturn(user);
+        var participantItem = ParticipantItem.builder().participantId(1).user(user)
+                .side("OBSERVER").role("PARTICIPANT").status("ACCEPTED").build();
+        when(documentMapper.toParticipantItem(1, user, "OBSERVER", "PARTICIPANT", "ACCEPTED"))
+                .thenReturn(participantItem);
+        var event = new ParticipantJoinedEvent(1, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "ACCEPTED");
+
+        consumer.handleParticipantJoined(event);
+
+        verify(participantDocumentService).addParticipant(10, participantItem);
+    }
+
+    @Test
+    void handleParticipantAccepted_shouldUpdateStatus() {
+        var event = new ParticipantAcceptedEvent(3, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "ACCEPTED");
+
+        consumer.handleParticipantAccepted(event);
+
+        verify(participantDocumentService).updateParticipantStatus(10, 3, "ACCEPTED");
+    }
+
+    @Test
+    void handleParticipantDeclined_shouldUpdateStatus() {
+        var event = new ParticipantDeclinedEvent(4, 10, 20, "DECLINED");
+
+        consumer.handleParticipantDeclined(event);
+
+        verify(participantDocumentService).updateParticipantStatus(10, 4, "DECLINED");
+    }
+
+    @Test
+    void handleParticipantLeft_shouldUpdateStatus() {
+        var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
+
+        consumer.handleParticipantLeft(event);
+
+        verify(participantDocumentService).updateParticipantStatus(10, 5, "LEFT");
+    }
+
+    @Test
+    void handleParticipantKicked_shouldUpdateStatus() {
+        var event = new ParticipantKickedEvent(6, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "KICKED");
+
+        consumer.handleParticipantKicked(event);
+
+        verify(participantDocumentService).updateParticipantStatus(10, 6, "KICKED");
+    }
+
+    @Test
+    void handleParticipantModeratorAssigned_shouldUpdateRole() {
+        var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "MODERATOR");
+
+        consumer.handleParticipantModeratorAssigned(event);
+
+        verify(participantDocumentService).updateParticipantRole(10, 8, "MODERATOR");
+    }
+
+    @Test
+    void handleParticipantSideChanged_shouldUpdateSide() {
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR");
+
+        consumer.handleParticipantSideChanged(event);
+
+        verify(participantDocumentService).updateParticipantSide(10, 10, "FOR");
     }
 }

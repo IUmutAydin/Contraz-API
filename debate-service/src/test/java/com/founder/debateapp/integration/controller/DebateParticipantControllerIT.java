@@ -37,7 +37,7 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.role").value("PARTICIPANT"));
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_type = 'PARTICIPANT' AND event_type = 'PARTICIPANT_JOINED'",
+                "SELECT COUNT(*) FROM outbox_events WHERE event_type = 'PARTICIPANT_JOINED'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
     }
@@ -206,6 +206,81 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("PARTICIPANT"))
                 .andExpect(jsonPath("$.id").value(205));
+    }
+
+    @Test
+    void approve_inviteOnlyDebate_creator_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (109, 'Approve Test', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        seedMongoSession(109, "Approve Test", "DRAFT", "INVITE_ONLY");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (206, 109, 3, 'OBSERVER', 'PARTICIPANT', 'JOIN_REQUESTED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/109/approve/3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.id").value(206));
+    }
+
+    @Test
+    void decline_invitedParticipant_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (110, 'Decline Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(110, "Decline Test", "DRAFT", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (207, 110, 2, 'OBSERVER', 'PARTICIPANT', 'INVITED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/110/decline")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void changeSide_observerToFor_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (111, 'Side Change', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(111, "Side Change", "LIVE", "PUBLIC");
+
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (208, 111, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+
+        mockMvc.perform(patch("/debates/111/side/2")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.side").value("FOR"))
+                .andExpect(jsonPath("$.id").value(208));
     }
 
     @Test

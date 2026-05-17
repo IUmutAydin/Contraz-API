@@ -5,7 +5,6 @@ import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
-import com.founder.debateapp.entity.outbox.AggregateType;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DebateMapper;
@@ -17,7 +16,7 @@ import com.founder.debateapp.repository.debate.TagRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.debate.DebateService;
-import com.founder.debateapp.service.sync.outbox.OutboxHelper;
+import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -106,8 +105,7 @@ class DebateServiceTest {
         assertThat(participantCaptor.getValue().getStatus()).isEqualTo(ParticipantStatus.ACCEPTED);
         assertThat(participantCaptor.getValue().getSide()).isEqualTo(ParticipantSide.OBSERVER);
 
-        verify(outboxHelper, times(1)).publishAndSave(
-                any(AggregateType.class), anyInt(), any(EventType.class), any());
+        verify(outboxHelper, times(1)).saveOutbox(anyInt(), any(EventType.class), any());
     }
 
     @Test
@@ -175,7 +173,7 @@ class DebateServiceTest {
         debateService.update(1, 42, request);
 
         verify(debateMapper).updateFromRequest(any(DebateUpdateRequest.Settings.class), eq(debate));
-        verify(outboxHelper).publishAndSave(eq(AggregateType.DEBATE), eq(1), eq(EventType.DEBATE_UPDATED), any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test
@@ -252,7 +250,7 @@ class DebateServiceTest {
         debateService.patch(1, 42, request);
 
         verify(debateMapper).patchFromRequest(any(DebatePatchRequest.Settings.class), eq(debate));
-        verify(outboxHelper).publishAndSave(eq(AggregateType.DEBATE), eq(1), eq(EventType.DEBATE_UPDATED), any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test
@@ -298,7 +296,7 @@ class DebateServiceTest {
         debateService.delete(1, 42);
 
         assertThat(debate.isDeleted()).isTrue();
-        verify(outboxHelper).publishAndSave(eq(AggregateType.DEBATE), eq(1), eq(EventType.DEBATE_DELETED), any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DELETED), any());
     }
 
     @Test

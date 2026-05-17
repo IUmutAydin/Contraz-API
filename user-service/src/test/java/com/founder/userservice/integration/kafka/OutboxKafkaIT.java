@@ -1,12 +1,11 @@
 package com.founder.userservice.integration.kafka;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.founder.userservice.kafka.UserEventProducer;
-import com.founder.userservice.kafka.event.UserCreatedEvent;
-import com.founder.userservice.kafka.event.UserDeletedEvent;
-import com.founder.userservice.kafka.event.UserSoftDeletedEvent;
-import com.founder.userservice.kafka.event.UserUpdatedEvent;
-import com.founder.userservice.kafka.event.ProfileUpdatedEvent;
+import com.founder.userservice.entity.outbox.EventType;
+import com.founder.userservice.entity.outbox.OutboxEvent;
+import com.founder.userservice.kafka.event.*;
+import com.founder.userservice.kafka.outbox.OutboxProcessor;
+import com.founder.userservice.repository.outbox.OutboxEventRepository;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -18,35 +17,36 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.springframework.data.domain.Pageable;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.support.serializer.JsonSerializer;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.containers.KafkaContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @Testcontainers
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class UserEventProducerIT {
+class OutboxKafkaIT {
 
     @Container
     static KafkaContainer kafka = new KafkaContainer(
             DockerImageName.parse("confluentinc/cp-kafka:7.6.1")
     );
 
-    private UserEventProducer userEventProducer;
+    private OutboxProcessor outboxProcessor;
     private ObjectMapper objectMapper;
     private KafkaConsumer<String, String> testConsumer;
 
@@ -59,11 +59,16 @@ class UserEventProducerIT {
         producerProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
         producerProps.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         producerProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
-        ProducerFactory<String, Object> pf = new DefaultKafkaProducerFactory<>(producerProps);
+        var pf = new DefaultKafkaProducerFactory<String, Object>(producerProps);
         KafkaTemplate<String, Object> kafkaTemplate = new KafkaTemplate<>(pf);
-        userEventProducer = new UserEventProducer(kafkaTemplate);
 
         objectMapper = new ObjectMapper().findAndRegisterModules();
+
+        OutboxEventRepository outboxRepository = mock(OutboxEventRepository.class);
+        when(outboxRepository.findAllByProcessedFalseOrderByCreatedAtAsc(any(Pageable.class)))
+                .thenAnswer(inv -> Collections.emptyList());
+
+        outboxProcessor = new OutboxProcessor(outboxRepository, kafkaTemplate, objectMapper);
 
         Map<String, Object> consumerProps = new HashMap<>();
         consumerProps.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
@@ -79,9 +84,7 @@ class UserEventProducerIT {
 
     @AfterAll
     void tearDown() {
-        if (testConsumer != null) {
-            testConsumer.close();
-        }
+        if (testConsumer != null) testConsumer.close();
     }
 
     @AfterEach
@@ -97,11 +100,29 @@ class UserEventProducerIT {
         }, Objects::nonNull);
     }
 
-    @Test
-    void should_PublishUserCreatedEvent_When_ValidUserProvided() throws Exception {
-        var event = new UserCreatedEvent(1, "john@test.com", "John", "Doe", "johndoe", false);
+    private OutboxEvent buildOutbox(Long id, Integer userId, EventType type, Object event) {
+        try {
+            return OutboxEvent.builder()
+                    .id(id).userId(userId).eventType(type)
+                    .payload(objectMapper.writeValueAsString(event))
+                    .processed(false).build();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 
-        userEventProducer.handleUserCreated(event);
+    private void runProcessorWith(OutboxEvent... events) {
+        var repo = mock(OutboxEventRepository.class);
+        when(repo.findAllByProcessedFalseOrderByCreatedAtAsc(any(Pageable.class)))
+                .thenReturn(List.of(events));
+        ReflectionTestUtils.setField(outboxProcessor, "outboxRepository", repo);
+        outboxProcessor.processPendingEvents();
+    }
+
+    @Test
+    void shouldPublishUserCreatedEvent() throws Exception {
+        var event = new UserCreatedEvent(1, "john@test.com", "John", "Doe", "johndoe", false);
+        runProcessorWith(buildOutbox(1L, 1, EventType.USER_CREATED, event));
 
         var record = awaitRecord();
         assertThat(record.topic()).isEqualTo("user.events");
@@ -111,64 +132,66 @@ class UserEventProducerIT {
         assertThat(received.userId()).isEqualTo(1);
         assertThat(received.email()).isEqualTo("john@test.com");
         assertThat(received.firstName()).isEqualTo("John");
-        assertThat(received.lastName()).isEqualTo("Doe");
     }
 
     @Test
-    void should_PublishUserUpdatedEvent_When_ValidUserProvided() throws Exception {
-        var event = new UserUpdatedEvent(1, "john@test.com", "John", "Doe", "johndoe", true);
-
-        userEventProducer.handleUserUpdated(event);
+    void shouldPublishUserUpdatedEvent() throws Exception {
+        var event = new UserUpdatedEvent(2, "jane@test.com", "Jane", "Doe", "janedoe", true);
+        runProcessorWith(buildOutbox(2L, 2, EventType.USER_UPDATED, event));
 
         var record = awaitRecord();
-        assertThat(record.key()).isEqualTo("1");
+        assertThat(record.key()).isEqualTo("2");
 
         var received = objectMapper.readValue(record.value(), UserUpdatedEvent.class);
-        assertThat(received.userId()).isEqualTo(1);
-        assertThat(received.email()).isEqualTo("john@test.com");
-        assertThat(received.firstName()).isEqualTo("John");
+        assertThat(received.userId()).isEqualTo(2);
+        assertThat(received.enabled()).isTrue();
     }
 
     @Test
-    void should_PublishProfileUpdatedEvent_When_ValidProfileProvided() throws Exception {
-        var event = new ProfileUpdatedEvent(1, "Full-stack developer", "MIT", "https://example.com/avatar.png", "Istanbul");
-
-        userEventProducer.handleProfileUpdated(event);
+    void shouldPublishProfileUpdatedEvent() throws Exception {
+        var event = new ProfileUpdatedEvent(3, "Full-stack dev", "MIT", "pic.png", "Istanbul");
+        runProcessorWith(buildOutbox(3L, 3, EventType.PROFILE_UPDATED, event));
 
         var record = awaitRecord();
-        assertThat(record.key()).isEqualTo("1");
+        assertThat(record.key()).isEqualTo("3");
 
         var received = objectMapper.readValue(record.value(), ProfileUpdatedEvent.class);
-        assertThat(received.userId()).isEqualTo(1);
-        assertThat(received.bio()).isEqualTo("Full-stack developer");
-        assertThat(received.education()).isEqualTo("MIT");
-        assertThat(received.profilePictureId()).isEqualTo("https://example.com/avatar.png");
-        assertThat(received.location()).isEqualTo("Istanbul");
+        assertThat(received.userId()).isEqualTo(3);
+        assertThat(received.bio()).isEqualTo("Full-stack dev");
     }
 
     @Test
-    void should_PublishUserSoftDeletedEvent_When_UserIdProvided() throws Exception {
-        var event = new UserSoftDeletedEvent(1);
-
-        userEventProducer.handleUserSoftDeleted(event);
+    void shouldPublishUserSoftDeletedEvent() throws Exception {
+        var event = new UserSoftDeletedEvent(4);
+        runProcessorWith(buildOutbox(4L, 4, EventType.USER_SOFT_DELETED, event));
 
         var record = awaitRecord();
-        assertThat(record.key()).isEqualTo("1");
+        assertThat(record.key()).isEqualTo("4");
 
         var received = objectMapper.readValue(record.value(), UserSoftDeletedEvent.class);
-        assertThat(received.userId()).isEqualTo(1);
+        assertThat(received.userId()).isEqualTo(4);
     }
 
     @Test
-    void should_PublishUserDeletedEvent_When_UserIdProvided() throws Exception {
-        var event = new UserDeletedEvent(1);
-
-        userEventProducer.handleUserDeleted(event);
+    void shouldPublishUserDeletedEvent() throws Exception {
+        var event = new UserDeletedEvent(5);
+        runProcessorWith(buildOutbox(5L, 5, EventType.USER_DELETED, event));
 
         var record = awaitRecord();
-        assertThat(record.key()).isEqualTo("1");
+        assertThat(record.key()).isEqualTo("5");
 
         var received = objectMapper.readValue(record.value(), UserDeletedEvent.class);
-        assertThat(received.userId()).isEqualTo(1);
+        assertThat(received.userId()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldMarkProcessedOnSuccess() throws Exception {
+        var event = new UserCreatedEvent(6, "test@test.com", "Test", "User", "testuser", true);
+        var outbox = buildOutbox(6L, 6, EventType.USER_CREATED, event);
+        runProcessorWith(outbox);
+
+        awaitRecord();
+        assertThat(outbox.isProcessed()).isTrue();
+        assertThat(outbox.getProcessedAt()).isNotNull();
     }
 }

@@ -6,10 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -19,12 +16,11 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Set;
-import java.util.concurrent.Executor;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestKafkaConfig.class, BaseIT.SyncExecutorConfig.class})
+@Import({TestKafkaConfig.class})
 @TestPropertySource(properties = "spring.config.import=optional:configserver:")
 public abstract class BaseIT {
 
@@ -75,15 +71,5 @@ public abstract class BaseIT {
 
     protected String toJson(Object obj) throws JsonProcessingException {
         return objectMapper.writeValueAsString(obj);
-    }
-
-    @Configuration
-    static class SyncExecutorConfig {
-
-        @Bean
-        @Primary
-        public Executor applicationTaskExecutor() {
-            return Runnable::run;
-        }
     }
 }

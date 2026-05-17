@@ -38,7 +38,7 @@ class DebateVoteControllerIT extends BaseIT {
                 .andExpect(status().isOk());
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_type = 'VOTE' AND event_type = 'VOTE_CAST'",
+                "SELECT COUNT(*) FROM outbox_events WHERE event_type = 'VOTE_CAST'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
     }
@@ -122,6 +122,49 @@ class DebateVoteControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.forVotes").value(2))
                 .andExpect(jsonPath("$.againstVotes").value(1))
                 .andExpect(jsonPath("$.totalVotes").value(3));
+    }
+
+    @Test
+    void castVote_changeVote_shouldUpdateSide() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (304, 'Change Vote', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (402, 304, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(304, "Change Vote", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/304/vote")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/304/vote")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"AGAINST\"}"))
+                .andExpect(status().isOk());
+
+        var side = jdbcTemplate.queryForObject(
+                "SELECT side FROM votes WHERE debate_id = 304 AND voter_id = 2",
+                String.class);
+        assertThat(side).isEqualTo("AGAINST");
+
+        var count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM votes WHERE debate_id = 304 AND voter_id = 2",
+                Integer.class);
+        assertThat(count).isEqualTo(1);
     }
 
     @Test

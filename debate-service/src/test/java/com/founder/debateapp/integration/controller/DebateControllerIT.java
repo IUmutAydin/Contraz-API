@@ -65,8 +65,8 @@ class DebateControllerIT extends BaseIT {
         assertThat(creatorCount).isEqualTo(1);
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_id = ? AND event_type = 'DEBATE_CREATED' AND processed = false",
-                Integer.class, String.valueOf(debateId));
+                "SELECT COUNT(*) FROM outbox_events WHERE debate_id = ? AND event_type = 'DEBATE_CREATED' AND processed = false",
+                Integer.class, debateId);
         assertThat(outboxCount).isEqualTo(1);
     }
 
@@ -171,7 +171,7 @@ class DebateControllerIT extends BaseIT {
         assertThat(deleted).isTrue();
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE aggregate_id = '12' AND event_type = 'DEBATE_DELETED'",
+                "SELECT COUNT(*) FROM outbox_events WHERE debate_id = '12' AND event_type = 'DEBATE_DELETED'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
     }
@@ -302,6 +302,125 @@ class DebateControllerIT extends BaseIT {
                         .header("X-User-Email", "john@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void list_withVisibilityFilter_returnsFiltered() throws Exception {
+        seedMongoSession(40, "Public Debate", "DRAFT", "PUBLIC");
+        seedMongoSession(41, "Invite Only Debate", "DRAFT", "INVITE_ONLY");
+
+        mockMvc.perform(get("/debates")
+                        .param("visibility", "INVITE_ONLY")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].visibility").value("INVITE_ONLY"));
+    }
+
+    @Test
+    void list_withFormatFilter_returnsFiltered() throws Exception {
+        seedMongoSession(42, "OneVsOne", "DRAFT", "PUBLIC");
+        seedMongoSession(43, "Team Debate", "DRAFT", "PUBLIC");
+
+        var sessionDoc = DebateSessionDocument.builder()
+                .debateId(43)
+                .title("Team Debate")
+                .status("DRAFT")
+                .format("TEAM")
+                .visibility("PUBLIC")
+                .language("tr")
+                .maxParticipants(4)
+                .creator(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").userName("johndoe").build())
+                .tags(List.of())
+                .deleted(false)
+                .build();
+        mongoTemplate.save(sessionDoc);
+
+        mockMvc.perform(get("/debates")
+                        .param("format", "TEAM")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].format").value("TEAM"));
+    }
+
+    @Test
+    void list_withTagsFilter_returnsFiltered() throws Exception {
+        var sessionDoc = DebateSessionDocument.builder()
+                .debateId(44)
+                .title("Tech Debate")
+                .status("DRAFT")
+                .format("ONE_VS_ONE")
+                .visibility("PUBLIC")
+                .language("tr")
+                .maxParticipants(2)
+                .creator(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").userName("johndoe").build())
+                .tags(List.of("tech", "ai"))
+                .deleted(false)
+                .build();
+        mongoTemplate.save(sessionDoc);
+
+        seedMongoSession(45, "No Tag Debate", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(get("/debates")
+                        .param("tags", "tech")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].tags[0]").value("tech"));
+    }
+
+    @Test
+    void list_withSearchFilter_returnsFiltered() throws Exception {
+        seedMongoSession(46, "Climate Change", "DRAFT", "PUBLIC");
+        seedMongoSession(47, "Space Exploration", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(get("/debates")
+                        .param("search", "Climate")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Climate Change"));
+    }
+
+    @Test
+    void patch_notOwner_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (15, 'Creator Only', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(15, "Creator Only", "DRAFT", "PUBLIC");
+
+        var patchJson = """
+                {
+                    "settings": {
+                        "title": "Hijacked Title"
+                    }
+                }
+                """;
+
+        mockMvc.perform(patch("/debates/15")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "99")
+                        .header("X-User-Email", "other@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(patchJson))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(412));
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
