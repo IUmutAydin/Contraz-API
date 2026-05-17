@@ -24,7 +24,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -215,32 +217,36 @@ class ReactionSyncProcessorTest {
     }
 
     @Test
-    void flushForDebate_expiredItem_shouldEvictWithoutProcessing() {
-        var expiredTime = Instant.now().minus(Duration.ofMinutes(6));
-        var pending = new PendingReaction("ADD", "arg1", 10, "LIKE", expiredTime);
+    void flushForDebate_oldItem_shouldStillProcess() {
+        var oldTime = Instant.now().minus(Duration.ofMinutes(6));
+        var pending = new PendingReaction("ADD", "arg1", 10, "LIKE", oldTime);
+        var userEmbed = UserEmbed.builder().userId(10).firstName("John").lastName("Doe").build();
 
         when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(pending));
+        when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
 
         processor.flushPendingReactions();
 
-        verify(reactionService, never()).save(any());
+        verify(reactionService).save(any(DebateReactionDocument.class));
         verify(reactionCacheService).clearPending(1, 1);
     }
 
     @Test
-    void flushForDebate_expiredItemSkipsThenProcessRemaining() {
-        var expiredTime = Instant.now().minus(Duration.ofMinutes(6));
+    void flushForDebate_oldAndNewItems_shouldProcessAllInOrder() {
+        var oldTime = Instant.now().minus(Duration.ofMinutes(6));
         var now = Instant.now();
-        var expired = new PendingReaction("ADD", "arg1", 10, "LIKE", expiredTime);
-        var valid = new PendingReaction("UPDATE", "arg2", 20, "HEART", now);
+        var oldItem = new PendingReaction("ADD", "arg1", 10, "LIKE", oldTime);
+        var newItem = new PendingReaction("UPDATE", "arg2", 20, "HEART", now);
+        var userEmbed = UserEmbed.builder().userId(10).build();
 
         when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(expired, valid));
+        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(oldItem, newItem));
+        when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
 
         processor.flushPendingReactions();
 
-        verify(reactionService, never()).save(any());
+        verify(reactionService).save(any(DebateReactionDocument.class));
         verify(reactionService).updateType(1, "arg2", 20, "HEART");
         verify(reactionCacheService).clearPending(1, 2);
     }
@@ -274,28 +280,38 @@ class ReactionSyncProcessorTest {
     }
 
     @Test
-    void flushForDebate_alreadyFlushing_shouldSkip() {
+    void flushForDebate_lockAlreadyHeld_shouldSkip() {
         @SuppressWarnings("unchecked")
-        Set<Integer> flushing = (Set<Integer>) ReflectionTestUtils.getField(processor, "flushing");
-        flushing.add(1);
+        var locks = (ConcurrentHashMap<Integer, Lock>) ReflectionTestUtils.getField(processor, "locks");
+        locks.put(1, new ReentrantLock() {
+            @Override
+            public boolean tryLock() {
+                return false;
+            }
+        });
 
         when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
 
         processor.flushPendingReactions();
 
         verify(reactionCacheService, never()).getPendingItems(anyInt());
+
+        locks.remove(1);
     }
 
     @Test
-    void flushForDebate_exception_shouldRemoveFromFlushingSet() {
+    void flushForDebate_exception_shouldReleaseLock() {
         when(liveCacheService.getAllCachedLiveDebateIds()).thenReturn(List.of(1));
         when(reactionCacheService.getPendingItems(1)).thenThrow(new RuntimeException("redis down"));
 
         processor.flushPendingReactions();
 
         @SuppressWarnings("unchecked")
-        Set<Integer> flushing = (Set<Integer>) ReflectionTestUtils.getField(processor, "flushing");
-        assertThat(flushing).isEmpty();
+        var locks = (ConcurrentHashMap<Integer, Lock>) ReflectionTestUtils.getField(processor, "locks");
+        var lock = locks.get(1);
+        assertThat(lock).isNotNull();
+        assertThat(lock.tryLock()).isTrue();
+        lock.unlock();
     }
 
     @Test
