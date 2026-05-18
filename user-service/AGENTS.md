@@ -1,7 +1,7 @@
 # AGENTS.md — user-service
 
 > Port: 8081 | Package: `com.founder.userservice` | DB: PostgreSQL (`user_db`)
-> Kafka: **Producer** — Outbox pattern + @Scheduled processor → `user.events` topic
+> Kafka: **Producer** — Outbox pattern + Debezium CDC → `user.events` topic
 
 ---
 
@@ -15,6 +15,9 @@
 - **Logout**: Refresh token revoke, access token doğal expire (blacklist yok)
 - **MapStruct** — DTO ↔ Entity dönüşümleri sadece mapper üzerinden
 - **BaseEntity** — `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY`
+- **Username:** Register'da zorunlu (`@Size(3-30)`, `@Pattern(a-zA-Z0-9_)`), `existsByUserName()` uniqueness kontrolü, `GET /auth/check-username` availability endpoint
+- **Password:** Min 8, max 128 karakter, en az 1 büyük harf, 1 küçük harf, 1 rakam, 1 özel karakter
+- **Email:** Jakarta `@Email` + regex pattern sıkılaştırma
 - Token: 6 haneli numeric kod, 10 dakika expiry, `SecureRandom`
 - TokenStatus: `PENDING`, `USED`, `EXPIRED`, `REVOKED`
 - TokenType: `ACTIVATION`, `PASSWORD_RESET`, `EMAIL_CHANGE`
@@ -140,11 +143,12 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 
 | Method | Path | Auth | Açıklama |
 |--------|------|------|----------|
-| POST | `/auth/register` | Public | Kayıt |
+| POST | `/auth/register` | Public | Kayıt (firstName, lastName, userName, birthDate, email, password) |
 | POST | `/auth/authenticate` | Public | Giriş → JWT + Refresh Token |
 | POST | `/auth/refresh` | Public | Refresh token ile yeni token çifti |
 | POST | `/auth/logout` | Public | Refresh token revoke |
 | GET | `/auth/activate-account` | Public | Hesap aktivasyonu (token) |
+| GET | `/auth/check-username` | Public | Username availability check |
 | POST | `/auth/resend-activation` | Public | Aktivasyon email tekrar gönder |
 | GET | `/user/me` | Header | Kullanıcı bilgisi |
 | PUT | `/user/me` | Header | Full güncelleme |
@@ -159,7 +163,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 
 | Entity | Key Fields |
 |--------|-----------|
-| User | id, firstName, lastName, email (unique), password, accountLocked, enabled, roles (ManyToMany → Role) |
+| User | id, firstName, lastName, userName (unique, NOT NULL), birthDate, email (unique), password, accountLocked, enabled, roles (ManyToMany → Role) |
 | UserProfile | id, userId, bio, education, location, profilePictureId |
 | Token | id, token, type (TokenType), status (TokenStatus), createdAt, expiresAt, validatedAt, user (ManyToOne → User) |
 | RefreshToken | id, token (UUID), status (TokenStatus), createdAt, expiresAt, user (ManyToOne → User) |
@@ -175,9 +179,13 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | UserSoftDeletedEvent | delete() (soft, default) |
 | UserDeletedEvent | deletePermanently() (hard, ?permanent=true) |
 
-> Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → OutboxProcessor (@Scheduled 2s) → KafkaTemplate.send() blocking → markProcessed
+> Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
 
 ### Outbox Pattern
+```
+Service.save() + OutboxHelper.saveOutbox() — same @Transactional
+    → Debezium CDC (PostgreSQL logical replication) → Kafka Connect → Kafka "user.events" topic
+    → OutboxCleanupScheduler: periodically deletes processed outbox events older than 7 days
 ```
 Service.save() + OutboxHelper.saveOutbox() — same @Transactional
     → COMMIT
@@ -203,20 +211,19 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-74 test mevcut (45 unit + 23 integration + 6 Kafka IT).
+49 test mevcut (13 unit + 2 security + 4 mapper + 7 refresh + 23 service).
 
 ### Mevcut Testler
 
-| Kategori | Sınıf | Test Sayısı | Kapsam                                                         |
-|----------|-------|-------------|----------------------------------------------------------------|
-| Unit | AuthenticationServiceTest | 12 | register, authenticate, activate, resend, refreshToken, logout |
-| Unit | RefreshTokenServiceTest | 7 | create, rotate, validate, revoke, revokeAll                    |
-| Unit | UserServiceTest | 20 | CRUD, delete, email/password change                            |
-| Unit | JwtServiceTest | 2 | token generation                                               |
-| Unit | UserMapperTest | 4 | toUser, toResponse, update, patch                              |
-| Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints        |
-| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows                                |
-| Kafka IT | OutboxKafkaIT | 6 | 5 event type + outbox→Kafka flow, Testcontainers Kafka         |
+| Kategori | Sınıf | Test Sayısı | Kapsam |
+|----------|-------|-------------|--------|
+| Unit | AuthenticationServiceTest | 13 | register (email+userName uniqueness), authenticate, activate, resend, refreshToken, logout |
+| Unit | RefreshTokenServiceTest | 7 | create, rotate, validate, revoke, revokeAll |
+| Unit | UserServiceTest | 23 | CRUD, delete, email/password change, userName uniqueness (update+patch) |
+| Unit | JwtServiceTest | 2 | token generation |
+| Unit | UserMapperTest | 4 | toUser (userName+birthDate), toResponse, update, patch |
+| Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints |
+| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows |
 
 ### Test Altyapısı
 
@@ -234,4 +241,4 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 | # | Sorun | Öncelik |
 |---|-------|---------|
-| 1 | HikariCP pool sizing yok — default 10 bağlantı, prod'da yetersiz olabilir | MEDIUM |
+| 1 | Debezium connector hardcoded `admin/1234` credentials — prod'da dedicated replication user gerekli | MEDIUM |

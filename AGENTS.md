@@ -20,7 +20,7 @@
 | 8 | Response DTO + Cache DTO → `@Builder` |
 | 9 | **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline |
 | 10 | **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil |
-| 11 | **Kafka:** Outbox + Kafka tabanlı event dağıtımı. Topic'ler `NewTopic` bean ile tanımlanır (servis başlangıcında otomatik oluşturulur). user-service producer (outbox→scheduler→Kafka), debate-service hem producer hem consumer (user.events + debate.events), JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
+| 11 | **Kafka:** Outbox + Debezium CDC tabanlı event dağıtımı. `OutboxProcessor` kaldırıldı, Debezium PostgreSQL logical replication ile outbox_events'i Kafka'ya publish eder. Topic'ler `NewTopic` bean ile tanımlanır. user-service producer, debate-service hem producer hem consumer (user.events + debate.events), JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
 | 12 | **Downstream auth:** X-Gateway-Secret doğrula, X-User-* header'larını oku, JWT yok |
 | 13 | Her servis kendi PostgreSQL instance'ına sahip |
 | 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
@@ -111,6 +111,7 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 ```
 
 - `/auth/**` route'lar: public, JWT kontrolü yok, user-service'e direkt iletilir
+- `GET /auth/check-username`: public, username availability check
 - `JwtService`: api-gateway (validate), user-service (sadece generate)
 - debate-service: **JwtService YOK** — sadece HeaderAuthFilter
 
@@ -152,6 +153,7 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 |-----|--------|-------|
 | Phase 0 — Infrastructure | Config, Eureka, Gateway, Docker compose | ✅ |
 | Phase 1 — User Service | Auth, CRUD, profile, email, Kafka producer | ✅ |
+| Phase 1.5 — Token Security | Owner check, collision-safe generation, cleanup scheduler, partial unique index | ✅ |
 | Phase 2 — Debate Core | CRUD, participant, vote, outbox, MongoDB, Redis | ✅ |
 | Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
 | Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ✅ |
@@ -159,10 +161,11 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 5.5 — Document Normalization | Wrapper docs → ayrı collections (messages, arguments, reactions) | ✅ |
 | Phase 5.6 — Redis-First Reactions | LIVE→Redis write/read, COMPLETED→MongoDB, scheduled flush | ✅ |
 | Phase 5.7 — profilePictureId | UserEmbed + tüm DTO'lara PP eklendi, Kafka ile sync | ✅ |
-| Phase 5.8 — Outbox-Kafka Refactor | Outbox + Kafka tabanlı event dağıtımı, @Async @TransactionalEventListener kaldırıldı, partition-level ordering | ✅ |
+| Phase 5.8 — Debezium CDC | OutboxProcessor kaldırıldı, Debezium CDC ile outbox→Kafka, Docker containerization, dev/prod scripts | ✅ |
 | Phase 6 — Tests | Unit + Integration tüm servisler | ✅ |
 | Phase 6.5 — Swagger | Gateway aggregation, secrets hardening | ✅ |
 | Phase 7 — Rate Limit | RateLimitService — Redis fixed window counter, config-driven, fully wired | ✅ |
+| Phase 7.5 — Production Readiness | P0-P2 bug fixes (reaction data loss, presence TTL, Kafka concurrency, HikariCP, lock leak, LAZY tags, batch query, Kafka replication, DLT beans, connection pools) + username/birthDate registration + password validation | ✅ |
 | Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
 
 ---
@@ -171,15 +174,15 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 
 ### Mevcut Durum
 
-- **user-service:** 74 test (45 unit + 21 integration + 6 Kafka IT + 2 config)
-- **debate-service:** ~300+ test (26 unit + 13 integration/Kafka IT + 8 config)
+- **user-service:** 49 test (13 unit + 2 security + 4 mapper + 7 refresh + 23 service)
+- **debate-service:** 480 test (35 unit + 93 integration/Kafka IT + 8 config)
 
 ### Test Planı Özeti
 
 | Servis | Unit Test | Integration Test | Container |
 |--------|-----------|-----------------|-----------|
-| user-service | AuthenticationService, UserService, JwtService, UserMapper | AuthController, UserController | PostgreSQL |
-| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, ReactionCacheService, ReactionSyncProcessor, DebateCacheService, UserProfileSyncService, Outbox | Tüm controller'lar | PG + MongoDB + Redis |
+| user-service | AuthenticationService, UserService, JwtService, UserMapper, RefreshTokenService | AuthenticationController, UserController | PostgreSQL |
+| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, ReactionCacheService, ReactionSyncProcessor, DebateCacheService, UserProfileSyncService, OutboxHelper | Tüm controller'lar + Kafka consumer'lar | PG + MongoDB + Redis + Kafka |
 
 Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 
@@ -187,9 +190,30 @@ Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 
 ## 7. Güncel Sorunlar ve Buglar
 
+### Altyapı
+
 | # | Sorun | Öncelik | Sorumlu Servis |
 |---|-------|---------|----------------|
 | 1 | Debezium connector hardcoded `admin/1234` credentials — prod'da dedicated replication user + secret management gerekli | MEDIUM | Altyapı |
-| 2 | Kafka `auto.create.topics.enable=true` — prod'da `false` olmalı, DLT topic'leri bean ile tanımlanmalı | MEDIUM | Altyapı |
-| 3 | Kafka topic replication factor = 1 — broker down = data loss, parametric yapılmalı | MEDIUM | Her iki servis |
-| 4 | Kafka producer/consumer tuning params eksik (`max.poll.records`, `linger.ms`, `batch.size`) | LOW | Her iki servis |
+| 2 | Kafka `auto.create.topics.enable=true` — prod'da `false` olmalı | MEDIUM | Altyapı |
+| 3 | Kafka producer/consumer tuning params eksik (`max.poll.records`, `linger.ms`, `batch.size`) | LOW | Her iki servis |
+
+### Race Conditions (Bilinen, WS fazında çözülecek)
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| 4 | `addReaction` non-atomic check-then-act — concurrent duplicate reaction, Redis count yanlış olur | HIGH | `ReactionCacheService.java:43` |
+| 5 | `resolveTags()` concurrent duplicate tag creation → `DataIntegrityViolationException` 500 | HIGH | `DebateService.java:216` |
+| 6 | `Debate` entity'de `@Version` yok — double-start/double-end race | HIGH | `Debate.java` |
+| 7 | `castVote` + `join` concurrent duplicate → constraint violation 500 | MEDIUM | `VoteService.java:31`, `ParticipantService.java:32` |
+
+### Performans (Bilinen, WS fazında çözülecek)
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| 8 | Debate list page N+1 participant count — en çok erişilen endpoint | HIGH | `DebateQueryService.java:50` |
+| 9 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
+| 10 | ReactionSyncProcessor per-item resolveUserEmbed + per-item MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
+| 11 | Heartbeat 6 non-pipelined Redis komutu | HIGH | `PresenceService.java:31-39` |
+| 12 | getOrLoadBatch N Redis + N MongoDB individual query | HIGH | `UserProfileCacheService.java:87` |
+| 13 | MongoDB regex search text index olmadan — COLLSCAN (bilinen kısıtlama, Discovery #20) | HIGH | `DebateSessionMongoRepository.java:46` |
