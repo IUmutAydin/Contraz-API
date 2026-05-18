@@ -28,6 +28,11 @@ spring:
         spring.json.add.type.headers: true
     consumer:
       group-id: debate-service-group
+  task:
+    scheduling:
+      pool:
+        size: 3
+      thread-name-prefix: scheduler-
       enable-auto-commit: false
       properties:
         spring.json.type.mapping: >

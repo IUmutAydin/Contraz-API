@@ -26,6 +26,11 @@ spring:
   mail:
     host: mail-dev
     port: 1025
+  task:
+    scheduling:
+      pool:
+        size: 2
+      thread-name-prefix: scheduler-
 
 logging:
   level:
