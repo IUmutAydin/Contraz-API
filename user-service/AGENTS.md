@@ -58,8 +58,7 @@ com.founder.userservice/
 │       └── Role.java                      ← USER, ADMIN
 │   └── outbox/
 │       ├── OutboxEvent.java               ← Outbox event entity
-│       ├── EventType.java                 ← 5 değer (USER_CREATED, USER_UPDATED, PROFILE_UPDATED, USER_SOFT_DELETED, USER_DELETED)
-│       └── AggregateType.java             ← USER
+│       └── EventType.java                 ← 5 değer (USER_CREATED, USER_UPDATED, PROFILE_UPDATED, USER_SOFT_DELETED, USER_DELETED)
 ├── exception/
 │   ├── error/                             ← 6 domain exception
 │   └── handler/
@@ -67,11 +66,13 @@ com.founder.userservice/
 │       ├── UserExceptionHandler.java      ← User domain handler
 │       └── ExceptionResponse.java
 ├── kafka/
-│   ├── OutboxHelper.java                  ← Outbox DB kayıt (saveOutbox only)
-│   ├── OutboxProcessor.java               ← @Scheduled(2s) outbox → KafkaTemplate.send() blocking
-│   └── event/                             ← 5 event record
-│       ├── UserCreatedEvent.java          ← enabled alanı içerir
-│       ├── UserUpdatedEvent.java          ← enabled alanı içerir
+│   ├── TopicConfig.java                  ← NewTopic bean (user.events, 3 partitions)
+│   ├── outbox/
+│   │   ├── OutboxHelper.java             ← Outbox DB kayıt (saveOutbox only)
+│   │   └── OutboxProcessor.java          ← @Scheduled(2s) outbox → KafkaTemplate.send() blocking
+│   └── event/                            ← 5 event record
+│       ├── UserCreatedEvent.java              ← enabled alanı içerir
+│       ├── UserUpdatedEvent.java              ← enabled alanı içerir
 │       ├── ProfileUpdatedEvent.java
 │       ├── UserSoftDeletedEvent.java
 │       └── UserDeletedEvent.java
@@ -106,6 +107,7 @@ src/main/resources/
 │   ├── V1__create_enums.sql               ← token_type, token_status
 │   ├── V2__create_tables.sql              ← role, users, user_role, tokens
 │   ├── V3__create_user_profiles.sql       ← user_profiles
+│   ├── V4__create_refresh_tokens.sql      ← refresh_tokens
 │   └── V5__create_outbox_events.sql       ← outbox_events tablosu
 └── templates/
     ├── activate_account.html              ← Aktivasyon email şablonu
@@ -201,20 +203,20 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-66 test mevcut (45 unit + 16 integration + 5 Kafka IT).
+74 test mevcut (45 unit + 23 integration + 6 Kafka IT).
 
 ### Mevcut Testler
 
-| Kategori | Sınıf | Test Sayısı | Kapsam |
-|----------|-------|-------------|--------|
+| Kategori | Sınıf | Test Sayısı | Kapsam                                                         |
+|----------|-------|-------------|----------------------------------------------------------------|
 | Unit | AuthenticationServiceTest | 12 | register, authenticate, activate, resend, refreshToken, logout |
-| Unit | RefreshTokenServiceTest | 7 | create, rotate, validate, revoke, revokeAll |
-| Unit | UserServiceTest | 20 | CRUD, delete, email/password change |
-| Unit | JwtServiceTest | 2 | token generation |
-| Unit | UserMapperTest | 4 | toUser, toResponse, update, patch |
-| Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints |
-| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows |
-| Kafka IT | OutboxProcessorIT | 5 | 5 event type, outbox→Kafka flow, Testcontainers Kafka |
+| Unit | RefreshTokenServiceTest | 7 | create, rotate, validate, revoke, revokeAll                    |
+| Unit | UserServiceTest | 20 | CRUD, delete, email/password change                            |
+| Unit | JwtServiceTest | 2 | token generation                                               |
+| Unit | UserMapperTest | 4 | toUser, toResponse, update, patch                              |
+| Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints        |
+| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows                                |
+| Kafka IT | OutboxKafkaIT | 6 | 5 event type + outbox→Kafka flow, Testcontainers Kafka         |
 
 ### Test Altyapısı
 

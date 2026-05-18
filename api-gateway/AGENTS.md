@@ -113,7 +113,7 @@ return count
 
 | Özellik | Durum |
 |---------|-------|
-| Gateway Rate Limiting | ✅ Redis-based fixed window counter |
+| WebSocket proxy | STOMP/WS routing (Phase 8 ile birlikte) |
 | Swagger auth | Swagger UI'da JWT ile authorize support |
 
 ---
@@ -146,4 +146,6 @@ Test yok.
 
 ## 7. Güncel Sorunlar ve Buglar
 
-Yok.
+| # | Sorun | Öncelik |
+|---|-------|---------|
+| 1 | Test yok — JwtService, JwtAuthenticationFilter, RateLimiterFilter, RateLimitService için unit test gerekli | MEDIUM |
