@@ -57,6 +57,10 @@ public class AuthenticationService {
             throw new UserAlreadyExistsException("Email is already registered");
         }
 
+        if (userRepository.existsByUserName(request.userName())) {
+            throw new UserAlreadyExistsException("Username is already taken");
+        }
+
         var userRole = roleRepository.findByName("USER")
                 .orElseThrow(() -> new IllegalStateException("User role not found"));
 

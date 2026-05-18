@@ -232,4 +232,6 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ## 7. Güncel Sorunlar ve Buglar
 
-Yok.
+| # | Sorun | Öncelik |
+|---|-------|---------|
+| 1 | HikariCP pool sizing yok — default 10 bağlantı, prod'da yetersiz olabilir | MEDIUM |

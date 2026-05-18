@@ -187,9 +187,9 @@ Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 
 ## 7. Güncel Sorunlar ve Buglar
 
-| # | Sorun | Öncelik |
-|---|-------|---------|
-| 1 | `RedisProperties` binding — `@Configuration` + `@ConfigurationProperties` non-standard combo, prefix doğru ama mekanizma kırılgan | MEDIUM |
-| 2 | `presence:online` Set stale entry birikiyor — `cleanupStaleEntries()` var ama `goOffline()` hiç çağrılmıyor | HIGH |
-| 3 | Docker-compose'da uygulama servisleri tanımlı değil — sadece infrastructure var, `docker compose up api-gateway` çalışmaz | LOW |
-| 4 | ReactionSyncProcessor: `pushPending` Redis hata durumunda sessizce yutuyor — count artar ama pending kuyrukta yok | LOW |
+| # | Sorun | Öncelik | Sorumlu Servis |
+|---|-------|---------|----------------|
+| 1 | Debezium connector hardcoded `admin/1234` credentials — prod'da dedicated replication user + secret management gerekli | MEDIUM | Altyapı |
+| 2 | Kafka `auto.create.topics.enable=true` — prod'da `false` olmalı, DLT topic'leri bean ile tanımlanmalı | MEDIUM | Altyapı |
+| 3 | Kafka topic replication factor = 1 — broker down = data loss, parametric yapılmalı | MEDIUM | Her iki servis |
+| 4 | Kafka producer/consumer tuning params eksik (`max.poll.records`, `linger.ms`, `batch.size`) | LOW | Her iki servis |

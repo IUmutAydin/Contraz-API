@@ -432,8 +432,40 @@ DebateInternal (debate.events):
 
 ## 7. Güncel Sorunlar ve Buglar
 
-| # | Sorun | Öncelik |
-|---|-------|---------|
-| 1 | `presence:online` Set stale entry cleanup — WS faz'ında Sorted Set refactor ile çözülecek | MEDIUM |
-| 2 | `RedisConfig` String serializer ile `incrementVote()` raw Long — tutarlı ama kırılgan, `RedisHelper` ile merkezi parse | LOW |
-| 3 | `pushPending` Redis hata durumunda sessizce yutuyor — count artar ama pending kuyrukta yok | LOW |
+### P0 — Veri Kaybı / Kırılma Riski
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| 1 | `pushPending` exception yutuyor — Redis count artar ama pending kuyrukta yok → reaction veri kaybı `finalFlush()` sonrası | HIGH | `ReactionCacheService.java:174-181` |
+| 2 | MongoDB `user.userId` standalone index yok (message, argument, reaction) — embed propagation full collection scan yapıyor | HIGH | `MongoUserProfileRepository.java:89-121` |
+| 3 | `presence:online` Set TTL yok — sonsuza kadar büyür, cleanup O(N) tek tek `hasKey` çağrısı | HIGH | `PresenceService.java:46-61` |
+
+### P1 — Performans / Ölçeklenebilirlik
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| 4 | Kafka consumer `concurrency` tanımlı değil — 3 partition var ama 1 thread okuyor (4 listener) | HIGH | `@KafkaListener` annotations |
+| 5 | HikariCP pool sizing yok — default 10, 4 consumer + scheduler + web threads paylaşıyor | HIGH | Config YAML |
+| 6 | `ReactionSyncProcessor` lock memory leak — tamamlanmayan debate'lerin lock'ları ConcurrentHashMap'den silinmiyor | MEDIUM | `ReactionSyncProcessor.java:29` |
+| 7 | `PresenceService.cleanupStaleEntries` — N adet `hasKey` tek tek, pipeline değil | MEDIUM | `PresenceService.java:45-61` |
+| 8 | `Debate.tags` EAGER fetch — her load'da tüm tagler geliyor, LAZY olmalı | MEDIUM | `Debate.java:76` |
+| 9 | `resolveTags()` N+1 query — her tag için ayrı `findByNameIgnoreCase`, batch query olmalı | MEDIUM | `DebateService.java:210-215` |
+| 10 | MongoDB title search regex — text index yok, `regex(search, "i")` full scan yapıyor | MEDIUM | `DebateSessionMongoRepository.java:52` |
+
+### P2 — Prod Altyapı / Güvenlik
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| 11 | Kafka replication factor parametric değil — 1 sabit, prod'da env ile gelmeli | MEDIUM | `TopicConfig.java` |
+| 12 | `debate.events.DLT` topic bean yok — DLT publish edilemeyebilir | MEDIUM | `KafkaConfig.java` |
+| 13 | `RedisProperties` → `@Configuration + @ConfigurationProperties` anti-pattern | MEDIUM | `RedisProperties.java:10-11` |
+| 14 | MongoDB connection pool config yok — default 100 | LOW | `MongoConfig.java:26` |
+| 15 | Redis Lettuce connection pool config yok | LOW | `RedisConfig.java` |
+| 16 | `KafkaConfig` `@ConditionalOnBean` kontrol — producer/consumer config eksik olabilir | LOW | `KafkaConfig.java` |
+
+### P3 — Gelecek
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| 17 | Bootstrap sync mekanizması yok — mevcut user'lar MongoDB'de yoksa orphan kalır | LOW | - |
+| 18 | `UserProfileCacheService.getOrLoad()` — miss durumunda MongoDB + Redis round-trip | LOW | `UserProfileCacheService.java` |

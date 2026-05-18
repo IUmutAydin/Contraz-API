@@ -12,6 +12,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -35,7 +36,12 @@ public class ReactionSyncProcessor {
     @Scheduled(fixedDelay = 5000, initialDelay = 10000)
     public void flushPendingReactions() {
         var liveIds = liveCacheService.getAllCachedLiveDebateIds();
-        if (liveIds == null || liveIds.isEmpty()) return;
+        if (liveIds == null || liveIds.isEmpty()) {
+            locks.keySet().retainAll(Set.of());
+            return;
+        }
+
+        locks.keySet().retainAll(liveIds);
 
         for (Integer debateId : liveIds) {
             Lock lock = getLock(debateId);

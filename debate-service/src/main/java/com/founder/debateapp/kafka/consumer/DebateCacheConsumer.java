@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "debate.events", groupId = "debate-redis-sync")
+@KafkaListener(topics = "debate.events", groupId = "debate-redis-sync", concurrency = "3")
 public class DebateCacheConsumer {
 
     private final DebateLiveCacheService liveCacheService;

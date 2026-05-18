@@ -81,8 +81,8 @@ class UserControllerIT extends BaseIT {
     @Test
     void delete_softDelete_returns204() throws Exception {
         var user = saveUser();
-        var request = new DeleteAccountRequest("Password123");
-
+        var request = new DeleteAccountRequest("Password123!");
+   
         mockMvc.perform(delete("/user/me")
                         .header("X-Gateway-Secret", "test-gateway-secret")
                         .header("X-User-Id", user.getId().toString())
@@ -101,7 +101,7 @@ class UserControllerIT extends BaseIT {
     @Test
     void changeEmail_returns200() throws Exception {
         var user = saveUser();
-        var request = new EmailChangeRequest("new@example.com", "Password123");
+        var request = new EmailChangeRequest("new@example.com", "Password123!");
 
         mockMvc.perform(post("/user/me/change-email")
                         .header("X-Gateway-Secret", "test-gateway-secret")

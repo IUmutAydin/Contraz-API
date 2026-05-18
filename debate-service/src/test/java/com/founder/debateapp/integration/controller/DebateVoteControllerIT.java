@@ -38,7 +38,7 @@ class DebateVoteControllerIT extends BaseIT {
                 .andExpect(status().isOk());
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE event_type = 'VOTE_CAST'",
+                "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%VoteCastEvent'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
     }
