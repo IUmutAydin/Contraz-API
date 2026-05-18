@@ -32,30 +32,25 @@ public class DebateSessionMongoRepository {
     }
 
     public Page<DebateSessionDocument> search(DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                                List<String> tags, String search,
-                                                boolean excludeDeleted, Pageable pageable) {
-        var criteria = new Criteria();
+                                                 List<String> tags, String search,
+                                                 boolean excludeDeleted, Pageable pageable) {
+        Criteria criteria = new Criteria();
+        if (status != null) criteria.and("status").is(status.name());
+        if (visibility != null) criteria.and("visibility").is(visibility.name());
+        if (format != null) criteria.and("format").is(format.name());
+        if (tags != null && !tags.isEmpty()) criteria.and("tags").all(tags);
+        if (excludeDeleted) criteria.and("deleted").ne(true);
 
-        if (status != null) {
-            criteria.and("status").is(status.name());
-        }
-        if (visibility != null) {
-            criteria.and("visibility").is(visibility.name());
-        }
-        if (format != null) {
-            criteria.and("format").is(format.name());
-        }
-        if (tags != null && !tags.isEmpty()) {
-            criteria.and("tags").all(tags);
-        }
+        Query query;
         if (search != null && !search.isBlank()) {
-            criteria.and("title").regex(search, "i");
-        }
-        if (excludeDeleted) {
-            criteria.and("deleted").ne(true);
+            query = new Query(criteria.orOperator(
+                    Criteria.where("title").regex(search, "i"),
+                    Criteria.where("description").regex(search, "i")
+            ));
+        } else {
+            query = new Query(criteria);
         }
 
-        var query = new Query(criteria);
         return PageUtils.queryPage(mongoTemplate, query, DebateSessionDocument.class, pageable);
     }
 }

@@ -41,10 +41,10 @@ class OutboxHelperTest {
         var captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(captor.capture());
         var saved = captor.getValue();
-        assertThat(saved.getDebateId()).isEqualTo(1);
-        assertThat(saved.getEventType()).isEqualTo(EventType.DEBATE_CREATED);
+        assertThat(saved.getAggregateId()).isEqualTo("1");
+        assertThat(saved.getAggregateType()).isEqualTo("debate");
+        assertThat(saved.getPayloadType()).isEqualTo(EventType.DEBATE_CREATED.getEventClass().getName());
         assertThat(saved.getPayload()).isEqualTo(json);
-        assertThat(saved.isProcessed()).isFalse();
     }
 
     @Test

@@ -1,0 +1,25 @@
+{
+  "name": "debate-outbox-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "database.hostname": "postgres-debate",
+    "database.port": "5432",
+    "database.user": "admin",
+    "database.password": "1234",
+    "database.dbname": "debate_db",
+    "topic.prefix": "debate_server",
+    "plugin.name": "pgoutput",
+    "slot.name": "debezium_debate",
+    "publication.name": "dbz_debate_outbox_pub",
+    "table.include.list": "public.outbox_events",
+    "snapshot.mode": "never",
+    "tasks.max": "1",
+    "tombstones.on.delete": "false",
+    "transforms": "outbox",
+    "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+    "transforms.outbox.route.topic.replacement": "debate.events",
+    "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+  }
+}

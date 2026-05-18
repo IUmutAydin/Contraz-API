@@ -127,6 +127,39 @@ class UserServiceTest {
     }
 
     @Test
+    void updateUser_userNameConflict() {
+        var user = buildUser();
+        var request = new UserUpdateRequest(null, null, "takenname", null, null);
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.existsByUserName("takenname")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.updateUser(1, request))
+                .isInstanceOf(UserAlreadyExistsException.class)
+                .hasMessageContaining("Username is already taken");
+    }
+
+    @Test
+    void updateUser_sameUserName_noConflict() {
+        var user = buildUser();
+        user.setUserName("myname");
+        var request = new UserUpdateRequest(null, null, "myname", null, null);
+        var response = UserResponse.builder()
+                .id(1).firstName("Test").lastName("User")
+                .userName("myname").email("test@example.com").build();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        when(userMapper.toResponse(user)).thenReturn(response);
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, "myname", true));
+
+        var result = userService.updateUser(1, request);
+
+        assertThat(result).isEqualTo(response);
+        verify(userRepository, never()).existsByUserName(anyString());
+    }
+
+    @Test
     void patchUser_success() {
         var user = buildUser();
         var request = new UserPatchRequest("Patched", null, null, null);
@@ -144,6 +177,19 @@ class UserServiceTest {
         assertThat(result).isEqualTo(response);
         verify(userMapper).patchFromRequest(request, user);
         verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
+    }
+
+    @Test
+    void patchUser_userNameConflict() {
+        var user = buildUser();
+        var request = new UserPatchRequest(null, null, "takenname", null);
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.existsByUserName("takenname")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.patchUser(1, request))
+                .isInstanceOf(UserAlreadyExistsException.class)
+                .hasMessageContaining("Username is already taken");
     }
 
     @Test
@@ -250,7 +296,7 @@ class UserServiceTest {
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "new@example.com", null, null, null, true));
 
-        userService.confirmEmailChange(new EmailChangeConfirmRequest("123456", "new@example.com"));
+        userService.confirmEmailChange(1, new EmailChangeConfirmRequest("123456", "new@example.com"));
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
         assertThat(user.getEmail()).isEqualTo("new@example.com");
@@ -262,7 +308,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("999999", "new@example.com")))
+        assertThatThrownBy(() -> userService.confirmEmailChange(1, new EmailChangeConfirmRequest("999999", "new@example.com")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Invalid email change token");
     }
@@ -283,7 +329,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.EMAIL_CHANGE, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
 
-        assertThatThrownBy(() -> userService.confirmEmailChange(new EmailChangeConfirmRequest("123456", "new@example.com")))
+        assertThatThrownBy(() -> userService.confirmEmailChange(1, new EmailChangeConfirmRequest("123456", "new@example.com")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Email change token has expired");
 
@@ -351,7 +397,7 @@ class UserServiceTest {
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, null, true));
 
-        userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456", "NewPassword456"));
+        userService.confirmPasswordChange(1, new PasswordChangeConfirmRequest("123456", "NewPassword456"));
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
         assertThat(user.getPassword()).isEqualTo("encodedNewPass");
@@ -363,7 +409,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("999999", "NewPassword456")))
+        assertThatThrownBy(() -> userService.confirmPasswordChange(1, new PasswordChangeConfirmRequest("999999", "NewPassword456")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Invalid password change token");
     }
@@ -384,7 +430,7 @@ class UserServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
 
-        assertThatThrownBy(() -> userService.confirmPasswordChange(new PasswordChangeConfirmRequest("123456", "NewPassword456")))
+        assertThatThrownBy(() -> userService.confirmPasswordChange(1, new PasswordChangeConfirmRequest("123456", "NewPassword456")))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Password change token has expired");
 

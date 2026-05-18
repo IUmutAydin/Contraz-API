@@ -20,7 +20,7 @@
 | 8 | Response DTO + Cache DTO → `@Builder` |
 | 9 | **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline |
 | 10 | **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil |
-| 11 | **Kafka:** Outbox + Kafka tabanlı event dağıtımı. user-service producer (outbox→scheduler→Kafka), debate-service hem producer hem consumer (user.events + debate.events), JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
+| 11 | **Kafka:** Outbox + Kafka tabanlı event dağıtımı. Topic'ler `NewTopic` bean ile tanımlanır (servis başlangıcında otomatik oluşturulur). user-service producer (outbox→scheduler→Kafka), debate-service hem producer hem consumer (user.events + debate.events), JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
 | 12 | **Downstream auth:** X-Gateway-Secret doğrula, X-User-* header'larını oku, JWT yok |
 | 13 | Her servis kendi PostgreSQL instance'ına sahip |
 | 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
@@ -154,15 +154,15 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 1 — User Service | Auth, CRUD, profile, email, Kafka producer | ✅ |
 | Phase 2 — Debate Core | CRUD, participant, vote, outbox, MongoDB, Redis | ✅ |
 | Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
-| Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ⏳ |
+| Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ✅ |
 | Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync, `DefaultErrorHandler` + DLT | ✅ |
 | Phase 5.5 — Document Normalization | Wrapper docs → ayrı collections (messages, arguments, reactions) | ✅ |
 | Phase 5.6 — Redis-First Reactions | LIVE→Redis write/read, COMPLETED→MongoDB, scheduled flush | ✅ |
 | Phase 5.7 — profilePictureId | UserEmbed + tüm DTO'lara PP eklendi, Kafka ile sync | ✅ |
 | Phase 5.8 — Outbox-Kafka Refactor | Outbox + Kafka tabanlı event dağıtımı, @Async @TransactionalEventListener kaldırıldı, partition-level ordering | ✅ |
-| Phase 6 — Tests | Unit + Integration tüm servisler | ⏳ (user-service ✅, debate-service devam ediyor) |
+| Phase 6 — Tests | Unit + Integration tüm servisler | ✅ |
 | Phase 6.5 — Swagger | Gateway aggregation, secrets hardening | ✅ |
-| Phase 7 — Rate Limit | RateLimitService wiring + filter | Planlandı |
+| Phase 7 — Rate Limit | RateLimitService — Redis fixed window counter, config-driven, fully wired | ✅ |
 | Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
 
 ---
@@ -171,8 +171,8 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 
 ### Mevcut Durum
 
-- **user-service:** 56 test (35 unit + 16 integration + 5 Kafka IT)
-- **debate-service:** 32 test (22 unit + 5 integration + 5 config)
+- **user-service:** 74 test (45 unit + 21 integration + 6 Kafka IT + 2 config)
+- **debate-service:** ~300+ test (26 unit + 13 integration/Kafka IT + 8 config)
 
 ### Test Planı Özeti
 
@@ -187,8 +187,9 @@ Detaylı test planları her servisin kendi AGENTS.md dosyasında.
 
 ## 7. Güncel Sorunlar ve Buglar
 
-| # | Sorun | Öncelik |
-|---|-------|---------|
-| 1 | `RedisProperties` prefix uyumsuzluğu — config sessizce ignore ediliyor | HIGH |
-| 2 | `presence:online` Set stale entry birikiyor — `goOffline()` hiç çağrılmıyor | HIGH |
-| 3 | `RateLimitService` wired değil | LOW |
+| # | Sorun | Öncelik | Sorumlu Servis |
+|---|-------|---------|----------------|
+| 1 | Debezium connector hardcoded `admin/1234` credentials — prod'da dedicated replication user + secret management gerekli | MEDIUM | Altyapı |
+| 2 | Kafka `auto.create.topics.enable=true` — prod'da `false` olmalı, DLT topic'leri bean ile tanımlanmalı | MEDIUM | Altyapı |
+| 3 | Kafka topic replication factor = 1 — broker down = data loss, parametric yapılmalı | MEDIUM | Her iki servis |
+| 4 | Kafka producer/consumer tuning params eksik (`max.poll.records`, `linger.ms`, `batch.size`) | LOW | Her iki servis |

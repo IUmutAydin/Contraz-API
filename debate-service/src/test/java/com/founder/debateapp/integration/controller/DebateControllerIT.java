@@ -65,8 +65,8 @@ class DebateControllerIT extends BaseIT {
         assertThat(creatorCount).isEqualTo(1);
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE debate_id = ? AND event_type = 'DEBATE_CREATED' AND processed = false",
-                Integer.class, debateId);
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = ? AND payload_type LIKE '%DebateCreatedEvent'",
+                Integer.class, String.valueOf(debateId));
         assertThat(outboxCount).isEqualTo(1);
     }
 
@@ -171,7 +171,7 @@ class DebateControllerIT extends BaseIT {
         assertThat(deleted).isTrue();
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE debate_id = '12' AND event_type = 'DEBATE_DELETED'",
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '12' AND payload_type LIKE '%DebateDeletedEvent'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
     }

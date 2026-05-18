@@ -6,11 +6,13 @@ CREATE TABLE role (
     deleted   BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+INSERT INTO role (name) VALUES ('USER'), ('ADMIN');
+
 CREATE TABLE users (
     id       SERIAL PRIMARY KEY,
     first_name    VARCHAR(50) NOT NULL,
     last_name    VARCHAR(50) NOT NULL,
-    user_name      VARCHAR(50) UNIQUE,
+    user_name      VARCHAR(50) NOT NULL UNIQUE,
     birth_date    DATE,
     email         VARCHAR(100) NOT NULL UNIQUE,
     password      VARCHAR(255) NOT NULL,
@@ -37,3 +39,5 @@ CREATE TABLE tokens (
     validated_at TIMESTAMPTZ,
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE UNIQUE INDEX idx_tokens_unique_pending ON tokens (token, type) WHERE status = 'PENDING';

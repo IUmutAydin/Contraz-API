@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,7 +29,7 @@ class AuthenticationControllerIT extends BaseIT {
 
     @Test
     void register_validRequest_returns202() throws Exception {
-        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+        var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -38,6 +40,7 @@ class AuthenticationControllerIT extends BaseIT {
         assertThat(user).isPresent();
         assertThat(user.get().isEnabled()).isFalse();
         assertThat(user.get().getFirstName()).isEqualTo("John");
+        assertThat(user.get().getUserNameField()).isEqualTo("johndoe");
 
         var token = tokenRepository.findByUserIdAndStatus(user.get().getId(), TokenStatus.PENDING);
         assertThat(token).isPresent();
@@ -46,7 +49,7 @@ class AuthenticationControllerIT extends BaseIT {
     @Test
     void register_duplicateEmail_returns409() throws Exception {
         saveUser("john@example.com", "John", "Doe");
-        var request = new RegistrationRequest("Jane", "Doe", "john@example.com", "Password456");
+        var request = new RegistrationRequest("Jane", "Doe", "janedoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password456!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -57,7 +60,7 @@ class AuthenticationControllerIT extends BaseIT {
 
     @Test
     void register_invalidEmail_returns400() throws Exception {
-        var request = new RegistrationRequest("John", "Doe", "not-an-email", "Password123");
+        var request = new RegistrationRequest("John", "Doe", "johndoe2", LocalDate.of(1995, 5, 15), "not-an-email", "Password123!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -68,7 +71,7 @@ class AuthenticationControllerIT extends BaseIT {
     @Test
     void authenticate_validCredentials_returnsTokenPair() throws Exception {
         saveUser("john@example.com", "John", "Doe");
-        var request = new AuthenticationRequest("john@example.com", "Password123");
+        var request = new AuthenticationRequest("john@example.com", "Password123!");
 
         var result = mockMvc.perform(post("/auth/authenticate")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -96,7 +99,7 @@ class AuthenticationControllerIT extends BaseIT {
 
     @Test
     void authenticate_nonexistentEmail_returns401() throws Exception {
-        var request = new AuthenticationRequest("nobody@example.com", "Password123");
+        var request = new AuthenticationRequest("nobody@example.com", "Password123!");
 
         mockMvc.perform(post("/auth/authenticate")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -178,7 +181,7 @@ class AuthenticationControllerIT extends BaseIT {
 
     @Test
     void activateAccount_validToken_returns200() throws Exception {
-        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+        var request = new RegistrationRequest("John", "Doe", "johndoe3", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -189,7 +192,8 @@ class AuthenticationControllerIT extends BaseIT {
         var token = tokenRepository.findByUserIdAndStatus(user.getId(), TokenStatus.PENDING).orElseThrow();
 
         mockMvc.perform(get("/auth/activate-account")
-                        .param("token", token.getToken()))
+                        .param("token", token.getToken())
+                        .param("email", "john@example.com"))
                 .andExpect(status().isOk());
 
         var updated = userRepository.findByEmail("john@example.com").orElseThrow();
@@ -199,13 +203,14 @@ class AuthenticationControllerIT extends BaseIT {
     @Test
     void activateAccount_invalidToken_returns400() throws Exception {
         mockMvc.perform(get("/auth/activate-account")
-                        .param("token", "999999"))
+                        .param("token", "999999")
+                        .param("email", "john@example.com"))
                 .andExpect(status().isBadRequest());
     }
 
     private String authenticateAndGetRefreshToken(String email, String firstName, String lastName) throws Exception {
         saveUser(email, firstName, lastName);
-        var request = new AuthenticationRequest(email, "Password123");
+        var request = new AuthenticationRequest(email, "Password123!");
 
         var result = mockMvc.perform(post("/auth/authenticate")
                         .contentType(MediaType.APPLICATION_JSON)

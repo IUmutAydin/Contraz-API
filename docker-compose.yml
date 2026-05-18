@@ -4,6 +4,11 @@ services:
   postgres-user:
     image: postgres:17-alpine
     container_name: debate-app-postgres-user
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_wal_senders=4
+      -c max_replication_slots=4
     environment:
       POSTGRES_DB: ${POSTGRES_USER_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -24,6 +29,11 @@ services:
   postgres-debate:
     image: postgres:17-alpine
     container_name: debate-app-postgres-debate
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_wal_senders=4
+      -c max_replication_slots=4
     environment:
       POSTGRES_DB: ${POSTGRES_DEBATE_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -96,30 +106,41 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     networks:
       - debate-network
     depends_on:
       - zookeeper
     restart: unless-stopped
 
-  kafka-init:
-    image: confluentinc/cp-kafka:7.6.1
-    container_name: debate-app-kafka-init
-    depends_on:
-      - kafka
+  kafka-connect:
+    image: debezium/connect:2.7.3.Final
+    container_name: debate-app-kafka-connect
+    ports:
+      - "8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: kafka-connect-cluster
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
     networks:
       - debate-network
-    entrypoint: ["/bin/bash", "-c"]
-    command:
-      - |
-        echo "Waiting for Kafka to be ready..."
-        until kafka-topics --bootstrap-server kafka:9092 --list > /dev/null 2>&1; do
-          sleep 2
-        done
-        echo "Creating topics..."
-        kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists --topic user.events --partitions 3 --replication-factor 1
-        echo "Topics created."
+    depends_on:
+      - kafka
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
 
   kafka-ui:
     image: tchiotludo/akhq:latest
@@ -133,6 +154,9 @@ services:
             docker:
               properties:
                 bootstrap.servers: "kafka:9092"
+              connect:
+                - name: "kafka-connect"
+                  url: "http://kafka-connect:8083"
     networks:
       - debate-network
     depends_on:
@@ -147,6 +171,123 @@ services:
       - "1025:1025"
     networks:
       - debate-network
+
+  # ──────────────────── Platform Services ────────────────────
+
+  config-server:
+    build: ./config-server
+    container_name: debate-app-config-server
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8888/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  eureka-server:
+    build: ./eureka-server
+    container_name: debate-app-eureka-server
+    ports:
+      - "8761:8761"
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+    depends_on:
+      config-server:
+        condition: service_healthy
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8761/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ──────────────────── Application Services ────────────────────
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: debate-app-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    networks:
+      - debate-network
+    restart: unless-stopped
+
+  user-service:
+    build: ./user-service
+    container_name: debate-app-user-service
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      postgres-user:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      mail-dev:
+        condition: service_started
+    networks:
+      - debate-network
+    restart: unless-stopped
+
+  debate-service:
+    build: ./debate-service
+    container_name: debate-app-debate-service
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      postgres-debate:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    networks:
+      - debate-network
+    restart: unless-stopped
 
 networks:
   debate-network:

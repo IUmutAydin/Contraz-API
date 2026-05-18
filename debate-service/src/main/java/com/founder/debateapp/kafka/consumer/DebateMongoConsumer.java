@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "debate.events", groupId = "debate-mongo-sync")
+@KafkaListener(topics = "debate.events", groupId = "debate-mongo-sync", concurrency = "3")
 public class DebateMongoConsumer {
 
     private final DebateSessionMongoRepository sessionRepository;

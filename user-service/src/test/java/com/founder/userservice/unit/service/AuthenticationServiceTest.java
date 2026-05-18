@@ -35,6 +35,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -77,19 +78,21 @@ class AuthenticationServiceTest {
 
     @Test
     void register_success() throws Exception {
-        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+        var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
         var role = Role.builder().id(1).name("USER").build();
         var user = User.builder()
                 .id(1)
                 .firstName("John")
                 .lastName("Doe")
+                .userName("johndoe")
                 .email("john@example.com")
                 .build();
 
         when(userRepository.existsByEmail("john@example.com")).thenReturn(false);
+        when(userRepository.existsByUserName("johndoe")).thenReturn(false);
         when(roleRepository.findByName("USER")).thenReturn(Optional.of(role));
         when(userMapper.toUser(request)).thenReturn(user);
-        when(passwordEncoder.encode("Password123")).thenReturn("encodedPassword");
+        when(passwordEncoder.encode("Password123!")).thenReturn("encodedPassword");
         when(userRepository.save(any(User.class))).thenReturn(user);
         when(eventMapper.toUserCreatedEvent(user)).thenReturn(new UserCreatedEvent(1, "john@example.com", "John", "Doe", null, false));
 
@@ -107,12 +110,25 @@ class AuthenticationServiceTest {
 
     @Test
     void register_duplicateEmail_throwsException() {
-        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+        var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
         when(userRepository.existsByEmail("john@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authenticationService.register(request))
                 .isInstanceOf(UserAlreadyExistsException.class)
                 .hasMessage("Email is already registered");
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void register_duplicateUserName_throwsException() {
+        var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
+        when(userRepository.existsByEmail("john@example.com")).thenReturn(false);
+        when(userRepository.existsByUserName("johndoe")).thenReturn(true);
+
+        assertThatThrownBy(() -> authenticationService.register(request))
+                .isInstanceOf(UserAlreadyExistsException.class)
+                .hasMessage("Username is already taken");
 
         verify(userRepository, never()).save(any());
     }
@@ -209,7 +225,7 @@ class AuthenticationServiceTest {
         when(tokenRepository.save(any(Token.class))).thenReturn(token);
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "john@example.com", null, null, null, true));
 
-        authenticationService.activate("123456");
+        authenticationService.activate("123456", "john@example.com");
 
         assertThat(user.isEnabled()).isTrue();
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
@@ -221,14 +237,14 @@ class AuthenticationServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.ACTIVATION, TokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authenticationService.activate("999999"))
+        assertThatThrownBy(() -> authenticationService.activate("999999", "john@example.com"))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Invalid verification code");
     }
 
     @Test
     void activate_expiredToken_throwsException() {
-        var user = User.builder().id(1).build();
+        var user = User.builder().id(1).email("john@example.com").build();
         var token = Token.builder()
                 .id(1)
                 .token("123456")
@@ -242,7 +258,7 @@ class AuthenticationServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.ACTIVATION, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
 
-        assertThatThrownBy(() -> authenticationService.activate("123456"))
+        assertThatThrownBy(() -> authenticationService.activate("123456", "john@example.com"))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Verification code has expired");
 

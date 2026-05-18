@@ -19,14 +19,16 @@ class UserMapperTest {
 
     @Test
     void toUser_shouldMapRegistrationRequest() {
-        var request = new RegistrationRequest("John", "Doe", "john@example.com", "Password123");
+        var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
 
         var user = mapper.toUser(request);
 
         assertThat(user.getFirstName()).isEqualTo("John");
         assertThat(user.getLastName()).isEqualTo("Doe");
+        assertThat(user.getUserNameField()).isEqualTo("johndoe");
+        assertThat(user.getBirthDate()).isEqualTo(LocalDate.of(1995, 5, 15));
         assertThat(user.getEmail()).isEqualTo("john@example.com");
-        assertThat(user.getPassword()).isEqualTo("Password123");
+        assertThat(user.getPassword()).isEqualTo("Password123!");
     }
 
     @Test
@@ -47,7 +49,7 @@ class UserMapperTest {
         assertThat(response.firstName()).isEqualTo("John");
         assertThat(response.lastName()).isEqualTo("Doe");
         assertThat(response.email()).isEqualTo("john@example.com");
-        assertThat(response.userName()).isNull();
+        assertThat(response.userName()).isEqualTo("johndoe");
         assertThat(response.enabled()).isTrue();
         assertThat(response.birthDate()).isEqualTo(LocalDate.of(1995, 1, 1));
     }

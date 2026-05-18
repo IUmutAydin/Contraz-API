@@ -1,12 +1,17 @@
 package com.founder.userservice.repository.outbox;
 
 import com.founder.userservice.entity.outbox.OutboxEvent;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import java.util.List;
+import java.time.Instant;
+import java.util.UUID;
 
-public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
+public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> {
 
-    List<OutboxEvent> findAllByProcessedFalseOrderByCreatedAtAsc(Pageable pageable);
+    @Modifying
+    @Query("DELETE FROM OutboxEvent e WHERE e.createdAt < :cutoff")
+    void deleteOlderThan(@Param("cutoff") Instant cutoff);
 }

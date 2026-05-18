@@ -1,3 +1,7 @@
+kafka:
+  topic:
+    replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
+
 spring:
   kafka:
     bootstrap-servers: kafka:9092
@@ -28,8 +32,8 @@ eureka:
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration: ${JWT_EXPIRATION:3600000}
-  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
+  expiration: ${JWT_EXPIRATION}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION}
 
 gateway:
   secret: ${GATEWAY_SECRET}

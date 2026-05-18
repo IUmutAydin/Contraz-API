@@ -23,10 +23,14 @@ src/main/resources/
 ├── application.yml                   ← Server port, native profile
 └── configs/
     ├── application.yml               ← Shared: Kafka, JWT secret, gateway secret, MongoDB/Redis hosts, Eureka
-    ├── api-gateway.yml               ← Routes (lb://user-service, lb://debate-service)
+    ├── application-dev.yml           ← Dev: localhost Kafka (29092), localhost MongoDB/Redis/Eureka
+    ├── api-gateway.yml               ← Routes (lb://user-service, lb://debate-service), rate limit config
     ├── user-service.yml              ← Port 8081, user_db, Flyway, MailDev
-    ├── debate-service.yml            ← Port 8088, debate_db, MongoDB, Redis TTLs
-    └── eureka-server.yml             ← Port 8761, self-preservation disabled
+    ├── user-service-dev.yml          ← Dev: localhost PG (5432), localhost mail
+    ├── debate-service.yml            ← Port 8088, debate_db, MongoDB, Redis TTLs, Kafka type mappings
+    ├── debate-service-dev.yml        ← Dev: localhost PG (5433), localhost MongoDB/Redis
+    ├── eureka-server.yml             ← Port 8761, self-preservation disabled
+    └── eureka-server-dev.yml         ← Dev: localhost hostname
 ```
 
 ---
@@ -59,4 +63,6 @@ Test yok. Passthrough servis olduğu için öncelik düşük.
 
 ## 7. Güncel Sorunlar ve Buglar
 
-Yok.
+| # | Sorun | Öncelik |
+|---|-------|---------|
+| 1 | Docker-compose'da uygulama servisleri tanımlı değil — sadece infrastructure var | LOW |

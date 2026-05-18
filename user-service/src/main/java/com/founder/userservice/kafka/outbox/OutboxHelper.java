@@ -17,10 +17,10 @@ public class OutboxHelper {
     public void saveOutbox(Integer userId, EventType eventType, Object payloadObj) {
         try {
             outboxEventRepository.save(OutboxEvent.builder()
-                    .userId(userId)
-                    .eventType(eventType)
+                    .aggregateId(String.valueOf(userId))
+                    .aggregateType("user")
+                    .payloadType(eventType.getEventClass().getName())
                     .payload(objectMapper.writeValueAsString(payloadObj))
-                    .processed(false)
                     .build());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to serialize outbox payload", e);

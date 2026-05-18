@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 @Slf4j
@@ -34,6 +36,7 @@ public class PresenceService {
         redisTemplate.expire(userKey, Duration.ofSeconds(ttlSeconds));
 
         redisTemplate.opsForSet().add(ONLINE_KEY, userId.toString());
+        redisTemplate.expire(ONLINE_KEY, Duration.ofSeconds(ttlSeconds * 2));
 
         log.debug("Presence heartbeat for userId={}, debateId={}", userId, debateId);
     }
@@ -47,16 +50,16 @@ public class PresenceService {
         Set<Object> onlineIds = redisTemplate.opsForSet().members(ONLINE_KEY);
         if (onlineIds == null || onlineIds.isEmpty()) return;
 
-        int removed = 0;
+        List<Object> staleIds = new ArrayList<>();
         for (Object id : onlineIds) {
             if (!redisTemplate.hasKey(USER_KEY_PREFIX + id)) {
-                redisTemplate.opsForSet().remove(ONLINE_KEY, id);
-                removed++;
+                staleIds.add(id);
             }
         }
 
-        if (removed > 0) {
-            log.debug("Cleaned up {} stale presence entries", removed);
+        if (!staleIds.isEmpty()) {
+            redisTemplate.opsForSet().remove(ONLINE_KEY, staleIds.toArray());
+            log.debug("Cleaned up {} stale presence entries", staleIds.size());
         }
     }
 }
