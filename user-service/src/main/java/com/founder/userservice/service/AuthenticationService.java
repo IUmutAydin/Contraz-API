@@ -107,8 +107,8 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public void activate(String code) {
-        var token = validateToken(code, ACTIVATION);
+    public void activate(String code, String email) {
+        var token = validateToken(code, ACTIVATION, email);
         var user = token.getUser();
 
         user.setEnabled(true);
@@ -135,7 +135,7 @@ public class AuthenticationService {
 
     private String generateAndSendToken(User user, TokenType type) throws MessagingException {
         revokeExistingToken(user.getId());
-        String code = generateActivationCode(6);
+        String code = generateUniqueCode(type);
 
         var token = Token.builder()
                 .token(code)
@@ -150,9 +150,13 @@ public class AuthenticationService {
         return code;
     }
 
-    private Token validateToken(String code, TokenType expectedType) {
+    private Token validateToken(String code, TokenType expectedType, String email) {
         var token = tokenRepository.findByTokenAndTypeAndStatus(code, expectedType, TokenStatus.PENDING)
                 .orElseThrow(() -> new ActivationTokenException("Invalid verification code"));
+
+        if (!token.getUser().getEmail().equals(email)) {
+            throw new ActivationTokenException("Invalid verification code");
+        }
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
@@ -171,12 +175,17 @@ public class AuthenticationService {
                 });
     }
 
-    private String generateActivationCode(int length) {
-        var codeBuilder = new StringBuilder();
+    private String generateUniqueCode(TokenType type) {
         var sr = new SecureRandom();
-        for (int i = 0; i < length; i++) {
-            codeBuilder.append(Integer.toString(sr.nextInt(0, 10)));
+        for (int attempt = 0; attempt < 10; attempt++) {
+            var code = new StringBuilder();
+            for (int i = 0; i < 6; i++) {
+                code.append(sr.nextInt(0, 10));
+            }
+            if (!tokenRepository.existsByTokenAndTypeAndStatus(code.toString(), type, TokenStatus.PENDING)) {
+                return code.toString();
+            }
         }
-        return codeBuilder.toString();
+        throw new IllegalStateException("Failed to generate unique token after 10 attempts");
     }
 }

@@ -46,8 +46,8 @@ public class AuthenticationController {
     }
 
     @GetMapping("/activate-account")
-    public ResponseEntity<Void> activateAccount(@RequestParam String token) {
-        authenticationService.activate(token);
+    public ResponseEntity<Void> activateAccount(@RequestParam String token, @RequestParam String email) {
+        authenticationService.activate(token, email);
         return ResponseEntity.ok().build();
     }
 

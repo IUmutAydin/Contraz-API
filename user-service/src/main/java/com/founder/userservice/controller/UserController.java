@@ -54,8 +54,9 @@ public class UserController {
     }
 
     @PostMapping("/confirm-email")
-    public ResponseEntity<Void> confirmEmailChange(@Valid @RequestBody EmailChangeConfirmRequest request) {
-        userService.confirmEmailChange(request);
+    public ResponseEntity<Void> confirmEmailChange(@AuthenticationPrincipal UserPrincipal currentUser,
+                                                    @Valid @RequestBody EmailChangeConfirmRequest request) {
+        userService.confirmEmailChange(currentUser.id(), request);
         return ResponseEntity.ok().build();
     }
 
@@ -67,8 +68,9 @@ public class UserController {
     }
 
     @PostMapping("/confirm-password")
-    public ResponseEntity<Void> confirmPasswordChange(@Valid @RequestBody PasswordChangeConfirmRequest request) {
-        userService.confirmPasswordChange(request);
+    public ResponseEntity<Void> confirmPasswordChange(@AuthenticationPrincipal UserPrincipal currentUser,
+                                                       @Valid @RequestBody PasswordChangeConfirmRequest request) {
+        userService.confirmPasswordChange(currentUser.id(), request);
         return ResponseEntity.ok().build();
     }
 }

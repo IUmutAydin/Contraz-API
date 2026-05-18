@@ -189,7 +189,8 @@ class AuthenticationControllerIT extends BaseIT {
         var token = tokenRepository.findByUserIdAndStatus(user.getId(), TokenStatus.PENDING).orElseThrow();
 
         mockMvc.perform(get("/auth/activate-account")
-                        .param("token", token.getToken()))
+                        .param("token", token.getToken())
+                        .param("email", "john@example.com"))
                 .andExpect(status().isOk());
 
         var updated = userRepository.findByEmail("john@example.com").orElseThrow();
@@ -199,7 +200,8 @@ class AuthenticationControllerIT extends BaseIT {
     @Test
     void activateAccount_invalidToken_returns400() throws Exception {
         mockMvc.perform(get("/auth/activate-account")
-                        .param("token", "999999"))
+                        .param("token", "999999")
+                        .param("email", "john@example.com"))
                 .andExpect(status().isBadRequest());
     }
 

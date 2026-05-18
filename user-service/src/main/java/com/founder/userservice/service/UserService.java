@@ -110,7 +110,7 @@ public class UserService {
             throw new UserAlreadyExistsException("Email already registered: " + request.newEmail());
         }
 
-        String code = generateActivationCode(6);
+        String code = generateUniqueCode(TokenType.EMAIL_CHANGE);
         Token token = Token.builder()
                 .token(code)
                 .type(TokenType.EMAIL_CHANGE)
@@ -124,9 +124,13 @@ public class UserService {
     }
 
     @Transactional
-    public void confirmEmailChange(EmailChangeConfirmRequest request) {
+    public void confirmEmailChange(Integer userId, EmailChangeConfirmRequest request) {
         Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.EMAIL_CHANGE, TokenStatus.PENDING)
                 .orElseThrow(() -> new ActivationTokenException("Invalid email change token"));
+
+        if (!token.getUser().getId().equals(userId)) {
+            throw new ActivationTokenException("Invalid email change token");
+        }
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
@@ -157,7 +161,7 @@ public class UserService {
             throw new PasswordMismatchException("New password and confirmation do not match");
         }
 
-        String code = generateActivationCode(6);
+        String code = generateUniqueCode(TokenType.PASSWORD_RESET);
         Token token = Token.builder()
                 .token(code)
                 .type(TokenType.PASSWORD_RESET)
@@ -171,9 +175,13 @@ public class UserService {
     }
 
     @Transactional
-    public void confirmPasswordChange(PasswordChangeConfirmRequest request) {
+    public void confirmPasswordChange(Integer userId, PasswordChangeConfirmRequest request) {
         Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.PASSWORD_RESET, TokenStatus.PENDING)
                 .orElseThrow(() -> new ActivationTokenException("Invalid password change token"));
+
+        if (!token.getUser().getId().equals(userId)) {
+            throw new ActivationTokenException("Invalid password change token");
+        }
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
@@ -191,12 +199,17 @@ public class UserService {
         outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
     }
 
-    private String generateActivationCode(int length) {
-        var codeBuilder = new StringBuilder();
+    private String generateUniqueCode(TokenType type) {
         var sr = new SecureRandom();
-        for (int i = 0; i < length; i++) {
-            codeBuilder.append(Integer.toString(sr.nextInt(0, 10)));
+        for (int attempt = 0; attempt < 10; attempt++) {
+            var code = new StringBuilder();
+            for (int i = 0; i < 6; i++) {
+                code.append(sr.nextInt(0, 10));
+            }
+            if (!tokenRepository.existsByTokenAndTypeAndStatus(code.toString(), type, TokenStatus.PENDING)) {
+                return code.toString();
+            }
         }
-        return codeBuilder.toString();
+        throw new IllegalStateException("Failed to generate unique token after 10 attempts");
     }
 }

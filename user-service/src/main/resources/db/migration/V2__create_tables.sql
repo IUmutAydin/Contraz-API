@@ -39,3 +39,5 @@ CREATE TABLE tokens (
     validated_at TIMESTAMPTZ,
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE UNIQUE INDEX idx_tokens_unique_pending ON tokens (token, type) WHERE status = 'PENDING';

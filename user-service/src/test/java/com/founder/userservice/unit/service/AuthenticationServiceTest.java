@@ -209,7 +209,7 @@ class AuthenticationServiceTest {
         when(tokenRepository.save(any(Token.class))).thenReturn(token);
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "john@example.com", null, null, null, true));
 
-        authenticationService.activate("123456");
+        authenticationService.activate("123456", "john@example.com");
 
         assertThat(user.isEnabled()).isTrue();
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
@@ -221,14 +221,14 @@ class AuthenticationServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.ACTIVATION, TokenStatus.PENDING))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authenticationService.activate("999999"))
+        assertThatThrownBy(() -> authenticationService.activate("999999", "john@example.com"))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Invalid verification code");
     }
 
     @Test
     void activate_expiredToken_throwsException() {
-        var user = User.builder().id(1).build();
+        var user = User.builder().id(1).email("john@example.com").build();
         var token = Token.builder()
                 .id(1)
                 .token("123456")
@@ -242,7 +242,7 @@ class AuthenticationServiceTest {
         when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.ACTIVATION, TokenStatus.PENDING))
                 .thenReturn(Optional.of(token));
 
-        assertThatThrownBy(() -> authenticationService.activate("123456"))
+        assertThatThrownBy(() -> authenticationService.activate("123456", "john@example.com"))
                 .isInstanceOf(ActivationTokenException.class)
                 .hasMessage("Verification code has expired");
 
