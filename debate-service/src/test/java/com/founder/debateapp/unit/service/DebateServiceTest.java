@@ -481,7 +481,7 @@ class DebateServiceTest {
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
-        when(tagRepository.findByNameIgnoreCase("tag1")).thenReturn(Optional.of(
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of(
                 Tag.builder().id(1).name("tag1").usageCount(5).build()));
 
         debateService.create(42, request);
@@ -495,7 +495,7 @@ class DebateServiceTest {
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
-        when(tagRepository.findByNameIgnoreCase("tag1")).thenReturn(Optional.empty());
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of());
         when(tagRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         debateService.create(42, request);

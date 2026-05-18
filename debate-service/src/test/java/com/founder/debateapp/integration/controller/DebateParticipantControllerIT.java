@@ -37,7 +37,7 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.role").value("PARTICIPANT"));
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE event_type = 'PARTICIPANT_JOINED'",
+                "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%ParticipantJoinedEvent'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
     }

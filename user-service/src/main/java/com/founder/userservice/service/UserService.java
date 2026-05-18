@@ -56,6 +56,12 @@ public class UserService {
             }
         }
 
+        if (request.userName() != null && !request.userName().equals(user.getUserNameField())) {
+            if (userRepository.existsByUserName(request.userName())) {
+                throw new UserAlreadyExistsException("Username is already taken: " + request.userName());
+            }
+        }
+
         userMapper.updateFromRequest(request, user);
         user = userRepository.save(user);
         outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
@@ -66,6 +72,12 @@ public class UserService {
     public UserResponse patchUser(Integer userId, UserPatchRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        if (request.userName() != null && !request.userName().equals(user.getUserNameField())) {
+            if (userRepository.existsByUserName(request.userName())) {
+                throw new UserAlreadyExistsException("Username is already taken: " + request.userName());
+            }
+        }
 
         userMapper.patchFromRequest(request, user);
         user = userRepository.save(user);

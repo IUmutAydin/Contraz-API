@@ -1,5 +1,6 @@
 package com.founder.debateapp.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaOperations;
@@ -12,6 +13,7 @@ import org.springframework.util.backoff.FixedBackOff;
 public class KafkaConfig {
 
     @Bean
+    @ConditionalOnBean(KafkaOperations.class)
     public CommonErrorHandler kafkaErrorHandler(KafkaOperations<?, ?> kafkaOperations) {
         var recoverer = new DeadLetterPublishingRecoverer(kafkaOperations);
         return new DefaultErrorHandler(recoverer, new FixedBackOff(2000L, 3L));

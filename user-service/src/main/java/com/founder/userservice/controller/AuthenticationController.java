@@ -4,6 +4,7 @@ import com.founder.userservice.dto.request.AuthenticationRequest;
 import com.founder.userservice.dto.request.RefreshTokenRequest;
 import com.founder.userservice.dto.request.RegistrationRequest;
 import com.founder.userservice.dto.response.AuthenticationResponse;
+import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.AuthenticationService;
 import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;
@@ -18,12 +19,18 @@ import org.springframework.web.bind.annotation.*;
 public class AuthenticationController {
 
     private final AuthenticationService authenticationService;
+    private final UserRepository userRepository;
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ResponseEntity<Void> register(@Valid @RequestBody RegistrationRequest request) throws MessagingException {
         authenticationService.register(request);
         return ResponseEntity.accepted().build();
+    }
+
+    @GetMapping("/check-username")
+    public ResponseEntity<Boolean> checkUsername(@RequestParam String username) {
+        return ResponseEntity.ok(!userRepository.existsByUserName(username));
     }
 
     @PostMapping("/authenticate")

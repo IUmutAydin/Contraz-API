@@ -73,7 +73,7 @@ public class Debate extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String rules;
 
-    @ManyToMany(fetch = FetchType.EAGER)
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "debate_tags",
             joinColumns = @JoinColumn(name = "debate_id"),

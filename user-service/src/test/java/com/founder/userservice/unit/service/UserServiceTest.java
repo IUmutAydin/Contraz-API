@@ -127,6 +127,39 @@ class UserServiceTest {
     }
 
     @Test
+    void updateUser_userNameConflict() {
+        var user = buildUser();
+        var request = new UserUpdateRequest(null, null, "takenname", null, null);
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.existsByUserName("takenname")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.updateUser(1, request))
+                .isInstanceOf(UserAlreadyExistsException.class)
+                .hasMessageContaining("Username is already taken");
+    }
+
+    @Test
+    void updateUser_sameUserName_noConflict() {
+        var user = buildUser();
+        user.setUserName("myname");
+        var request = new UserUpdateRequest(null, null, "myname", null, null);
+        var response = UserResponse.builder()
+                .id(1).firstName("Test").lastName("User")
+                .userName("myname").email("test@example.com").build();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        when(userMapper.toResponse(user)).thenReturn(response);
+        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, "myname", true));
+
+        var result = userService.updateUser(1, request);
+
+        assertThat(result).isEqualTo(response);
+        verify(userRepository, never()).existsByUserName(anyString());
+    }
+
+    @Test
     void patchUser_success() {
         var user = buildUser();
         var request = new UserPatchRequest("Patched", null, null, null);
@@ -144,6 +177,19 @@ class UserServiceTest {
         assertThat(result).isEqualTo(response);
         verify(userMapper).patchFromRequest(request, user);
         verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
+    }
+
+    @Test
+    void patchUser_userNameConflict() {
+        var user = buildUser();
+        var request = new UserPatchRequest(null, null, "takenname", null);
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.existsByUserName("takenname")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.patchUser(1, request))
+                .isInstanceOf(UserAlreadyExistsException.class)
+                .hasMessageContaining("Username is already taken");
     }
 
     @Test

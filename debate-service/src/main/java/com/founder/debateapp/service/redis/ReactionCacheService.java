@@ -49,6 +49,9 @@ public class ReactionCacheService {
         long ttl = redisProperties.getCache().getDebateTtlSeconds();
         Duration ttlDuration = Duration.ofSeconds(ttl);
 
+        var pending = new PendingReaction("ADD", argumentId, userId, type, Instant.now());
+        pushPending(debateId, pending, ttlDuration);
+
         redisTemplate.opsForHash().increment(countsKey, argumentId + ":" + type, 1);
         redisTemplate.expire(countsKey, ttlDuration);
 
@@ -57,9 +60,6 @@ public class ReactionCacheService {
 
         redisTemplate.opsForSet().add(USERS_KEY_PREFIX + debateId, userId.toString());
         redisTemplate.expire(USERS_KEY_PREFIX + debateId, ttlDuration);
-
-        var pending = new PendingReaction("ADD", argumentId, userId, type, Instant.now());
-        pushPending(debateId, pending, ttlDuration);
 
         log.debug("Added reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, type);
         return new ReactionResponse(argumentId, toUserInfo(userEmbed), type, pending.createdAt());
@@ -79,13 +79,13 @@ public class ReactionCacheService {
         String countsKey = COUNTS_KEY_PREFIX + debateId;
         long ttl = redisProperties.getCache().getDebateTtlSeconds();
 
+        var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
+
         redisTemplate.opsForHash().increment(countsKey, argumentId + ":" + currentType, -1);
         redisTemplate.opsForHash().increment(countsKey, argumentId + ":" + newType, 1);
 
         redisTemplate.opsForHash().put(userHashKey, argumentId, newType);
-
-        var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
-        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         var userEmbed = helper.resolveUserEmbed(userId);
         log.debug("Updated reaction debateId={} argId={} userId={} {}->{}", debateId, argumentId, userId, currentType, newType);
@@ -103,6 +103,11 @@ public class ReactionCacheService {
         }
 
         String countsKey = COUNTS_KEY_PREFIX + debateId;
+        long ttl = redisProperties.getCache().getDebateTtlSeconds();
+
+        var pending = new PendingReaction("DELETE", argumentId, userId, null, Instant.now());
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
+
         redisTemplate.opsForHash().increment(countsKey, argumentId + ":" + currentType, -1);
 
         redisTemplate.opsForHash().delete(userHashKey, argumentId);
@@ -111,10 +116,6 @@ public class ReactionCacheService {
             redisTemplate.delete(userHashKey);
             redisTemplate.opsForSet().remove(USERS_KEY_PREFIX + debateId, userId.toString());
         }
-
-        var pending = new PendingReaction("DELETE", argumentId, userId, null, Instant.now());
-        long ttl = redisProperties.getCache().getDebateTtlSeconds();
-        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         log.debug("Deleted reaction debateId={} argId={} userId={}", debateId, argumentId, userId);
     }
@@ -172,13 +173,14 @@ public class ReactionCacheService {
     }
 
     private void pushPending(Integer debateId, PendingReaction pending, Duration ttl) {
+        String json;
         try {
-            String json = objectMapper.writeValueAsString(pending);
-            redisTemplate.opsForList().rightPush(PENDING_KEY_PREFIX + debateId, json);
-            redisTemplate.expire(PENDING_KEY_PREFIX + debateId, ttl);
+            json = objectMapper.writeValueAsString(pending);
         } catch (Exception e) {
-            log.error("Failed to push pending reaction for debateId={}", debateId, e);
+            throw new IllegalStateException("Failed to serialize pending reaction for debateId=" + debateId, e);
         }
+        redisTemplate.opsForList().rightPush(PENDING_KEY_PREFIX + debateId, json);
+        redisTemplate.expire(PENDING_KEY_PREFIX + debateId, ttl);
     }
 
     private UserInfo toUserInfo(UserEmbed embed) {

@@ -11,6 +11,9 @@ spring:
     username: ${POSTGRES_USER}
     password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
   jpa:
     hibernate:
       ddl-auto: validate
@@ -22,6 +25,16 @@ spring:
   data:
     mongodb:
       database: debate_db
+      pool:
+        max-size: 50
+        min-size: 5
+    redis:
+      host: redis
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
   kafka:
     producer:
       properties:

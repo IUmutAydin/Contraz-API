@@ -16,6 +16,7 @@ import java.time.Instant;
 @Document(collection = "debate_reactions")
 @CompoundIndex(name = "idx_debateId_argId_userId", def = "{'session.debateId': 1, 'argumentId': 1, 'user.userId': 1}", unique = true)
 @CompoundIndex(name = "idx_debateId_argId_type", def = "{'session.debateId': 1, 'argumentId': 1, 'type': 1}")
+@CompoundIndex(name = "idx_userId", def = "{'user.userId': 1}")
 public class DebateReactionDocument {
 
     @org.springframework.data.annotation.Id

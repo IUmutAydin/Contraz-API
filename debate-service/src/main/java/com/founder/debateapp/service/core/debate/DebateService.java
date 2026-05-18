@@ -209,8 +209,16 @@ public class DebateService {
 
     private Set<Tag> resolveTags(List<String> tagNames) {
         if (tagNames == null || tagNames.isEmpty()) return new HashSet<>();
-        return tagNames.stream().map(name -> tagRepository.findByNameIgnoreCase(name)
-                .orElseGet(() -> tagRepository.save(Tag.builder().name(name).usageCount(0).build()))
-        ).collect(Collectors.toSet());
+        var existing = tagRepository.findByNameIgnoreCaseIn(tagNames);
+        var existingNames = existing.stream()
+                .map(t -> t.getName().toLowerCase())
+                .collect(Collectors.toSet());
+        var newTags = tagNames.stream()
+                .filter(name -> !existingNames.contains(name.toLowerCase()))
+                .map(name -> tagRepository.save(Tag.builder().name(name).usageCount(0).build()))
+                .toList();
+        var result = new HashSet<Tag>(existing);
+        result.addAll(newTags);
+        return result;
     }
 }

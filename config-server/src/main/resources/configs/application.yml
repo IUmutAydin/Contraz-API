@@ -1,3 +1,7 @@
+kafka:
+  topic:
+    replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
+
 spring:
   kafka:
     bootstrap-servers: kafka:9092
