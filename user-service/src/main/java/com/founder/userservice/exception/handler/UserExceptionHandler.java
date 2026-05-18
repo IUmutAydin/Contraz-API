@@ -4,6 +4,8 @@ import com.founder.userservice.exception.error.*;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -94,6 +96,30 @@ public class UserExceptionHandler {
                         .timestamp(Instant.now())
                         .businessErrorCode(304)
                         .businessErrorDescription("Login and / or Password is incorrect")
+                        .error(exp.getMessage())
+                        .build()
+        );
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<ExceptionResponse> handleException(DisabledException exp) {
+        return ResponseEntity.status(FORBIDDEN).body(
+                ExceptionResponse.builder()
+                        .timestamp(Instant.now())
+                        .businessErrorCode(314)
+                        .businessErrorDescription("Account is disabled")
+                        .error(exp.getMessage())
+                        .build()
+        );
+    }
+
+    @ExceptionHandler(LockedException.class)
+    public ResponseEntity<ExceptionResponse> handleException(LockedException exp) {
+        return ResponseEntity.status(FORBIDDEN).body(
+                ExceptionResponse.builder()
+                        .timestamp(Instant.now())
+                        .businessErrorCode(315)
+                        .businessErrorDescription("Account is locked")
                         .error(exp.getMessage())
                         .build()
         );
