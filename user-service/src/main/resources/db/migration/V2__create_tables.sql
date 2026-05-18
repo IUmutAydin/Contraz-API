@@ -6,6 +6,8 @@ CREATE TABLE role (
     deleted   BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+INSERT INTO role (name) VALUES ('USER'), ('ADMIN');
+
 CREATE TABLE users (
     id       SERIAL PRIMARY KEY,
     first_name    VARCHAR(50) NOT NULL,
