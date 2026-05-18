@@ -110,20 +110,20 @@ class ChatServiceTest {
         assertThat(result.user().userId()).isEqualTo(10);
         assertThat(result.user().firstName()).isEqualTo("John");
         assertThat(result.deleted()).isFalse();
-        verify(helper).requireAcceptedForRead(1, 10);
+        verify(helper).ensureAccepted(1, 10);
         verify(helper).resolveUserEmbed(10);
         verify(repository).save(any(DebateMessageDocument.class));
         verify(documentMapper).toChatMessageResponse(any(DebateMessageDocument.class));
     }
 
     @Test
-    void sendMessage_accessDenied_shouldThrow() {
-        doThrow(new DebateAccessDeniedException()).when(helper).requireAcceptedForRead(99, 10);
+    void sendMessage_notParticipant_shouldThrow() {
+        doThrow(new NotParticipantException()).when(helper).ensureAccepted(99, 10);
 
         assertThatThrownBy(() -> service.sendMessage(99, 10, new ChatMessageRequest("Hello", null)))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(NotParticipantException.class);
 
-        verify(helper).requireAcceptedForRead(99, 10);
+        verify(helper).ensureAccepted(99, 10);
         verify(repository, never()).save(any());
     }
 
@@ -142,7 +142,7 @@ class ChatServiceTest {
 
         assertThat(result.content()).isEqualTo("edited content");
         assertThat(result.messageId()).isEqualTo("msg-1");
-        verify(helper).requireAcceptedParticipant(1, 10);
+        verify(helper).ensureAccepted(1, 10);
         verify(repository).updateMessageContent(eq(1), eq("msg-1"), eq("edited content"), any());
     }
 
@@ -187,7 +187,7 @@ class ChatServiceTest {
 
     @Test
     void editMessage_notParticipant_shouldThrowNotParticipant() {
-        doThrow(new NotParticipantException()).when(helper).requireAcceptedParticipant(99, 10);
+        doThrow(new NotParticipantException()).when(helper).ensureAccepted(99, 10);
 
         assertThatThrownBy(() -> service.editMessage(99, "msg-1", 10, new ChatMessageEditRequest("edited")))
                 .isInstanceOf(NotParticipantException.class);
@@ -203,7 +203,7 @@ class ChatServiceTest {
 
         service.deleteMessage(1, "msg-1", 10);
 
-        verify(helper).requireAcceptedParticipant(1, 10);
+        verify(helper).ensureAccepted(1, 10);
         verify(repository).findByMessageId(1, "msg-1");
         verify(repository).softDeleteMessage(1, "msg-1");
     }
@@ -231,7 +231,7 @@ class ChatServiceTest {
 
     @Test
     void deleteMessage_notParticipant_shouldThrowNotParticipant() {
-        doThrow(new NotParticipantException()).when(helper).requireAcceptedParticipant(99, 10);
+        doThrow(new NotParticipantException()).when(helper).ensureAccepted(99, 10);
 
         assertThatThrownBy(() -> service.deleteMessage(99, "msg-1", 10))
                 .isInstanceOf(NotParticipantException.class);
@@ -378,7 +378,7 @@ class ChatServiceTest {
 
     @Test
     void getMessages_accessDenied_shouldThrow() {
-        doThrow(new DebateAccessDeniedException()).when(helper).requireAcceptedForRead(99, 10);
+        doThrow(new DebateAccessDeniedException()).when(helper).ensureReadAccess(99, 10);
 
         assertThatThrownBy(() -> service.getMessages(99, 10, null, null, 100))
                 .isInstanceOf(DebateAccessDeniedException.class);

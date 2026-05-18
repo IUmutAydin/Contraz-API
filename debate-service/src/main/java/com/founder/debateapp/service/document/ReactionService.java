@@ -19,7 +19,7 @@ public class ReactionService {
     private final DebateDocumentHelper helper;
 
     public List<ReactionResponse> getReactionsByArgument(Integer debateId, String argumentId, Integer userId) {
-        helper.requireAcceptedForRead(debateId, userId);
+        helper.ensureReadAccess(debateId, userId);
         var reactions = repository.findReactionsByArgumentId(debateId, argumentId);
         return reactions.stream().map(documentMapper::toReactionResponse).toList();
     }

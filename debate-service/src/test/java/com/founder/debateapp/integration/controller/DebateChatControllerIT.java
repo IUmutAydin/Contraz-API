@@ -11,6 +11,9 @@ import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.dto.request.debate.ChatMessageEditRequest;
 import com.founder.debateapp.dto.request.debate.ChatMessageRequest;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.MediaType;
 
 import java.time.Instant;
@@ -182,6 +185,362 @@ class DebateChatControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.messages").isEmpty())
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getMessages_15messages_defaultLimit_returns20orLess() throws Exception {
+        int debateId = 700;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((14 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(15))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 0"))
+                .andExpect(jsonPath("$.messages[14].content").value("Msg 14"));
+    }
+
+    @Test
+    void getMessages_15messages_limit5_initialLoad_hasOlderTrue() throws Exception {
+        int debateId = 701;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((14 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(5))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getMessages_cursorBefore_returnsOlderMessages() throws Exception {
+        int debateId = 702;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((14 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("cursor", "msg-cursor-" + debateId + "-9")
+                        .param("direction", "BEFORE")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(5))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 3"));
+    }
+
+    @Test
+    void getMessages_cursorAfter_returnsNewerMessages() throws Exception {
+        int debateId = 703;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((14 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("cursor", "msg-cursor-" + debateId + "-2")
+                        .param("direction", "AFTER")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(5))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(true))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 3"));
+    }
+
+    @Test
+    void getMessages_cursorBefore_noOlderMessages_returnsHasOlderFalse() throws Exception {
+        int debateId = 704;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((14 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("cursor", "msg-cursor-" + debateId + "-1")
+                        .param("direction", "BEFORE")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(1))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 0"));
+    }
+
+    @Test
+    void getMessages_cursorAfter_lastPage_returnsHasNewerFalse() throws Exception {
+        int debateId = 705;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((14 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("cursor", "msg-cursor-" + debateId + "-13")
+                        .param("direction", "AFTER")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(1))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 14"));
+    }
+
+    @Test
+    void getMessages_exactlyMatchingLimit_hasOlderTrue() throws Exception {
+        int debateId = 706;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 5; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((4 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("limit", "4")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(4))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getMessages_deletedMessages_areExcluded() throws Exception {
+        int debateId = 707;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 10; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((9 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mongoTemplate.updateFirst(
+                Query.query(Criteria.where("messageId").is("msg-cursor-" + debateId + "-2")),
+                new Update().set("deleted", true),
+                DebateMessageDocument.class);
+        mongoTemplate.updateFirst(
+                Query.query(Criteria.where("messageId").is("msg-cursor-" + debateId + "-5")),
+                new Update().set("deleted", true),
+                DebateMessageDocument.class);
+        mongoTemplate.updateFirst(
+                Query.query(Criteria.where("messageId").is("msg-cursor-" + debateId + "-8")),
+                new Update().set("deleted", true),
+                DebateMessageDocument.class);
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(7))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getMessages_publicDebate_nonParticipant_returns200() throws Exception {
+        int debateId = 708;
+        int participantId = 10;
+        int nonParticipantId = 999;
+        seedDebateWithParticipant(debateId, participantId);
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(nonParticipantId))
+                        .header("X-User-Email", "other@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages").isArray());
+    }
+
+    @Test
+    void getMessages_cursorDirectionBefore_withLimit3_paginatesThroughAll() throws Exception {
+        int debateId = 709;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+
+        Instant baseTime = Instant.now();
+        for (int i = 0; i < 12; i++) {
+            mongoTemplate.save(DebateMessageDocument.builder()
+                    .messageId("msg-cursor-" + debateId + "-" + i)
+                    .session(debateSessionEmbed(debateId))
+                    .user(userEmbed(userId))
+                    .content("Msg " + i)
+                    .createdAt(baseTime.minusSeconds((11 - i) * 10L))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(3))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 8"))
+                .andExpect(jsonPath("$.messages[2].content").value("Msg 10"));
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("cursor", "msg-cursor-" + debateId + "-8")
+                        .param("direction", "BEFORE")
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(3))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 4"))
+                .andExpect(jsonPath("$.messages[2].content").value("Msg 6"));
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("cursor", "msg-cursor-" + debateId + "-4")
+                        .param("direction", "BEFORE")
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(3))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.messages[0].content").value("Msg 0"))
+                .andExpect(jsonPath("$.messages[2].content").value("Msg 2"));
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .param("cursor", "msg-cursor-" + debateId + "-0")
+                        .param("direction", "BEFORE")
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(0))
                 .andExpect(jsonPath("$.hasOlder").value(false))
                 .andExpect(jsonPath("$.hasNewer").value(false));
     }

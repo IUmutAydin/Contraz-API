@@ -20,6 +20,7 @@ import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.TokenRepository;
+import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.security.JwtService;
 import com.founder.userservice.service.AuthenticationService;
@@ -58,6 +59,8 @@ class AuthenticationServiceTest {
     private RoleRepository roleRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private UserProfileRepository userProfileRepository;
     @Mock
     private TokenRepository tokenRepository;
     @Mock
@@ -103,6 +106,7 @@ class AuthenticationServiceTest {
                 !u.isAccountLocked() &&
                 u.getRoles().contains(role)
         ));
+        verify(userProfileRepository).save(any(com.founder.userservice.entity.user.UserProfile.class));
         verify(tokenRepository).save(any(Token.class));
         verify(emailService).sendActivationEmail(eq("john@example.com"), anyString());
         verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_CREATED), any());

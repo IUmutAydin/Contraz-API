@@ -35,8 +35,7 @@ public class ReactionCacheService {
     private final ObjectMapper objectMapper;
 
     public ReactionResponse addReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
-        helper.requireLive(debateId);
-        helper.requireAcceptedParticipant(debateId, userId);
+        helper.ensureLiveAccepted(debateId, userId);
         var userEmbed = helper.resolveUserEmbed(userId);
 
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
@@ -66,8 +65,7 @@ public class ReactionCacheService {
     }
 
     public ReactionResponse updateReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
-        helper.requireLive(debateId);
-        helper.requireAcceptedParticipant(debateId, userId);
+        helper.ensureLiveAccepted(debateId, userId);
 
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
         String currentType = (String) redisTemplate.opsForHash().get(userHashKey, argumentId);
@@ -93,8 +91,7 @@ public class ReactionCacheService {
     }
 
     public void deleteReaction(Integer debateId, String argumentId, Integer userId) {
-        helper.requireLive(debateId);
-        helper.requireAcceptedParticipant(debateId, userId);
+        helper.ensureLiveAccepted(debateId, userId);
 
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
         String currentType = (String) redisTemplate.opsForHash().get(userHashKey, argumentId);

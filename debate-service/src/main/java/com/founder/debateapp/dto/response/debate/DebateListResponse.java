@@ -6,20 +6,17 @@ import lombok.With;
 import java.time.Instant;
 import java.util.List;
 
+
 @Builder
 @With
 public record DebateListResponse(
     Integer debateId,
     String title,
-    String description,
     String status,
     String format,
     String visibility,
     List<String> tags,
     CreatorInfo creator,
-    Instant scheduledAt,
-    Instant startedAt,
-    Integer durationMinutes,
     Instant createdAt,
     Integer participantCount
 ) {

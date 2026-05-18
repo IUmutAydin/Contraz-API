@@ -63,7 +63,7 @@ class ReactionServiceTest {
         var r1 = new ReactionResponse("arg-1", new UserInfo(10, "John", "Doe", "johndoe", null), "LIKE", Instant.now());
         var r2 = new ReactionResponse("arg-1", new UserInfo(20, "Jane", "Smith", "janesmith", null), "FIRE", Instant.now());
 
-        doNothing().when(helper).requireAcceptedForRead(1, 10);
+        doNothing().when(helper).ensureReadAccess(1, 10);
         when(repository.findReactionsByArgumentId(1, "arg-1")).thenReturn(List.of(doc1, doc2));
         when(documentMapper.toReactionResponse(doc1)).thenReturn(r1);
         when(documentMapper.toReactionResponse(doc2)).thenReturn(r2);
@@ -77,7 +77,7 @@ class ReactionServiceTest {
 
     @Test
     void getReactionsByArgument_accessDenied_shouldThrow() {
-        doThrow(new DebateAccessDeniedException()).when(helper).requireAcceptedForRead(1, 10);
+        doThrow(new DebateAccessDeniedException()).when(helper).ensureReadAccess(1, 10);
 
         assertThatThrownBy(() -> service.getReactionsByArgument(1, "arg-1", 10))
                 .isInstanceOf(DebateAccessDeniedException.class);

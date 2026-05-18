@@ -41,11 +41,6 @@ spring:
         spring.json.add.type.headers: true
     consumer:
       group-id: debate-service-group
-  task:
-    scheduling:
-      pool:
-        size: 3
-      thread-name-prefix: scheduler-
       enable-auto-commit: false
       properties:
         spring.json.type.mapping: >
@@ -73,6 +68,11 @@ spring:
           com.founder.debateapp.event.VoteCastEvent:com.founder.debateapp.event.VoteCastEvent
     listener:
       ack-mode: record
+  task:
+    scheduling:
+      pool:
+        size: 3
+      thread-name-prefix: scheduler-
   mail:
     host: mail-dev
     port: 1025

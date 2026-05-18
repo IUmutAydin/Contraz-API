@@ -8,6 +8,7 @@ import com.founder.userservice.entity.user.Token;
 import com.founder.userservice.entity.user.TokenStatus;
 import com.founder.userservice.entity.user.TokenType;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.exception.error.AccountAlreadyActivatedException;
 import com.founder.userservice.exception.error.ActivationTokenException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
@@ -17,6 +18,7 @@ import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.TokenRepository;
+import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.security.JwtService;
 import jakarta.mail.MessagingException;
@@ -43,6 +45,7 @@ public class AuthenticationService {
     private final UserMapper userMapper;
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
+    private final UserProfileRepository userProfileRepository;
     private final TokenRepository tokenRepository;
     private final EmailService emailService;
     private final AuthenticationManager authenticationManager;
@@ -71,6 +74,7 @@ public class AuthenticationService {
         user.setEnabled(false);
 
         userRepository.save(user);
+        userProfileRepository.save(UserProfile.builder().user(user).build());
         generateAndSendToken(user, ACTIVATION);
         outboxHelper.saveOutbox(user.getId(), EventType.USER_CREATED, eventMapper.toUserCreatedEvent(user));
     }

@@ -25,7 +25,7 @@ public class ChatService {
     private final DebateDocumentHelper helper;
 
     public ChatMessageResponse sendMessage(Integer debateId, Integer userId, ChatMessageRequest request) {
-        helper.requireAcceptedForRead(debateId, userId);
+        helper.ensureAccepted(debateId, userId);
         var userEmbed = helper.resolveUserEmbed(userId);
         var msg = DebateMessageDocument.builder()
                 .messageId(UUID.randomUUID().toString())
@@ -40,7 +40,7 @@ public class ChatService {
     }
 
     public ChatMessageResponse editMessage(Integer debateId, String messageId, Integer userId, ChatMessageEditRequest request) {
-        helper.requireAcceptedParticipant(debateId, userId);
+        helper.ensureAccepted(debateId, userId);
         var msg = repository.findByMessageId(debateId, messageId)
                 .orElseThrow(MessageNotFoundException::new);
         if (msg.isDeleted()) {
@@ -57,7 +57,7 @@ public class ChatService {
     }
 
     public void deleteMessage(Integer debateId, String messageId, Integer userId) {
-        helper.requireAcceptedParticipant(debateId, userId);
+        helper.ensureAccepted(debateId, userId);
         var msg = repository.findByMessageId(debateId, messageId)
                 .orElseThrow(MessageNotFoundException::new);
         if (!msg.getUser().getUserId().equals(userId)) {
@@ -68,7 +68,7 @@ public class ChatService {
     }
 
     public ChatPageResponse getMessages(Integer debateId, Integer userId, String cursor, String direction, int limit) {
-        helper.requireAcceptedForRead(debateId, userId);
+        helper.ensureReadAccess(debateId, userId);
         int capped = Math.min(Math.max(limit, 1), 100);
         int fetchLimit = capped + 1;
 

@@ -81,7 +81,7 @@ class DebateQueryServiceTest {
     @Test
     void votes_liveDebateCacheHit_shouldReturnCachedVotes() {
         var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
-        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findForRead(1, 10)).thenReturn(session);
         var cached = new VoteCountResponse(15, 10, 25);
         when(voteCacheService.getCachedVoteCounts(1)).thenReturn(cached);
 
@@ -94,7 +94,7 @@ class DebateQueryServiceTest {
     @Test
     void votes_liveDebateCacheMiss_shouldCallVoteService() {
         var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
-        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findForRead(1, 10)).thenReturn(session);
         when(voteCacheService.getCachedVoteCounts(1)).thenReturn(null);
         var liveVotes = new VoteCountResponse(5, 3, 8);
         when(voteService.getVoteCounts(1)).thenReturn(liveVotes);
@@ -108,7 +108,7 @@ class DebateQueryServiceTest {
     @Test
     void votes_nonLiveDebate_shouldCallVoteServiceDirectly() {
         var session = DebateSessionDocument.builder().debateId(1).status("COMPLETED").build();
-        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findForRead(1, 10)).thenReturn(session);
         var completedVotes = new VoteCountResponse(20, 8, 28);
         when(voteService.getVoteCounts(1)).thenReturn(completedVotes);
 
@@ -147,7 +147,7 @@ class DebateQueryServiceTest {
                 .debateId(1)
                 .status("COMPLETED")
                 .build();
-        when(helper.findByDebateIdWithReadAccess(1, 10)).thenReturn(session);
+        when(helper.findForRead(1, 10)).thenReturn(session);
         when(participantCacheService.isParticipantsCached(1)).thenReturn(false);
         when(participantDocumentService.countAcceptedParticipants(1)).thenReturn(30L);
 
@@ -188,7 +188,7 @@ class DebateQueryServiceTest {
                 .debateId(2)
                 .status("LIVE")
                 .build();
-        when(helper.findByDebateIdWithReadAccess(2, 10)).thenReturn(session);
+        when(helper.findForRead(2, 10)).thenReturn(session);
         when(participantCacheService.isParticipantsCached(2)).thenReturn(false);
         when(participantDocumentService.countAcceptedParticipants(2)).thenReturn(5L);
 
@@ -212,7 +212,7 @@ class DebateQueryServiceTest {
                 .debateId(3)
                 .status("LIVE")
                 .build();
-        when(helper.findByDebateIdWithReadAccess(3, 10)).thenReturn(session);
+        when(helper.findForRead(3, 10)).thenReturn(session);
         when(participantCacheService.isParticipantsCached(3)).thenReturn(true);
         when(participantCacheService.getCachedParticipantCount(3)).thenReturn(15);
 
@@ -233,7 +233,7 @@ class DebateQueryServiceTest {
     @Test
     void votes_scheduledDebate_shouldCallVoteServiceDirectly() {
         var session = DebateSessionDocument.builder().debateId(5).status("SCHEDULED").build();
-        when(helper.findByDebateIdWithReadAccess(5, 10)).thenReturn(session);
+        when(helper.findForRead(5, 10)).thenReturn(session);
         var votes = new VoteCountResponse(0, 0, 0);
         when(voteService.getVoteCounts(5)).thenReturn(votes);
 

@@ -133,7 +133,7 @@ class ArgumentServiceTest {
         var userEmbed = buildUserEmbed(10);
         var request = new ArgumentCreateRequest("valid content", null);
 
-        when(helper.requireSideParticipant(1, 10)).thenReturn(participant);
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(participant);
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
         when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class)))
                 .thenReturn(buildArgumentResponse("arg-uuid"));
@@ -141,31 +141,28 @@ class ArgumentServiceTest {
         var result = service.addArgument(1, 10, request);
 
         assertThat(result.argumentId()).isEqualTo("arg-uuid");
-        verify(helper).requireLive(1);
-        verify(helper).requireSideParticipant(1, 10);
+        verify(helper).ensureLiveSideParticipant(1, 10);
         verify(helper).resolveUserEmbed(10);
         verify(argumentRepository).save(any(DebateArgumentDocument.class));
     }
 
     @Test
     void addArgument_observer_shouldThrowObserverNotAllowed() {
-        when(helper.requireSideParticipant(1, 10)).thenThrow(new ObserverNotAllowedException());
+        when(helper.ensureLiveSideParticipant(1, 10)).thenThrow(new ObserverNotAllowedException());
 
         assertThatThrownBy(() -> service.addArgument(1, 10, new ArgumentCreateRequest("content", null)))
                 .isInstanceOf(ObserverNotAllowedException.class);
 
-        verify(helper).requireLive(1);
         verify(argumentRepository, never()).save(any());
     }
 
     @Test
     void addArgument_debateNotLive_shouldThrowDebateNotLive() {
-        doThrow(new DebateNotLiveException()).when(helper).requireLive(1);
+        doThrow(new DebateNotLiveException()).when(helper).ensureLiveSideParticipant(1, 10);
 
         assertThatThrownBy(() -> service.addArgument(1, 10, new ArgumentCreateRequest("content", null)))
                 .isInstanceOf(DebateNotLiveException.class);
 
-        verify(helper, never()).requireSideParticipant(anyInt(), anyInt());
         verify(argumentRepository, never()).save(any());
     }
 
@@ -175,7 +172,7 @@ class ArgumentServiceTest {
         var updatedDoc = buildArgumentDoc("arg-1", 10, "new content");
         var response = buildArgumentResponse("arg-1");
 
-        when(helper.requireSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(updatedDoc));
         when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class))).thenReturn(response);
@@ -183,7 +180,7 @@ class ArgumentServiceTest {
         var result = service.updateArgument(1, "arg-1", 10, new ArgumentUpdateRequest("new content"));
 
         assertThat(result).isEqualTo(response);
-        verify(helper).requireLive(1);
+        verify(helper).ensureLiveSideParticipant(1, 10);
         verify(argumentRepository).updateArgumentContent(eq(1), eq("arg-1"), eq("new content"), any(Instant.class));
     }
 
@@ -191,7 +188,7 @@ class ArgumentServiceTest {
     void updateArgument_notOwner_shouldThrowNotOwner() {
         var doc = buildArgumentDoc("arg-1", 20, "content");
 
-        when(helper.requireSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
 
         assertThatThrownBy(() -> service.updateArgument(1, "arg-1", 10, new ArgumentUpdateRequest("new content")))
@@ -202,7 +199,7 @@ class ArgumentServiceTest {
 
     @Test
     void updateArgument_notFound_shouldThrowArgumentNotFound() {
-        when(helper.requireSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.updateArgument(1, "arg-1", 10, new ArgumentUpdateRequest("new content")))
@@ -215,12 +212,12 @@ class ArgumentServiceTest {
     void deleteArgument_success_shouldSoftDelete() {
         var doc = buildArgumentDoc("arg-1", 10, "content");
 
-        when(helper.requireSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
 
         service.deleteArgument(1, "arg-1", 10);
 
-        verify(helper).requireLive(1);
+        verify(helper).ensureLiveSideParticipant(1, 10);
         verify(argumentRepository).softDeleteArgument(1, "arg-1");
     }
 
@@ -228,7 +225,7 @@ class ArgumentServiceTest {
     void deleteArgument_notOwner_shouldThrowNotOwner() {
         var doc = buildArgumentDoc("arg-1", 20, "content");
 
-        when(helper.requireSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
 
         assertThatThrownBy(() -> service.deleteArgument(1, "arg-1", 10))

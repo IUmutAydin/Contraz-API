@@ -21,8 +21,6 @@ public interface CacheMapper {
 
     @Mapping(source = "debateId", target = "id")
     @Mapping(target = "tags", expression = "java(joinTags(document.getTags()))")
-    @Mapping(target = "scheduledAt", expression = "java(document.getScheduledAt() != null ? document.getScheduledAt().toString() : null)")
-    @Mapping(target = "startedAt", expression = "java(document.getStartedAt() != null ? document.getStartedAt().toString() : null)")
     @Mapping(target = "createdAt", expression = "java(document.getCreatedAt() != null ? document.getCreatedAt().toString() : null)")
     CachedLiveDebate toCachedLiveDebate(DebateSessionDocument document);
 
@@ -39,8 +37,6 @@ public interface CacheMapper {
     @Mapping(source = "creator", target = "creator")
     @Mapping(target = "debateId", expression = "java(Integer.parseInt(cached.id()))")
     @Mapping(target = "tags", expression = "java(splitTags(cached.tags()))")
-    @Mapping(target = "scheduledAt", expression = "java(parseInstant(cached.scheduledAt()))")
-    @Mapping(target = "startedAt", expression = "java(parseInstant(cached.startedAt()))")
     @Mapping(target = "createdAt", expression = "java(parseInstant(cached.createdAt()))")
     @Mapping(target = "participantCount", ignore = true)
     DebateListResponse toListResponse(CachedLiveDebate cached);

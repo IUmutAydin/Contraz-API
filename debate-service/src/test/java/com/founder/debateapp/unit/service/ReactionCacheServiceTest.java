@@ -129,7 +129,7 @@ class ReactionCacheServiceTest {
 
     @Test
     void addReaction_debateNotLive_shouldThrowDebateNotLive() {
-        doThrow(new DebateNotLiveException()).when(helper).requireLive(DEBATE_ID);
+        doThrow(new DebateNotLiveException()).when(helper).ensureLiveAccepted(DEBATE_ID, USER_ID);
 
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(DebateNotLiveException.class);
@@ -139,7 +139,7 @@ class ReactionCacheServiceTest {
 
     @Test
     void addReaction_notParticipant_shouldThrowNotParticipant() {
-        doThrow(new NotParticipantException()).when(helper).requireAcceptedParticipant(DEBATE_ID, USER_ID);
+        doThrow(new NotParticipantException()).when(helper).ensureLiveAccepted(DEBATE_ID, USER_ID);
 
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(NotParticipantException.class);

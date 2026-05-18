@@ -57,7 +57,7 @@ public class DebateQueryService {
     }
 
     public DebateDetailResponse detail(Integer debateId, Integer userId) {
-        var doc = helper.findByDebateIdWithReadAccess(debateId, userId);
+        var doc = helper.findForRead(debateId, userId);
         int count = resolveParticipantCount(doc.getDebateId(), doc.getStatus());
         DebateDetailResponse response = documentMapper.toDetailResponse(doc, count);
 
@@ -69,7 +69,7 @@ public class DebateQueryService {
     }
 
     public VoteCountResponse votes(Integer debateId, Integer userId) {
-        var session = helper.findByDebateIdWithReadAccess(debateId, userId);
+        var session = helper.findForRead(debateId, userId);
         if ("LIVE".equals(session.getStatus())) {
             var cached = voteCacheService.getCachedVoteCounts(debateId);
             if (cached != null) {
@@ -87,7 +87,7 @@ public class DebateQueryService {
     public Page<ParticipantResponse> participants(Integer debateId, Integer userId,
                                                      ParticipantStatus status, ParticipantRole role, ParticipantSide side,
                                                      Pageable pageable) {
-        helper.requireReadAccess(debateId, userId);
+        helper.ensureReadAccess(debateId, userId);
         if (participantCacheService.isParticipantsCached(debateId)) {
             return participantCacheService.getLiveParticipants(debateId, status, role, side, pageable);
         }
@@ -95,7 +95,7 @@ public class DebateQueryService {
     }
 
     public ArgumentPageResponse arguments(Integer debateId, Integer userId, String cursor, String direction, int limit) {
-        helper.requireAcceptedForRead(debateId, userId);
+        helper.ensureReadAccess(debateId, userId);
         return argumentService.getArguments(debateId, cursor, direction, limit);
     }
 

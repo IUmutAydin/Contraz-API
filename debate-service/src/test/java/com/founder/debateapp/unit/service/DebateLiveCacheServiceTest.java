@@ -80,9 +80,7 @@ class DebateLiveCacheServiceTest {
         map.put("creatorFirstName", "John");
         map.put("creatorLastName", "Doe");
         map.put("creatorUserName", "johndoe");
-        map.put("scheduledAt", "");
-        map.put("startedAt", "");
-        map.put("durationMinutes", "30");
+        map.put("creatorProfilePictureId", "");
         map.put("createdAt", "");
         return map;
     }
@@ -99,9 +97,7 @@ class DebateLiveCacheServiceTest {
         map.put("creatorFirstName", "John");
         map.put("creatorLastName", "Doe");
         map.put("creatorUserName", "johndoe");
-        map.put("scheduledAt", "");
-        map.put("startedAt", "");
-        map.put("durationMinutes", "30");
+        map.put("creatorProfilePictureId", "");
         map.put("createdAt", "");
         return map;
     }
@@ -136,8 +132,8 @@ class DebateLiveCacheServiceTest {
                         .firstName("John")
                         .lastName("Doe")
                         .userName("johndoe")
+                        .profilePictureId(null)
                         .build())
-                .durationMinutes(30)
                 .build();
     }
 

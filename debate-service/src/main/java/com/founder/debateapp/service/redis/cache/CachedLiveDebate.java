@@ -16,9 +16,6 @@ public record CachedLiveDebate(
         String visibility,
         String tags,
         Creator creator,
-        String scheduledAt,
-        String startedAt,
-        Integer durationMinutes,
         String createdAt
 ) {
     @Builder
@@ -26,7 +23,8 @@ public record CachedLiveDebate(
             Integer userId,
             String firstName,
             String lastName,
-            String userName
+            String userName,
+            String profilePictureId
     ) {}
 
     public Map<String, String> toMap() {
@@ -41,9 +39,7 @@ public record CachedLiveDebate(
         map.put("creatorFirstName", creator.firstName());
         map.put("creatorLastName", creator.lastName());
         map.put("creatorUserName", creator.userName());
-        map.put("scheduledAt", scheduledAt);
-        map.put("startedAt", startedAt);
-        map.put("durationMinutes", durationMinutes != null ? String.valueOf(durationMinutes) : "");
+        map.put("creatorProfilePictureId", creator.profilePictureId() != null ? creator.profilePictureId() : "");
         map.put("createdAt", createdAt);
         return map;
     }
@@ -61,10 +57,8 @@ public record CachedLiveDebate(
                         .firstName(map.get("creatorFirstName"))
                         .lastName(map.get("creatorLastName"))
                         .userName(map.get("creatorUserName"))
+                        .profilePictureId(map.getOrDefault("creatorProfilePictureId", null))
                         .build())
-                .scheduledAt(map.get("scheduledAt"))
-                .startedAt(map.get("startedAt"))
-                .durationMinutes(parseInt(map.get("durationMinutes")))
                 .createdAt(map.get("createdAt"))
                 .build();
     }

@@ -30,14 +30,18 @@ public class DebateDocumentHelper {
         return UserEmbed.builder().userId(userId).build();
     }
 
-    public void requireLive(Integer debateId) {
-        var session = sessionService.findByDebateIdOrThrow(debateId);
-        if (!"LIVE".equals(session.getStatus())) {
-            throw new DebateNotLiveException();
-        }
+    public void ensureReadAccess(Integer debateId, Integer userId) {
+        var doc = sessionService.findByDebateIdOrThrow(debateId);
+        checkReadAccess(doc, userId);
     }
 
-    public ParticipantItem requireAcceptedParticipant(Integer debateId, Integer userId) {
+    public DebateSessionDocument findForRead(Integer debateId, Integer userId) {
+        var doc = sessionService.findByDebateIdOrThrow(debateId);
+        checkReadAccess(doc, userId);
+        return doc;
+    }
+
+    public ParticipantItem ensureAccepted(Integer debateId, Integer userId) {
         var participant = participantRepository.findActiveParticipant(debateId, userId)
                 .orElseThrow(NotParticipantException::new);
         if (!"ACCEPTED".equals(participant.getStatus())) {
@@ -46,29 +50,29 @@ public class DebateDocumentHelper {
         return participant;
     }
 
-    public ParticipantItem requireSideParticipant(Integer debateId, Integer userId) {
-        var participant = requireAcceptedParticipant(debateId, userId);
+    public ParticipantItem ensureSideParticipant(Integer debateId, Integer userId) {
+        var participant = ensureAccepted(debateId, userId);
         if ("OBSERVER".equals(participant.getSide())) {
             throw new ObserverNotAllowedException();
         }
         return participant;
     }
 
-    public void requireAcceptedForRead(Integer debateId, Integer userId) {
-        if (!participantRepository.isParticipant(debateId, userId)) {
-            throw new DebateAccessDeniedException();
+    public ParticipantItem ensureLiveAccepted(Integer debateId, Integer userId) {
+        requireLive(debateId);
+        return ensureAccepted(debateId, userId);
+    }
+
+    public ParticipantItem ensureLiveSideParticipant(Integer debateId, Integer userId) {
+        requireLive(debateId);
+        return ensureSideParticipant(debateId, userId);
+    }
+
+    private void requireLive(Integer debateId) {
+        var session = sessionService.findByDebateIdOrThrow(debateId);
+        if (!"LIVE".equals(session.getStatus())) {
+            throw new DebateNotLiveException();
         }
-    }
-
-    public void requireReadAccess(Integer debateId, Integer userId) {
-        var doc = sessionService.findByDebateIdOrThrow(debateId);
-        checkReadAccess(doc, userId);
-    }
-
-    public DebateSessionDocument findByDebateIdWithReadAccess(Integer debateId, Integer userId) {
-        var doc = sessionService.findByDebateIdOrThrow(debateId);
-        checkReadAccess(doc, userId);
-        return doc;
     }
 
     private void checkReadAccess(DebateSessionDocument doc, Integer userId) {

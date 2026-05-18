@@ -33,8 +33,7 @@ public class ArgumentService {
     private final ReactionService reactionService;
 
     public ArgumentResponse addArgument(Integer debateId, Integer userId, ArgumentCreateRequest request) {
-        helper.requireLive(debateId);
-        var participant = helper.requireSideParticipant(debateId, userId);
+        var participant = helper.ensureLiveSideParticipant(debateId, userId);
         var userEmbed = helper.resolveUserEmbed(userId);
 
         var arg = DebateArgumentDocument.builder()
@@ -52,8 +51,7 @@ public class ArgumentService {
     }
 
     public ArgumentResponse updateArgument(Integer debateId, String argumentId, Integer userId, ArgumentUpdateRequest request) {
-        helper.requireLive(debateId);
-        helper.requireSideParticipant(debateId, userId);
+        helper.ensureLiveSideParticipant(debateId, userId);
 
         var arg = argumentRepository.findByArgumentId(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);
@@ -68,8 +66,7 @@ public class ArgumentService {
     }
 
     public void deleteArgument(Integer debateId, String argumentId, Integer userId) {
-        helper.requireLive(debateId);
-        helper.requireSideParticipant(debateId, userId);
+        helper.ensureLiveSideParticipant(debateId, userId);
         var arg = argumentRepository.findByArgumentId(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);
         if (!arg.getUser().getUserId().equals(userId)) {

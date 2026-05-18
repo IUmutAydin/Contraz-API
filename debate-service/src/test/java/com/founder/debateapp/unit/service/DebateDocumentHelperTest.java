@@ -25,7 +25,9 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -85,34 +87,7 @@ class DebateDocumentHelperTest {
     }
 
     @Test
-    void requireLive_liveDebate_shouldNotThrow() {
-        var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
-        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
-
-        helper.requireLive(1);
-
-        verify(sessionService).findByDebateIdOrThrow(1);
-    }
-
-    @Test
-    void requireLive_notLive_shouldThrowDebateNotLive() {
-        var session = DebateSessionDocument.builder().debateId(1).status("DRAFT").build();
-        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
-
-        assertThatThrownBy(() -> helper.requireLive(1))
-                .isInstanceOf(DebateNotLiveException.class);
-    }
-
-    @Test
-    void requireLive_notFound_shouldThrowDebateNotFound() {
-        doThrow(new DebateNotFoundException()).when(sessionService).findByDebateIdOrThrow(1);
-
-        assertThatThrownBy(() -> helper.requireLive(1))
-                .isInstanceOf(DebateNotFoundException.class);
-    }
-
-    @Test
-    void requireAcceptedParticipant_accepted_shouldReturnItem() {
+    void ensureAccepted_accepted_shouldReturnItem() {
         var participant = ParticipantItem.builder()
                 .participantId(10)
                 .user(UserEmbed.builder().userId(5).build())
@@ -120,22 +95,22 @@ class DebateDocumentHelperTest {
                 .build();
         when(participantRepository.findActiveParticipant(1, 5)).thenReturn(Optional.of(participant));
 
-        var result = helper.requireAcceptedParticipant(1, 5);
+        var result = helper.ensureAccepted(1, 5);
 
         assertThat(result).isEqualTo(participant);
         assertThat(result.getStatus()).isEqualTo("ACCEPTED");
     }
 
     @Test
-    void requireAcceptedParticipant_notFound_shouldThrowNotParticipant() {
+    void ensureAccepted_notFound_shouldThrowNotParticipant() {
         when(participantRepository.findActiveParticipant(1, 99)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> helper.requireAcceptedParticipant(1, 99))
+        assertThatThrownBy(() -> helper.ensureAccepted(1, 99))
                 .isInstanceOf(NotParticipantException.class);
     }
 
     @Test
-    void requireAcceptedParticipant_notAccepted_shouldThrowNotParticipant() {
+    void ensureAccepted_notAccepted_shouldThrowNotParticipant() {
         var participant = ParticipantItem.builder()
                 .participantId(10)
                 .user(UserEmbed.builder().userId(5).build())
@@ -143,12 +118,12 @@ class DebateDocumentHelperTest {
                 .build();
         when(participantRepository.findActiveParticipant(1, 5)).thenReturn(Optional.of(participant));
 
-        assertThatThrownBy(() -> helper.requireAcceptedParticipant(1, 5))
+        assertThatThrownBy(() -> helper.ensureAccepted(1, 5))
                 .isInstanceOf(NotParticipantException.class);
     }
 
     @Test
-    void requireSideParticipant_forSide_shouldReturnItem() {
+    void ensureSideParticipant_forSide_shouldReturnItem() {
         var participant = ParticipantItem.builder()
                 .participantId(10)
                 .user(UserEmbed.builder().userId(5).build())
@@ -157,13 +132,13 @@ class DebateDocumentHelperTest {
                 .build();
         when(participantRepository.findActiveParticipant(1, 5)).thenReturn(Optional.of(participant));
 
-        var result = helper.requireSideParticipant(1, 5);
+        var result = helper.ensureSideParticipant(1, 5);
 
         assertThat(result).isEqualTo(participant);
     }
 
     @Test
-    void requireSideParticipant_againstSide_shouldReturnItem() {
+    void ensureSideParticipant_againstSide_shouldReturnItem() {
         var participant = ParticipantItem.builder()
                 .participantId(11)
                 .user(UserEmbed.builder().userId(6).build())
@@ -172,13 +147,13 @@ class DebateDocumentHelperTest {
                 .build();
         when(participantRepository.findActiveParticipant(1, 6)).thenReturn(Optional.of(participant));
 
-        var result = helper.requireSideParticipant(1, 6);
+        var result = helper.ensureSideParticipant(1, 6);
 
         assertThat(result).isEqualTo(participant);
     }
 
     @Test
-    void requireSideParticipant_observer_shouldThrowObserverNotAllowed() {
+    void ensureSideParticipant_observer_shouldThrowObserverNotAllowed() {
         var participant = ParticipantItem.builder()
                 .participantId(12)
                 .user(UserEmbed.builder().userId(7).build())
@@ -187,77 +162,150 @@ class DebateDocumentHelperTest {
                 .build();
         when(participantRepository.findActiveParticipant(1, 7)).thenReturn(Optional.of(participant));
 
-        assertThatThrownBy(() -> helper.requireSideParticipant(1, 7))
+        assertThatThrownBy(() -> helper.ensureSideParticipant(1, 7))
                 .isInstanceOf(ObserverNotAllowedException.class);
     }
 
     @Test
-    void requireAcceptedForRead_isParticipant_shouldNotThrow() {
-        when(participantRepository.isParticipant(1, 5)).thenReturn(true);
-
-        helper.requireAcceptedForRead(1, 5);
-
-        verify(participantRepository).isParticipant(1, 5);
-    }
-
-    @Test
-    void requireAcceptedForRead_notParticipant_shouldThrowAccessDenied() {
-        when(participantRepository.isParticipant(1, 99)).thenReturn(false);
-
-        assertThatThrownBy(() -> helper.requireAcceptedForRead(1, 99))
-                .isInstanceOf(DebateAccessDeniedException.class);
-    }
-
-    @Test
-    void requireReadAccess_public_shouldNotThrow() {
+    void ensureReadAccess_public_shouldNotThrow() {
         var session = DebateSessionDocument.builder().debateId(1).visibility("PUBLIC").build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
 
-        helper.requireReadAccess(1, 5);
+        helper.ensureReadAccess(1, 5);
 
         verify(sessionService).findByDebateIdOrThrow(1);
         verifyNoInteractions(participantRepository);
     }
 
     @Test
-    void requireReadAccess_inviteOnly_participant_shouldNotThrow() {
+    void ensureReadAccess_inviteOnly_participant_shouldNotThrow() {
         var session = DebateSessionDocument.builder().debateId(1).visibility("INVITE_ONLY").build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
         when(participantRepository.isParticipant(1, 5)).thenReturn(true);
 
-        helper.requireReadAccess(1, 5);
+        helper.ensureReadAccess(1, 5);
 
         verify(participantRepository).isParticipant(1, 5);
     }
 
     @Test
-    void requireReadAccess_inviteOnly_notParticipant_shouldThrowAccessDenied() {
+    void ensureReadAccess_inviteOnly_notParticipant_shouldThrowAccessDenied() {
         var session = DebateSessionDocument.builder().debateId(1).visibility("INVITE_ONLY").build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
         when(participantRepository.isParticipant(1, 99)).thenReturn(false);
 
-        assertThatThrownBy(() -> helper.requireReadAccess(1, 99))
+        assertThatThrownBy(() -> helper.ensureReadAccess(1, 99))
                 .isInstanceOf(DebateAccessDeniedException.class);
     }
 
     @Test
-    void findByDebateIdWithReadAccess_public_shouldReturnDocument() {
+    void findForRead_public_shouldReturnDocument() {
         var session = DebateSessionDocument.builder().debateId(1).visibility("PUBLIC").build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
 
-        var result = helper.findByDebateIdWithReadAccess(1, 5);
+        var result = helper.findForRead(1, 5);
 
         assertThat(result).isEqualTo(session);
         verify(sessionService).findByDebateIdOrThrow(1);
     }
 
     @Test
-    void findByDebateIdWithReadAccess_inviteOnly_notParticipant_shouldThrowAccessDenied() {
+    void findForRead_inviteOnly_notParticipant_shouldThrowAccessDenied() {
         var session = DebateSessionDocument.builder().debateId(1).visibility("INVITE_ONLY").build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
         when(participantRepository.isParticipant(1, 99)).thenReturn(false);
 
-        assertThatThrownBy(() -> helper.findByDebateIdWithReadAccess(1, 99))
+        assertThatThrownBy(() -> helper.findForRead(1, 99))
                 .isInstanceOf(DebateAccessDeniedException.class);
+    }
+
+    @Test
+    void ensureLiveAccepted_liveAndAccepted_shouldReturnParticipant() {
+        var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
+        var participant = ParticipantItem.builder()
+                .participantId(10)
+                .user(UserEmbed.builder().userId(5).build())
+                .status("ACCEPTED")
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(participantRepository.findActiveParticipant(1, 5)).thenReturn(Optional.of(participant));
+
+        var result = helper.ensureLiveAccepted(1, 5);
+
+        assertThat(result).isEqualTo(participant);
+        verify(sessionService).findByDebateIdOrThrow(1);
+        verify(participantRepository).findActiveParticipant(1, 5);
+    }
+
+    @Test
+    void ensureLiveAccepted_notLive_shouldThrowDebateNotLive() {
+        var session = DebateSessionDocument.builder().debateId(1).status("DRAFT").build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+
+        assertThatThrownBy(() -> helper.ensureLiveAccepted(1, 5))
+                .isInstanceOf(DebateNotLiveException.class);
+
+        verify(participantRepository, never()).findActiveParticipant(anyInt(), anyInt());
+    }
+
+    @Test
+    void ensureLiveAccepted_notAccepted_shouldThrowNotParticipant() {
+        var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
+        var participant = ParticipantItem.builder()
+                .participantId(10)
+                .user(UserEmbed.builder().userId(5).build())
+                .status("KICKED")
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(participantRepository.findActiveParticipant(1, 5)).thenReturn(Optional.of(participant));
+
+        assertThatThrownBy(() -> helper.ensureLiveAccepted(1, 5))
+                .isInstanceOf(NotParticipantException.class);
+    }
+
+    @Test
+    void ensureLiveSideParticipant_liveAndSide_shouldReturnParticipant() {
+        var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
+        var participant = ParticipantItem.builder()
+                .participantId(10)
+                .user(UserEmbed.builder().userId(5).build())
+                .status("ACCEPTED")
+                .side("FOR")
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(participantRepository.findActiveParticipant(1, 5)).thenReturn(Optional.of(participant));
+
+        var result = helper.ensureLiveSideParticipant(1, 5);
+
+        assertThat(result).isEqualTo(participant);
+        verify(sessionService).findByDebateIdOrThrow(1);
+        verify(participantRepository).findActiveParticipant(1, 5);
+    }
+
+    @Test
+    void ensureLiveSideParticipant_observer_shouldThrowObserverNotAllowed() {
+        var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
+        var participant = ParticipantItem.builder()
+                .participantId(12)
+                .user(UserEmbed.builder().userId(7).build())
+                .status("ACCEPTED")
+                .side("OBSERVER")
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(participantRepository.findActiveParticipant(1, 7)).thenReturn(Optional.of(participant));
+
+        assertThatThrownBy(() -> helper.ensureLiveSideParticipant(1, 7))
+                .isInstanceOf(ObserverNotAllowedException.class);
+    }
+
+    @Test
+    void ensureLiveSideParticipant_notLive_shouldThrowDebateNotLive() {
+        var session = DebateSessionDocument.builder().debateId(1).status("COMPLETED").build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+
+        assertThatThrownBy(() -> helper.ensureLiveSideParticipant(1, 5))
+                .isInstanceOf(DebateNotLiveException.class);
+
+        verify(participantRepository, never()).findActiveParticipant(anyInt(), anyInt());
     }
 }

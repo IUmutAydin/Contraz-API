@@ -14,13 +14,20 @@ import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
+import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -333,6 +340,856 @@ class DebateActionControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.arguments.length()").value(3))
                 .andExpect(jsonPath("$.hasOlder").value(true))
                 .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void addReaction_notParticipant_returns403() throws Exception {
+        int debateId = 200;
+        int userId = 99;
+        int otherUserId = 50;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+        seedUserProfile(otherUserId);
+
+        String argId = seedArgument(debateId, userId, "Argument for non-participant test");
+
+        var request = new ReactionRequest(ReactionType.FIRE);
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(otherUserId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(403));
+    }
+
+    @Test
+    void addReaction_multipleUsers_differentTypes_returnsOk() throws Exception {
+        int debateId = 201;
+        int creatorId = 99;
+        int userId1 = 10;
+        int userId2 = 20;
+        int userId3 = 30;
+
+        seedLiveDebate(debateId, creatorId);
+
+        jdbcTemplate.execute("INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at) OVERRIDING SYSTEM VALUE VALUES (1, " + debateId + ", " + userId1 + ", 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW())");
+        jdbcTemplate.execute("INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at) OVERRIDING SYSTEM VALUE VALUES (2, " + debateId + ", " + userId2 + ", 'AGAINST', 'PARTICIPANT', 'ACCEPTED', NOW())");
+        jdbcTemplate.execute("INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at) OVERRIDING SYSTEM VALUE VALUES (3, " + debateId + ", " + userId3 + ", 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())");
+
+        mongoTemplate.save(DebateParticipantDocument.builder()
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .participants(List.of(
+                        ParticipantItem.builder().participantId(1).user(UserEmbed.builder().userId(userId1).firstName("Test").lastName("User").userName("testuser").build()).side("FOR").role("PARTICIPANT").status("ACCEPTED").build(),
+                        ParticipantItem.builder().participantId(2).user(UserEmbed.builder().userId(userId2).firstName("Test").lastName("User").userName("testuser").build()).side("AGAINST").role("PARTICIPANT").status("ACCEPTED").build(),
+                        ParticipantItem.builder().participantId(3).user(UserEmbed.builder().userId(userId3).firstName("Test").lastName("User").userName("testuser").build()).side("OBSERVER").role("PARTICIPANT").status("ACCEPTED").build()
+                ))
+                .build());
+
+        seedUserProfile(userId1);
+        seedUserProfile(userId2);
+        seedUserProfile(userId3);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for multi-user reactions");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId1))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("FIRE"))
+                .andExpect(jsonPath("$.user.userId").value(userId1));
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId2))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("HEART"))
+                .andExpect(jsonPath("$.user.userId").value(userId2));
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId3))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.CLAP))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("CLAP"))
+                .andExpect(jsonPath("$.user.userId").value(userId3));
+    }
+
+    @Test
+    void addReaction_duplicate_sameArgument_returnsError() throws Exception {
+        int debateId = 202;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for duplicate test");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.businessErrorCode").value(416));
+    }
+
+    @Test
+    void addReaction_allReactionTypes_eachReturns200() throws Exception {
+        int debateId = 203;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        ReactionType[] types = ReactionType.values();
+
+        for (ReactionType type : types) {
+            String argId = seedArgument(debateId, creatorId, "Argument for " + type.name());
+
+            mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                            .header("X-Gateway-Secret", GATEWAY_SECRET)
+                            .header("X-User-Id", String.valueOf(userId))
+                            .header("X-User-Email", "test@test.com")
+                            .header("X-User-Roles", "USER")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(toJson(new ReactionRequest(type))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.type").value(type.name()));
+        }
+    }
+
+    @Test
+    void updateReaction_nonExistent_returnsError() throws Exception {
+        int debateId = 204;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for update non-existent");
+
+        var request = new ReactionRequest(ReactionType.HEART);
+
+        mockMvc.perform(put("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error").value("Reaction not found"));
+    }
+
+    @Test
+    void deleteReaction_nonExistent_returnsError() throws Exception {
+        int debateId = 205;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for delete non-existent");
+
+        mockMvc.perform(delete("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error").value("Reaction not found"));
+    }
+
+    @Test
+    void reactionLifecycle_addUpdateDelete_fullCycle() throws Exception {
+        int debateId = 206;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for lifecycle test");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("FIRE"));
+
+        mockMvc.perform(put("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("HEART"));
+
+        mockMvc.perform(delete("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(put("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error").value("Reaction not found"));
+    }
+
+    @Test
+    void getReactions_multipleReactionsFromMongoDB_returnsAll() throws Exception {
+        int debateId = 207;
+        int creatorId = 99;
+        int userId1 = 10;
+        int userId2 = 20;
+
+        seedLiveDebate(debateId, creatorId);
+
+        jdbcTemplate.execute("INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at) OVERRIDING SYSTEM VALUE VALUES (1, " + debateId + ", " + userId1 + ", 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW())");
+        jdbcTemplate.execute("INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at) OVERRIDING SYSTEM VALUE VALUES (2, " + debateId + ", " + userId2 + ", 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW())");
+
+        mongoTemplate.save(DebateParticipantDocument.builder()
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .participants(List.of(
+                        ParticipantItem.builder().participantId(1).user(UserEmbed.builder().userId(userId1).firstName("Test").lastName("User").userName("testuser").build()).side("FOR").role("PARTICIPANT").status("ACCEPTED").build(),
+                        ParticipantItem.builder().participantId(2).user(UserEmbed.builder().userId(userId2).firstName("Test").lastName("User").userName("testuser").build()).side("FOR").role("PARTICIPANT").status("ACCEPTED").build()
+                ))
+                .build());
+
+        seedUserProfile(userId1);
+        seedUserProfile(userId2);
+
+        String argId = seedArgument(debateId, creatorId, "Argument with multiple reactions");
+
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argId)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(userId1).firstName("Test").lastName("User").userName("testuser").build())
+                .type("FIRE")
+                .createdAt(Instant.now())
+                .build());
+
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argId)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(userId2).firstName("Test").lastName("User").userName("testuser").build())
+                .type("HEART")
+                .createdAt(Instant.now())
+                .build());
+
+        mockMvc.perform(get("/debates/{id}/argument/{argId}/reactions", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId1))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].type").value(org.hamcrest.Matchers.containsInAnyOrder("FIRE", "HEART")));
+    }
+
+    @Test
+    void getArguments_withReactions_includesReactionCounts() throws Exception {
+        int debateId = 208;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId1 = seedArgument(debateId, creatorId, "Argument one with reactions");
+        String argId2 = seedArgument(debateId, creatorId, "Argument two with reactions");
+
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argId1)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                .type("FIRE")
+                .createdAt(Instant.now())
+                .build());
+
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argId1)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(999).firstName("Other").lastName("User").userName("other").build())
+                .type("FIRE")
+                .createdAt(Instant.now())
+                .build());
+
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argId1)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(888).firstName("Another").lastName("User").userName("another").build())
+                .type("HEART")
+                .createdAt(Instant.now())
+                .build());
+
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argId2)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                .type("CLAP")
+                .createdAt(Instant.now())
+                .build());
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments").isArray())
+                .andExpect(jsonPath("$.arguments.length()").value(2))
+                .andExpect(jsonPath("$.arguments[?(@.argumentId=='" + argId1 + "')].reactionCounts").exists())
+                .andExpect(jsonPath("$.arguments[?(@.argumentId=='" + argId2 + "')].reactionCounts").exists());
+    }
+
+    @Test
+    void addReaction_twoArguments_separateReactions() throws Exception {
+        int debateId = 209;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId1 = seedArgument(debateId, creatorId, "First argument");
+        String argId2 = seedArgument(debateId, creatorId, "Second argument");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId1)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("FIRE"))
+                .andExpect(jsonPath("$.argumentId").value(argId1));
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId2)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("HEART"))
+                .andExpect(jsonPath("$.argumentId").value(argId2));
+    }
+
+    @Test
+    void getArguments_15arguments_defaultLimit_returnsAll() throws Exception {
+        int debateId = 100;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(UUID.randomUUID().toString())
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((14L - i) * 10))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(15))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andExpect(jsonPath("$.arguments[0].content").value("Argument 0"))
+                .andExpect(jsonPath("$.arguments[14].content").value("Argument 14"));
+    }
+
+    @Test
+    void getArguments_15arguments_limit5_initialLoad_returns5WithHasOlderTrue() throws Exception {
+        int debateId = 101;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        for (int i = 0; i < 15; i++) {
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(UUID.randomUUID().toString())
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((14L - i) * 10))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(5))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getArguments_cursorBefore_returnsOlderArguments() throws Exception {
+        int debateId = 102;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        List<String> argIds = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            String argId = UUID.randomUUID().toString();
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(argId)
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((14L - i) * 10))
+                    .deleted(false)
+                    .build());
+            argIds.add(argId);
+        }
+
+        MvcResult initialResult = mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        ArgumentPageResponse initialPage = objectMapper.readValue(
+                initialResult.getResponse().getContentAsString(), ArgumentPageResponse.class);
+        String oldestArgId = initialPage.arguments().get(0).argumentId();
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("cursor", oldestArgId)
+                        .param("direction", "BEFORE")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(5))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getArguments_cursorAfter_returnsNewerArguments() throws Exception {
+        int debateId = 103;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        List<String> argIds = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            String argId = UUID.randomUUID().toString();
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(argId)
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((14L - i) * 10))
+                    .deleted(false)
+                    .build());
+            argIds.add(argId);
+        }
+
+        String cursorArgId = argIds.get(2);
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("cursor", cursorArgId)
+                        .param("direction", "AFTER")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(5))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(true));
+    }
+
+    @Test
+    void getArguments_cursorBefore_noOlder_returnsHasOlderFalse() throws Exception {
+        int debateId = 104;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        List<String> argIds = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            String argId = UUID.randomUUID().toString();
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(argId)
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((14L - i) * 10))
+                    .deleted(false)
+                    .build());
+            argIds.add(argId);
+        }
+
+        String cursorArgId = argIds.get(1);
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("cursor", cursorArgId)
+                        .param("direction", "BEFORE")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(1))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getArguments_cursorAfter_lastPage_returnsHasNewerFalse() throws Exception {
+        int debateId = 105;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        List<String> argIds = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            String argId = UUID.randomUUID().toString();
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(argId)
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((14L - i) * 10))
+                    .deleted(false)
+                    .build());
+            argIds.add(argId);
+        }
+
+        String cursorArgId = argIds.get(13);
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("cursor", cursorArgId)
+                        .param("direction", "AFTER")
+                        .param("limit", "5")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(1))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getArguments_exactlyMatchingLimit_hasOlderTrue() throws Exception {
+        int debateId = 106;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        for (int i = 0; i < 5; i++) {
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(UUID.randomUUID().toString())
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((4L - i) * 10))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("limit", "4")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(4))
+                .andExpect(jsonPath("$.hasOlder").value(true));
+    }
+
+    @Test
+    void getArguments_deletedArguments_areExcluded() throws Exception {
+        int debateId = 107;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        List<String> argIds = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            String argId = UUID.randomUUID().toString();
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(argId)
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((9L - i) * 10))
+                    .deleted(false)
+                    .build());
+            argIds.add(argId);
+        }
+
+        for (int idx : new int[]{2, 5, 8}) {
+            var query = Query.query(Criteria.where("argumentId").is(argIds.get(idx)));
+            mongoTemplate.updateFirst(query, new Update().set("deleted", true), DebateArgumentDocument.class);
+        }
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(7))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getArguments_multipleSides_mixedInChronologicalOrder() throws Exception {
+        int debateId = 108;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        for (int i = 0; i < 8; i++) {
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(UUID.randomUUID().toString())
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side(i % 2 == 0 ? "FOR" : "AGAINST")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((7L - i) * 10))
+                    .deleted(false)
+                    .build());
+        }
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(8))
+                .andExpect(jsonPath("$.arguments[0].side").value("FOR"))
+                .andExpect(jsonPath("$.arguments[1].side").value("AGAINST"))
+                .andExpect(jsonPath("$.arguments[2].side").value("FOR"))
+                .andExpect(jsonPath("$.arguments[3].side").value("AGAINST"))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getArguments_fullPaginationWalk_12arguments() throws Exception {
+        int debateId = 109;
+        int userId = 99;
+
+        seedLiveDebate(debateId, userId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        List<String> argIds = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            String argId = UUID.randomUUID().toString();
+            mongoTemplate.save(DebateArgumentDocument.builder()
+                    .argumentId(argId)
+                    .session(SessionEmbed.builder().debateId(debateId).build())
+                    .participantId(1)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR")
+                    .content("Argument " + i)
+                    .createdAt(Instant.now().minusSeconds((11L - i) * 10))
+                    .deleted(false)
+                    .build());
+            argIds.add(argId);
+        }
+
+        MvcResult page1Result = mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(3))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andReturn();
+
+        ArgumentPageResponse page1 = objectMapper.readValue(
+                page1Result.getResponse().getContentAsString(), ArgumentPageResponse.class);
+        assertThat(page1.arguments()).hasSize(3);
+        assertThat(page1.arguments().get(0).content()).isEqualTo("Argument 8");
+        assertThat(page1.arguments().get(2).content()).isEqualTo("Argument 10");
+        String cursorBefore1 = page1.arguments().get(0).argumentId();
+
+        MvcResult page2Result = mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("cursor", cursorBefore1)
+                        .param("direction", "BEFORE")
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(3))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andReturn();
+
+        ArgumentPageResponse page2 = objectMapper.readValue(
+                page2Result.getResponse().getContentAsString(), ArgumentPageResponse.class);
+        assertThat(page2.arguments()).hasSize(3);
+        assertThat(page2.arguments().get(0).content()).isEqualTo("Argument 4");
+        assertThat(page2.arguments().get(2).content()).isEqualTo("Argument 6");
+        String cursorBefore2 = page2.arguments().get(0).argumentId();
+
+        MvcResult page3Result = mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("cursor", cursorBefore2)
+                        .param("direction", "BEFORE")
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(3))
+                .andExpect(jsonPath("$.hasOlder").value(true))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andReturn();
+
+        ArgumentPageResponse page3 = objectMapper.readValue(
+                page3Result.getResponse().getContentAsString(), ArgumentPageResponse.class);
+        assertThat(page3.arguments()).hasSize(3);
+        assertThat(page3.arguments().get(0).content()).isEqualTo("Argument 0");
+        assertThat(page3.arguments().get(2).content()).isEqualTo("Argument 2");
+        String cursorBefore3 = page3.arguments().get(0).argumentId();
+
+        MvcResult page4Result = mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .param("cursor", cursorBefore3)
+                        .param("direction", "BEFORE")
+                        .param("limit", "3")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(0))
+                .andExpect(jsonPath("$.hasOlder").value(false))
+                .andExpect(jsonPath("$.hasNewer").value(false))
+                .andReturn();
+
+        ArgumentPageResponse page4 = objectMapper.readValue(
+                page4Result.getResponse().getContentAsString(), ArgumentPageResponse.class);
+        assertThat(page4.arguments()).isEmpty();
     }
 
     private void seedLiveDebate(int debateId, int creatorId) {
