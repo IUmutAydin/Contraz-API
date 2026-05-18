@@ -65,7 +65,7 @@ class DebateControllerIT extends BaseIT {
         assertThat(creatorCount).isEqualTo(1);
 
         var outboxCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM outbox_events WHERE debate_id = ? AND event_type = 'DEBATE_CREATED' AND processed = false",
+                "SELECT COUNT(*) FROM outbox_events WHERE debate_id = ? AND event_type = 'DEBATE_CREATED'",
                 Integer.class, debateId);
         assertThat(outboxCount).isEqualTo(1);
     }

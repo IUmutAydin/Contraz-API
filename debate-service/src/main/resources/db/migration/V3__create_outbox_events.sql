@@ -1,11 +1,10 @@
 CREATE TABLE outbox_events (
-    event_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    debate_id  INTEGER        NOT NULL,
-    event_type event_type     NOT NULL,
-    payload    JSONB          NOT NULL,
-    created_at TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
-    processed  BOOLEAN        NOT NULL DEFAULT FALSE,
-    processed_at TIMESTAMPTZ
+    id            UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    aggregateid   VARCHAR(255) NOT NULL,
+    aggregatetype VARCHAR(255) NOT NULL DEFAULT 'debate',
+    payload_type  VARCHAR(255) NOT NULL,
+    payload       JSONB NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_outbox_unprocessed ON outbox_events (created_at) WHERE processed = FALSE;
+CREATE INDEX idx_outbox_created ON outbox_events (created_at);

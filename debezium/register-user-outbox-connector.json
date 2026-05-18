@@ -1,0 +1,25 @@
+{
+  "name": "user-outbox-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "database.hostname": "postgres-user",
+    "database.port": "5432",
+    "database.user": "admin",
+    "database.password": "1234",
+    "database.dbname": "user_db",
+    "topic.prefix": "user_server",
+    "plugin.name": "pgoutput",
+    "slot.name": "debezium_user",
+    "publication.name": "dbz_user_outbox_pub",
+    "table.include.list": "public.outbox_events",
+    "snapshot.mode": "never",
+    "tasks.max": "1",
+    "tombstones.on.delete": "false",
+    "transforms": "outbox",
+    "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+    "transforms.outbox.route.topic.replacement": "user.events",
+    "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+  }
+}

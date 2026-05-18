@@ -1,0 +1,441 @@
+# DEBEZIUM.md — CDC (Change Data Capture) Outbox Pattern
+
+> Debezium 2.7 + PostgreSQL logical replication + Kafka Connect
+> **Durum:** Aktif geliştirme (feature/debezium-cdc)
+
+---
+
+## 1. Mimari
+
+```
+Service → OutboxHelper.saveOutbox() → @Transactional COMMIT
+    → PostgreSQL WAL (logical replication)
+    → Debezium Source Connector → EventRouter SMT
+    → Kafka topic (user.events / debate.events)
+    → Consumers (değişiklik yok)
+```
+
+### Kaldırılan Bileşenler
+
+| Bileşen | Durum |
+|---------|-------|
+| `OutboxProcessor` (@Scheduled 2s) | Silindi |
+| `processed` / `processed_at` sütunları | Kaldırıldı |
+| `findAllByProcessedFalse...` query | Kaldırıldı |
+
+### Eklenen Bileşenler
+
+| Bileşen | Açıklama |
+|---------|----------|
+| `payload_type` sütunu | EventRouter SMT'nin `__TypeId__` header'ını doldurması için |
+| `OutboxCleanupScheduler` | @Scheduled saatlik — 1 saatten eski satırları siler |
+| `kafka-connect` container | debezium/connect:2.7 |
+| Connector JSON dosyaları | `debezium/` dizininde |
+
+---
+
+## 2. Outbox Tablosu
+
+### debate-service (`debate_db.outbox_events`)
+
+```sql
+CREATE TABLE outbox_events (
+    event_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    debate_id    INTEGER        NOT NULL,
+    event_type   event_type     NOT NULL,
+    payload_type VARCHAR(255)   NOT NULL,
+    payload      JSONB          NOT NULL,
+    created_at   TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+);
+```
+
+### user-service (`user_db.outbox_events`)
+
+```sql
+CREATE TABLE outbox_events (
+    event_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id      INTEGER       NOT NULL,
+    event_type   VARCHAR(30)   NOT NULL,
+    payload_type VARCHAR(255)  NOT NULL,
+    payload      JSONB         NOT NULL,
+    created_at   TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+```
+
+---
+
+## 3. EventRouter SMT Transformasyonu
+
+```
+DB INSERT (outbox_events)           →  Kafka Message
+─────────────────────────────────────────────────────────
+debate_id = 5                       →  Key: "5"
+event_type = DEBATE_CREATED         →  (routing için kullanılmaz)
+payload_type = "com...DebateCreatedEvent" →  Header: __TypeId__
+payload = {"debateId":5,...}        →  Value: {"debateId":5,...}
+
+Topic: debate.events (route.topic.replacement)
+```
+
+Consumer'lar `__TypeId__` header'ından deserialization yapar — mevcut `spring_json.type.mapping` ve `@KafkaListener`'lar **değişmez**.
+
+---
+
+## 4. Connector Konfigürasyonu
+
+| Parametre | user-outbox | debate-outbox |
+|-----------|-------------|---------------|
+| `database.hostname` | postgres-user | postgres-debate |
+| `database.dbname` | user_db | debate_db |
+| `slot.name` | debezium_user | debezium_debate |
+| `publication.name` | dbz_user_outbox_pub | dbz_debate_outbox_pub |
+| `route.by.field` | user_id | debate_id |
+| `route.topic.replacement` | user.events | debate.events |
+| `plugin.name` | pgoutput | pgoutput |
+| `snapshot.mode` | never | never |
+
+---
+
+## 5. Local Development
+
+### Hızlı Başlangıç (tek komut)
+
+```bash
+# Build + Infrastructure + Services + Connector deploy
+./scripts/dev.sh up
+```
+
+### Script Komutları
+
+```bash
+./scripts/dev.sh <command>
+
+# Infrastructure
+./scripts/dev.sh infra-up        # Docker bağımlılıklarını başlat + connector deploy
+./scripts/dev.sh infra-down      # Docker'ı durdur
+./scripts/dev.sh infra-status    # Container + connector durumu
+./scripts/dev.sh infra-reset     # Volume'ları sil + sıfırdan başlat
+
+# Services (local JVM)
+./scripts/dev.sh build           # Tüm servisleri build et
+./scripts/dev.sh services-up    # Servisleri dev profile ile başlat
+./scripts/dev.sh services-down   # Servisleri durdur
+
+# Full
+./scripts/dev.sh up              # build + infra-up + services-up
+./scripts/dev.sh down            # services-down + infra-down
+
+# Debezium
+./scripts/dev.sh test-debezium   # E2E CDC test
+```
+
+### Adım Adım Başlangıç
+
+```bash
+# 1. Infrastructure'ı ayağa kaldır
+./scripts/dev.sh infra-up
+
+# 2. Servisleri build et ve başlat
+./scripts/dev.sh build
+./scripts/dev.sh services-up
+
+# 3. AKHQ → http://localhost:8084
+```
+
+### Port Haritası
+
+| Servis | Port | URL |
+|--------|------|-----|
+| API Gateway | 8080 | http://localhost:8080 |
+| User Service | 8081 | http://localhost:8081 |
+| Debate Service | 8088 | http://localhost:8088 |
+| Config Server | 8888 | http://localhost:8888 |
+| Eureka | 8761 | http://localhost:8761 |
+| Kafka Connect | 8083 | http://localhost:8083 |
+| AKHQ | 8084 | http://localhost:8084 |
+| MailDev | 1080 | http://localhost:1080 |
+| PostgreSQL (user) | 5432 | localhost:5432/user_db |
+| PostgreSQL (debate) | 5433 | localhost:5433/debate_db |
+| MongoDB | 27017 | localhost:27017 |
+| Redis | 6379 | localhost:6379 |
+| Kafka | 29092 | localhost:29092 |
+
+### Connector Yönetimi
+
+```bash
+# Connector sil (yeniden deploy için)
+curl -X DELETE http://localhost:8083/connectors/user-outbox-connector
+curl -X DELETE http://localhost:8083/connectors/debate-outbox-connector
+
+# Connector pause/resume
+curl -X PUT http://localhost:8083/connectors/user-outbox-connector/pause
+curl -X PUT http://localhost:8083/connectors/user-outbox-connector/resume
+
+# Task restart
+curl -X POST http://localhost:8083/connectors/user-outbox-connector/tasks/0/restart
+```
+
+---
+
+## 6. Production Gereksinimleri
+
+### PostgreSQL
+
+```ini
+# postgresql.conf
+wal_level = logical
+max_wal_senders = 4
+max_replication_slots = 4
+wal_keep_size = 1GB
+max_slot_wal_keep_size = 2GB
+```
+
+### Replication User
+
+```sql
+CREATE ROLE debezium_user REPLICATION LOGIN PASSWORD 'secure_password';
+GRANT CONNECT ON DATABASE user_db TO debezium_user;
+GRANT USAGE ON SCHEMA public TO debezium_user;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO debezium_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO debezium_user;
+```
+
+### Kafka Connect
+
+```yaml
+# docker-compose (prod)
+kafka-connect:
+  image: debezium/connect:2.7
+  environment:
+    BOOTSTRAP_SERVERS: kafka:9092
+    CONFIG_STORAGE_REPLICATION_FACTOR: 3
+    OFFSET_STORAGE_REPLICATION_FACTOR: 3
+    STATUS_STORAGE_REPLICATION_FACTOR: 3
+    KAFKA_HEAP_OPTS: "-Xms2G -Xmx2G"
+```
+
+### Kafka
+
+```ini
+# Broker config
+auto.create.topics.enable=false
+offsets.topic.replication.factor=3
+```
+
+Connector internal topic'ler (`connect_configs`, `connect_offsets`, `connect_statuses`) prod'da replication factor=3 olmalı.
+
+### Connector Config (prod override)
+
+```json
+{
+  "database.user": "debezium_user",
+  "database.password": "***",
+  "snapshot.mode": "schema_only",
+  "tasks.max": "1"
+}
+```
+
+---
+
+## 7. Monitoring Roadmap
+
+### Mevcut (Local)
+
+| Araç | Kapsam |
+|------|--------|
+| AKHQ (localhost:8084) | Topic browse, consumer lag, connector status |
+| Connect REST API (localhost:8083) | Connector CRUD, status, config |
+
+### Planlanan (Production)
+
+| Araç | Kapsam | Durum |
+|------|--------|-------|
+| Prometheus + JMX Exporter | Connect metrics, Debezium lag, throughput | Planlandı |
+| Grafana Dashboard | Historical metrics, trend | Planlandı |
+| Alertmanager | Connector failure, lag threshold, task crash | Planlandı |
+
+### JMX Metric'ler
+
+| Metric | Açıklama |
+|--------|----------|
+| `connect-worker-metrics:connector-count` | Aktif connector sayısı |
+| `connect-worker-metrics:connector-startup-failure-total` | Başarısız başlatma |
+| `source-task-metrics:source-record-poll-total` | Okunan kayıt sayısı |
+| `source-task-metrics:source-record-output-total` | Kafka'ya yazılan kayıt |
+| `debezium-postgres-source:*` | WAL position, snapshot progress |
+
+---
+
+## 8. Sorun Giderme
+
+| Sorun | Neden | Çözüm |
+|-------|-------|-------|
+| Connector FAILED | PG bağlantı hatası | PG healthcheck + connector restart |
+| WAL birikimi | Debezium yavaş okuyor | `wal_keep_size` artır, connector task sayısını kontrol et |
+| Replication slot inactive | Connect container down | Slot otomatik resume, connector restart |
+| Event gelmiyor | `snapshot.mode=never` + ilk deploy | Connector delete + recreate (slot sıfırlanır) |
+| `__TypeId__` header eksik | `payload_type` sütunu boş | OutboxHelper'ın `payloadType` set ettiğini kontrol et |
+| Duplicate event | Connector restart snapshot alırsa | `snapshot.mode=never` kullan |
+
+### Connector Log
+
+```bash
+docker logs debate-app-kafka-connect -f
+docker logs debate-app-kafka-connect 2>&1 | grep "user-outbox"
+```
+
+### Slot Durumu
+
+```sql
+SELECT slot_name, active, restart_lsn FROM pg_replication_slots;
+```
+
+---
+
+## 9. Debezium Test Prosedürü
+
+### 9.1 Otomatik Kontrol
+
+```bash
+./scripts/dev.sh test-debezium
+```
+
+Bu komut connector durumlarını, replication slot'ları ve outbox tablolarını kontrol eder.
+
+### 9.2 Manuel E2E Test (Adım Adım)
+
+**Ön koşul:** `./scripts/dev.sh up` ile tüm sistem çalışıyor olmalı.
+
+#### Test 1: User Created Event
+
+```bash
+# 1. User register
+curl -X POST http://localhost:8080/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "firstName":"Test",
+    "lastName":"User",
+    "email":"test@test.com",
+    "userName":"testuser",
+    "password":"Test1234!"
+  }'
+
+# 2. Outbox tablosunu kontrol et
+docker exec debate-app-postgres-user psql -U admin -d user_db \
+  -c "SELECT event_id, event_type, payload_type, created_at FROM outbox_events"
+
+# Beklenen: 1 satır, event_type=USER_CREATED, payload_type=com.founder.userservice.kafka.event.UserCreatedEvent
+
+# 3. Replication slot'u kontrol et
+docker exec debate-app-postgres-user psql -U admin -d user_db \
+  -c "SELECT slot_name, active, restart_lsn FROM pg_replication_slots"
+
+# Beklenen: debezium_user slot'u active=true
+
+# 4. AKHQ → http://localhost:8084 → Topics → user.events
+# Beklenen: 1 mesaj, key=userId, __TypeId__ header=UserCreatedEvent
+
+# 5. debate-service consumer log'unu kontrol et
+# debate-service log'larında: "Syncing UserCreatedEvent for userId=..." görmeli
+```
+
+#### Test 2: Debate Created Event
+
+```bash
+# 1. Login ol (register'dan gelen response'daki token)
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/authenticate \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@test.com","password":"Test1234!"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+
+# 2. Debate oluştur
+curl -X POST http://localhost:8080/api/v1/debates \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{
+    "title":"Test Debate",
+    "description":"Test description",
+    "format":"ONE_VS_ONE",
+    "visibility":"PUBLIC",
+    "language":"en",
+    "durationMinutes":60
+  }'
+
+# 3. Outbox tablosunu kontrol et
+docker exec debate-app-postgres-debate psql -U admin -d debate_db \
+  -c "SELECT event_id, debate_id, event_type, payload_type, created_at FROM outbox_events"
+
+# 4. AKHQ → Topics → debate.events → mesaj kontrol
+
+# 5. MongoDB'yi kontrol et
+docker exec debate-app-mongodb mongosh debate_db --eval \
+  "db.debate_sessions.find({}, {debateId:1, status:1})"
+```
+
+#### Test 3: Connector Sağlık Kontrolü
+
+```bash
+# Connector durumu
+curl -s http://localhost:8083/connectors/user-outbox-connector/status
+curl -s http://localhost:8083/connectors/debate-outbox-connector/status
+
+# Task durumu (RUNNING olmalı)
+curl -s http://localhost:8083/connectors/user-outbox-connector/tasks/0/status
+
+# Connector config'i görüntüle
+curl -s http://localhost:8083/connectors/user-outbox-connector/config
+```
+
+### 9.3 Başarısız Senaryo Testleri
+
+| Senaryo | Test | Beklenen |
+|---------|------|----------|
+| Connector crash | `docker stop debate-app-kafka-connect` → `docker start debate-app-kafka-connect` | Connector auto-recover, event'ler akmaya devam eder |
+| PG restart | `docker restart debate-app-postgres-user` | Slot active=false → true, Debezium WAL'dan okumaya devam |
+| Connect restart sonrası duplicate yok | Connect durdur → servis event üret → Connect başlat | Event'ler sıralı gelir, duplicate yok (WAL offset yönetimi) |
+| Outbox cleanup | 1 saatten eski event'ler | OutboxCleanupScheduler temizler, Debezium zaten okumuş |
+
+### 9.4 Connector Sorun Giderme
+
+```bash
+# Connector log
+docker logs debate-app-kafka-connect -f --since 5m
+
+# Connector sil ve yeniden oluştur
+curl -X DELETE http://localhost:8083/connectors/user-outbox-connector
+bash scripts/deploy-connectors.sh
+
+# PG replication slot durumu
+docker exec debate-app-postgres-user psql -U admin -d user_db \
+  -c "SELECT slot_name, active, restart_lsn, confirmed_flush_lsn FROM pg_replication_slots"
+
+# Stuck slot temizleme (dikkatli kullan)
+docker exec debate-app-postgres-user psql -U admin -d user_db \
+  -c "SELECT pg_drop_replication_slot('debezium_user')"
+```
+
+---
+
+## 10. Veri Akışı
+
+```
+user-service                    debate-service
+──────────                      ──────────────
+register()                      create(debate)
+  → OutboxHelper.saveOutbox()    → OutboxHelper.saveOutbox()
+  → COMMIT (user_db)             → COMMIT (debate_db)
+       │                              │
+  Debezium (user-outbox)         Debezium (debate-outbox)
+       │                              │
+  user.events topic              debate.events topic
+       │                              │
+       │                    ┌─────────┼──────────┐
+       │                    │         │          │
+       ├─► debate-service   │         │          │
+       │   UserEventConsumer │         │          │
+       │                     │         │          │
+       │              DebateMongo  DebateCache  ReactionFlush
+       │              Consumer     Consumer     Consumer
+       │              (MongoDB)    (Redis)      (reaction flush)
+       │
+  Cleanup: OutboxCleanupScheduler @Scheduled saatlik
+```

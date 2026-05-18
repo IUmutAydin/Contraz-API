@@ -6,6 +6,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -17,16 +18,17 @@ import java.time.Instant;
 public class OutboxEvent {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "event_id")
-    private Long id;
+    @Column(name = "id")
+    private UUID id;
 
-    @Column(name = "debate_id", nullable = false)
-    private Integer debateId;
+    @Column(name = "aggregateid", nullable = false)
+    private String aggregateId;
 
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "event_type", nullable = false, columnDefinition = "event_type")
-    private EventType eventType;
+    @Column(name = "aggregatetype", nullable = false)
+    private String aggregateType;
+
+    @Column(name = "payload_type", nullable = false)
+    private String payloadType;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "payload", nullable = false, columnDefinition = "jsonb")
@@ -35,15 +37,9 @@ public class OutboxEvent {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    @Builder.Default
-    @Column(name = "processed", nullable = false)
-    private boolean processed = false;
-
-    @Column(name = "processed_at")
-    private Instant processedAt;
-
     @PrePersist
     protected void onCreate() {
+        if (id == null) id = UUID.randomUUID();
         if (createdAt == null) createdAt = Instant.now();
     }
 }
