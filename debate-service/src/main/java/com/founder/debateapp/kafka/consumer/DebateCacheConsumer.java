@@ -1,5 +1,6 @@
 package com.founder.debateapp.kafka.consumer;
 
+import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
@@ -16,19 +17,25 @@ import org.springframework.stereotype.Component;
 @KafkaListener(topics = "debate.events", groupId = "debate-redis-sync", concurrency = "3")
 public class DebateCacheConsumer {
 
+    private final CacheMapper cacheMapper;
     private final DebateLiveCacheService liveCacheService;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
 
     @KafkaHandler
     public void handleDebateStarted(DebateStartedEvent event) {
-        liveCacheService.upsertLiveDebate(event.debateId());
+        liveCacheService.cacheLiveDebate(cacheMapper.toCachedLiveDebate(event));
+        participantCacheService.cacheParticipant(
+                event.debateId(), event.creatorId(), "OBSERVER", "CREATOR", "ACCEPTED");
+        participantCacheService.addParticipantToSet(event.debateId(), event.creatorId());
         log.info("Cached LIVE debate id={}", event.debateId());
     }
 
     @KafkaHandler
     public void handleDebateUpdated(DebateUpdatedEvent event) {
-        liveCacheService.refreshLiveDebate(event.debateId());
+        if ("LIVE".equals(event.status())) {
+            liveCacheService.cacheLiveDebate(cacheMapper.toCachedLiveDebate(event));
+        }
         log.info("Refreshed LIVE debate cache id={}", event.debateId());
     }
 

@@ -1,11 +1,10 @@
 package com.founder.debateapp.mapper;
 
-import com.founder.debateapp.document.debate.DebateSessionDocument;
-import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
+import com.founder.debateapp.event.DebateStartedEvent;
+import com.founder.debateapp.event.DebateUpdatedEvent;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
-import com.founder.debateapp.service.redis.cache.CachedParticipant;
 import com.founder.debateapp.service.redis.cache.CachedUserProfile;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -19,26 +18,26 @@ import java.util.List;
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface CacheMapper {
 
-    @Mapping(source = "debateId", target = "id")
-    @Mapping(target = "tags", expression = "java(joinTags(document.getTags()))")
-    @Mapping(target = "createdAt", expression = "java(document.getCreatedAt() != null ? document.getCreatedAt().toString() : null)")
-    CachedLiveDebate toCachedLiveDebate(DebateSessionDocument document);
+    @Mapping(target = "id", expression = "java(String.valueOf(event.debateId()))")
+    @Mapping(target = "creatorId", expression = "java(String.valueOf(event.creatorId()))")
+    @Mapping(target = "tags", expression = "java(joinTags(event.tags()))")
+    @Mapping(target = "createdAt", expression = "java(event.createdAt() != null ? event.createdAt().toString() : null)")
+    CachedLiveDebate toCachedLiveDebate(DebateStartedEvent event);
 
-    CachedLiveDebate.Creator toCreator(com.founder.debateapp.document.debate.embed.UserEmbed creator);
-
-    CachedParticipant toCachedParticipant(ParticipantItem item);
+    @Mapping(target = "id", expression = "java(String.valueOf(event.debateId()))")
+    @Mapping(target = "creatorId", expression = "java(String.valueOf(event.creatorId()))")
+    @Mapping(target = "tags", expression = "java(joinTags(event.tags()))")
+    @Mapping(target = "createdAt", expression = "java(event.createdAt() != null ? event.createdAt().toString() : null)")
+    CachedLiveDebate toCachedLiveDebate(DebateUpdatedEvent event);
 
     @Mapping(source = "userName", target = "username")
-    @Mapping(source = "firstName", target = "firstName")
-    @Mapping(source = "lastName", target = "lastName")
-    @Mapping(source = "profilePictureId", target = "profilePictureId")
     CachedUserProfile toCachedUserProfile(UserProfileDocument document);
 
-    @Mapping(source = "creator", target = "creator")
     @Mapping(target = "debateId", expression = "java(Integer.parseInt(cached.id()))")
     @Mapping(target = "tags", expression = "java(splitTags(cached.tags()))")
     @Mapping(target = "createdAt", expression = "java(parseInstant(cached.createdAt()))")
     @Mapping(target = "participantCount", ignore = true)
+    @Mapping(target = "creator", ignore = true)
     DebateListResponse toListResponse(CachedLiveDebate cached);
 
     default String joinTags(List<String> tags) {

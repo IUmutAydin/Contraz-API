@@ -1,16 +1,14 @@
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.config.RedisProperties;
-import com.founder.debateapp.document.debate.DebateSessionDocument;
-import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.mapper.CacheMapper;
-import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,7 +27,6 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,7 +46,6 @@ class DebateLiveCacheServiceTest {
     @Mock private RedisTemplate<String, Object> redisTemplate;
     @Mock private RedisProperties redisProperties;
     @Mock private CacheMapper cacheMapper;
-    @Mock private SessionService sessionService;
     @Mock private DebateParticipantCacheService participantCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
     @Mock private HashOperations<String, Object, Object> hashOps;
@@ -64,7 +60,7 @@ class DebateLiveCacheServiceTest {
         when(redisProperties.getCache()).thenReturn(cacheConfig);
         when(redisTemplate.opsForHash()).thenReturn(hashOps);
         when(redisTemplate.opsForSet()).thenReturn(setOps);
-        service = new DebateLiveCacheService(redisTemplate, redisProperties, cacheMapper, sessionService,
+        service = new DebateLiveCacheService(redisTemplate, redisProperties, cacheMapper,
                 participantCacheService, voteCacheService);
     }
 
@@ -77,10 +73,6 @@ class DebateLiveCacheServiceTest {
         map.put("visibility", visibility);
         map.put("tags", tags);
         map.put("creatorId", "100");
-        map.put("creatorFirstName", "John");
-        map.put("creatorLastName", "Doe");
-        map.put("creatorUserName", "johndoe");
-        map.put("creatorProfilePictureId", "");
         map.put("createdAt", "");
         return map;
     }
@@ -94,29 +86,8 @@ class DebateLiveCacheServiceTest {
         map.put("visibility", visibility);
         map.put("tags", tags);
         map.put("creatorId", "100");
-        map.put("creatorFirstName", "John");
-        map.put("creatorLastName", "Doe");
-        map.put("creatorUserName", "johndoe");
-        map.put("creatorProfilePictureId", "");
         map.put("createdAt", "");
         return map;
-    }
-
-    private DebateSessionDocument createSessionDocument() {
-        return DebateSessionDocument.builder()
-                .debateId(1)
-                .title("Test Debate")
-                .status("LIVE")
-                .format("ONE_VS_ONE")
-                .visibility("PUBLIC")
-                .creator(UserEmbed.builder()
-                        .userId(100)
-                        .firstName("John")
-                        .lastName("Doe")
-                        .userName("johndoe")
-                        .build())
-                .durationMinutes(30)
-                .build();
     }
 
     private CachedLiveDebate createCachedLiveDebate() {
@@ -127,13 +98,7 @@ class DebateLiveCacheServiceTest {
                 .format("ONE_VS_ONE")
                 .visibility("PUBLIC")
                 .tags("")
-                .creator(CachedLiveDebate.Creator.builder()
-                        .userId(100)
-                        .firstName("John")
-                        .lastName("Doe")
-                        .userName("johndoe")
-                        .profilePictureId(null)
-                        .build())
+                .creatorId("100")
                 .build();
     }
 
@@ -159,65 +124,14 @@ class DebateLiveCacheServiceTest {
     }
 
     @Test
-    void cacheLiveDebate_validDocument_shouldPutHashExpireAndAddToSet() {
-        var document = createSessionDocument();
+    void cacheLiveDebate_validCached_shouldPutHashExpireAndAddToSet() {
         var cached = createCachedLiveDebate();
-        when(cacheMapper.toCachedLiveDebate(document)).thenReturn(cached);
 
-        service.cacheLiveDebate(document);
+        service.cacheLiveDebate(cached);
 
         verify(hashOps).putAll(eq("debate:live:1"), eq(cached.toMap()));
         verify(redisTemplate).expire(eq("debate:live:1"), eq(Duration.ofSeconds(7200L)));
         verify(setOps).add("debate:live:ids", "1");
-    }
-
-    @Test
-    void upsertLiveDebate_sessionFound_shouldCache() {
-        var document = createSessionDocument();
-        var cached = createCachedLiveDebate();
-        when(sessionService.findByDebateId(1)).thenReturn(Optional.of(document));
-        when(cacheMapper.toCachedLiveDebate(document)).thenReturn(cached);
-
-        service.upsertLiveDebate(1);
-
-        verify(hashOps).putAll(eq("debate:live:1"), eq(cached.toMap()));
-        verify(redisTemplate).expire(eq("debate:live:1"), any(Duration.class));
-        verify(setOps).add("debate:live:ids", "1");
-    }
-
-    @Test
-    void upsertLiveDebate_sessionNotFound_shouldNotCache() {
-        when(sessionService.findByDebateId(1)).thenReturn(Optional.empty());
-
-        service.upsertLiveDebate(1);
-
-        verifyNoInteractions(hashOps);
-        verifyNoInteractions(setOps);
-        verify(redisTemplate, never()).expire(anyString(), any());
-    }
-
-    @Test
-    void refreshLiveDebate_debateCached_shouldRefresh() {
-        var document = createSessionDocument();
-        var cached = createCachedLiveDebate();
-        when(redisTemplate.hasKey("debate:live:1")).thenReturn(true);
-        when(sessionService.findByDebateId(1)).thenReturn(Optional.of(document));
-        when(cacheMapper.toCachedLiveDebate(document)).thenReturn(cached);
-
-        service.refreshLiveDebate(1);
-
-        verify(hashOps).putAll(eq("debate:live:1"), eq(cached.toMap()));
-        verify(redisTemplate).expire(eq("debate:live:1"), any(Duration.class));
-    }
-
-    @Test
-    void refreshLiveDebate_debateNotCached_shouldSkip() {
-        when(redisTemplate.hasKey("debate:live:1")).thenReturn(false);
-
-        service.refreshLiveDebate(1);
-
-        verify(sessionService, never()).findByDebateId(any());
-        verifyNoInteractions(hashOps);
     }
 
     @Test

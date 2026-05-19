@@ -1,12 +1,10 @@
 package com.founder.debateapp.service.redis;
 
 import com.founder.debateapp.config.RedisProperties;
-import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.mapper.CacheMapper;
-import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +16,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,29 +34,16 @@ public class DebateLiveCacheService {
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
     private final CacheMapper cacheMapper;
-    private final SessionService sessionService;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
 
-    public void upsertLiveDebate(Integer debateId) {
-        sessionService.findByDebateId(debateId)
-                .ifPresent(this::cacheLiveDebate);
-    }
-
-    public void refreshLiveDebate(Integer debateId) {
-        if (!isDebateCached(debateId)) return;
-        sessionService.findByDebateId(debateId)
-                .ifPresent(this::cacheLiveDebate);
-    }
-
-    public void cacheLiveDebate(DebateSessionDocument document) {
+    public void cacheLiveDebate(CachedLiveDebate cached) {
         long ttlSeconds = redisProperties.getCache().getDebateTtlSeconds();
-        String liveKey = LIVE_KEY_PREFIX + document.getDebateId();
-        CachedLiveDebate cached = cacheMapper.toCachedLiveDebate(document);
+        String liveKey = LIVE_KEY_PREFIX + cached.id();
         redisTemplate.opsForHash().putAll(liveKey, cached.toMap());
         redisTemplate.expire(liveKey, Duration.ofSeconds(ttlSeconds));
-        redisTemplate.opsForSet().add(LIVE_IDS_KEY, document.getDebateId().toString());
-        log.debug("Cached LIVE debate id={}", document.getDebateId());
+        redisTemplate.opsForSet().add(LIVE_IDS_KEY, cached.id());
+        log.debug("Cached LIVE debate id={}", cached.id());
     }
 
     public boolean isDebateCached(Integer debateId) {

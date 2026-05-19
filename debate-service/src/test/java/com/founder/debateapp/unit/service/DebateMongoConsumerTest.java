@@ -91,7 +91,7 @@ class DebateMongoConsumerTest {
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var startedAt = Instant.now();
-        var event = new DebateStartedEvent(1, "LIVE", startedAt);
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, Instant.now(), "LIVE", startedAt);
 
         consumer.handleDebateStarted(event);
 

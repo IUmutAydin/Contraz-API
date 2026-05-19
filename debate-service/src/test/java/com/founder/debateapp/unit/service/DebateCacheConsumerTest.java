@@ -2,9 +2,11 @@ package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.kafka.consumer.DebateCacheConsumer;
+import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
+import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -12,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -19,6 +22,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class DebateCacheConsumerTest {
 
+    @Mock private CacheMapper cacheMapper;
     @Mock private DebateLiveCacheService liveCacheService;
     @Mock private DebateParticipantCacheService participantCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
@@ -26,22 +30,40 @@ class DebateCacheConsumerTest {
     @InjectMocks private DebateCacheConsumer consumer;
 
     @Test
-    void handleDebateStarted_shouldUpsertLiveDebate() {
-        var event = new DebateStartedEvent(1, "LIVE", Instant.now());
+    void handleDebateStarted_shouldCacheLiveDebateAndCreatorParticipant() {
+        var now = Instant.now();
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, now, "LIVE", now);
+        var cached = CachedLiveDebate.builder().id("1").build();
+        when(cacheMapper.toCachedLiveDebate(event)).thenReturn(cached);
 
         consumer.handleDebateStarted(event);
 
-        verify(liveCacheService).upsertLiveDebate(1);
+        verify(liveCacheService).cacheLiveDebate(cached);
+        verify(participantCacheService).cacheParticipant(1, 100, "OBSERVER", "CREATOR", "ACCEPTED");
+        verify(participantCacheService).addParticipantToSet(1, 100);
     }
 
     @Test
-    void handleDebateUpdated_shouldRefreshLiveDebate() {
-        var event = new DebateUpdatedEvent(1, "Title", "desc", "DRAFT", "ONE_VS_ONE", "PUBLIC",
+    void handleDebateUpdated_liveStatus_shouldCacheLiveDebate() {
+        var now = Instant.now();
+        var event = new DebateUpdatedEvent(1, "Title", "desc", 100, now, "LIVE", "ONE_VS_ONE", "PUBLIC",
+                "en", 2, null, 60, null, null, false);
+        var cached = CachedLiveDebate.builder().id("1").build();
+        when(cacheMapper.toCachedLiveDebate(event)).thenReturn(cached);
+
+        consumer.handleDebateUpdated(event);
+
+        verify(liveCacheService).cacheLiveDebate(cached);
+    }
+
+    @Test
+    void handleDebateUpdated_nonLiveStatus_shouldNotCache() {
+        var event = new DebateUpdatedEvent(1, "Title", "desc", 100, null, "DRAFT", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, null, false);
 
         consumer.handleDebateUpdated(event);
 
-        verify(liveCacheService).refreshLiveDebate(1);
+        verify(liveCacheService, never()).cacheLiveDebate(any());
     }
 
     @Test

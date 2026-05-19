@@ -1,13 +1,10 @@
 package com.founder.debateapp.unit.mapper;
 
-import com.founder.debateapp.document.debate.DebateSessionDocument;
-import com.founder.debateapp.document.debate.embed.ParticipantItem;
-import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
+import com.founder.debateapp.event.DebateStartedEvent;
 import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
-import com.founder.debateapp.service.redis.cache.CachedParticipant;
 import com.founder.debateapp.service.redis.cache.CachedUserProfile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,9 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CacheMapperTest {
 
     private final CacheMapper mapper = new CacheMapper() {
-        @Override public CachedLiveDebate toCachedLiveDebate(DebateSessionDocument document) { return null; }
-        @Override public CachedLiveDebate.Creator toCreator(UserEmbed creator) { return null; }
-        @Override public CachedParticipant toCachedParticipant(ParticipantItem item) { return null; }
+        @Override public CachedLiveDebate toCachedLiveDebate(DebateStartedEvent event) { return null; }
         @Override public CachedUserProfile toCachedUserProfile(UserProfileDocument document) { return null; }
         @Override public DebateListResponse toListResponse(CachedLiveDebate cached) { return null; }
     };

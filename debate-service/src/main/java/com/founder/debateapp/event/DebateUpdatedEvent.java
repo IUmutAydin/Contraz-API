@@ -7,6 +7,8 @@ public record DebateUpdatedEvent(
         Integer debateId,
         String title,
         String description,
+        Integer creatorId,
+        Instant createdAt,
         String status,
         String format,
         String visibility,

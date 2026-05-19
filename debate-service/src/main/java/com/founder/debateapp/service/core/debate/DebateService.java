@@ -127,7 +127,16 @@ public class DebateService {
         debateRepository.save(debate);
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_STARTED,
-                new DebateStartedEvent(debate.getId(), "LIVE", debate.getStartedAt()));
+                new DebateStartedEvent(
+                        debate.getId(),
+                        debate.getTitle(),
+                        debate.getFormat().name(),
+                        debate.getVisibility().name(),
+                        debate.getTags().stream().map(Tag::getName).toList(),
+                        debate.getCreatorId(),
+                        debate.getCreatedAt(),
+                        "LIVE",
+                        debate.getStartedAt()));
     }
 
     @Transactional
