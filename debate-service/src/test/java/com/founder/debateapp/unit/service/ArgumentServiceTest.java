@@ -235,43 +235,6 @@ class ArgumentServiceTest {
     }
 
     @Test
-    void findRecentArguments_shouldDelegateToRepository() {
-        var doc1 = buildArgumentDoc("arg-1", 10, "content1");
-        var doc2 = buildArgumentDoc("arg-2", 10, "content2");
-        when(argumentRepository.findRecentArguments(1, 10)).thenReturn(List.of(doc1, doc2));
-
-        var result = service.findRecentArguments(1, 10);
-
-        assertThat(result).hasSize(2);
-        assertThat(result.get(0).getArgumentId()).isEqualTo("arg-1");
-        verify(argumentRepository).findRecentArguments(1, 10);
-    }
-
-    @Test
-    void findArgumentsBefore_shouldDelegateToRepository() {
-        var cursor = Instant.now();
-        var doc = buildArgumentDoc("arg-1", 10, "older");
-        when(argumentRepository.findArgumentsBefore(eq(1), eq(cursor), eq(10))).thenReturn(List.of(doc));
-
-        var result = service.findArgumentsBefore(1, cursor, 10);
-
-        assertThat(result).hasSize(1);
-        verify(argumentRepository).findArgumentsBefore(1, cursor, 10);
-    }
-
-    @Test
-    void findArgumentsAfter_shouldDelegateToRepository() {
-        var cursor = Instant.now();
-        var doc = buildArgumentDoc("arg-1", 10, "newer");
-        when(argumentRepository.findArgumentsAfter(eq(1), eq(cursor), eq(10))).thenReturn(List.of(doc));
-
-        var result = service.findArgumentsAfter(1, cursor, 10);
-
-        assertThat(result).hasSize(1);
-        verify(argumentRepository).findArgumentsAfter(1, cursor, 10);
-    }
-
-    @Test
     void findByArgumentIdOrThrow_found_shouldReturnDoc() {
         var doc = buildArgumentDoc("arg-1", 10, "content");
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));

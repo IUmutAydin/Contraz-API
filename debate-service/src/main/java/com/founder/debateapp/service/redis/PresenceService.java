@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -28,11 +30,11 @@ public class PresenceService {
         long ttlSeconds = redisProperties.getPresence().getUserTtlSeconds();
 
         var userKey = USER_KEY_PREFIX + userId;
-        var hashOps = redisTemplate.opsForHash();
-
-        hashOps.put(userKey, "status", "ONLINE");
-        hashOps.put(userKey, "lastSeen", Instant.now().toString());
-        hashOps.put(userKey, "currentDebate", debateId != null ? debateId.toString() : "");
+        Map<String, String> fields = new HashMap<>();
+        fields.put("status", "ONLINE");
+        fields.put("lastSeen", Instant.now().toString());
+        fields.put("currentDebate", debateId != null ? debateId.toString() : "");
+        redisTemplate.opsForHash().putAll(userKey, fields);
         redisTemplate.expire(userKey, Duration.ofSeconds(ttlSeconds));
 
         redisTemplate.opsForSet().add(ONLINE_KEY, userId.toString());

@@ -40,7 +40,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .build();
         mongoTemplate.save(doc);
 
-        var event = new DebateStartedEvent(100, "LIVE", Instant.now());
+        var event = new DebateStartedEvent(100, "Live Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 1, Instant.now(), "LIVE", Instant.now());
         kafkaTemplate.send(TOPIC, "100", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

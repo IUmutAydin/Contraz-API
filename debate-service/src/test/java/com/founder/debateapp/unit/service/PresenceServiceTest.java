@@ -53,9 +53,8 @@ class PresenceServiceTest {
     void heartbeat_withDebateId_shouldSetHashFieldsAddToOnlineSetAndExpire() {
         service.heartbeat(1, 42);
 
-        verify(hashOps).put(eq("presence:user:1"), eq("status"), eq("ONLINE"));
-        verify(hashOps).put(eq("presence:user:1"), eq("lastSeen"), any());
-        verify(hashOps).put(eq("presence:user:1"), eq("currentDebate"), eq("42"));
+        verify(hashOps).putAll(eq("presence:user:1"), argThat(map ->
+                "ONLINE".equals(map.get("status")) && "42".equals(map.get("currentDebate"))));
         verify(setOps).add("presence:online", "1");
         verify(redisTemplate).expire(eq("presence:user:1"), eq(Duration.ofSeconds(60L)));
     }
@@ -64,9 +63,8 @@ class PresenceServiceTest {
     void heartbeat_nullDebateId_shouldSetCurrentDebateToEmptyString() {
         service.heartbeat(1, null);
 
-        verify(hashOps).put(eq("presence:user:1"), eq("status"), eq("ONLINE"));
-        verify(hashOps).put(eq("presence:user:1"), eq("lastSeen"), any());
-        verify(hashOps).put(eq("presence:user:1"), eq("currentDebate"), eq(""));
+        verify(hashOps).putAll(eq("presence:user:1"), argThat(map ->
+                "ONLINE".equals(map.get("status")) && "".equals(map.get("currentDebate"))));
         verify(setOps).add("presence:online", "1");
     }
 

@@ -20,7 +20,9 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -118,6 +120,24 @@ public class DebateParticipantMongoRepository {
         var result = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, Document.class);
         var doc = result.getUniqueMappedResult();
         return doc != null ? ((Number) doc.get("total")).longValue() : 0;
+    }
+
+    public Map<Integer, Integer> countAcceptedParticipantsBatch(List<Integer> debateIds) {
+        if (debateIds == null || debateIds.isEmpty()) return Map.of();
+        var agg = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("session.debateId").in(debateIds)),
+                Aggregation.unwind("participants"),
+                Aggregation.match(Criteria.where("participants.status").is("ACCEPTED")),
+                Aggregation.group("session.debateId").count().as("count")
+        );
+        var result = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, Document.class);
+        var map = new java.util.HashMap<Integer, Integer>();
+        for (var doc : result.getMappedResults()) {
+            Integer debateId = doc.getInteger("_id");
+            Integer count = doc.getInteger("count");
+            if (debateId != null) map.put(debateId, count != null ? count : 0);
+        }
+        return map;
     }
 
     public boolean isParticipant(Integer debateId, Integer userId) {

@@ -67,7 +67,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
     void debateUpdated_shouldUpdateSessionFields() {
         seedSession(200, "DRAFT");
 
-        var event = new DebateUpdatedEvent(200, "Updated Title", "new desc", "DRAFT", "TEAM",
+        var event = new DebateUpdatedEvent(200, "Updated Title", "new desc", 1, Instant.now(), "DRAFT", "TEAM",
                 "PUBLIC", "tr", 8, null, 30, null, List.of("tech"), false);
         kafkaTemplate.send(TOPIC, "200", event);
 
@@ -87,7 +87,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedSession(300, "DRAFT");
 
         var startedAt = Instant.now();
-        var event = new DebateStartedEvent(300, "LIVE", startedAt);
+        var event = new DebateStartedEvent(300, "Test Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 1, Instant.now(), "LIVE", startedAt);
         kafkaTemplate.send(TOPIC, "300", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

@@ -31,7 +31,10 @@
 | 19 | **`@Transactional` import:** `org.springframework.transaction.annotation.Transactional` (jakarta değil) |
 | 20 | **Logging:** Sadece İngilizce |
 | 21 | **Import:** Inner class/enum tam path yazılmaz — `import static` veya `import` ile import edilip kısa isim kullanılır |
-| 22 | **Boolean wrapper YASAK:** `Boolean.TRUE.equals(x)`, `Boolean.FALSE.equals(x)` kullanılmaz. Spring `Boolean` dönerse direkt if koşuluna yazılır: `if (ops.hasKey(...))` |
+| 22 | **Boolean wrapper YASAK:** `Boolean.TRUE.equals(x)`, `Boolean.FALSE.equals(x)` kullanılmaz |
+| 23 | **Event enrichment:** Debezium consumer'lar MongoDB okumaz — gerekli tüm veri event payload'da taşınır |
+| 24 | **Cache bağımsızlığı:** Cache servisleri (DebateLive, Participant, Vote, Reaction, Presence) asla MongoDB'ye doğrudan erişmez. İstisna: `UserProfileCacheService` (MongoDB source of truth) |
+| 25 | **EAGER fetch yasağı:** `@OneToOne` default EAGER'dır — her zaman `fetch = FetchType.LAZY` belirt |
 
 ---
 
@@ -39,35 +42,23 @@
 
 ```
 C:\Debate-App\
-├── AGENTS.md                          ← Bu dosya (genel kurallar + servis tanıtımları)
+├── AGENTS.md                          ← Bu dosya
 ├── .env                               ← Shared env vars
 ├── docker-compose.yml                 ← Tüm servisler + altyapı
-│
 ├── config-server/                     ← Spring Cloud Config Server (8888)
-│   └── AGENTS.md
-│
 ├── eureka-server/                     ← Netflix Eureka (8761)
-│   └── AGENTS.md
-│
 ├── api-gateway/                       ← Spring Cloud Gateway WebFlux (8080)
-│   └── AGENTS.md
-│
 ├── user-service/                      ← User/Auth microservice (8081)
-│   └── AGENTS.md
-│
 └── debate-service/                    ← Debate microservice (8088)
-    └── AGENTS.md
 ```
 
-### Servis Tanıtımları
-
-| Servis | Port | Sorumluluk | Veritabanı | AGENTS.md |
-|--------|------|------------|------------|-----------|
-| **config-server** | 8888 | Merkezi konfigürasyon (native profile) | Yok | [`config-server/AGENTS.md`](config-server/AGENTS.md) |
-| **eureka-server** | 8761 | Service discovery (Netflix Eureka) | Yok | [`eureka-server/AGENTS.md`](eureka-server/AGENTS.md) |
-| **api-gateway** | 8080 | JWT validation, header enrichment, routing | Yok | [`api-gateway/AGENTS.md`](api-gateway/AGENTS.md) |
-| **user-service** | 8081 | Auth, user CRUD, profile, email, Kafka producer | PostgreSQL (`user_db`) | [`user-service/AGENTS.md`](user-service/AGENTS.md) |
-| **debate-service** | 8088 | Debate, participant, vote, chat, argument, presence, outbox | PG + MongoDB + Redis | [`debate-service/AGENTS.md`](debate-service/AGENTS.md) |
+| Servis | Port | Sorumluluk | Veritabanı |
+|--------|------|------------|------------|
+| config-server | 8888 | Merkezi konfigürasyon (native profile) | Yok |
+| eureka-server | 8761 | Service discovery | Yok |
+| api-gateway | 8080 | JWT validation, header enrichment, routing | Yok |
+| user-service | 8081 | Auth, user CRUD, profile, email, Kafka producer | PostgreSQL |
+| debate-service | 8088 | Debate, participant, vote, chat, argument, reaction, presence | PG + MongoDB + Redis |
 
 ---
 
@@ -80,16 +71,12 @@ C:\Debate-App\
 | Java | 21 | Dil |
 | PostgreSQL | 17 | Primary DB (servis başına ayrı) |
 | MongoDB | 7.0 | Read store (sadece debate-service) |
-| Redis | 7 | Cache + presence + reaction-first-write (sadece debate-service) |
+| Redis | 7 | Cache + presence + reaction-first-write |
 | Kafka | 7.6.1 | Inter-service mesajlaşma |
 | Flyway | managed | DB Migration (sadece PG) |
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
 | Testcontainers | 1.20.4 | Integration testleri |
 | jjwt | 0.12.6 | JWT kütüphanesi |
-
----
-
-## 4. Servis İçeriği Hakkında Özet
 
 ### Shared Infrastructure
 
@@ -110,8 +97,7 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
     → Controller: @AuthenticationPrincipal UserPrincipal currentUser
 ```
 
-- `/auth/**` route'lar: public, JWT kontrolü yok, user-service'e direkt iletilir
-- `GET /auth/check-username`: public, username availability check
+- `/auth/**` route'lar: public, JWT kontrolü yok
 - `JwtService`: api-gateway (validate), user-service (sadece generate)
 - debate-service: **JwtService YOK** — sadece HeaderAuthFilter
 
@@ -119,8 +105,8 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 
 | Topic | Producer | Consumer | Events | Error Handling |
 |-------|----------|----------|--------|----------------|
-| `user.events` | user-service | debate-service | UserCreated, UserUpdated, ProfileUpdated, UserSoftDeleted, UserDeleted | `DefaultErrorHandler` (3 retry, 2s backoff) → DLT (`user.events.DLT`) |
-| `debate.events` | debate-service | debate-service | DebateCreated, DebateUpdated, DebateStarted, DebateCompleted, DebateCancelled, DebateDeleted, ParticipantJoined/Invited/Accepted/Declined/Left/Kicked/JoinRequested/ModeratorAssigned/ModeratorRemoved/SideChanged, VoteCast | `DefaultErrorHandler` (3 retry, 2s backoff) → DLT |
+| `user.events` | user-service | debate-service | UserCreated, UserUpdated, ProfileUpdated, UserSoftDeleted, UserDeleted | `DefaultErrorHandler` (3 retry, 2s backoff) → DLT |
+| `debate.events` | debate-service | debate-service (3 consumer groups) | 24 event type | `DefaultErrorHandler` (3 retry, 2s backoff) → DLT |
 
 ### Development Commands
 
@@ -128,8 +114,6 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 # Build
 cd user-service && .\mvnw.cmd clean package -DskipTests -B
 cd debate-service && .\mvnw.cmd clean package -DskipTests -B
-cd config-server && mvn clean package -DskipTests -B
-cd api-gateway && mvn clean package -DskipTests -B
 
 # Run (dev profile)
 cd user-service && ./mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
@@ -147,73 +131,64 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 
 ---
 
-## 5. Uygulanması Planlanan Kısımlar
+## 4. Fazlar
 
 | Faz | İçerik | Durum |
 |-----|--------|-------|
 | Phase 0 — Infrastructure | Config, Eureka, Gateway, Docker compose | ✅ |
 | Phase 1 — User Service | Auth, CRUD, profile, email, Kafka producer | ✅ |
-| Phase 1.5 — Token Security | Owner check, collision-safe generation, cleanup scheduler, partial unique index | ✅ |
+| Phase 1.5 — Token Security | Owner check, collision-safe generation, cleanup scheduler | ✅ |
 | Phase 2 — Debate Core | CRUD, participant, vote, outbox, MongoDB, Redis | ✅ |
 | Phase 3 — EventType & Bug Fixes | Enum refactor, JPQL fix, listener düzeltmeleri | ✅ |
 | Phase 4 — Redis Lazy Cache | `UserProfileCacheService.getOrLoad()` | ✅ |
-| Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync, `DefaultErrorHandler` + DLT | ✅ |
-| Phase 5.5 — Document Normalization | Wrapper docs → ayrı collections (messages, arguments, reactions) | ✅ |
-| Phase 5.6 — Redis-First Reactions | LIVE→Redis write/read, COMPLETED→MongoDB, scheduled flush | ✅ |
-| Phase 5.7 — profilePictureId | UserEmbed + tüm DTO'lara PP eklendi, Kafka ile sync | ✅ |
-| Phase 5.8 — Debezium CDC | OutboxProcessor kaldırıldı, Debezium CDC ile outbox→Kafka, Docker containerization, dev/prod scripts | ✅ |
+| Phase 5 — Kafka Consumer | `UserEventConsumer` → MongoDB + Redis sync, DLT | ✅ |
+| Phase 5.5 — Document Normalization | Wrapper docs → ayrı collections | ✅ |
+| Phase 5.6 — Redis-First Reactions | LIVE→Redis, COMPLETED→MongoDB, scheduled flush | ✅ |
+| Phase 5.7 — profilePictureId | UserEmbed + DTO'lara PP, Kafka sync | ✅ |
+| Phase 5.8 — Debezium CDC | OutboxProcessor kaldırıldı, Debezium CDC | ✅ |
 | Phase 6 — Tests | Unit + Integration tüm servisler | ✅ |
 | Phase 6.5 — Swagger | Gateway aggregation, secrets hardening | ✅ |
-| Phase 7 — Rate Limit | RateLimitService — Redis fixed window counter, config-driven, fully wired | ✅ |
-| Phase 7.5 — Production Readiness | P0-P2 bug fixes (reaction data loss, presence TTL, Kafka concurrency, HikariCP, lock leak, LAZY tags, batch query, Kafka replication, DLT beans, connection pools) + username/birthDate registration + password validation | ✅ |
+| Phase 7 — Rate Limit | Redis fixed window counter, config-driven | ✅ |
+| Phase 7.5 — Production Readiness | P0-P2 fixes, username/birthDate, password validation | ✅ |
+| Phase 7.6 — Event Enrichment | Debate events zenginleştirme, Redis consumer Mongo-bağımsız, Creator kaldırma, CacheMapper event→cache | ✅ |
+| Phase 7.7 — EAGER→LAZY & PG Index | OneToOne LAZY fix, debate_participants/votes/tokens composite index | ✅ |
+| Phase 7.8 — Perf: N+1 & Pipeline | Participant count batch, Redis pipeline | 🔴 Devam ediyor |
 | Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
 
 ---
 
-## 6. Test Özeti
+## 5. Test Özeti
 
-### Mevcut Durum
-
-- **user-service:** 49 test (13 unit + 2 security + 4 mapper + 7 refresh + 23 service)
-- **debate-service:** 480 test (35 unit + 93 integration/Kafka IT + 8 config)
-
-### Test Planı Özeti
-
-| Servis | Unit Test | Integration Test | Container |
-|--------|-----------|-----------------|-----------|
-| user-service | AuthenticationService, UserService, JwtService, UserMapper, RefreshTokenService | AuthenticationController, UserController | PostgreSQL |
-| debate-service | DebateService, ParticipantService, VoteService, ArgumentService, ChatService, ReactionService, ReactionCacheService, ReactionSyncProcessor, DebateCacheService, UserProfileSyncService, OutboxHelper | Tüm controller'lar + Kafka consumer'lar | PG + MongoDB + Redis + Kafka |
-
-Detaylı test planları her servisin kendi AGENTS.md dosyasında.
+- **user-service:** 49 test (13 unit + 2 security + 4 mapper + 7 refresh + 23 service + 8 integration)
+- **debate-service:** ~300+ test (26 unit + 13 integration/Kafka IT + 8 config)
 
 ---
 
-## 7. Güncel Sorunlar ve Buglar
+## 6. Güncel Sorunlar
 
-### Altyapı
+### Production Config (Prod geçişinde yapılacak)
 
-| # | Sorun | Öncelik | Sorumlu Servis |
-|---|-------|---------|----------------|
-| 1 | Debezium connector hardcoded `admin/1234` credentials — prod'da dedicated replication user + secret management gerekli | MEDIUM | Altyapı |
-| 2 | Kafka `auto.create.topics.enable=true` — prod'da `false` olmalı | MEDIUM | Altyapı |
-| 3 | Kafka producer/consumer tuning params eksik (`max.poll.records`, `linger.ms`, `batch.size`) | LOW | Her iki servis |
-
-### Race Conditions (Bilinen, WS fazında çözülecek)
-
-| # | Sorun | Öncelik | Dosya |
-|---|-------|---------|-------|
-| 4 | `addReaction` non-atomic check-then-act — concurrent duplicate reaction, Redis count yanlış olur | HIGH | `ReactionCacheService.java:43` |
-| 5 | `resolveTags()` concurrent duplicate tag creation → `DataIntegrityViolationException` 500 | HIGH | `DebateService.java:216` |
-| 6 | `Debate` entity'de `@Version` yok — double-start/double-end race | HIGH | `Debate.java` |
-| 7 | `castVote` + `join` concurrent duplicate → constraint violation 500 | MEDIUM | `VoteService.java:31`, `ParticipantService.java:32` |
+| # | Sorun | Öncelik |
+|---|-------|---------|
+| 1 | Debezium connector hardcoded `admin/1234` — dedicated replication user + secret management gerekli | MEDIUM |
+| 2 | Kafka `auto.create.topics.enable=true` — prod'da `false` olmalı | MEDIUM |
+| 3 | Kafka producer/consumer tuning (`max.poll.records`, `linger.ms`, `batch.size`) | LOW |
+| 4 | Bootstrap sync mekanizması yok — mevcut user'lar MongoDB'de orphan kalır | LOW |
 
 ### Performans (Bilinen, WS fazında çözülecek)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|
-| 8 | Debate list page N+1 participant count — en çok erişilen endpoint | HIGH | `DebateQueryService.java:50` |
-| 9 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
-| 10 | ReactionSyncProcessor per-item resolveUserEmbed + per-item MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
-| 11 | Heartbeat 6 non-pipelined Redis komutu | HIGH | `PresenceService.java:31-39` |
-| 12 | getOrLoadBatch N Redis + N MongoDB individual query | HIGH | `UserProfileCacheService.java:87` |
-| 13 | MongoDB regex search text index olmadan — COLLSCAN (bilinen kısıtlama, Discovery #20) | HIGH | `DebateSessionMongoRepository.java:46` |
+| PF-1 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
+| PF-2 | ReactionSyncProcessor per-item resolveUserEmbed + per-item MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
+| PF-3 | MongoDB regex search COLLSCAN (text index) | HIGH | `DebateSessionMongoRepository.java:46` |
+
+### Race Conditions (Bilinen, WS fazında çözülecek)
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| RC-1 | `addReaction` non-atomic check-then-act → duplicate reaction | HIGH | `ReactionCacheService.java:43` |
+| RC-2 | `resolveTags()` concurrent duplicate tag → 500 | MEDIUM | `DebateService.java:216` |
+| RC-3 | `Debate` entity'de `@Version` yok — double-start/end race | MEDIUM | `Debate.java` |
+| RC-4 | `castVote` concurrent double vote → 500 | LOW | `VoteService.java:31` |
+| RC-5 | `join` concurrent duplicate → 500 | LOW | `ParticipantService.java:32` |

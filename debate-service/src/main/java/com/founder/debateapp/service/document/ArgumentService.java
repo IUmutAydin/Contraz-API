@@ -75,18 +75,6 @@ public class ArgumentService {
         argumentRepository.softDeleteArgument(debateId, argumentId);
     }
 
-    public List<DebateArgumentDocument> findRecentArguments(Integer debateId, int limit) {
-        return argumentRepository.findRecentArguments(debateId, limit);
-    }
-
-    public List<DebateArgumentDocument> findArgumentsBefore(Integer debateId, Instant cursor, int limit) {
-        return argumentRepository.findArgumentsBefore(debateId, cursor, limit);
-    }
-
-    public List<DebateArgumentDocument> findArgumentsAfter(Integer debateId, Instant cursor, int limit) {
-        return argumentRepository.findArgumentsAfter(debateId, cursor, limit);
-    }
-
     public DebateArgumentDocument findByArgumentIdOrThrow(Integer debateId, String argumentId) {
         return argumentRepository.findByArgumentId(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);

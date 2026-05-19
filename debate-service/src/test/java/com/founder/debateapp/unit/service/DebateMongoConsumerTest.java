@@ -66,7 +66,7 @@ class DebateMongoConsumerTest {
         var sessionDoc = buildSessionDoc(1);
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
-        var event = new DebateUpdatedEvent(1, "Updated", "desc", "DRAFT", "ONE_VS_ONE", "PUBLIC",
+        var event = new DebateUpdatedEvent(1, "Updated", "desc", 100, Instant.now(), "DRAFT", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, List.of("tag1"), false);
 
         consumer.handleDebateUpdated(event);
@@ -77,7 +77,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleDebateUpdated_sessionNotFound_shouldDoNothing() {
         when(sessionRepository.findByDebateId(1)).thenReturn(Optional.empty());
-        var event = new DebateUpdatedEvent(1, "Updated", "desc", "DRAFT", "ONE_VS_ONE", "PUBLIC",
+        var event = new DebateUpdatedEvent(1, "Updated", "desc", 100, Instant.now(), "DRAFT", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, List.of(), false);
 
         consumer.handleDebateUpdated(event);
