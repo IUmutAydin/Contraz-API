@@ -48,6 +48,8 @@ CREATE TABLE debate_participants (
     CONSTRAINT uq_debate_user UNIQUE (debate_id, user_id)
 );
 
+CREATE INDEX idx_participants_debate_status ON debate_participants (debate_id, status);
+
 CREATE TABLE votes (
     vote_id   INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     debate_id INTEGER           NOT NULL REFERENCES debates(debate_id) ON DELETE CASCADE,
@@ -57,6 +59,8 @@ CREATE TABLE votes (
 
     CONSTRAINT uq_vote_per_user UNIQUE (debate_id, voter_id)
 );
+
+CREATE INDEX idx_votes_debate_side ON votes (debate_id, side);
 
 CREATE TABLE debate_outcomes (
     outcome_id       INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

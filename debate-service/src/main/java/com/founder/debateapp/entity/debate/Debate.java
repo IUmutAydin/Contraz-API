@@ -90,6 +90,6 @@ public class Debate extends BaseEntity {
     @Builder.Default
     private List<Vote> votes = new ArrayList<>();
 
-    @OneToOne(mappedBy = "debate", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToOne(mappedBy = "debate", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private DebateOutcome outcome;
 }

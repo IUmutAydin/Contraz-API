@@ -41,3 +41,7 @@ CREATE TABLE tokens (
 );
 
 CREATE UNIQUE INDEX idx_tokens_unique_pending ON tokens (token, type) WHERE status = 'PENDING';
+
+CREATE INDEX idx_tokens_user_status ON tokens (user_id, status);
+CREATE INDEX idx_tokens_status_expires ON tokens (status, expires_at);
+CREATE INDEX idx_tokens_status_created ON tokens (status, created_at);
