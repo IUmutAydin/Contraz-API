@@ -18,8 +18,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Document(collection = "debate_sessions")
-@CompoundIndex(name = "idx_status_createdAt", def = "{'status': 1, 'createdAt': -1}")
-@CompoundIndex(name = "idx_visibility_status_createdAt", def = "{'visibility': 1, 'status': 1, 'createdAt': -1}")
+@CompoundIndex(name = "idx_status_visibility_createdAt", def = "{'status': 1, 'visibility': 1, 'createdAt': -1}")
 @CompoundIndex(name = "idx_creator_userId", def = "{'creator.userId': 1}")
 @CompoundIndex(name = "idx_tags_status", def = "{'tags': 1, 'status': 1}")
 public class DebateSessionDocument {

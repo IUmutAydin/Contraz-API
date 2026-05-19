@@ -2,7 +2,7 @@ package com.founder.debateapp.service.redis;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateapp.config.RedisProperties;
-import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.document.debate.ReactionType;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse.UserInfo;
@@ -36,7 +36,6 @@ public class ReactionCacheService {
 
     public ReactionResponse addReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
         helper.ensureLiveAccepted(debateId, userId);
-        var userEmbed = helper.resolveUserEmbed(userId);
 
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
         if (redisTemplate.opsForHash().hasKey(userHashKey, argumentId)) {
@@ -61,7 +60,7 @@ public class ReactionCacheService {
         redisTemplate.expire(USERS_KEY_PREFIX + debateId, ttlDuration);
 
         log.debug("Added reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, type);
-        return new ReactionResponse(argumentId, toUserInfo(userEmbed), type, pending.createdAt());
+        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, pending.createdAt());
     }
 
     public ReactionResponse updateReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
@@ -85,9 +84,8 @@ public class ReactionCacheService {
 
         redisTemplate.opsForHash().put(userHashKey, argumentId, newType);
 
-        var userEmbed = helper.resolveUserEmbed(userId);
         log.debug("Updated reaction debateId={} argId={} userId={} {}->{}", debateId, argumentId, userId, currentType, newType);
-        return new ReactionResponse(argumentId, toUserInfo(userEmbed), newType, Instant.now());
+        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, Instant.now());
     }
 
     public void deleteReaction(Integer debateId, String argumentId, Integer userId) {
@@ -118,20 +116,26 @@ public class ReactionCacheService {
     }
 
     public Map<String, Map<String, Integer>> getGroupedCounts(Integer debateId, List<String> argIds) {
-        Map<Object, Object> raw = redisTemplate.opsForHash().entries(COUNTS_KEY_PREFIX + debateId);
-        if (raw.isEmpty()) return Map.of();
+        ReactionType[] types = ReactionType.values();
+        List<Object> fields = new ArrayList<>();
+        for (String argId : argIds) {
+            for (ReactionType t : types) {
+                fields.add(argId + ":" + t.name());
+            }
+        }
+        List<Object> values = redisTemplate.opsForHash().multiGet(COUNTS_KEY_PREFIX + debateId, fields);
+        if (values == null || values.isEmpty()) return Map.of();
 
         Map<String, Map<String, Integer>> result = new LinkedHashMap<>();
-        Set<String> argIdSet = new HashSet<>(argIds);
-        for (var entry : raw.entrySet()) {
-            String field = entry.getKey().toString();
-            int colonIdx = field.indexOf(':');
-            if (colonIdx < 0) continue;
-            String argId = field.substring(0, colonIdx);
-            if (!argIdSet.contains(argId)) continue;
-            String type = field.substring(colonIdx + 1);
-            int count = Integer.parseInt(entry.getValue().toString());
-            result.computeIfAbsent(argId, k -> new LinkedHashMap<>()).put(type, count);
+        int typeLen = types.length;
+        for (int g = 0; g < argIds.size(); g++) {
+            String argId = argIds.get(g);
+            for (int t = 0; t < typeLen; t++) {
+                Object val = values.get(g * typeLen + t);
+                if (val == null) continue;
+                result.computeIfAbsent(argId, k -> new LinkedHashMap<>())
+                        .put(types[t].name(), Integer.parseInt(val.toString()));
+            }
         }
         return result;
     }
@@ -157,15 +161,18 @@ public class ReactionCacheService {
     }
 
     public void deleteReactionKeys(Integer debateId) {
+        var keys = new ArrayList<String>();
+        keys.add(COUNTS_KEY_PREFIX + debateId);
+        keys.add(PENDING_KEY_PREFIX + debateId);
+        keys.add(USERS_KEY_PREFIX + debateId);
+
         var userIds = redisTemplate.opsForSet().members(USERS_KEY_PREFIX + debateId);
         if (userIds != null) {
             for (Object uid : userIds) {
-                redisTemplate.delete(USER_KEY_PREFIX + debateId + ":" + uid);
+                keys.add(USER_KEY_PREFIX + debateId + ":" + uid);
             }
         }
-        redisTemplate.delete(COUNTS_KEY_PREFIX + debateId);
-        redisTemplate.delete(PENDING_KEY_PREFIX + debateId);
-        redisTemplate.delete(USERS_KEY_PREFIX + debateId);
+        redisTemplate.delete(keys);
         log.info("Deleted all reaction Redis keys for debateId={}", debateId);
     }
 
@@ -178,14 +185,5 @@ public class ReactionCacheService {
         }
         redisTemplate.opsForList().rightPush(PENDING_KEY_PREFIX + debateId, json);
         redisTemplate.expire(PENDING_KEY_PREFIX + debateId, ttl);
-    }
-
-    private UserInfo toUserInfo(UserEmbed embed) {
-        return new UserInfo(
-                embed.getUserId(),
-                embed.getFirstName(),
-                embed.getLastName(),
-                embed.getUserName(),
-                embed.getProfilePictureId());
     }
 }

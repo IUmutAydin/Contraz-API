@@ -238,7 +238,7 @@ DebateService.update() → DebateUpdatedEvent → handleDebateUpdated():
 
 | Document | Collection | Key | Indexes |
 |----------|-----------|-----|---------|
-| DebateSessionDocument | `debate_sessions` | `debateId` (unique) | `idx_status_createdAt`, `idx_visibility_status_createdAt`, `idx_creator_userId`, `idx_tags_status` |
+| DebateSessionDocument | `debate_sessions` | `debateId` (unique) | `idx_status_visibility_createdAt`, `idx_creator_userId`, `idx_tags_status` |
 | DebateParticipantDocument | `debate_participants` | `session.debateId` | — |
 | DebateMessageDocument | `debate_messages` | `session.debateId` + `messageId` | `idx_userId`, `idx_debateId_messageId` |
 | DebateArgumentDocument | `debate_arguments` | `session.debateId` + `argumentId` | `idx_userId`, `idx_debateId_argumentId` |
@@ -335,7 +335,7 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s interval) → 
 
 ## 7. Güncel Sorunlar
 
-### Çözülen (Phase 7.6 + 7.7)
+### Çözülen (Phase 7.6 — 7.8)
 
 | # | Sorun | Çözüm |
 |---|-------|-------|
@@ -344,25 +344,29 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s interval) → 
 | 3 | DebateLiveCacheService Mongo bağımlılığı | SessionService kaldırıldı, her şey event→cache |
 | 4 | CacheMapper document→cache dönüşümleri | Kaldırıldı, sadece event→cache (UserProfile hariç) |
 | 5 | User.profile + UserProfile.user + Debate.outcome EAGER fetch | `FetchType.LAZY` eklendi |
-| 6 | PG index eksiklikleri | `debate_participants(debate_id, status)`, `votes(debate_id, side)`, `tokens(user_id, status)`, `tokens(status, expires_at)`, `tokens(status, created_at)` |
+| 6 | PG index eksiklikleri | `debate_participants(debate_id,status)`, `votes(debate_id,side)`, `tokens(user_id,status/status,expires/status,created)` |
+| 7 | N+1 participant count per-item MongoDB aggregation | Batch `$in + $group` aggregation tek sorguda |
+| 8 | PresenceService heartbeat 6 non-pipelined Redis komutu | 3x `put()` → 1x `putAll()` (6→4 round trips) |
+| 9 | ReactionCacheService.getGroupedCounts tüm hash taraması | `multiGet()` ile sadece istenen field'lar |
+| 10 | ReactionCacheService.deleteReactionKeys N+3 ayrı delete | Batch `delete(keys)` tek komutta |
+| 11 | ReactionCacheService Mongo bağımlılığı (resolveUserEmbed) | Kaldırıldı, response sadece userId dönüyor |
+| 12 | MongoDB debate_sessions gereksiz çift index | `{status,createdAt}` + `{visibility,status,createdAt}` → `{status,visibility,createdAt}` merge |
 
 ### Bilinen Performans Sorunları (WS öncesi çözülecek)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|
-| PF-1 | N+1 participant count — `resolveParticipantCount()` per-item MongoDB aggregation | HIGH | `DebateQueryService.java:50` |
-| PF-2 | PresenceService heartbeat 6 non-pipelined Redis komutu | HIGH | `PresenceService.java:31-39` |
-| PF-3 | UserProfileCacheService.getOrLoadBatch N individual Redis + N individual MongoDB | HIGH | `UserProfileCacheService.java:87` |
+| PF-1 | UserProfileCacheService.getOrLoadBatch N individual Redis + N individual MongoDB | HIGH | `UserProfileCacheService.java:87` |
 
 ### Bilinen Performans Sorunları (WS fazında çözülecek)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|
-| PF-4 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
-| PF-5 | ReactionSyncProcessor per-item resolveUserEmbed + per-item MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
-| PF-6 | MongoDB regex search COLLSCAN (text index çalışmadı) | HIGH | `DebateSessionMongoRepository.java:46` |
+| PF-2 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
+| PF-3 | ReactionSyncProcessor per-item resolveUserEmbed + per-item MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
+| PF-4 | MongoDB regex search COLLSCAN (text index çalışmadı) | HIGH | `DebateSessionMongoRepository.java:46` |
 
-### Bilinen Race Conditions (WS fazında çözülecek)
+### Bilinen Race Conditions (WS fazında çözülecek — Lua script)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|

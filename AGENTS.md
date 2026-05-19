@@ -152,7 +152,7 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 7.5 — Production Readiness | P0-P2 fixes, username/birthDate, password validation | ✅ |
 | Phase 7.6 — Event Enrichment | Debate events zenginleştirme, Redis consumer Mongo-bağımsız, Creator kaldırma, CacheMapper event→cache | ✅ |
 | Phase 7.7 — EAGER→LAZY & PG Index | OneToOne LAZY fix, debate_participants/votes/tokens composite index | ✅ |
-| Phase 7.8 — Perf: N+1 & Pipeline | Participant count batch, Redis pipeline | 🔴 Devam ediyor |
+| Phase 7.8 — Perf: N+1 & Pipeline | Participant count batch, Redis pipelining, ReactionCache multiGet, Mongo index merge | 🔴 Devam ediyor |
 | Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
 
 ---
@@ -175,15 +175,34 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | 3 | Kafka producer/consumer tuning (`max.poll.records`, `linger.ms`, `batch.size`) | LOW |
 | 4 | Bootstrap sync mekanizması yok — mevcut user'lar MongoDB'de orphan kalır | LOW |
 
-### Performans (Bilinen, WS fazında çözülecek)
+### Çözülen (Phase 7.6 — 7.8)
+
+| # | Sorun | Çözüm |
+|---|-------|-------|
+| 1 | Redis consumer Mongo-bağımlı race condition | Event enrichment, cache servisleri Mongo-bağımsız |
+| 2 | CachedLiveDebate creator tekrarı | Creator kaldırıldı, participant cache + UserProfileCacheService |
+| 3 | EAGER fetch (User.profile, UserProfile.user, Debate.outcome) | `FetchType.LAZY` |
+| 4 | PG index eksiklikleri | 5 composite index |
+| 5 | N+1 participant count | Batch MongoDB aggregation |
+| 6 | PresenceService heartbeat | 3x `put()` → `putAll()` |
+| 7 | ReactionCacheService Mongo bağımlılığı + perf | `resolveUserEmbed` kaldırıldı, `multiGet`, batch `delete` |
+| 8 | MongoDB debate_sessions çift index | Merge `{status,visibility,createdAt}` |
+
+### Performans (WS öncesi kaldı)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|
-| PF-1 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
-| PF-2 | ReactionSyncProcessor per-item resolveUserEmbed + per-item MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
-| PF-3 | MongoDB regex search COLLSCAN (text index) | HIGH | `DebateSessionMongoRepository.java:46` |
+| PF-1 | UserProfileCacheService.getOrLoadBatch N Redis + N Mongo | HIGH | `UserProfileCacheService.java:87` |
 
-### Race Conditions (Bilinen, WS fazında çözülecek)
+### Performans (WS fazında — Lua script)
+
+| # | Sorun | Öncelik | Dosya |
+|---|-------|---------|-------|
+| PF-2 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
+| PF-3 | ReactionSyncProcessor per-item resolveUserEmbed + MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
+| PF-4 | MongoDB regex search COLLSCAN (text index) | HIGH | `DebateSessionMongoRepository.java:46` |
+
+### Race Conditions (WS fazında — Lua script)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|
