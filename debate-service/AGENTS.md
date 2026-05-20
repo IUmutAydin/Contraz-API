@@ -339,39 +339,37 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s interval) → 
 
 | # | Sorun | Çözüm |
 |---|-------|-------|
-| 1 | DebateStartedEvent Redis race condition (mongo-sync vs redis-sync) | Event enrichment — Redis consumer artık MongoDB okumuyor |
-| 2 | CachedLiveDebate'de creator tekrarı | Creator kaldırıldı → creatorId, participant cache + UserProfileCacheService ile resolve |
-| 3 | DebateLiveCacheService Mongo bağımlılığı | SessionService kaldırıldı, her şey event→cache |
-| 4 | CacheMapper document→cache dönüşümleri | Kaldırıldı, sadece event→cache (UserProfile hariç) |
-| 5 | User.profile + UserProfile.user + Debate.outcome EAGER fetch | `FetchType.LAZY` eklendi |
-| 6 | PG index eksiklikleri | `debate_participants(debate_id,status)`, `votes(debate_id,side)`, `tokens(user_id,status/status,expires/status,created)` |
-| 7 | N+1 participant count per-item MongoDB aggregation | Batch `$in + $group` aggregation tek sorguda |
-| 8 | PresenceService heartbeat 6 non-pipelined Redis komutu | 3x `put()` → 1x `putAll()` (6→4 round trips) |
-| 9 | ReactionCacheService.getGroupedCounts tüm hash taraması | `multiGet()` ile sadece istenen field'lar |
-| 10 | ReactionCacheService.deleteReactionKeys N+3 ayrı delete | Batch `delete(keys)` tek komutta |
-| 11 | ReactionCacheService Mongo bağımlılığı (resolveUserEmbed) | Kaldırıldı, response sadece userId dönüyor |
-| 12 | MongoDB debate_sessions gereksiz çift index | `{status,createdAt}` + `{visibility,status,createdAt}` → `{status,visibility,createdAt}` merge |
+| 1 | DebateStartedEvent Redis race condition | Event enrichment — Redis consumer MongoDB okumuyor |
+| 2 | CachedLiveDebate'de creator tekrarı | Creator kaldırıldı → creatorId |
+| 3 | DebateLiveCacheService Mongo bağımlılığı | SessionService kaldırıldı, event→cache |
+| 4 | CacheMapper document→cache dönüşümleri | Kaldırıldı, sadece event→cache |
+| 5 | User.profile/UserProfile.user/Debate.outcome EAGER | `FetchType.LAZY` |
+| 6 | PG index eksiklikleri (5 adet) | Composite index eklendi |
+| 7 | N+1 participant count per-item aggregation | Batch `$in + $group` |
+| 8 | PresenceService heartbeat 6 komut | 3x `put()` → 1x `putAll()` |
+| 9 | ReactionCacheService.getGroupedCounts tüm hash | `multiGet()` O(1) index-math |
+| 10 | ReactionCacheService.deleteReactionKeys N+3 delete | Batch `delete(keys)` |
+| 11 | ReactionCacheService resolveUserEmbed (Mongo) | Kaldırıldı, userId dönüyor |
+| 12 | MongoDB debate_sessions çift index | `{status,visibility,createdAt}` merge |
+| 13 | UserProfileCacheService.getOrLoadBatch N Redis+N Mongo | Pipeline + `findByUserIdIn` batch |
+| 14 | UserProfileCacheService refreshProfile 4x put | `putAll()` tek komut |
+| 15 | UserProfileCacheService upsertProfilesBatch | Pipeline batch write extract |
+| 16 | addReaction non-atomic check-then-act | Lua `EVAL` — `HEXISTS+HINCRBY+HSET` atomic |
+| 17 | resolveTags() concurrent duplicate tag 500 | `save()` kaldırıldı, var olmayan tag geçilir |
+| 18 | Debate double-start/end race | `@Modifying UPDATE WHERE status IN` atomic |
+| 19 | MongoDB regex search COLLSCAN | `@TextIndexed` + `$text` query |
 
-### Bilinen Performans Sorunları (WS öncesi çözülecek)
+### Kalan Sorunlar (WS fazı)
 
-| # | Sorun | Öncelik | Dosya |
-|---|-------|---------|-------|
-| PF-1 | UserProfileCacheService.getOrLoadBatch N individual Redis + N individual MongoDB | HIGH | `UserProfileCacheService.java:87` |
+| # | Sorun | Öncelik | Dosya | Açıklama |
+|---|-------|---------|-------|----------|
+| PF-1 | ReactionSyncProcessor per-item Mongo | HIGH | `ReactionSyncProcessor.java:75` | Batch resolveUserEmbed + bulkWrite |
+| PF-2 | addReaction expire pipeline | LOW | `ReactionCacheService.java` | Lua sonrası 4 expire kaldı, önemsiz |
+| RC-1 | castVote/join duplicate 500 | LOW | `VoteService/ParticipantService` | UNIQUE constraint koruyor, WS'de 409 |
+| RC-2 | resolveTags duplicate 500 | LOW | — | Zaten çözüldü (save yok) |
 
-### Bilinen Performans Sorunları (WS fazında çözülecek)
+### Çözülmedi — Kabul edildi
 
-| # | Sorun | Öncelik | Dosya |
-|---|-------|---------|-------|
-| PF-2 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
-| PF-3 | ReactionSyncProcessor per-item resolveUserEmbed + per-item MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
-| PF-4 | MongoDB regex search COLLSCAN (text index çalışmadı) | HIGH | `DebateSessionMongoRepository.java:46` |
-
-### Bilinen Race Conditions (WS fazında çözülecek — Lua script)
-
-| # | Sorun | Öncelik | Dosya |
-|---|-------|---------|-------|
-| RC-1 | `addReaction` non-atomic check-then-act → duplicate reaction | HIGH | `ReactionCacheService.java:43` |
-| RC-2 | `resolveTags()` concurrent duplicate tag → 500 | MEDIUM | `DebateService.java:216` |
-| RC-3 | `Debate` entity'de `@Version` yok — double-start/end race | MEDIUM | `Debate.java` |
-| RC-4 | `castVote` concurrent double vote → 500 | LOW | `VoteService.java:31` |
-| RC-5 | `join` concurrent duplicate → 500 | LOW | `ParticipantService.java:32` |
+| # | Sorun | Neden |
+|---|-------|-------|
+| RC-4/5 | castVote/join double invoke 500 | `UNIQUE` constraint data'yı korur, 500 bilgilendirici |

@@ -41,14 +41,10 @@ public class DebateSessionMongoRepository {
         if (tags != null && !tags.isEmpty()) criteria.and("tags").all(tags);
         if (excludeDeleted) criteria.and("deleted").ne(true);
 
-        Query query;
+        Query query = new Query(criteria);
         if (search != null && !search.isBlank()) {
-            query = new Query(criteria.orOperator(
-                    Criteria.where("title").regex(search, "i"),
-                    Criteria.where("description").regex(search, "i")
-            ));
-        } else {
-            query = new Query(criteria);
+            query.addCriteria(Criteria.where("$text").is(new org.springframework.data.mongodb.core.query.TextCriteria()
+                    .matching(search).caseSensitive(false)));
         }
 
         return PageUtils.queryPage(mongoTemplate, query, DebateSessionDocument.class, pageable);
