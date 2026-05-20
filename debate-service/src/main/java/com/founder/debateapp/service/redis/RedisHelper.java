@@ -24,4 +24,8 @@ public final class RedisHelper {
     public static Map<Object, Object> toMapEntry(Object obj) {
         return (Map<Object, Object>) obj;
     }
+
+    public static boolean toBoolean(Object val) {
+        return val instanceof Boolean b && b;
+    }
 }

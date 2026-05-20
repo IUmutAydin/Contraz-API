@@ -173,16 +173,13 @@ public class DebateParticipantCacheService {
     private List<FilteredEntry> filterParticipants(Integer debateId, List<Integer> userIds,
                                                      ParticipantStatus status, ParticipantRole role, ParticipantSide side) {
         var participants = batchGetParticipants(debateId, userIds);
-        var result = new ArrayList<FilteredEntry>();
-        for (var entry : participants.entrySet()) {
-            var cached = entry.getValue();
-            if (status != null && !status.name().equals(cached.status())) continue;
-            if (role != null && !role.name().equals(cached.role())) continue;
-            if (side != null && !side.name().equals(cached.side())) continue;
-            result.add(new FilteredEntry(entry.getKey(), cached));
-        }
-        result.sort(Comparator.comparingInt(FilteredEntry::userId));
-        return result;
+        return participants.entrySet().stream()
+                .filter(e -> status == null || status.name().equals(e.getValue().status()))
+                .filter(e -> role == null || role.name().equals(e.getValue().role()))
+                .filter(e -> side == null || side.name().equals(e.getValue().side()))
+                .map(e -> new FilteredEntry(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparingInt(FilteredEntry::userId))
+                .toList();
     }
 
     private ParticipantResponse buildParticipantResponse(Integer userId, CachedParticipant cached, CachedUserProfile profile) {

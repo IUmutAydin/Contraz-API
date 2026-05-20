@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.founder.debateapp.service.redis.RedisHelper.toBoolean;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -67,8 +69,7 @@ public class PresenceService {
 
         List<Object> staleIds = new ArrayList<>();
         for (int i = 0; i < idList.size(); i++) {
-            Object val = results.get(i);
-            if (val instanceof Boolean b && !b) {
+            if (!toBoolean(results.get(i))) {
                 staleIds.add(idList.get(i));
             }
         }
