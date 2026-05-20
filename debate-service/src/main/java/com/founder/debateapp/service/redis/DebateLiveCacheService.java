@@ -64,7 +64,6 @@ public class DebateLiveCacheService {
                 .toList();
     }
 
-    @SuppressWarnings("unchecked")
     public List<CachedLiveDebate> getFilteredLiveDebates(DebateFormat format, DebateVisibility visibility,
                                                            List<String> tags, String search) {
         var ids = redisTemplate.opsForSet().members(LIVE_IDS_KEY);
@@ -85,6 +84,7 @@ public class DebateLiveCacheService {
         var staleIds = new ArrayList<String>();
 
         for (int i = 0; i < idList.size(); i++) {
+            @SuppressWarnings("unchecked")
             Map<Object, Object> raw = (Map<Object, Object>) rawResults.get(i);
             if (raw != null && !raw.isEmpty()) {
                 var cached = CachedLiveDebate.fromMap(toStringMap(raw));

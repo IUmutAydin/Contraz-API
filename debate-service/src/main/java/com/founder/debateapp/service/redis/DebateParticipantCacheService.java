@@ -149,7 +149,6 @@ public class DebateParticipantCacheService {
         return new PageImpl<>(content, pageable, matching.size());
     }
 
-    @SuppressWarnings("unchecked")
     private Map<Integer, CachedParticipant> batchGetParticipants(Integer debateId, List<Integer> userIds) {
         List<Object> rawResults = redisTemplate.executePipelined(new SessionCallback<Object>() {
             @Override
@@ -163,6 +162,7 @@ public class DebateParticipantCacheService {
 
         var result = new LinkedHashMap<Integer, CachedParticipant>();
         for (int i = 0; i < userIds.size(); i++) {
+            @SuppressWarnings("unchecked")
             Map<Object, Object> raw = (Map<Object, Object>) rawResults.get(i);
             if (raw != null && !raw.isEmpty()) {
                 result.put(userIds.get(i), CachedParticipant.fromMap(RedisHelper.toStringMap(raw)));
