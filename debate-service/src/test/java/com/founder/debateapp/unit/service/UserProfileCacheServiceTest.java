@@ -173,6 +173,7 @@ class UserProfileCacheServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void getOrLoadBatch_allCached_shouldReturnAll() {
         Set<Integer> ids = new LinkedHashSet<>(List.of(1, 2));
         Map<Object, Object> cached1 = Map.of(
@@ -181,38 +182,38 @@ class UserProfileCacheServiceTest {
         Map<Object, Object> cached2 = Map.of(
                 "userId", "2", "firstName", "C", "lastName", "D",
                 "username", "u2", "profilePictureId", "");
-        when(hashOps.entries("user:profile:1")).thenReturn(cached1);
-        when(hashOps.entries("user:profile:2")).thenReturn(cached2);
+        when(redisTemplate.executePipelined(any(org.springframework.data.redis.core.SessionCallback.class)))
+                .thenReturn(List.of(cached1, cached2));
 
         var result = service.getOrLoadBatch(ids);
 
         assertThat(result).hasSize(2);
         assertThat(result.get(1).firstName()).isEqualTo("A");
         assertThat(result.get(2).firstName()).isEqualTo("C");
-        verify(userProfileRepository, never()).findByUserId(anyInt());
+        verify(userProfileRepository, never()).findByUserIdIn(any());
     }
 
     @Test
-    void getOrLoadBatch_someNotCached_shouldLoadMissing() {
+    @SuppressWarnings("unchecked")
+    void getOrLoadBatch_someNotCached_shouldLoadMissingFromMongo() {
         Set<Integer> ids = new LinkedHashSet<>(List.of(1, 2));
         Map<Object, Object> cached1 = Map.of(
                 "userId", "1", "firstName", "A", "lastName", "B",
                 "username", "u1", "profilePictureId", "");
-        when(hashOps.entries("user:profile:1")).thenReturn(cached1);
-        when(hashOps.entries("user:profile:2")).thenReturn(Map.of());
+        when(redisTemplate.executePipelined(any(org.springframework.data.redis.core.SessionCallback.class)))
+                .thenReturn(List.of(cached1, Map.of()));
 
         var doc2 = UserProfileDocument.builder()
                 .userId(2).firstName("C").lastName("D")
                 .userName("u2").profilePictureId("").build();
-        when(userProfileRepository.findByUserId(2)).thenReturn(Optional.of(doc2));
+        when(userProfileRepository.findByUserIdIn(List.of(2))).thenReturn(List.of(doc2));
 
         var result = service.getOrLoadBatch(ids);
 
         assertThat(result).hasSize(2);
         assertThat(result.get(1).firstName()).isEqualTo("A");
         assertThat(result.get(2).firstName()).isEqualTo("C");
-        verify(userProfileRepository).findByUserId(2);
-        verify(userProfileRepository, never()).findByUserId(1);
+        verify(userProfileRepository).findByUserIdIn(List.of(2));
     }
 
     @Test
@@ -220,6 +221,6 @@ class UserProfileCacheServiceTest {
         var result = service.getOrLoadBatch(Set.of());
 
         assertThat(result).isEmpty();
-        verify(hashOps, never()).entries(anyString());
+        verify(redisTemplate, never()).executePipelined(any(org.springframework.data.redis.core.SessionCallback.class));
     }
 }

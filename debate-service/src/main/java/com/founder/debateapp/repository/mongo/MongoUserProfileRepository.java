@@ -8,6 +8,8 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -37,6 +39,11 @@ public class MongoUserProfileRepository {
     public Optional<UserProfileDocument> findByUserId(Integer userId) {
         return Optional.ofNullable(mongoTemplate.findOne(
                 new Query(Criteria.where("userId").is(userId)), UserProfileDocument.class));
+    }
+
+    public List<UserProfileDocument> findByUserIdIn(Collection<Integer> userIds) {
+        return mongoTemplate.find(
+                new Query(Criteria.where("userId").in(userIds)), UserProfileDocument.class);
     }
 
     public void upsertByUserId(UserProfileDocument document) {
