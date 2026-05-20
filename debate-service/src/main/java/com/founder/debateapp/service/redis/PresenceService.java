@@ -3,7 +3,9 @@ package com.founder.debateapp.service.redis;
 import com.founder.debateapp.config.RedisProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -52,10 +54,22 @@ public class PresenceService {
         Set<Object> onlineIds = redisTemplate.opsForSet().members(ONLINE_KEY);
         if (onlineIds == null || onlineIds.isEmpty()) return;
 
+        var idList = new ArrayList<>(onlineIds);
+        List<Object> results = redisTemplate.executePipelined(new SessionCallback<Object>() {
+            @Override
+            public Object execute(RedisOperations operations) {
+                for (Object id : idList) {
+                    operations.hasKey(USER_KEY_PREFIX + id);
+                }
+                return null;
+            }
+        });
+
         List<Object> staleIds = new ArrayList<>();
-        for (Object id : onlineIds) {
-            if (!redisTemplate.hasKey(USER_KEY_PREFIX + id)) {
-                staleIds.add(id);
+        for (int i = 0; i < idList.size(); i++) {
+            Object val = results.get(i);
+            if (val instanceof Boolean b && !b) {
+                staleIds.add(idList.get(i));
             }
         }
 

@@ -13,7 +13,7 @@ import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -30,21 +30,11 @@ public class ReactionCacheService {
     private static final String PENDING_KEY_PREFIX = "debate:reactions:pending:";
     private static final String USERS_KEY_PREFIX = "debate:reaction:users:";
 
-    private static final DefaultRedisScript<Long> ADD_REACTION_SCRIPT;
-
-    static {
-        ADD_REACTION_SCRIPT = new DefaultRedisScript<>(
-                "if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 1 then return 0 end " +
-                "redis.call('HINCRBY', KEYS[2], ARGV[1] .. ':' .. ARGV[2], 1) " +
-                "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]) " +
-                "return 1",
-                Long.class);
-    }
-
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
     private final DebateDocumentHelper helper;
     private final ObjectMapper objectMapper;
+    private final RedisScript<Long> addReactionScript;
 
     public ReactionResponse addReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
         helper.ensureLiveAccepted(debateId, userId);
@@ -58,7 +48,7 @@ public class ReactionCacheService {
         var pending = new PendingReaction("ADD", argumentId, userId, type, Instant.now());
         pushPending(debateId, pending, ttlDuration);
 
-        Long result = redisTemplate.execute(ADD_REACTION_SCRIPT,
+        Long result = redisTemplate.execute(addReactionScript,
                 List.of(userHashKey, countsKey), argumentId, type);
         if (result == null || result == 0) {
             throw new DuplicateReactionException();

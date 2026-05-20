@@ -84,8 +84,7 @@ public class DebateLiveCacheService {
         var staleIds = new ArrayList<String>();
 
         for (int i = 0; i < idList.size(); i++) {
-            @SuppressWarnings("unchecked")
-            Map<Object, Object> raw = (Map<Object, Object>) rawResults.get(i);
+            Map<Object, Object> raw = RedisHelper.toMapEntry(rawResults.get(i));
             if (raw != null && !raw.isEmpty()) {
                 var cached = CachedLiveDebate.fromMap(toStringMap(raw));
                 if (matchesFilter(cached, format, visibility, tags, search)) {

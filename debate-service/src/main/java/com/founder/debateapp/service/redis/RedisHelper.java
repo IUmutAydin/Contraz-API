@@ -19,4 +19,9 @@ public final class RedisHelper {
         if (s.isBlank()) return 0;
         return Long.parseLong(s);
     }
+
+    @SuppressWarnings("unchecked")
+    public static Map<Object, Object> toMapEntry(Object obj) {
+        return (Map<Object, Object>) obj;
+    }
 }

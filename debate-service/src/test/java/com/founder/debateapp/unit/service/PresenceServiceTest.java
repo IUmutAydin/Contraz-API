@@ -15,11 +15,14 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.SetOperations;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+
+import org.springframework.data.redis.core.SessionCallback;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -91,9 +94,8 @@ class PresenceServiceTest {
     @Test
     void cleanupStaleEntries_someStale_shouldRemoveOnlyStaleEntries() {
         when(setOps.members("presence:online")).thenReturn(Set.of((Object) "1", (Object) "2", (Object) "3"));
-        when(redisTemplate.hasKey("presence:user:1")).thenReturn(true);
-        when(redisTemplate.hasKey("presence:user:2")).thenReturn(false);
-        when(redisTemplate.hasKey("presence:user:3")).thenReturn(true);
+        when(redisTemplate.executePipelined(any(SessionCallback.class)))
+                .thenReturn(List.of((Object) true, (Object) false, (Object) true));
 
         service.cleanupStaleEntries();
 
@@ -105,8 +107,8 @@ class PresenceServiceTest {
     @Test
     void cleanupStaleEntries_allActive_shouldRemoveNone() {
         when(setOps.members("presence:online")).thenReturn(Set.of((Object) "1", (Object) "2"));
-        when(redisTemplate.hasKey("presence:user:1")).thenReturn(true);
-        when(redisTemplate.hasKey("presence:user:2")).thenReturn(true);
+        when(redisTemplate.executePipelined(any(SessionCallback.class)))
+                .thenReturn(List.of((Object) true, (Object) true));
 
         service.cleanupStaleEntries();
 
@@ -119,7 +121,7 @@ class PresenceServiceTest {
 
         service.cleanupStaleEntries();
 
-        verify(redisTemplate, never()).hasKey(anyString());
+        verify(redisTemplate, never()).executePipelined(any(SessionCallback.class));
         verify(setOps, never()).remove(anyString(), any());
     }
 }

@@ -68,8 +68,7 @@ class ReactionCacheServiceTest {
 
     @Test
     void addReaction_success_shouldIncrementCountSetUserAndPushPending() throws Exception {
-        when(redisTemplate.execute(any(org.springframework.data.redis.core.script.RedisScript.class),
-                anyList(), any(), any())).thenReturn(1L);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"ADD\"}");
 
         var result = service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest());
@@ -90,8 +89,7 @@ class ReactionCacheServiceTest {
 
     @Test
     void addReaction_duplicate_shouldThrowDuplicateReaction() {
-        when(redisTemplate.execute(any(org.springframework.data.redis.core.script.RedisScript.class),
-                anyList(), any(), any())).thenReturn(0L);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(DuplicateReactionException.class);
@@ -106,8 +104,7 @@ class ReactionCacheServiceTest {
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(DebateNotLiveException.class);
 
-        verify(redisTemplate, never()).execute(any(org.springframework.data.redis.core.script.RedisScript.class),
-                anyList(), any(), any());
+        verify(redisTemplate, never()).execute(any(), anyList(), any(), any());
     }
 
     @Test
