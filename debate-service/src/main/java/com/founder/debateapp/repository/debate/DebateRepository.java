@@ -2,11 +2,24 @@ package com.founder.debateapp.repository.debate;
 
 import com.founder.debateapp.entity.debate.Debate;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 @Repository
 public interface DebateRepository extends JpaRepository<Debate, Integer> {
     Optional<Debate> findByIdAndDeletedFalse(Integer id);
+
+    @Modifying
+    @Query("UPDATE Debate d SET d.status = 'LIVE', d.startedAt = :now WHERE d.id = :id AND d.status IN ('DRAFT','SCHEDULED')")
+    int startIfValid(@Param("id") Integer id, @Param("now") Instant now);
+
+    @Modifying
+    @Query("UPDATE Debate d SET d.status = 'COMPLETED', d.endedAt = :now WHERE d.id = :id AND d.status = 'LIVE'")
+    int endIfValid(@Param("id") Integer id, @Param("now") Instant now);
 }
+

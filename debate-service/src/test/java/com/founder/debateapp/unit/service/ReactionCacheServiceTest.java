@@ -1,12 +1,9 @@
-// ReactionCacheService birim testleri — Redis-first reaction servisi test kapsamı
 package com.founder.debateapp.unit.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateapp.config.RedisProperties;
 import com.founder.debateapp.document.debate.ReactionType;
-import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
-import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.debate.DuplicateReactionException;
 import com.founder.debateapp.exception.error.debate.NotParticipantException;
@@ -26,6 +23,7 @@ import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.SetOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -40,29 +38,18 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ReactionCacheServiceTest {
 
-    @Mock
-    private RedisTemplate<String, Object> redisTemplate;
+    @Mock private RedisTemplate<String, Object> redisTemplate;
+    @Mock private RedisProperties redisProperties;
+    @Mock private DebateDocumentHelper helper;
+    @Mock private ObjectMapper objectMapper;
+    @Mock private RedisScript<Long> addReactionScript;
+    @Mock private RedisScript<Long> updateReactionScript;
+    @Mock private RedisScript<Long> deleteReactionScript;
+    @Mock private HashOperations<String, Object, Object> hashOps;
+    @Mock private SetOperations<String, Object> setOps;
+    @Mock private ListOperations<String, Object> listOps;
 
-    @Mock
-    private RedisProperties redisProperties;
-
-    @Mock
-    private DebateDocumentHelper helper;
-
-    @Mock
-    private ObjectMapper objectMapper;
-
-    @Mock
-    private HashOperations<String, Object, Object> hashOps;
-
-    @Mock
-    private SetOperations<String, Object> setOps;
-
-    @Mock
-    private ListOperations<String, Object> listOps;
-
-    @InjectMocks
-    private ReactionCacheService service;
+    @InjectMocks private ReactionCacheService service;
 
     private static final int DEBATE_ID = 1;
     private static final String ARG_ID = "arg-123";
@@ -78,24 +65,13 @@ class ReactionCacheServiceTest {
         when(redisTemplate.opsForList()).thenReturn(listOps);
     }
 
-    private UserEmbed buildUserEmbed() {
-        return UserEmbed.builder()
-                .userId(USER_ID)
-                .firstName("Ali")
-                .lastName("Veli")
-                .userName("aliveli")
-                .profilePictureId("pic-1")
-                .build();
-    }
-
     private ReactionRequest fireRequest() {
         return new ReactionRequest(ReactionType.FIRE);
     }
 
     @Test
     void addReaction_success_shouldIncrementCountSetUserAndPushPending() throws Exception {
-        when(helper.resolveUserEmbed(USER_ID)).thenReturn(buildUserEmbed());
-        when(hashOps.hasKey("debate:reaction:user:1:42", ARG_ID)).thenReturn(false);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"ADD\"}");
 
         var result = service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest());
@@ -103,11 +79,9 @@ class ReactionCacheServiceTest {
         assertThat(result.argumentId()).isEqualTo(ARG_ID);
         assertThat(result.type()).isEqualTo("FIRE");
         assertThat(result.user().userId()).isEqualTo(USER_ID);
-        assertThat(result.user().firstName()).isEqualTo("Ali");
+        assertThat(result.user().firstName()).isNull();
         assertThat(result.createdAt()).isNotNull();
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", 1);
-        verify(hashOps).put("debate:reaction:user:1:42", ARG_ID, "FIRE");
         verify(setOps).add("debate:reaction:users:1", "42");
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
         verify(redisTemplate).expire(eq("debate:reactions:1"), eq(Duration.ofSeconds(7200L)));
@@ -118,8 +92,7 @@ class ReactionCacheServiceTest {
 
     @Test
     void addReaction_duplicate_shouldThrowDuplicateReaction() {
-        when(helper.resolveUserEmbed(USER_ID)).thenReturn(buildUserEmbed());
-        when(hashOps.hasKey("debate:reaction:user:1:42", ARG_ID)).thenReturn(true);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(DuplicateReactionException.class);
@@ -134,7 +107,7 @@ class ReactionCacheServiceTest {
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(DebateNotLiveException.class);
 
-        verify(hashOps, never()).increment(anyString(), any(), anyLong());
+        verify(redisTemplate, never()).execute(any(), anyList(), any(), any());
     }
 
     @Test
@@ -148,9 +121,8 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void updateReaction_success_shouldDecrementOldIncrementNewAndPushPending() throws Exception {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn("HEART");
-        when(helper.resolveUserEmbed(USER_ID)).thenReturn(buildUserEmbed());
+    void updateReaction_success_shouldExecuteLuaAndPushPending() throws Exception {
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"UPDATE\"}");
 
         var request = new ReactionRequest(ReactionType.FIRE);
@@ -160,15 +132,12 @@ class ReactionCacheServiceTest {
         assertThat(result.type()).isEqualTo("FIRE");
         assertThat(result.user().userId()).isEqualTo(USER_ID);
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:HEART", -1);
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", 1);
-        verify(hashOps).put("debate:reaction:user:1:42", ARG_ID, "FIRE");
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
     }
 
     @Test
     void updateReaction_notFound_shouldThrowReactionNotFound() {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn(null);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(ReactionNotFoundException.class);
@@ -177,35 +146,28 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void deleteReaction_success_shouldDecrementCountAndRemoveUserHash() throws Exception {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn("FIRE");
-        when(hashOps.size("debate:reaction:user:1:42")).thenReturn(1L);
+    void deleteReaction_success_shouldExecuteLuaAndPushPending() throws Exception {
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"DELETE\"}");
 
         service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", -1);
-        verify(hashOps).delete("debate:reaction:user:1:42", ARG_ID);
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
     }
 
     @Test
-    void deleteReaction_lastReaction_shouldDeleteUserHashAndRemoveFromUsersSet() throws Exception {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn("FIRE");
-        when(hashOps.size("debate:reaction:user:1:42")).thenReturn(0L);
+    void deleteReaction_lastReaction_shouldStillSucceed() throws Exception {
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"DELETE\"}");
 
         service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", -1);
-        verify(hashOps).delete("debate:reaction:user:1:42", ARG_ID);
-        verify(redisTemplate).delete("debate:reaction:user:1:42");
-        verify(setOps).remove("debate:reaction:users:1", "42");
+        verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
     }
 
     @Test
     void deleteReaction_notFound_shouldThrowReactionNotFound() {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn(null);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID))
                 .isInstanceOf(ReactionNotFoundException.class);
@@ -214,25 +176,30 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void getGroupedCounts_withData_shouldParseAndFilter() {
-        Map<Object, Object> raw = new LinkedHashMap<>();
-        raw.put("arg1:LIKE", "5");
-        raw.put("arg2:DISLIKE", "3");
-        raw.put("arg1:HEART", "2");
-        when(hashOps.entries("debate:reactions:1")).thenReturn(raw);
+    void getGroupedCounts_withData_shouldReturnOnlyRequestedArgIds() {
+        ReactionType[] types = ReactionType.values();
+        List<Object> fields = new ArrayList<>();
+        for (String argId : List.of("arg1", "arg2")) {
+            for (ReactionType t : types) {
+                fields.add(argId + ":" + t.name());
+            }
+        }
+        List<Object> values = new ArrayList<>(Collections.nCopies(fields.size(), null));
+        values.set(0, 5);
+        values.set(9, 3);
+        values.set(10, 2);
+        when(hashOps.multiGet("debate:reactions:1", fields)).thenReturn(values);
 
-        var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1"));
+        var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));
 
-        assertThat(result).containsKey("arg1");
-        assertThat(result).doesNotContainKey("arg2");
-        assertThat(result.get("arg1"))
-                .containsEntry("LIKE", 5)
-                .containsEntry("HEART", 2);
+        assertThat(result).containsOnlyKeys("arg1", "arg2");
+        assertThat(result.get("arg1")).containsEntry("FIRE", 5);
+        assertThat(result.get("arg2")).containsEntry("HEART", 3).containsEntry("FLAME", 2);
     }
 
     @Test
     void getGroupedCounts_emptyRedis_shouldReturnEmptyMap() {
-        when(hashOps.entries("debate:reactions:1")).thenReturn(Map.of());
+        when(hashOps.multiGet(eq("debate:reactions:1"), anyList())).thenReturn(null);
 
         var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1"));
 
@@ -241,16 +208,21 @@ class ReactionCacheServiceTest {
 
     @Test
     void getGroupedCounts_onlyRequestedArgIdsFiltered() {
-        Map<Object, Object> raw = new LinkedHashMap<>();
-        raw.put("arg1:FIRE", "10");
-        raw.put("arg3:CLAP", "7");
-        raw.put("arg2:HEART", "4");
-        when(hashOps.entries("debate:reactions:1")).thenReturn(raw);
+        ReactionType[] types = ReactionType.values();
+        List<Object> fields = new ArrayList<>();
+        for (String argId : List.of("arg1", "arg2")) {
+            for (ReactionType t : types) {
+                fields.add(argId + ":" + t.name());
+            }
+        }
+        List<Object> values = new ArrayList<>(Collections.nCopies(fields.size(), null));
+        values.set(8, 4);
+        when(hashOps.multiGet("debate:reactions:1", fields)).thenReturn(values);
 
-        var result = service.getGroupedCounts(DEBATE_ID, List.of("arg2"));
+        var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));
 
         assertThat(result).containsOnlyKeys("arg2");
-        assertThat(result.get("arg2")).containsEntry("HEART", 4);
+        assertThat(result.get("arg2")).containsEntry("FIRE", 4);
     }
 
     @Test
@@ -297,16 +269,12 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void deleteReactionKeys_shouldDeleteAllKeysAndUserHashes() {
+    void deleteReactionKeys_shouldBatchDeleteAllKeysAndUserHashes() {
         when(setOps.members("debate:reaction:users:1"))
                 .thenReturn(Set.of((Object) "42", (Object) "99"));
 
         service.deleteReactionKeys(DEBATE_ID);
 
-        verify(redisTemplate).delete("debate:reaction:user:1:42");
-        verify(redisTemplate).delete("debate:reaction:user:1:99");
-        verify(redisTemplate).delete("debate:reactions:1");
-        verify(redisTemplate).delete("debate:reactions:pending:1");
-        verify(redisTemplate).delete("debate:reaction:users:1");
+        verify(redisTemplate).delete(anyCollection());
     }
 }

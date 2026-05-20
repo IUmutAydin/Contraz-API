@@ -3,15 +3,21 @@ package com.founder.debateapp.service.redis;
 import com.founder.debateapp.config.RedisProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+
+import static com.founder.debateapp.service.redis.RedisHelper.toBoolean;
 
 @Slf4j
 @Service
@@ -28,11 +34,11 @@ public class PresenceService {
         long ttlSeconds = redisProperties.getPresence().getUserTtlSeconds();
 
         var userKey = USER_KEY_PREFIX + userId;
-        var hashOps = redisTemplate.opsForHash();
-
-        hashOps.put(userKey, "status", "ONLINE");
-        hashOps.put(userKey, "lastSeen", Instant.now().toString());
-        hashOps.put(userKey, "currentDebate", debateId != null ? debateId.toString() : "");
+        Map<String, String> fields = new HashMap<>();
+        fields.put("status", "ONLINE");
+        fields.put("lastSeen", Instant.now().toString());
+        fields.put("currentDebate", debateId != null ? debateId.toString() : "");
+        redisTemplate.opsForHash().putAll(userKey, fields);
         redisTemplate.expire(userKey, Duration.ofSeconds(ttlSeconds));
 
         redisTemplate.opsForSet().add(ONLINE_KEY, userId.toString());
@@ -50,10 +56,21 @@ public class PresenceService {
         Set<Object> onlineIds = redisTemplate.opsForSet().members(ONLINE_KEY);
         if (onlineIds == null || onlineIds.isEmpty()) return;
 
+        var idList = new ArrayList<>(onlineIds);
+        List<Object> results = redisTemplate.executePipelined(new SessionCallback<Object>() {
+            @Override
+            public Object execute(RedisOperations operations) {
+                for (Object id : idList) {
+                    operations.hasKey(USER_KEY_PREFIX + id);
+                }
+                return null;
+            }
+        });
+
         List<Object> staleIds = new ArrayList<>();
-        for (Object id : onlineIds) {
-            if (!redisTemplate.hasKey(USER_KEY_PREFIX + id)) {
-                staleIds.add(id);
+        for (int i = 0; i < idList.size(); i++) {
+            if (!toBoolean(results.get(i))) {
+                staleIds.add(idList.get(i));
             }
         }
 

@@ -119,12 +119,11 @@ public class DebateService {
     public void start(Integer debateId, Integer userId) {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, userId);
-        if (debate.getStatus() != DebateStatus.DRAFT && debate.getStatus() != DebateStatus.SCHEDULED) {
+        Instant now = Instant.now();
+        int updated = debateRepository.startIfValid(debateId, now);
+        if (updated == 0) {
             throw new InvalidDebateStatusException("Debate can only be started from DRAFT or SCHEDULED status");
         }
-        debate.setStatus(DebateStatus.LIVE);
-        debate.setStartedAt(Instant.now());
-        debateRepository.save(debate);
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_STARTED,
                 new DebateStartedEvent(
@@ -136,14 +135,16 @@ public class DebateService {
                         debate.getCreatorId(),
                         debate.getCreatedAt(),
                         "LIVE",
-                        debate.getStartedAt()));
+                        now));
     }
 
     @Transactional
     public void end(Integer debateId, Integer userId) {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, userId);
-        if (debate.getStatus() != DebateStatus.LIVE) {
+        Instant now = Instant.now();
+        int updated = debateRepository.endIfValid(debateId, now);
+        if (updated == 0) {
             throw new InvalidDebateStatusException("Debate can only be ended from LIVE status");
         }
 
@@ -177,12 +178,8 @@ public class DebateService {
                 .build();
         outcomeRepository.save(outcome);
 
-        debate.setStatus(DebateStatus.COMPLETED);
-        debate.setEndedAt(Instant.now());
-        debateRepository.save(debate);
-
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_COMPLETED,
-                new DebateCompletedEvent(debate.getId(), "COMPLETED", debate.getEndedAt()));
+                new DebateCompletedEvent(debate.getId(), "COMPLETED", now));
     }
 
     @Transactional
@@ -218,16 +215,6 @@ public class DebateService {
 
     private Set<Tag> resolveTags(List<String> tagNames) {
         if (tagNames == null || tagNames.isEmpty()) return new HashSet<>();
-        var existing = tagRepository.findByNameIgnoreCaseIn(tagNames);
-        var existingNames = existing.stream()
-                .map(t -> t.getName().toLowerCase())
-                .collect(Collectors.toSet());
-        var newTags = tagNames.stream()
-                .filter(name -> !existingNames.contains(name.toLowerCase()))
-                .map(name -> tagRepository.save(Tag.builder().name(name).usageCount(0).build()))
-                .toList();
-        var result = new HashSet<Tag>(existing);
-        result.addAll(newTags);
-        return result;
+        return new HashSet<>(tagRepository.findByNameIgnoreCaseIn(tagNames));
     }
 }

@@ -80,6 +80,28 @@ public class DebateParticipantCacheService {
         return count != null ? count.intValue() : 0;
     }
 
+    public Map<Integer, Integer> batchGetParticipantCounts(List<Integer> debateIds) {
+        if (debateIds == null || debateIds.isEmpty()) return Map.of();
+
+        List<Object> rawResults = redisTemplate.executePipelined(new SessionCallback<Object>() {
+            @Override
+            public Object execute(RedisOperations operations) {
+                for (Integer id : debateIds) {
+                    operations.opsForZSet().zCard(PARTICIPANT_IDS_KEY_PREFIX + id);
+                }
+                return null;
+            }
+        });
+
+        var result = new LinkedHashMap<Integer, Integer>();
+        for (int i = 0; i < debateIds.size(); i++) {
+            Object val = rawResults.get(i);
+            int count = val != null ? ((Number) val).intValue() : 0;
+            result.put(debateIds.get(i), count > 0 ? count : null);
+        }
+        return result;
+    }
+
     public List<Integer> getCachedParticipantIds(Integer debateId) {
         Set<Object> ids = redisTemplate.opsForZSet().range(PARTICIPANT_IDS_KEY_PREFIX + debateId, 0, -1);
         if (ids == null || ids.isEmpty()) return List.of();
@@ -149,7 +171,6 @@ public class DebateParticipantCacheService {
         return new PageImpl<>(content, pageable, matching.size());
     }
 
-    @SuppressWarnings("unchecked")
     private Map<Integer, CachedParticipant> batchGetParticipants(Integer debateId, List<Integer> userIds) {
         List<Object> rawResults = redisTemplate.executePipelined(new SessionCallback<Object>() {
             @Override
@@ -163,7 +184,7 @@ public class DebateParticipantCacheService {
 
         var result = new LinkedHashMap<Integer, CachedParticipant>();
         for (int i = 0; i < userIds.size(); i++) {
-            Map<Object, Object> raw = (Map<Object, Object>) rawResults.get(i);
+            Map<Object, Object> raw = RedisHelper.toMapEntry(rawResults.get(i));
             if (raw != null && !raw.isEmpty()) {
                 result.put(userIds.get(i), CachedParticipant.fromMap(RedisHelper.toStringMap(raw)));
             }
@@ -174,16 +195,13 @@ public class DebateParticipantCacheService {
     private List<FilteredEntry> filterParticipants(Integer debateId, List<Integer> userIds,
                                                      ParticipantStatus status, ParticipantRole role, ParticipantSide side) {
         var participants = batchGetParticipants(debateId, userIds);
-        var result = new ArrayList<FilteredEntry>();
-        for (var entry : participants.entrySet()) {
-            var cached = entry.getValue();
-            if (status != null && !status.name().equals(cached.status())) continue;
-            if (role != null && !role.name().equals(cached.role())) continue;
-            if (side != null && !side.name().equals(cached.side())) continue;
-            result.add(new FilteredEntry(entry.getKey(), cached));
-        }
-        result.sort(Comparator.comparingInt(FilteredEntry::userId));
-        return result;
+        return participants.entrySet().stream()
+                .filter(e -> status == null || status.name().equals(e.getValue().status()))
+                .filter(e -> role == null || role.name().equals(e.getValue().role()))
+                .filter(e -> side == null || side.name().equals(e.getValue().side()))
+                .map(e -> new FilteredEntry(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparingInt(FilteredEntry::userId))
+                .toList();
     }
 
     private ParticipantResponse buildParticipantResponse(Integer userId, CachedParticipant cached, CachedUserProfile profile) {

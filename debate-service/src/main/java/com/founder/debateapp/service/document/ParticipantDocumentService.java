@@ -12,7 +12,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-import com.founder.debateapp.exception.error.debate.NotParticipantException;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -47,5 +48,9 @@ public class ParticipantDocumentService {
 
     public long countAcceptedParticipants(Integer debateId) {
         return repository.countAcceptedParticipants(debateId);
+    }
+
+    public Map<Integer, Integer> countAcceptedParticipantsBatch(List<Integer> debateIds) {
+        return repository.countAcceptedParticipantsBatch(debateIds);
     }
 }

@@ -28,7 +28,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -50,15 +52,23 @@ public class DebateQueryService {
     public Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                           List<String> tags, String search, Pageable pageable) {
         var page = sessionService.search(status, visibility, format, tags, search, true, pageable);
+        var debateIds = page.getContent().stream().map(d -> d.getDebateId()).toList();
+        var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(debateIds);
         return page.map(doc -> {
-            int count = resolveParticipantCount(doc.getDebateId(), doc.getStatus());
+            int debateId = doc.getDebateId();
+            int count = resolveParticipantCount(debateId, doc.getStatus(), participantCounts);
             return documentMapper.toListResponse(doc, count);
         });
     }
 
     public DebateDetailResponse detail(Integer debateId, Integer userId) {
         var doc = helper.findForRead(debateId, userId);
-        int count = resolveParticipantCount(doc.getDebateId(), doc.getStatus());
+        int count;
+        if ("LIVE".equals(doc.getStatus()) && participantCacheService.isParticipantsCached(debateId)) {
+            count = participantCacheService.getCachedParticipantCount(debateId);
+        } else {
+            count = (int) participantDocumentService.countAcceptedParticipants(debateId);
+        }
         DebateDetailResponse response = documentMapper.toDetailResponse(doc, count);
 
         var outcome = outcomeRepository.findByDebateId(debateId)
@@ -99,11 +109,11 @@ public class DebateQueryService {
         return argumentService.getArguments(debateId, cursor, direction, limit);
     }
 
-    private int resolveParticipantCount(Integer debateId, String status) {
+    private int resolveParticipantCount(Integer debateId, String status, Map<Integer, Integer> participantCounts) {
         if ("LIVE".equals(status) && participantCacheService.isParticipantsCached(debateId)) {
             int count = participantCacheService.getCachedParticipantCount(debateId);
             if (count > 0) return count;
         }
-        return (int) participantDocumentService.countAcceptedParticipants(debateId);
+        return participantCounts.getOrDefault(debateId, 0);
     }
 }
