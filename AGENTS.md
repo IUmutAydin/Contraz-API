@@ -152,7 +152,7 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 7.5 — Production Readiness | P0-P2 fixes, username/birthDate, password validation | ✅ |
 | Phase 7.6 — Event Enrichment | Debate events zenginleştirme, Redis consumer Mongo-bağımsız, Creator kaldırma, CacheMapper event→cache | ✅ |
 | Phase 7.7 — EAGER→LAZY & PG Index | OneToOne LAZY fix, debate_participants/votes/tokens composite index | ✅ |
-| Phase 7.8 — Perf: N+1 & Pipeline | Participant count batch, Redis pipelining, ReactionCache multiGet, Mongo index merge | 🔴 Devam ediyor |
+| Phase 7.8 — Perf: N+1 & Pipeline | Participant count batch, Redis pipelining, ReactionCache multiGet, Lua atomic, text index, race fixes | ✅ |
 | Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
 
 ---
@@ -187,22 +187,19 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | 6 | PresenceService heartbeat | 3x `put()` → `putAll()` |
 | 7 | ReactionCacheService Mongo bağımlılığı + perf | `resolveUserEmbed` kaldırıldı, `multiGet`, batch `delete` |
 | 8 | MongoDB debate_sessions çift index | Merge `{status,visibility,createdAt}` |
+| 9 | UserProfileCacheService.getOrLoadBatch N Redis + N Mongo | Pipeline + batch `findByUserIdIn` |
+| 10 | addReaction race condition + perf | Lua `EVAL` atomic script |
+| 11 | resolveTags duplicate tag 500 | `save()` kaldırıldı, var olmayan tag geçilir |
+| 12 | Debate double-start/end race | `@Modifying UPDATE WHERE status IN` atomic |
+| 13 | MongoDB regex COLLSCAN | `@TextIndexed` + `$text` query |
 
-### Performans (WS öncesi kaldı)
+### Performans (WS fazı)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|
-| PF-1 | UserProfileCacheService.getOrLoadBatch N Redis + N Mongo | HIGH | `UserProfileCacheService.java:87` |
+| PF-1 | ReactionSyncProcessor per-item resolveUserEmbed + MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
 
-### Performans (WS fazında — Lua script)
-
-| # | Sorun | Öncelik | Dosya |
-|---|-------|---------|-------|
-| PF-2 | addReaction 8+ non-pipelined Redis komutu | HIGH | `ReactionCacheService.java:37-66` |
-| PF-3 | ReactionSyncProcessor per-item resolveUserEmbed + MongoDB write | HIGH | `ReactionSyncProcessor.java:75-125` |
-| PF-4 | MongoDB regex search COLLSCAN (text index) | HIGH | `DebateSessionMongoRepository.java:46` |
-
-### Race Conditions (WS fazında — Lua script)
+### Race Conditions (WS fazı — Lua script ile)
 
 | # | Sorun | Öncelik | Dosya |
 |---|-------|---------|-------|
@@ -211,3 +208,11 @@ cd user-service && ./mvnw.cmd flyway:clean flyway:migrate
 | RC-3 | `Debate` entity'de `@Version` yok — double-start/end race | MEDIUM | `Debate.java` |
 | RC-4 | `castVote` concurrent double vote → 500 | LOW | `VoteService.java:31` |
 | RC-5 | `join` concurrent duplicate → 500 | LOW | `ParticipantService.java:32` |
+
+### Çözüldü (Race condition)
+
+| # | Sorun | Çözüm |
+|---|-------|-------|
+| 1 | `addReaction` duplicate | Lua atomik script |
+| 2 | `resolveTags` duplicate | `save()` kaldırıldı |
+| 3 | Debate double-start/end | SQL `UPDATE WHERE status IN` |
