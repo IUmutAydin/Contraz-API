@@ -187,11 +187,6 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
     → Debezium CDC (PostgreSQL logical replication) → Kafka Connect → Kafka "user.events" topic
     → OutboxCleanupScheduler: periodically deletes processed outbox events older than 7 days
 ```
-Service.save() + OutboxHelper.saveOutbox() — same @Transactional
-    → COMMIT
-    → OutboxProcessor (@Scheduled 2s) → SELECT unprocessed → KafkaTemplate.send().get() blocking → markProcessed
-    → On failure: event remains unprocessed, retried next cycle
-```
 
 ### Soft/Hard Delete
 

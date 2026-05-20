@@ -28,10 +28,10 @@ public record CachedUserProfile(
     public static CachedUserProfile fromMap(Map<String, String> map) {
         return CachedUserProfile.builder()
                 .userId(Integer.valueOf(map.getOrDefault("userId", "0")))
-                .username(map.get("username"))
-                .firstName(map.get("firstName"))
-                .lastName(map.get("lastName"))
-                .profilePictureId(map.get("profilePictureId"))
+                .username(map.getOrDefault("username", ""))
+                .firstName(map.getOrDefault("firstName", ""))
+                .lastName(map.getOrDefault("lastName", ""))
+                .profilePictureId(map.getOrDefault("profilePictureId", ""))
                 .build();
     }
 }

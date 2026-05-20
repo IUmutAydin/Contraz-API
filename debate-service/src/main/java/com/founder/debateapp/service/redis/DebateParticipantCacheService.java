@@ -80,6 +80,28 @@ public class DebateParticipantCacheService {
         return count != null ? count.intValue() : 0;
     }
 
+    public Map<Integer, Integer> batchGetParticipantCounts(List<Integer> debateIds) {
+        if (debateIds == null || debateIds.isEmpty()) return Map.of();
+
+        List<Object> rawResults = redisTemplate.executePipelined(new SessionCallback<Object>() {
+            @Override
+            public Object execute(RedisOperations operations) {
+                for (Integer id : debateIds) {
+                    operations.opsForZSet().zCard(PARTICIPANT_IDS_KEY_PREFIX + id);
+                }
+                return null;
+            }
+        });
+
+        var result = new LinkedHashMap<Integer, Integer>();
+        for (int i = 0; i < debateIds.size(); i++) {
+            Object val = rawResults.get(i);
+            int count = val != null ? ((Number) val).intValue() : 0;
+            result.put(debateIds.get(i), count > 0 ? count : null);
+        }
+        return result;
+    }
+
     public List<Integer> getCachedParticipantIds(Integer debateId) {
         Set<Object> ids = redisTemplate.opsForZSet().range(PARTICIPANT_IDS_KEY_PREFIX + debateId, 0, -1);
         if (ids == null || ids.isEmpty()) return List.of();

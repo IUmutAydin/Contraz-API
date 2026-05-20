@@ -51,15 +51,19 @@ public class DebateLiveCacheService {
     }
 
     public List<DebateListResponse> getLiveDebatesList(DebateFormat format, DebateVisibility visibility,
-                                                        List<String> tags, String search) {
+                                                         List<String> tags, String search) {
         var cachedDebates = getFilteredLiveDebates(format, visibility, tags, search);
+        if (cachedDebates.isEmpty()) return List.of();
+
+        var debateIds = cachedDebates.stream()
+                .map(c -> Integer.parseInt(c.id()))
+                .toList();
+        var countMap = participantCacheService.batchGetParticipantCounts(debateIds);
+
         return cachedDebates.stream()
                 .map(c -> {
                     int debateId = Integer.parseInt(c.id());
-                    Integer participantCount = participantCacheService.isParticipantsCached(debateId)
-                            ? participantCacheService.getCachedParticipantCount(debateId)
-                            : null;
-                    return cacheMapper.toListResponse(c).withParticipantCount(participantCount);
+                    return cacheMapper.toListResponse(c).withParticipantCount(countMap.get(debateId));
                 })
                 .toList();
     }

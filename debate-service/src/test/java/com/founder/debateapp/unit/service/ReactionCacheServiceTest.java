@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateapp.config.RedisProperties;
 import com.founder.debateapp.document.debate.ReactionType;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
-import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.debate.DuplicateReactionException;
 import com.founder.debateapp.exception.error.debate.NotParticipantException;
@@ -24,6 +23,7 @@ import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.SetOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -42,6 +42,9 @@ class ReactionCacheServiceTest {
     @Mock private RedisProperties redisProperties;
     @Mock private DebateDocumentHelper helper;
     @Mock private ObjectMapper objectMapper;
+    @Mock private RedisScript<Long> addReactionScript;
+    @Mock private RedisScript<Long> updateReactionScript;
+    @Mock private RedisScript<Long> deleteReactionScript;
     @Mock private HashOperations<String, Object, Object> hashOps;
     @Mock private SetOperations<String, Object> setOps;
     @Mock private ListOperations<String, Object> listOps;
@@ -118,8 +121,8 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void updateReaction_success_shouldDecrementOldIncrementNewAndPushPending() throws Exception {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn("HEART");
+    void updateReaction_success_shouldExecuteLuaAndPushPending() throws Exception {
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"UPDATE\"}");
 
         var request = new ReactionRequest(ReactionType.FIRE);
@@ -129,15 +132,12 @@ class ReactionCacheServiceTest {
         assertThat(result.type()).isEqualTo("FIRE");
         assertThat(result.user().userId()).isEqualTo(USER_ID);
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:HEART", -1);
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", 1);
-        verify(hashOps).put("debate:reaction:user:1:42", ARG_ID, "FIRE");
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
     }
 
     @Test
     void updateReaction_notFound_shouldThrowReactionNotFound() {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn(null);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(ReactionNotFoundException.class);
@@ -146,35 +146,28 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void deleteReaction_success_shouldDecrementCountAndRemoveUserHash() throws Exception {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn("FIRE");
-        when(hashOps.size("debate:reaction:user:1:42")).thenReturn(1L);
+    void deleteReaction_success_shouldExecuteLuaAndPushPending() throws Exception {
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"DELETE\"}");
 
         service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", -1);
-        verify(hashOps).delete("debate:reaction:user:1:42", ARG_ID);
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
     }
 
     @Test
-    void deleteReaction_lastReaction_shouldDeleteUserHashAndRemoveFromUsersSet() throws Exception {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn("FIRE");
-        when(hashOps.size("debate:reaction:user:1:42")).thenReturn(0L);
+    void deleteReaction_lastReaction_shouldStillSucceed() throws Exception {
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"DELETE\"}");
 
         service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", -1);
-        verify(hashOps).delete("debate:reaction:user:1:42", ARG_ID);
-        verify(redisTemplate).delete("debate:reaction:user:1:42");
-        verify(setOps).remove("debate:reaction:users:1", "42");
+        verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
     }
 
     @Test
     void deleteReaction_notFound_shouldThrowReactionNotFound() {
-        when(hashOps.get("debate:reaction:user:1:42", ARG_ID)).thenReturn(null);
+        when(redisTemplate.execute(any(), anyList(), any(), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID))
                 .isInstanceOf(ReactionNotFoundException.class);
@@ -192,9 +185,9 @@ class ReactionCacheServiceTest {
             }
         }
         List<Object> values = new ArrayList<>(Collections.nCopies(fields.size(), null));
-        values.set(0, 5);  // arg1:FIRE
-        values.set(9, 3);  // arg2:HEART (index 1*8+1)
-        values.set(10, 2); // arg2:FLAME (index 1*8+2)
+        values.set(0, 5);
+        values.set(9, 3);
+        values.set(10, 2);
         when(hashOps.multiGet("debate:reactions:1", fields)).thenReturn(values);
 
         var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));
@@ -223,7 +216,7 @@ class ReactionCacheServiceTest {
             }
         }
         List<Object> values = new ArrayList<>(Collections.nCopies(fields.size(), null));
-        values.set(8, 4);  // arg2:FIRE (index 1*8+0)
+        values.set(8, 4);
         when(hashOps.multiGet("debate:reactions:1", fields)).thenReturn(values);
 
         var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));

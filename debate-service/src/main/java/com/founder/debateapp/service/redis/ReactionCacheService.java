@@ -35,6 +35,8 @@ public class ReactionCacheService {
     private final DebateDocumentHelper helper;
     private final ObjectMapper objectMapper;
     private final RedisScript<Long> addReactionScript;
+    private final RedisScript<Long> updateReactionScript;
+    private final RedisScript<Long> deleteReactionScript;
 
     public ReactionResponse addReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
         helper.ensureLiveAccepted(debateId, userId);
@@ -67,49 +69,40 @@ public class ReactionCacheService {
         helper.ensureLiveAccepted(debateId, userId);
 
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
-        String currentType = (String) redisTemplate.opsForHash().get(userHashKey, argumentId);
-        if (currentType == null) {
+        String countsKey = COUNTS_KEY_PREFIX + debateId;
+        String newType = request.type().name();
+        long ttl = redisProperties.getCache().getDebateTtlSeconds();
+        Duration ttlDuration = Duration.ofSeconds(ttl);
+
+        var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
+        pushPending(debateId, pending, ttlDuration);
+
+        Long result = redisTemplate.execute(updateReactionScript,
+                List.of(userHashKey, countsKey), argumentId, newType);
+        if (result == null || result == 0) {
             throw new ReactionNotFoundException();
         }
 
-        String newType = request.type().name();
-        String countsKey = COUNTS_KEY_PREFIX + debateId;
-        long ttl = redisProperties.getCache().getDebateTtlSeconds();
-
-        var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
-        pushPending(debateId, pending, Duration.ofSeconds(ttl));
-
-        redisTemplate.opsForHash().increment(countsKey, argumentId + ":" + currentType, -1);
-        redisTemplate.opsForHash().increment(countsKey, argumentId + ":" + newType, 1);
-
-        redisTemplate.opsForHash().put(userHashKey, argumentId, newType);
-
-        log.debug("Updated reaction debateId={} argId={} userId={} {}->{}", debateId, argumentId, userId, currentType, newType);
-        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, Instant.now());
+        log.debug("Updated reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, newType);
+        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, pending.createdAt());
     }
 
     public void deleteReaction(Integer debateId, String argumentId, Integer userId) {
         helper.ensureLiveAccepted(debateId, userId);
 
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
-        String currentType = (String) redisTemplate.opsForHash().get(userHashKey, argumentId);
-        if (currentType == null) {
-            throw new ReactionNotFoundException();
-        }
-
         String countsKey = COUNTS_KEY_PREFIX + debateId;
+        String usersKey = USERS_KEY_PREFIX + debateId;
         long ttl = redisProperties.getCache().getDebateTtlSeconds();
+        Duration ttlDuration = Duration.ofSeconds(ttl);
 
         var pending = new PendingReaction("DELETE", argumentId, userId, null, Instant.now());
-        pushPending(debateId, pending, Duration.ofSeconds(ttl));
+        pushPending(debateId, pending, ttlDuration);
 
-        redisTemplate.opsForHash().increment(countsKey, argumentId + ":" + currentType, -1);
-
-        redisTemplate.opsForHash().delete(userHashKey, argumentId);
-
-        if (redisTemplate.opsForHash().size(userHashKey) == 0) {
-            redisTemplate.delete(userHashKey);
-            redisTemplate.opsForSet().remove(USERS_KEY_PREFIX + debateId, userId.toString());
+        Long result = redisTemplate.execute(deleteReactionScript,
+                List.of(userHashKey, countsKey, usersKey), argumentId, userId.toString());
+        if (result == null || result == 0) {
+            throw new ReactionNotFoundException();
         }
 
         log.debug("Deleted reaction debateId={} argId={} userId={}", debateId, argumentId, userId);

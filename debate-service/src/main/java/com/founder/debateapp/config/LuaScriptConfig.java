@@ -18,4 +18,22 @@ public class LuaScriptConfig {
         script.setResultType(Long.class);
         return script;
     }
+
+    @Bean
+    public RedisScript<Long> updateReactionScript() {
+        var script = new DefaultRedisScript<Long>();
+        script.setScriptSource(new ResourceScriptSource(
+                new ClassPathResource("scripts/update_reaction.lua")));
+        script.setResultType(Long.class);
+        return script;
+    }
+
+    @Bean
+    public RedisScript<Long> deleteReactionScript() {
+        var script = new DefaultRedisScript<Long>();
+        script.setScriptSource(new ResourceScriptSource(
+                new ClassPathResource("scripts/delete_reaction.lua")));
+        script.setResultType(Long.class);
+        return script;
+    }
 }
