@@ -68,7 +68,8 @@ class ReactionCacheServiceTest {
 
     @Test
     void addReaction_success_shouldIncrementCountSetUserAndPushPending() throws Exception {
-        when(hashOps.hasKey("debate:reaction:user:1:42", ARG_ID)).thenReturn(false);
+        when(redisTemplate.execute(any(org.springframework.data.redis.core.script.RedisScript.class),
+                anyList(), any(), any())).thenReturn(1L);
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"operation\":\"ADD\"}");
 
         var result = service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest());
@@ -79,8 +80,6 @@ class ReactionCacheServiceTest {
         assertThat(result.user().firstName()).isNull();
         assertThat(result.createdAt()).isNotNull();
 
-        verify(hashOps).increment("debate:reactions:1", "arg-123:FIRE", 1);
-        verify(hashOps).put("debate:reaction:user:1:42", ARG_ID, "FIRE");
         verify(setOps).add("debate:reaction:users:1", "42");
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), anyString());
         verify(redisTemplate).expire(eq("debate:reactions:1"), eq(Duration.ofSeconds(7200L)));
@@ -91,7 +90,8 @@ class ReactionCacheServiceTest {
 
     @Test
     void addReaction_duplicate_shouldThrowDuplicateReaction() {
-        when(hashOps.hasKey("debate:reaction:user:1:42", ARG_ID)).thenReturn(true);
+        when(redisTemplate.execute(any(org.springframework.data.redis.core.script.RedisScript.class),
+                anyList(), any(), any())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(DuplicateReactionException.class);
@@ -106,7 +106,8 @@ class ReactionCacheServiceTest {
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(DebateNotLiveException.class);
 
-        verify(hashOps, never()).increment(anyString(), any(), anyLong());
+        verify(redisTemplate, never()).execute(any(org.springframework.data.redis.core.script.RedisScript.class),
+                anyList(), any(), any());
     }
 
     @Test

@@ -324,37 +324,41 @@ class DebateServiceTest {
     void start_draftDebate_shouldSetLive() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.startIfValid(eq(1), any())).thenReturn(1);
 
         debateService.start(1, 42);
 
-        assertThat(debate.getStatus()).isEqualTo(DebateStatus.LIVE);
-        assertThat(debate.getStartedAt()).isNotNull();
+        verify(debateRepository).startIfValid(eq(1), any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_STARTED), any());
     }
 
     @Test
     void start_scheduledDebate_shouldSetLive() {
         var debate = buildDebate(1, 42, DebateStatus.SCHEDULED);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.startIfValid(eq(1), any())).thenReturn(1);
 
         debateService.start(1, 42);
 
-        assertThat(debate.getStatus()).isEqualTo(DebateStatus.LIVE);
+        verify(debateRepository).startIfValid(eq(1), any());
     }
 
     @Test
     void start_moderatorCanStart_shouldSetLive() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.startIfValid(eq(1), any())).thenReturn(1);
 
         debateService.start(1, 99);
 
-        assertThat(debate.getStatus()).isEqualTo(DebateStatus.LIVE);
+        verify(debateRepository).startIfValid(eq(1), any());
     }
 
     @Test
     void start_liveDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.startIfValid(eq(1), any())).thenReturn(0);
 
         assertThatThrownBy(() -> debateService.start(1, 42))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -374,6 +378,7 @@ class DebateServiceTest {
     void end_liveDebate_forVotesWin_shouldCreateWinnerOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(7L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> {
@@ -384,7 +389,6 @@ class DebateServiceTest {
 
         debateService.end(1, 42);
 
-        assertThat(debate.getStatus()).isEqualTo(DebateStatus.COMPLETED);
         var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getWinningSide()).isEqualTo(ParticipantSide.FOR);
@@ -398,6 +402,7 @@ class DebateServiceTest {
     void end_liveDebate_againstVotesWin_shouldCreateWinnerOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(2L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(5L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -413,6 +418,7 @@ class DebateServiceTest {
     void end_liveDebate_draw_shouldCreateDrawOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(5L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(5L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -429,6 +435,7 @@ class DebateServiceTest {
     void end_liveDebate_noVotes_shouldCreateNoContestOutcome() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(0L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(0L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -444,6 +451,7 @@ class DebateServiceTest {
     void end_notLiveDebate_shouldThrow() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.endIfValid(eq(1), any())).thenReturn(0);
 
         assertThatThrownBy(() -> debateService.end(1, 42))
                 .isInstanceOf(InvalidDebateStatusException.class);
@@ -490,16 +498,15 @@ class DebateServiceTest {
     }
 
     @Test
-    void create_withNewTag_shouldCreateTag() {
+    void create_withUnknownTag_shouldSkipTag() {
         var request = buildCreateRequest();
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
         when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of());
-        when(tagRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         debateService.create(42, request);
 
-        verify(tagRepository).save(any(Tag.class));
+        verify(tagRepository, never()).save(any(Tag.class));
     }
 }
