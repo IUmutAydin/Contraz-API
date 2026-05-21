@@ -1,11 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
+GREEN='\033[0;32m' RED='\033[0;31m' YELLOW='\033[1;33m' NC='\033[0m'
 log()  { echo -e "${GREEN}[INFO]${NC} $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 err()  { echo -e "${RED}[ERROR]${NC} $*" >&2; }
@@ -14,21 +10,18 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_DIR"
 
+ALL_SERVICES="config-server eureka-server api-gateway user-service debate-service"
+
 wait_for() {
     local name=$1 url=$2 max=${3:-30}
     local i=0
     while ! curl -sf "$url" > /dev/null 2>&1; do
         i=$((i + 1))
-        if [ $i -ge $max ]; then
-            err "$name not ready after ${max}s"
-            return 1
-        fi
+        [ $i -ge $max ] && { err "$name not ready after ${max}s"; return 1; }
         sleep 1
     done
     log "$name ready"
 }
-
-ALL_SERVICES="config-server eureka-server api-gateway user-service debate-service"
 
 # ──────────────────── Infrastructure ────────────────────
 
@@ -46,13 +39,12 @@ infra_up() {
     log "PostgreSQL ready"
 
     log "Waiting for Kafka..."
-    local i=0
+    i=0
     while ! docker exec debate-app-kafka kafka-topics --bootstrap-server localhost:9092 --list > /dev/null 2>&1; do
-        i=$((i + 1)); [ $i -ge 60 ] && { err "Kafka timeout (120s)"; exit 1; }; sleep 2
+        i=$((i + 1)); [ $i -ge 60 ] && { err "Kafka timeout"; exit 1; }; sleep 2
     done
     log "Kafka ready"
 
-    log "Waiting for Kafka Connect..."
     wait_for "Kafka-Connect" "http://localhost:8083" 60
 
     log "Deploying Debezium connectors..."
@@ -100,26 +92,18 @@ infra_reset() {
     infra_up
 }
 
-# ──────────────────── Full Stack ────────────────────
+# ──────────────────── Services ────────────────────
 
-up() {
-    infra_up
-    log "Starting platform services..."
+svc_up() {
+    log "Starting config-server..."
     docker compose up -d config-server
 
-    log "Waiting for config-server..."
     local i=0
     while [ $i -lt 60 ]; do
         local state=$(docker inspect debate-app-config-server --format "{{.State.Health.Status}}" 2>/dev/null || echo "missing")
-        if [ "$state" = "healthy" ]; then
-            log "config-server ready"
-            break
-        fi
+        [ "$state" = "healthy" ] && { log "config-server ready"; break; }
         i=$((i + 1))
-        if [ $i -ge 60 ]; then
-            err "config-server not healthy after 60s (state: $state)"
-            exit 1
-        fi
+        [ $i -ge 60 ] && { err "config-server not healthy after 60s (state: $state)"; exit 1; }
         sleep 1
     done
 
@@ -135,29 +119,44 @@ up() {
     echo "  MailDev:        http://localhost:1080"
 }
 
-down() {
-    infra_down
+svc_restart() {
+    local target="${2:-all}"
+    if [ "$target" = "all" ]; then
+        log "Restarting all services..."
+        docker compose restart $ALL_SERVICES
+    else
+        log "Restarting $target..."
+        docker compose restart "$target"
+    fi
+    log "Done."
 }
 
-# ──────────────────── Rebuild ────────────────────
-
-rebuild() {
+svc_reset() {
     local target="${2:-all}"
+    warn "This will rebuild and recreate the container (code changes applied)"
     if [ "$target" = "all" ]; then
         log "Rebuilding all services..."
         for svc in $ALL_SERVICES; do
-            log "  Building $svc..."
             docker compose build --no-cache $svc
         done
-        log "Restarting all services..."
         docker compose up -d $ALL_SERVICES
     else
         log "Rebuilding $target..."
         docker compose build --no-cache "$target"
-        log "Restarting $target..."
         docker compose up -d "$target"
     fi
-    log "Done. Use '$0 logs $target' to watch."
+    log "Done."
+}
+
+# ──────────────────── Full Stack ────────────────────
+
+up() {
+    infra_up
+    svc_up
+}
+
+down() {
+    infra_down
 }
 
 # ──────────────────── Logs ────────────────────
@@ -230,33 +229,38 @@ usage() {
     echo "Usage: $0 <command> [target]"
     echo ""
     echo "Full Stack:"
-    echo "  up               Start everything (infra + services)"
-    echo "  down             Stop everything"
+    echo "  up                 Start everything (infra + services)"
+    echo "  down               Stop everything"
     echo ""
-    echo "Infrastructure only:"
-    echo "  infra-up         Start Docker infrastructure + deploy connectors"
-    echo "  infra-status     Show infrastructure status"
-    echo "  infra-reset      Delete volumes and restart everything"
+    echo "Infrastructure:"
+    echo "  infra-up           Start infra (DB, Kafka, Redis, Debezium)"
+    echo "  infra-down         Stop infra"
+    echo "  infra-status       Show status"
+    echo "  infra-reset        Delete volumes + restart infra"
     echo ""
-    echo "Services:"
-    echo "  rebuild [svc]    Rebuild service (or 'all') and restart"
-    echo "                   e.g. rebuild user-service"
-    echo "                   e.g. rebuild all"
-    echo "  logs [svc]       Tail logs (default: all services)"
-    echo "                   e.g. logs debate-service"
+    echo "Services (need infra running):"
+    echo "  svc-up             Start all services"
+    echo "  svc-restart [svc]  Restart service(s) (no rebuild)"
+    echo "  svc-reset [svc]    Rebuild + restart service(s) (code changes)"
+    echo ""
+    echo "Logs:"
+    echo "  logs [svc]         Tail logs (default: all services)"
     echo ""
     echo "Debezium:"
-    echo "  test-debezium    E2E Debezium CDC test"
+    echo "  test-debezium      E2E Debezium CDC test"
 }
 
 case "${1:-}" in
     up)             up ;;
     down)           down ;;
     infra-up)       infra_up ;;
-    infra-down)     down ;;
+    infra-down)     infra_down ;;
     infra-status)   infra_status ;;
     infra-reset)    infra_reset ;;
-    rebuild)        rebuild "$@" ;;
+    svc-up)         svc_up ;;
+    svc-restart)    svc_restart "$@" ;;
+    svc-reset)      svc_reset "$@" ;;
+    rebuild)        svc_reset "$@" ;;
     logs)           logs "$@" ;;
     test-debezium)  test_debezium ;;
     *)              usage ;;

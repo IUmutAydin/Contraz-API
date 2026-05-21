@@ -2,8 +2,6 @@
 
 > Tüm komutlar proje root'undan (`C:\Debate-App`) çalıştırılır.
 
----
-
 ## Gereksinimler
 
 | Araç | Kontrol |
@@ -18,42 +16,64 @@
 ### Full Stack
 
 ```bash
-bash scripts/dev.sh up                 # Her şeyi başlat (infra + servisler)
-bash scripts/dev.sh down               # Her şeyi durdur
-bash scripts/dev.sh infra-reset        # Volume'ları silip sıfırdan başlat
+bash scripts/dev.sh up          # Her şeyi başlat (infra + servisler)
+bash scripts/dev.sh down        # Her şeyi durdur
 ```
 
-### Infrastructure Only
+### Infrastructure
 
 ```bash
-bash scripts/dev.sh infra-up           # Sadece altyapı (DB, Kafka, Redis, vb.)
-bash scripts/dev.sh infra-status       # Durum kontrolü
+bash scripts/dev.sh infra-up    # Sadece altyapı (DB, Kafka, Redis, Debezium)
+bash scripts/dev.sh infra-down  # Altyapıyı durdur
+bash scripts/dev.sh infra-status # Durum kontrolü
+bash scripts/dev.sh infra-reset # Volume'ları silip sıfırdan başlat
 ```
 
-### Servisler
+### Services (infra çalışıyor olmalı)
 
 ```bash
-bash scripts/dev.sh rebuild            # Tüm servisleri yeniden build + restart
-bash scripts/dev.sh rebuild user-service    # Tek servis yeniden build + restart
-bash scripts/dev.sh rebuild debate-service
-bash scripts/dev.sh rebuild api-gateway
-bash scripts/dev.sh rebuild config-server
-bash scripts/dev.sh rebuild eureka-server
+bash scripts/dev.sh svc-up                # Tüm servisleri başlat
+bash scripts/dev.sh svc-restart           # Tüm servisleri restart (rebuild yok)
+bash scripts/dev.sh svc-restart user-service  # Tek servis restart
+bash scripts/dev.sh svc-reset             # Tüm servisleri yeniden build + restart
+bash scripts/dev.sh svc-reset user-service    # Tek servis yeniden build + restart
 ```
 
 ### Loglar
 
 ```bash
-bash scripts/dev.sh logs                        # Tüm servis logları
-bash scripts/dev.sh logs user-service           # Tek servis logları
-bash scripts/dev.sh logs debate-service
-bash scripts/dev.sh logs api-gateway
+bash scripts/dev.sh logs                  # Tüm servis logları
+bash scripts/dev.sh logs debate-service   # Tek servis logları
 ```
 
-### Debezium Test
+### Debezium
 
 ```bash
-bash scripts/dev.sh test-debezium
+bash scripts/dev.sh test-debezium         # E2E Debezium CDC test
+```
+
+---
+
+## Ne Zaman Ne Kullanılır?
+
+### `svc-restart` vs `svc-reset` vs `infra-reset`
+
+| Senaryo | Komut | Açıklama |
+|---------|-------|----------|
+| Servis loglarında hata var, kod değişmedi | `svc-restart <svc>` | Container'ı yeniden başlatır, rebuild yok |
+| Kod değişikliği yaptın (Java, config, vb.) | `svc-reset <svc>` | Docker image'ı sıfırdan build eder, container'ı yeniden oluşturur |
+| Şema değişikliği (Flyway migration eklendi) | `svc-reset <svc>` | Image rebuild → migration uygulansın |
+| PostgreSQL/MongoDB/Redis verisi bozuldu | `infra-reset` | Tüm volume'ları siler, sıfırdan başlatır |
+| İlk kurulum / temiz başlangıç | `up` | Her şeyi sıfırdan ayağa kaldırır |
+| Servis ayağa kalkmıyor, loglarda connection hatası | Önce `infra-status` → sonra `svc-restart` | Infra çalışmıyor olabilir |
+
+### Genel Akış
+
+```
+İlk başlangıç:    up
+Kod değişikliği:  svc-reset <svc>
+Config hatası:    svc-restart <svc>
+Veri sorunu:      infra-reset → svc-up
 ```
 
 ---
@@ -74,17 +94,3 @@ bash scripts/dev.sh test-debezium
 | MailDev | 1080 | Infra |
 
 **Dışarıya kapalı:** config-server, user-service, debate-service — sadece internal Docker network.
-
----
-
-## Kod Değişikliği Sonrası
-
-```bash
-# Tek servis değiştiyse:
-bash scripts/dev.sh rebuild user-service
-
-# Birden fazla değiştiyse:
-bash scripts/dev.sh rebuild all
-```
-
-`rebuild` komutu `docker compose build` + `up -d` yapar. Kaynak kod değişikliği Docker image'a yansır, container restart eder.

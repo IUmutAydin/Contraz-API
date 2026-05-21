@@ -91,9 +91,9 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void votes_returnsCounts() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (303, 'Count Votes', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (303, 'Count Votes', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
                 """);
         seedMongoSession(303, "Count Votes", "LIVE", "PUBLIC");
 
@@ -249,6 +249,271 @@ class DebateVoteControllerIT extends BaseIT {
                         .content("{\"side\": \"FOR\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.businessErrorCode").value(418));
+    }
+
+    @Test
+    void openVote_notCreator_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (308, 'Open Auth', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        seedMongoSession(308, "Open Auth", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/308/vote/open")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "99")
+                        .header("X-User-Email", "other@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void closeVote_notCreator_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (309, 'Close Auth', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        seedMongoSession(309, "Close Auth", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/309/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "99")
+                        .header("X-User-Email", "other@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void openVote_nonLiveDebate_returnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (310, 'Draft Open', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        seedMongoSession(310, "Draft Open", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(post("/debates/310/vote/open")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void closeVote_nonLiveDebate_returnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (311, 'Draft Close', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        seedMongoSession(311, "Draft Close", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(post("/debates/311/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void openVote_alreadyOpen_returnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (312, 'Already Open', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        seedMongoSession(312, "Already Open", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/312/vote/open")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void closeVote_alreadyClosed_returnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (313, 'Already Closed', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        seedMongoSession(313, "Already Closed", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/313/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void closeVote_withWinnerFor_createsWinnerOutcome() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (314, 'Winner For', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (405, 314, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (406, 314, 3, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(314, "Winner For", "LIVE", "PUBLIC");
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (503, 314, 2, 'FOR', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (504, 314, 3, 'FOR', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/314/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var resultType = jdbcTemplate.queryForObject(
+                "SELECT result_type FROM debate_outcomes WHERE debate_id = 314", String.class);
+        assertThat(resultType).isEqualTo("WINNER");
+
+        var winningSide = jdbcTemplate.queryForObject(
+                "SELECT winning_side FROM debate_outcomes WHERE debate_id = 314", String.class);
+        assertThat(winningSide).isEqualTo("FOR");
+
+        var forVotes = jdbcTemplate.queryForObject(
+                "SELECT for_votes FROM debate_outcomes WHERE debate_id = 314", Integer.class);
+        assertThat(forVotes).isEqualTo(2);
+    }
+
+    @Test
+    void closeVote_withEqualVotes_createsDrawOutcome() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (315, 'Draw Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (407, 315, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (408, 315, 3, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(315, "Draw Test", "LIVE", "PUBLIC");
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (505, 315, 2, 'FOR', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (506, 315, 3, 'AGAINST', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/315/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var resultType = jdbcTemplate.queryForObject(
+                "SELECT result_type FROM debate_outcomes WHERE debate_id = 315", String.class);
+        assertThat(resultType).isEqualTo("DRAW");
+
+        var totalVotes = jdbcTemplate.queryForObject(
+                "SELECT total_votes_cast FROM debate_outcomes WHERE debate_id = 315", Integer.class);
+        assertThat(totalVotes).isEqualTo(2);
+    }
+
+    @Test
+    void closeVote_withNoVotes_createsNoContestOutcome() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (316, 'No Contest', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        seedMongoSession(316, "No Contest", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/316/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var resultType = jdbcTemplate.queryForObject(
+                "SELECT result_type FROM debate_outcomes WHERE debate_id = 316", String.class);
+        assertThat(resultType).isEqualTo("NO_CONTEST");
+
+        var totalVotes = jdbcTemplate.queryForObject(
+                "SELECT total_votes_cast FROM debate_outcomes WHERE debate_id = 316", Integer.class);
+        assertThat(totalVotes).isEqualTo(0);
+    }
+
+    @Test
+    void openVote_shouldCreateOutboxEvent() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (317, 'Open Outbox', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        seedMongoSession(317, "Open Outbox", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/317/vote/open")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var outboxCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%VoteOpenedEvent'",
+                Integer.class);
+        assertThat(outboxCount).isEqualTo(1);
+    }
+
+    @Test
+    void closeVote_shouldCreateOutboxEvent() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (318, 'Close Outbox', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        seedMongoSession(318, "Close Outbox", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/318/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var outboxCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%VoteClosedEvent'",
+                Integer.class);
+        assertThat(outboxCount).isEqualTo(1);
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {

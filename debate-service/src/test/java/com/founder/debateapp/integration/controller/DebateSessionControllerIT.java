@@ -140,9 +140,9 @@ class DebateSessionControllerIT extends BaseIT {
     @Test
     void cancel_liveDebate_creator_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (501, 'Live Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (501, 'Live Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
                 """);
 
         mockMvc.perform(post("/debates/501/cancel")
@@ -159,12 +159,71 @@ class DebateSessionControllerIT extends BaseIT {
         var outcomeCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 501", Integer.class);
         assertThat(outcomeCount).isEqualTo(0);
+
+        var voteStatus = jdbcTemplate.queryForObject(
+                "SELECT vote_status FROM debates WHERE debate_id = 501", String.class);
+        assertThat(voteStatus).isEqualTo("CLOSED");
     }
 
     @Test
     void cancel_withoutAuth_returns401() throws Exception {
         mockMvc.perform(post("/debates/501/cancel"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void end_afterVoteClose_doesNotCreateDuplicateOutcome() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (502, 'End After Close', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (503, 502, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(502, "End After Close", "LIVE");
+        seedMongoParticipantDocument(502);
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (510, 502, 2, 'FOR', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/502/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var outcomeCountAfterClose = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 502", Integer.class);
+        assertThat(outcomeCountAfterClose).isEqualTo(1);
+
+        var resultTypeAfterClose = jdbcTemplate.queryForObject(
+                "SELECT result_type FROM debate_outcomes WHERE debate_id = 502", String.class);
+        assertThat(resultTypeAfterClose).isEqualTo("WINNER");
+
+        mockMvc.perform(post("/debates/502/end")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var outcomeCountAfterEnd = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 502", Integer.class);
+        assertThat(outcomeCountAfterEnd).isEqualTo(1);
+
+        var resultTypeAfterEnd = jdbcTemplate.queryForObject(
+                "SELECT result_type FROM debate_outcomes WHERE debate_id = 502", String.class);
+        assertThat(resultTypeAfterEnd).isEqualTo("WINNER");
+
+        var newStatus = jdbcTemplate.queryForObject(
+                "SELECT status FROM debates WHERE debate_id = 502", String.class);
+        assertThat(newStatus).isEqualTo("COMPLETED");
     }
 
     private void seedMongoSession(Integer debateId, String title, String status) {

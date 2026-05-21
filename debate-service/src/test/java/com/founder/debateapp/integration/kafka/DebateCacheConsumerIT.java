@@ -169,4 +169,39 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
             assertThat(hasKey).isFalse();
         });
     }
+
+    @Test
+    void voteOpened_shouldCacheVoteStatusOpen() {
+        redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1000", "FOR", 3);
+        redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1000", "AGAINST", 1);
+
+        var event = new VoteOpenedEvent(1000, "OPEN");
+        kafkaTemplate.send(TOPIC, "1000", event);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            Map<Object, Object> votes = redisTemplate.opsForHash().entries(VOTES_KEY_PREFIX + "1000");
+            assertThat(votes).isNotEmpty();
+            assertThat(votes.get("VOTE_STATUS")).isNotNull();
+            assertThat(votes.get("VOTE_STATUS").toString()).isEqualTo("OPEN");
+            assertThat(votes.get("FOR").toString()).isEqualTo("3");
+        });
+    }
+
+    @Test
+    void voteClosed_shouldCacheVoteStatusClosed() {
+        redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1100", "FOR", 5);
+        redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1100", "AGAINST", 2);
+        redisTemplate.opsForHash().put(VOTES_KEY_PREFIX + "1100", "VOTE_STATUS", "OPEN");
+
+        var event = new VoteClosedEvent(1100, "CLOSED");
+        kafkaTemplate.send(TOPIC, "1100", event);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            Map<Object, Object> votes = redisTemplate.opsForHash().entries(VOTES_KEY_PREFIX + "1100");
+            assertThat(votes).isNotEmpty();
+            assertThat(votes.get("VOTE_STATUS")).isNotNull();
+            assertThat(votes.get("VOTE_STATUS").toString()).isEqualTo("CLOSED");
+            assertThat(votes.get("FOR").toString()).isEqualTo("5");
+        });
+    }
 }
