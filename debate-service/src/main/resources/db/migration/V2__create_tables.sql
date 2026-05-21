@@ -22,6 +22,7 @@ CREATE TABLE debates (
     ended_at           TIMESTAMPTZ,
     duration_minutes   INTEGER,
     rules              TEXT,
+    vote_status        vote_status        NOT NULL DEFAULT 'CLOSED',
     created_at         TIMESTAMPTZ        NOT NULL,
     updated_at         TIMESTAMPTZ,
     deleted            BOOLEAN            NOT NULL DEFAULT FALSE,

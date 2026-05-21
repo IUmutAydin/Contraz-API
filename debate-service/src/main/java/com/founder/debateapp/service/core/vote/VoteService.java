@@ -5,7 +5,11 @@ import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.Vote;
 import com.founder.debateapp.entity.outbox.EventType;
+import com.founder.debateapp.event.VoteClosedEvent;
+import com.founder.debateapp.event.VoteOpenedEvent;
+import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
 import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
@@ -18,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class VoteService {
 
     private final VoteRepository voteRepository;
+    private final DebateRepository debateRepository;
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
@@ -26,6 +31,7 @@ public class VoteService {
     public void castVote(Integer debateId, Integer voterId, VoteRequest request) {
         var debate = helper.findActiveById(debateId);
         helper.checkLiveStatus(debate);
+        helper.checkVoteOpen(debate);
         helper.requireAcceptedObserver(debateId, voterId);
 
         var existingVote = voteRepository.findByDebateIdAndVoterId(debateId, voterId);
@@ -48,6 +54,34 @@ public class VoteService {
             outboxHelper.saveOutbox(debateId, EventType.VOTE_CAST,
                     eventMapper.toVoteCastEvent(vote));
         }
+    }
+
+    @Transactional
+    public void openVote(Integer debateId, Integer userId) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkLiveStatus(debate);
+        helper.checkCreatorOrModerator(debate, userId);
+        int updated = debateRepository.openVoteIfValid(debateId);
+        if (updated == 0) {
+            throw new InvalidDebateStatusException("Voting is already open or debate is not live");
+        }
+
+        outboxHelper.saveOutbox(debateId, EventType.VOTE_OPENED,
+                new VoteOpenedEvent(debateId, "OPEN"));
+    }
+
+    @Transactional
+    public void closeVote(Integer debateId, Integer userId) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkLiveStatus(debate);
+        helper.checkCreatorOrModerator(debate, userId);
+        int updated = debateRepository.closeVoteIfValid(debateId);
+        if (updated == 0) {
+            throw new InvalidDebateStatusException("Voting is already closed");
+        }
+
+        outboxHelper.saveOutbox(debateId, EventType.VOTE_CLOSED,
+                new VoteClosedEvent(debateId, "CLOSED"));
     }
 
     public VoteCountResponse getVoteCounts(Integer debateId) {

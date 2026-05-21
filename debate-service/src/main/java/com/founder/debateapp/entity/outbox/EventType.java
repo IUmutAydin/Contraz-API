@@ -23,6 +23,8 @@ public enum EventType {
     PARTICIPANT_SIDE_CHANGED(ParticipantSideChangedEvent.class),
 
     VOTE_CAST(VoteCastEvent.class),
+    VOTE_OPENED(VoteOpenedEvent.class),
+    VOTE_CLOSED(VoteClosedEvent.class),
 
     RESULT_DECIDED(ResultDecidedEvent.class),
 

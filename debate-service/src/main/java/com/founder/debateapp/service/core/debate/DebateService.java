@@ -201,6 +201,7 @@ public class DebateService {
         outcomeRepository.save(outcome);
 
         debate.setStatus(DebateStatus.CANCELLED);
+        debate.setVoteStatus(VoteStatus.CLOSED);
         debateRepository.save(debate);
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CANCELLED,

@@ -18,78 +18,78 @@ ON CONFLICT (name) DO NOTHING;
 
 SELECT setval('tags_tag_id_seq', (SELECT COALESCE(MAX(tag_id), 0) FROM tags));
 
-INSERT INTO debates (debate_id, title, description, creator_id, status, format, visibility, language, max_participants, scheduled_at, started_at, ended_at, duration_minutes, rules, created_at, updated_at, deleted) OVERRIDING SYSTEM VALUE VALUES
+INSERT INTO debates (debate_id, title, description, creator_id, status, format, visibility, language, max_participants, scheduled_at, started_at, ended_at, duration_minutes, rules, vote_status, created_at, updated_at, deleted) OVERRIDING SYSTEM VALUE VALUES
     (1, 'Yapay Zeka İnsanlığı Kurtaracak mı?',
      'AI''nın insanlık üzerindeki uzun vadeli etkileri tartışılıyor.',
      1, 'COMPLETED', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2,
      NULL, NOW() - interval '5 days', NOW() - interval '5 days' + interval '1 hour', 60, 'Saygılı tartışma. Kişisel saldırı yasak.',
-     NOW() - interval '10 days', NOW() - interval '5 days' + interval '1 hour', FALSE),
+     'CLOSED', NOW() - interval '10 days', NOW() - interval '5 days' + interval '1 hour', FALSE),
 
     (2, 'Serbest Piyasa mı, Devlet Kontrolü mü?',
      'Ekonomik sistemlerin karşılaştırılmalı analizi.',
      3, 'COMPLETED', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2,
      NULL, NOW() - interval '3 days', NOW() - interval '3 days' + interval '1 hour', 60, 'Kaynak göstermek zorunlu.',
-     NOW() - interval '7 days', NOW() - interval '3 days' + interval '1 hour', FALSE),
+     'CLOSED', NOW() - interval '7 days', NOW() - interval '3 days' + interval '1 hour', FALSE),
 
     (3, 'İklim Değişikliği: Bireysel mi, Kurumsal mı?',
      'İklim krizinde sorumluluk kimde? Bireyler mi, şirketler mi?',
      4, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2,
      NULL, NOW() - interval '30 minutes', NULL, 60, 'İstatistik kaynakları zorunlu.',
-     NOW() - interval '2 days', NOW() - interval '30 minutes', FALSE),
+     'OPEN', NOW() - interval '2 days', NOW() - interval '30 minutes', FALSE),
 
     (4, 'Sosyal Medya Özgürlük mü, Hapishane mi?',
      'Sosyal medyanın bireysel özgürlükler üzerindeki etkisi.',
      5, 'LIVE', 'TEAM', 'PUBLIC', 'tr', 4,
      NULL, NOW() - interval '15 minutes', NULL, 90, NULL,
-     NOW() - interval '1 day', NOW() - interval '15 minutes', FALSE),
+     'OPEN', NOW() - interval '1 day', NOW() - interval '15 minutes', FALSE),
 
     (5, 'Evrensel Temel Gelir Uygulanabilir mi?',
      'UBI modelinin ekonomik ve sosyal sonuçları.',
      3, 'SCHEDULED', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2,
      NOW() + interval '2 days', NULL, NULL, 60, 'Ekonomik veri kullanımına özene gösterilsin.',
-     NOW() - interval '1 day', NULL, FALSE),
+     'CLOSED', NOW() - interval '1 day', NULL, FALSE),
 
     (6, 'Otonom Silahlar: Etik mi?',
      'Askeri AI sistemlerinin etik sınırları.',
      7, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2,
      NULL, NULL, NULL, 60, NULL,
-     NOW() - interval '12 hours', NULL, FALSE),
+     'CLOSED', NOW() - interval '12 hours', NULL, FALSE),
 
     (7, 'Eğitim Sistemi Reformu: Geleneksel mi, Dijital mi?',
      'Eğitimde dijital dönüşüm tartışması.',
      12, 'DRAFT', 'FREE_FOR_ALL', 'PUBLIC', 'tr', 4,
      NULL, NULL, NULL, 90, 'Her panelist 10 dakika açılış yapacak.',
-     NOW() - interval '6 hours', NULL, FALSE),
+     'CLOSED', NOW() - interval '6 hours', NULL, FALSE),
 
     (8, 'Uzay Kolonizasyonu: Öncelik mi, Lüks mü?',
      'Mars kolonizasyonunun insanlık için anlamı.',
      11, 'COMPLETED', 'FREE_FOR_ALL', 'PUBLIC', 'tr', 4,
      NULL, NOW() - interval '1 day', NOW() - interval '1 day' + interval '1 hour', 60, NULL,
-     NOW() - interval '3 days', NOW() - interval '1 day' + interval '1 hour', FALSE),
+     'CLOSED', NOW() - interval '3 days', NOW() - interval '1 day' + interval '1 hour', FALSE),
 
     (9, 'Veri Gizliliği mi, Ulusal Güvenlik mi?',
      'Devletin vatandaş verilerine erişim hakkı var mı?',
      7, 'LIVE', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2,
      NULL, NOW() - interval '10 minutes', NULL, 60, 'Kişisel veri kanununa atıf zorunlu.',
-     NOW() - interval '2 hours', NOW() - interval '10 minutes', FALSE),
+     'OPEN', NOW() - interval '2 hours', NOW() - interval '10 minutes', FALSE),
 
     (10, 'Kripto Para: Geleceğin Para Birimi mi, Spekülasyon mu?',
      'Kripto paraların finansal sistemdeki yeri.',
      5, 'COMPLETED', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2,
      NULL, NOW() - interval '2 days', NOW() - interval '2 days' + interval '1 hour', 60, NULL,
-     NOW() - interval '5 days', NOW() - interval '2 days' + interval '1 hour', FALSE),
+     'CLOSED', NOW() - interval '5 days', NOW() - interval '2 days' + interval '1 hour', FALSE),
 
     (11, 'Sporcular Yüksek Maaşı Hak Ediyor mu?',
      'Profesyonel sporcuların ücretlendirilmesi hakkında tartışma.',
      9, 'SCHEDULED', 'FREE_FOR_ALL', 'PUBLIC', 'tr', 4,
      NOW() + interval '3 days', NULL, NULL, 45, NULL,
-     NOW() - interval '8 hours', NULL, FALSE),
+     'CLOSED', NOW() - interval '8 hours', NULL, FALSE),
 
     (12, 'Nükleer Enerji: Çözüm mü, Tehdit mi?',
      'Nükleer enerjinin temiz enerji geçişindeki rolü.',
      4, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2,
      NULL, NULL, NULL, 60, 'Bilimsel kaynak zorunlu.',
-     NOW() - interval '3 hours', NULL, FALSE)
+     'CLOSED', NOW() - interval '3 hours', NULL, FALSE)
 ON CONFLICT DO NOTHING;
 
 SELECT setval('debates_debate_id_seq', (SELECT COALESCE(MAX(debate_id), 0) FROM debates));

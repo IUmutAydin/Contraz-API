@@ -51,6 +51,11 @@ public class Debate extends BaseEntity {
     private DebateVisibility visibility = DebateVisibility.PUBLIC;
 
     @Builder.Default
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "vote_status", nullable = false, columnDefinition = "vote_status")
+    private VoteStatus voteStatus = VoteStatus.CLOSED;
+
+    @Builder.Default
     @Column(nullable = false, length = 5)
     private String language = "tr";
 

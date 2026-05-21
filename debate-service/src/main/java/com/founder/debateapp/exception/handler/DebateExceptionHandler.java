@@ -99,6 +99,11 @@ public class DebateExceptionHandler {
         return buildResponse(DUPLICATE_REACTION, exp);
     }
 
+    @ExceptionHandler(VotingNotOpenException.class)
+    public ResponseEntity<ExceptionResponse> handleException(VotingNotOpenException exp) {
+        return buildResponse(VOTING_NOT_OPEN, exp);
+    }
+
     private ResponseEntity<ExceptionResponse> buildResponse(BusinessErrorCodes code, RuntimeException exp) {
         return ResponseEntity.status(code.getHttpStatus()).body(
                 ExceptionResponse.builder()

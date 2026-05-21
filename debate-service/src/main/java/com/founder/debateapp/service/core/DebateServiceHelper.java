@@ -86,6 +86,12 @@ public class DebateServiceHelper {
         }
     }
 
+    public void checkVoteOpen(Debate debate) {
+        if (debate.getVoteStatus() != VoteStatus.OPEN) {
+            throw new VotingNotOpenException();
+        }
+    }
+
     public DebateParticipant requireAcceptedObserver(Integer debateId, Integer userId) {
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
                 .orElseThrow(NotParticipantException::new);

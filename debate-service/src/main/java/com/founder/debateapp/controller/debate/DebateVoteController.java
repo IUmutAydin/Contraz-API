@@ -30,6 +30,22 @@ public class DebateVoteController {
         return ResponseEntity.ok().build();
     }
 
+    @PostMapping("/{id}/vote/open")
+    public ResponseEntity<Void> openVote(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Integer id) {
+        voteService.openVote(id, currentUser.id());
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/{id}/vote/close")
+    public ResponseEntity<Void> closeVote(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @PathVariable Integer id) {
+        voteService.closeVote(id, currentUser.id());
+        return ResponseEntity.ok().build();
+    }
+
     @GetMapping("/{id}/votes")
     public ResponseEntity<VoteCountResponse> votes(
             @AuthenticationPrincipal UserPrincipal currentUser,
