@@ -5,12 +5,15 @@ import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
+import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.vote.VoteService;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,6 +30,8 @@ import static org.mockito.Mockito.*;
 class VoteServiceTest {
 
     @Mock private VoteRepository voteRepository;
+    @Mock private DebateRepository debateRepository;
+    @Mock private DebateOutcomeRepository outcomeRepository;
     @Mock private EventMapper eventMapper;
     @Mock private OutboxHelper outboxHelper;
     @Mock private DebateServiceHelper helper;
@@ -35,7 +40,14 @@ class VoteServiceTest {
 
     private Debate buildLiveDebate(Integer id) {
         return Debate.builder().id(id).creatorId(1).title("Debate")
-                .status(DebateStatus.LIVE).visibility(DebateVisibility.PUBLIC).build();
+                .status(DebateStatus.LIVE).voteStatus(VoteStatus.OPEN)
+                .visibility(DebateVisibility.PUBLIC).build();
+    }
+
+    private Debate buildLiveDebateVoteClosed(Integer id) {
+        return Debate.builder().id(id).creatorId(1).title("Debate")
+                .status(DebateStatus.LIVE).voteStatus(VoteStatus.CLOSED)
+                .visibility(DebateVisibility.PUBLIC).build();
     }
 
     private DebateParticipant buildObserver(Integer debateId, Integer userId, ParticipantStatus status) {
@@ -96,6 +108,18 @@ class VoteServiceTest {
     }
 
     @Test
+    void castVote_votingNotOpen_shouldThrowVotingNotOpen() {
+        var debate = buildLiveDebateVoteClosed(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new VotingNotOpenException()).when(helper).checkVoteOpen(debate);
+
+        assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
+                .isInstanceOf(VotingNotOpenException.class);
+
+        verify(voteRepository, never()).save(any());
+    }
+
+    @Test
     void castVote_debateNotFound_shouldThrowDebateNotFound() {
         when(helper.findActiveById(99)).thenThrow(new DebateNotFoundException());
 
@@ -133,6 +157,7 @@ class VoteServiceTest {
         assertThat(result.forVotes()).isEqualTo(7);
         assertThat(result.againstVotes()).isEqualTo(3);
         assertThat(result.totalVotes()).isEqualTo(10);
+        assertThat(result.voteStatus()).isNull();
     }
 
     @Test
@@ -143,5 +168,111 @@ class VoteServiceTest {
         var result = voteService.getVoteCounts(1);
 
         assertThat(result.totalVotes()).isEqualTo(0);
+    }
+
+    @Test
+    void openVote_liveDebate_shouldOpenVoting() {
+        var debate = buildLiveDebateVoteClosed(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.openVoteIfValid(1)).thenReturn(1);
+
+        voteService.openVote(1, 1);
+
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), any());
+    }
+
+    @Test
+    void openVote_alreadyOpen_shouldThrowInvalidStatus() {
+        var debate = buildLiveDebate(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.openVoteIfValid(1)).thenReturn(0);
+
+        assertThatThrownBy(() -> voteService.openVote(1, 1))
+                .isInstanceOf(InvalidDebateStatusException.class);
+    }
+
+    @Test
+    void openVote_notLive_shouldThrowDebateNotLive() {
+        var debate = Debate.builder().id(1).creatorId(1).title("d")
+                .status(DebateStatus.DRAFT).build();
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
+
+        assertThatThrownBy(() -> voteService.openVote(1, 1))
+                .isInstanceOf(DebateNotLiveException.class);
+    }
+
+    @Test
+    void closeVote_openVoting_shouldCloseAndCreateOutcome() {
+        var debate = buildLiveDebate(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(5L);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
+        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        voteService.closeVote(1, 1);
+
+        var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateapp.entity.debate.DebateOutcome.class);
+        verify(outcomeRepository).save(outcomeCaptor.capture());
+        assertThat(outcomeCaptor.getValue().getWinningSide()).isEqualTo(ParticipantSide.FOR);
+        assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.WINNER);
+        assertThat(outcomeCaptor.getValue().getForVotes()).isEqualTo(5);
+        assertThat(outcomeCaptor.getValue().getAgainstVotes()).isEqualTo(3);
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
+    }
+
+    @Test
+    void closeVote_drawVotes_shouldCreateDrawOutcome() {
+        var debate = buildLiveDebate(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(4L);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(4L);
+        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        voteService.closeVote(1, 1);
+
+        var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateapp.entity.debate.DebateOutcome.class);
+        verify(outcomeRepository).save(outcomeCaptor.capture());
+        assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.DRAW);
+        assertThat(outcomeCaptor.getValue().getWinningSide()).isNull();
+    }
+
+    @Test
+    void closeVote_noVotes_shouldCreateNoContestOutcome() {
+        var debate = buildLiveDebate(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(0L);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(0L);
+        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        voteService.closeVote(1, 1);
+
+        var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateapp.entity.debate.DebateOutcome.class);
+        verify(outcomeRepository).save(outcomeCaptor.capture());
+        assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
+    }
+
+    @Test
+    void closeVote_alreadyClosed_shouldThrowInvalidStatus() {
+        var debate = buildLiveDebateVoteClosed(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.closeVoteIfValid(1)).thenReturn(0);
+
+        assertThatThrownBy(() -> voteService.closeVote(1, 1))
+                .isInstanceOf(InvalidDebateStatusException.class);
+    }
+
+    @Test
+    void closeVote_notLive_shouldThrowDebateNotLive() {
+        var debate = Debate.builder().id(1).creatorId(1).title("d")
+                .status(DebateStatus.DRAFT).build();
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
+
+        assertThatThrownBy(() -> voteService.closeVote(1, 1))
+                .isInstanceOf(DebateNotLiveException.class);
     }
 }

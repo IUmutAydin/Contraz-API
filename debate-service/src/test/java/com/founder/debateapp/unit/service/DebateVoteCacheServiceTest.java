@@ -98,4 +98,39 @@ class DebateVoteCacheServiceTest {
 
         verify(redisTemplate).delete("debate:votes:1");
     }
+
+    @Test
+    void cacheVoteStatus_validParams_shouldPutStatusAndExpire() {
+        service.cacheVoteStatus(1, "OPEN");
+
+        verify(hashOps).put("debate:votes:1", "VOTE_STATUS", "OPEN");
+        verify(redisTemplate).expire(eq("debate:votes:1"), eq(Duration.ofSeconds(7200L)));
+    }
+
+    @Test
+    void getCachedVoteCounts_withVoteStatus_shouldReturnStatus() {
+        var raw = new HashMap<>();
+        raw.put("FOR", 5L);
+        raw.put("AGAINST", 3L);
+        raw.put("VOTE_STATUS", "OPEN");
+        when(hashOps.entries("debate:votes:1")).thenReturn(raw);
+
+        var result = service.getCachedVoteCounts(1);
+
+        assertThat(result).isNotNull();
+        assertThat(result.voteStatus()).isEqualTo("OPEN");
+    }
+
+    @Test
+    void getCachedVoteCounts_withoutVoteStatus_shouldReturnNullStatus() {
+        var raw = new HashMap<>();
+        raw.put("FOR", 5L);
+        raw.put("AGAINST", 3L);
+        when(hashOps.entries("debate:votes:1")).thenReturn(raw);
+
+        var result = service.getCachedVoteCounts(1);
+
+        assertThat(result).isNotNull();
+        assertThat(result.voteStatus()).isNull();
+    }
 }

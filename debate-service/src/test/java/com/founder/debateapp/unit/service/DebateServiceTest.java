@@ -13,7 +13,6 @@ import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
-import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
@@ -40,7 +39,6 @@ class DebateServiceTest {
     @Mock private DebateRepository debateRepository;
     @Mock private DebateParticipantRepository participantRepository;
     @Mock private DebateOutcomeRepository outcomeRepository;
-    @Mock private VoteRepository voteRepository;
     @Mock private TagRepository tagRepository;
     @Mock private DebateMapper debateMapper;
     @Mock private EventMapper eventMapper;
@@ -375,69 +373,24 @@ class DebateServiceTest {
     }
 
     @Test
-    void end_liveDebate_forVotesWin_shouldCreateWinnerOutcome() {
+    void end_withExistingOutcome_shouldNotCreateNew() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
         when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(7L);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
-        when(outcomeRepository.save(any())).thenAnswer(inv -> {
-            var o = inv.getArgument(0, DebateOutcome.class);
-            ReflectionTestUtils.setField(o, "id", 1);
-            return o;
-        });
+        when(outcomeRepository.findByDebateId(1)).thenReturn(Optional.of(DebateOutcome.builder().id(1).build()));
 
         debateService.end(1, 42);
 
-        var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
-        verify(outcomeRepository).save(outcomeCaptor.capture());
-        assertThat(outcomeCaptor.getValue().getWinningSide()).isEqualTo(ParticipantSide.FOR);
-        assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.WINNER);
-        assertThat(outcomeCaptor.getValue().getForVotes()).isEqualTo(7);
-        assertThat(outcomeCaptor.getValue().getAgainstVotes()).isEqualTo(3);
-        assertThat(outcomeCaptor.getValue().getTotalVotesCast()).isEqualTo(10);
+        verify(outcomeRepository, never()).save(any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_COMPLETED), any());
     }
 
     @Test
-    void end_liveDebate_againstVotesWin_shouldCreateWinnerOutcome() {
+    void end_withoutOutcome_shouldCreateNoContest() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
         when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(2L);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(5L);
-        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        debateService.end(1, 42);
-
-        var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
-        verify(outcomeRepository).save(outcomeCaptor.capture());
-        assertThat(outcomeCaptor.getValue().getWinningSide()).isEqualTo(ParticipantSide.AGAINST);
-    }
-
-    @Test
-    void end_liveDebate_draw_shouldCreateDrawOutcome() {
-        var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(5L);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(5L);
-        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        debateService.end(1, 42);
-
-        var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
-        verify(outcomeRepository).save(outcomeCaptor.capture());
-        assertThat(outcomeCaptor.getValue().getWinningSide()).isNull();
-        assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.DRAW);
-    }
-
-    @Test
-    void end_liveDebate_noVotes_shouldCreateNoContestOutcome() {
-        var debate = buildDebate(1, 42, DebateStatus.LIVE);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(0L);
-        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(0L);
+        when(outcomeRepository.findByDebateId(1)).thenReturn(Optional.empty());
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         debateService.end(1, 42);
@@ -445,6 +398,7 @@ class DebateServiceTest {
         var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
+        assertThat(outcomeCaptor.getValue().getTotalVotesCast()).isEqualTo(0);
     }
 
     @Test
@@ -459,18 +413,17 @@ class DebateServiceTest {
     }
 
     @Test
-    void cancel_liveDebate_shouldCreateCancelledOutcome() {
+    void cancel_liveDebate_shouldSetCancelled() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(eventMapper.toDebateCancelledEvent(any())).thenReturn(mock(com.founder.debateapp.event.DebateCancelledEvent.class));
 
         debateService.cancel(1, 42);
 
         assertThat(debate.getStatus()).isEqualTo(DebateStatus.CANCELLED);
-        var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
-        verify(outcomeRepository).save(outcomeCaptor.capture());
-        assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.CANCELLED);
+        assertThat(debate.getVoteStatus()).isEqualTo(VoteStatus.CLOSED);
+        verify(outcomeRepository, never()).save(any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_CANCELLED), any());
     }
 
     @Test

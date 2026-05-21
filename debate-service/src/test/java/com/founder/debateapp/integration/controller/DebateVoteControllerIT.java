@@ -17,9 +17,9 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void castVote_liveDebate_observerVoter_returns200() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (300, 'Vote Live', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (300, 'Vote Live', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
                 """);
         jdbcTemplate.execute("""
                 INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
@@ -46,9 +46,9 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void castVote_nonObserver_returnsError() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (301, 'Vote Error', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (301, 'Vote Error', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
                 """);
         jdbcTemplate.execute("""
                 INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
@@ -127,9 +127,9 @@ class DebateVoteControllerIT extends BaseIT {
     @Test
     void castVote_changeVote_shouldUpdateSide() throws Exception {
         jdbcTemplate.execute("""
-                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (304, 'Change Vote', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (304, 'Change Vote', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
                 """);
         jdbcTemplate.execute("""
                 INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)

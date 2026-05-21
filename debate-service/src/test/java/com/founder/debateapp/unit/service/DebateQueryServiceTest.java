@@ -82,7 +82,7 @@ class DebateQueryServiceTest {
     void votes_liveDebateCacheHit_shouldReturnCachedVotes() {
         var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
         when(helper.findForRead(1, 10)).thenReturn(session);
-        var cached = new VoteCountResponse(15, 10, 25);
+        var cached = VoteCountResponse.builder().forVotes(15).againstVotes(10).totalVotes(25).build();
         when(voteCacheService.getCachedVoteCounts(1)).thenReturn(cached);
 
         var result = debateQueryService.votes(1, 10);
@@ -96,7 +96,7 @@ class DebateQueryServiceTest {
         var session = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
         when(helper.findForRead(1, 10)).thenReturn(session);
         when(voteCacheService.getCachedVoteCounts(1)).thenReturn(null);
-        var liveVotes = new VoteCountResponse(5, 3, 8);
+        var liveVotes = VoteCountResponse.builder().forVotes(5).againstVotes(3).totalVotes(8).build();
         when(voteService.getVoteCounts(1)).thenReturn(liveVotes);
 
         var result = debateQueryService.votes(1, 10);
@@ -109,7 +109,7 @@ class DebateQueryServiceTest {
     void votes_nonLiveDebate_shouldCallVoteServiceDirectly() {
         var session = DebateSessionDocument.builder().debateId(1).status("COMPLETED").build();
         when(helper.findForRead(1, 10)).thenReturn(session);
-        var completedVotes = new VoteCountResponse(20, 8, 28);
+        var completedVotes = VoteCountResponse.builder().forVotes(20).againstVotes(8).totalVotes(28).build();
         when(voteService.getVoteCounts(1)).thenReturn(completedVotes);
 
         var result = debateQueryService.votes(1, 10);
@@ -234,7 +234,7 @@ class DebateQueryServiceTest {
     void votes_scheduledDebate_shouldCallVoteServiceDirectly() {
         var session = DebateSessionDocument.builder().debateId(5).status("SCHEDULED").build();
         when(helper.findForRead(5, 10)).thenReturn(session);
-        var votes = new VoteCountResponse(0, 0, 0);
+        var votes = VoteCountResponse.builder().forVotes(0).againstVotes(0).totalVotes(0).build();
         when(voteService.getVoteCounts(5)).thenReturn(votes);
 
         var result = debateQueryService.votes(5, 10);

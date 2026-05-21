@@ -206,4 +206,22 @@ class DebateCacheConsumerTest {
 
         verify(participantCacheService).cacheParticipant(1, 2, null, null, "DECLINED");
     }
+
+    @Test
+    void handleVoteOpened_shouldCacheVoteStatus() {
+        var event = new VoteOpenedEvent(1, "OPEN");
+
+        consumer.handleVoteOpened(event);
+
+        verify(voteCacheService).cacheVoteStatus(1, "OPEN");
+    }
+
+    @Test
+    void handleVoteClosed_shouldCacheVoteStatus() {
+        var event = new VoteClosedEvent(1, "CLOSED");
+
+        consumer.handleVoteClosed(event);
+
+        verify(voteCacheService).cacheVoteStatus(1, "CLOSED");
+    }
 }
