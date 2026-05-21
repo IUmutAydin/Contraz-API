@@ -175,6 +175,82 @@ class DebateVoteControllerIT extends BaseIT {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void openVote_liveDebate_creator_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (305, 'Open Vote', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        seedMongoSession(305, "Open Vote", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/305/vote/open")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var voteStatus = jdbcTemplate.queryForObject(
+                "SELECT vote_status FROM debates WHERE debate_id = 305", String.class);
+        assertThat(voteStatus).isEqualTo("OPEN");
+    }
+
+    @Test
+    void closeVote_liveDebate_creator_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (306, 'Close Vote', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (403, 306, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(306, "Close Vote", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/306/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var voteStatus = jdbcTemplate.queryForObject(
+                "SELECT vote_status FROM debates WHERE debate_id = 306", String.class);
+        assertThat(voteStatus).isEqualTo("CLOSED");
+
+        var outcomeCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 306", Integer.class);
+        assertThat(outcomeCount).isEqualTo(1);
+    }
+
+    @Test
+    void castVote_votingNotOpen_returnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (307, 'Vote Closed', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (404, 307, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(307, "Vote Closed", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/307/vote")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(418));
+    }
+
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId)

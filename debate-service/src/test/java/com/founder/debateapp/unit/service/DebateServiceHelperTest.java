@@ -6,6 +6,7 @@ import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
+import com.founder.debateapp.entity.debate.VoteStatus;
 import com.founder.debateapp.exception.error.debate.AlreadyParticipantException;
 import com.founder.debateapp.exception.error.debate.DebateFullException;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
@@ -15,6 +16,7 @@ import com.founder.debateapp.exception.error.debate.NotCreatorException;
 import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
 import com.founder.debateapp.exception.error.debate.NotParticipantException;
 import com.founder.debateapp.exception.error.debate.OnlyObserverCanVoteException;
+import com.founder.debateapp.exception.error.debate.VotingNotOpenException;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
@@ -215,6 +217,21 @@ class DebateServiceHelperTest {
 
         assertThatThrownBy(() -> helper.checkLiveStatus(debate))
                 .isInstanceOf(DebateNotLiveException.class);
+    }
+
+    @Test
+    void checkVoteOpen_open_shouldPass() {
+        var debate = Debate.builder().id(1).voteStatus(VoteStatus.OPEN).build();
+
+        helper.checkVoteOpen(debate);
+    }
+
+    @Test
+    void checkVoteOpen_closed_shouldThrow() {
+        var debate = Debate.builder().id(1).voteStatus(VoteStatus.CLOSED).build();
+
+        assertThatThrownBy(() -> helper.checkVoteOpen(debate))
+                .isInstanceOf(VotingNotOpenException.class);
     }
 
     @Test

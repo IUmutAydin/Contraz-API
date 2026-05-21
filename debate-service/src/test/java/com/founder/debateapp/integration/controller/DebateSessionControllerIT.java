@@ -92,16 +92,6 @@ class DebateSessionControllerIT extends BaseIT {
                 OVERRIDING SYSTEM VALUE
                 VALUES (502, 501, 3, 'AGAINST', 'PARTICIPANT', 'ACCEPTED', NOW())
                 """);
-        jdbcTemplate.execute("""
-                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
-                OVERRIDING SYSTEM VALUE
-                VALUES (1, 501, 10, 'FOR', NOW())
-                """);
-        jdbcTemplate.execute("""
-                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
-                OVERRIDING SYSTEM VALUE
-                VALUES (2, 501, 11, 'AGAINST', NOW())
-                """);
         seedMongoSession(501, "Live Test", "LIVE");
         seedMongoParticipantDocument(501);
 
@@ -119,6 +109,10 @@ class DebateSessionControllerIT extends BaseIT {
         var outcomeCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 501", Integer.class);
         assertThat(outcomeCount).isEqualTo(1);
+
+        var resultType = jdbcTemplate.queryForObject(
+                "SELECT result_type FROM debate_outcomes WHERE debate_id = 501", String.class);
+        assertThat(resultType).isEqualTo("NO_CONTEST");
     }
 
     @Test
@@ -161,6 +155,10 @@ class DebateSessionControllerIT extends BaseIT {
         var newStatus = jdbcTemplate.queryForObject(
                 "SELECT status FROM debates WHERE debate_id = 501", String.class);
         assertThat(newStatus).isEqualTo("CANCELLED");
+
+        var outcomeCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 501", Integer.class);
+        assertThat(outcomeCount).isEqualTo(0);
     }
 
     @Test
