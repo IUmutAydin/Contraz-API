@@ -46,7 +46,12 @@ public class DebateVoteCacheService {
         long forVotes = toLong(raw.get("FOR"));
         long againstVotes = toLong(raw.get("AGAINST"));
         String voteStatus = raw.get("VOTE_STATUS") != null ? raw.get("VOTE_STATUS").toString() : null;
-        return new VoteCountResponse(forVotes, againstVotes, forVotes + againstVotes, voteStatus);
+        return VoteCountResponse.builder()
+                .forVotes(forVotes)
+                .againstVotes(againstVotes)
+                .totalVotes(forVotes + againstVotes)
+                .voteStatus(voteStatus)
+                .build();
     }
 
     public void invalidateVotes(Integer debateId) {

@@ -87,6 +87,10 @@ public class VoteService {
     public VoteCountResponse getVoteCounts(Integer debateId) {
         var forVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.FOR);
         var againstVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.AGAINST);
-        return new VoteCountResponse(forVotes, againstVotes, forVotes + againstVotes);
+        return VoteCountResponse.builder()
+                .forVotes(forVotes)
+                .againstVotes(againstVotes)
+                .totalVotes(forVotes + againstVotes)
+                .build();
     }
 }
