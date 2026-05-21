@@ -13,7 +13,6 @@ import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
-import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.event.DebateStartedEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateDeletedEvent;
@@ -36,7 +35,6 @@ public class DebateService {
     private final DebateRepository debateRepository;
     private final DebateParticipantRepository participantRepository;
     private final DebateOutcomeRepository outcomeRepository;
-    private final VoteRepository voteRepository;
     private final TagRepository tagRepository;
     private final DebateMapper debateMapper;
     private final EventMapper eventMapper;
@@ -148,35 +146,17 @@ public class DebateService {
             throw new InvalidDebateStatusException("Debate can only be ended from LIVE status");
         }
 
-        long forVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.FOR);
-        long againstVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.AGAINST);
-        long totalVotes = forVotes + againstVotes;
-
-        ParticipantSide winningSide = null;
-        ResultType resultType;
-
-        if (totalVotes == 0) {
-            resultType = ResultType.NO_CONTEST;
-        } else if (forVotes > againstVotes) {
-            winningSide = ParticipantSide.FOR;
-            resultType = ResultType.WINNER;
-        } else if (againstVotes > forVotes) {
-            winningSide = ParticipantSide.AGAINST;
-            resultType = ResultType.WINNER;
-        } else {
-            resultType = ResultType.DRAW;
+        if (outcomeRepository.findByDebateId(debateId).isEmpty()) {
+            DebateOutcome outcome = DebateOutcome.builder()
+                    .debate(debate)
+                    .resultType(ResultType.NO_CONTEST)
+                    .totalVotesCast(0)
+                    .forVotes(0)
+                    .againstVotes(0)
+                    .decidedAt(Instant.now())
+                    .build();
+            outcomeRepository.save(outcome);
         }
-
-        DebateOutcome outcome = DebateOutcome.builder()
-                .debate(debate)
-                .winningSide(winningSide)
-                .resultType(resultType)
-                .totalVotesCast((int) totalVotes)
-                .forVotes((int) forVotes)
-                .againstVotes((int) againstVotes)
-                .decidedAt(Instant.now())
-                .build();
-        outcomeRepository.save(outcome);
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_COMPLETED,
                 new DebateCompletedEvent(debate.getId(), "COMPLETED", now));
@@ -189,16 +169,6 @@ public class DebateService {
         if (debate.getStatus() == DebateStatus.COMPLETED || debate.getStatus() == DebateStatus.CANCELLED) {
             throw new InvalidDebateStatusException("Debate cannot be cancelled from COMPLETED or CANCELLED status");
         }
-
-        DebateOutcome outcome = DebateOutcome.builder()
-                .debate(debate)
-                .resultType(ResultType.CANCELLED)
-                .totalVotesCast(0)
-                .forVotes(0)
-                .againstVotes(0)
-                .decidedAt(Instant.now())
-                .build();
-        outcomeRepository.save(outcome);
 
         debate.setStatus(DebateStatus.CANCELLED);
         debate.setVoteStatus(VoteStatus.CLOSED);

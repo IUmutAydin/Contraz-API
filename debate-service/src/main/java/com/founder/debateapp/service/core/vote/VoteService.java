@@ -2,13 +2,13 @@ package com.founder.debateapp.service.core.vote;
 
 import com.founder.debateapp.dto.request.debate.VoteRequest;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
-import com.founder.debateapp.entity.debate.ParticipantSide;
-import com.founder.debateapp.entity.debate.Vote;
+import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.event.VoteClosedEvent;
 import com.founder.debateapp.event.VoteOpenedEvent;
 import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
 import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
@@ -23,6 +23,7 @@ public class VoteService {
 
     private final VoteRepository voteRepository;
     private final DebateRepository debateRepository;
+    private final DebateOutcomeRepository outcomeRepository;
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
@@ -79,6 +80,36 @@ public class VoteService {
         if (updated == 0) {
             throw new InvalidDebateStatusException("Voting is already closed");
         }
+
+        long forVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.FOR);
+        long againstVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.AGAINST);
+        long totalVotes = forVotes + againstVotes;
+
+        ParticipantSide winningSide = null;
+        ResultType resultType;
+
+        if (totalVotes == 0) {
+            resultType = ResultType.NO_CONTEST;
+        } else if (forVotes > againstVotes) {
+            winningSide = ParticipantSide.FOR;
+            resultType = ResultType.WINNER;
+        } else if (againstVotes > forVotes) {
+            winningSide = ParticipantSide.AGAINST;
+            resultType = ResultType.WINNER;
+        } else {
+            resultType = ResultType.DRAW;
+        }
+
+        DebateOutcome outcome = DebateOutcome.builder()
+                .debate(debate)
+                .winningSide(winningSide)
+                .resultType(resultType)
+                .totalVotesCast((int) totalVotes)
+                .forVotes((int) forVotes)
+                .againstVotes((int) againstVotes)
+                .decidedAt(java.time.Instant.now())
+                .build();
+        outcomeRepository.save(outcome);
 
         outboxHelper.saveOutbox(debateId, EventType.VOTE_CLOSED,
                 new VoteClosedEvent(debateId, "CLOSED"));
