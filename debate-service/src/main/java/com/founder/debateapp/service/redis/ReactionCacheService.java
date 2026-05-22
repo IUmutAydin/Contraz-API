@@ -10,6 +10,8 @@ import com.founder.debateapp.exception.error.debate.DuplicateReactionException;
 import com.founder.debateapp.exception.error.debate.ReactionNotFoundException;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
+import com.founder.debateapp.websocket.dto.ReactionSnapshot;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -29,6 +31,7 @@ public class ReactionCacheService {
     private static final String USER_KEY_PREFIX = "debate:reaction:user:";
     private static final String PENDING_KEY_PREFIX = "debate:reactions:pending:";
     private static final String USERS_KEY_PREFIX = "debate:reaction:users:";
+    private static final String TOPIC_DEBATE = "/topic/debate/%d";
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
@@ -37,6 +40,7 @@ public class ReactionCacheService {
     private final RedisScript<Long> addReactionScript;
     private final RedisScript<Long> updateReactionScript;
     private final RedisScript<Long> deleteReactionScript;
+    private final WsPublisher wsPublisher;
 
     public ReactionResponse addReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
         helper.ensureLiveAccepted(debateId, userId);
@@ -62,6 +66,7 @@ public class ReactionCacheService {
         redisTemplate.expire(USERS_KEY_PREFIX + debateId, ttlDuration);
 
         log.debug("Added reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, type);
+        publishReactionSnapshot(debateId, argumentId, type);
         return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, pending.createdAt());
     }
 
@@ -84,6 +89,7 @@ public class ReactionCacheService {
         }
 
         log.debug("Updated reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, newType);
+        publishReactionSnapshot(debateId, argumentId, newType);
         return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, pending.createdAt());
     }
 
@@ -106,6 +112,7 @@ public class ReactionCacheService {
         }
 
         log.debug("Deleted reaction debateId={} argId={} userId={}", debateId, argumentId, userId);
+        publishReactionSnapshot(debateId, argumentId, null);
     }
 
     public Map<String, Map<String, Integer>> getGroupedCounts(Integer debateId, List<String> argIds) {
@@ -178,5 +185,15 @@ public class ReactionCacheService {
         }
         redisTemplate.opsForList().rightPush(PENDING_KEY_PREFIX + debateId, json);
         redisTemplate.expire(PENDING_KEY_PREFIX + debateId, ttl);
+    }
+
+    private void publishReactionSnapshot(Integer debateId, String argumentId, String userReaction) {
+        var grouped = getGroupedCounts(debateId, List.of(argumentId));
+        var snapshot = ReactionSnapshot.builder()
+                .argumentId(argumentId)
+                .reactionCounts(grouped.getOrDefault(argumentId, Map.of()))
+                .userReaction(userReaction)
+                .build();
+        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "REACTION_UPDATED", debateId, snapshot);
     }
 }

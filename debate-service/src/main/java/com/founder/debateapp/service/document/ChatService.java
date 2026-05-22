@@ -10,19 +10,24 @@ import com.founder.debateapp.exception.error.debate.MessageNotFoundException;
 import com.founder.debateapp.exception.error.debate.NotOwnerException;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateMessageMongoRepository;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class ChatService {
 
+    private static final String TOPIC_DEBATE = "/topic/debate/%d";
+
     private final DebateMessageMongoRepository repository;
     private final DocumentMapper documentMapper;
     private final DebateDocumentHelper helper;
+    private final WsPublisher wsPublisher;
 
     public ChatMessageResponse sendMessage(Integer debateId, Integer userId, ChatMessageRequest request) {
         helper.ensureAccepted(debateId, userId);
@@ -36,7 +41,9 @@ public class ChatService {
                 .createdAt(Instant.now())
                 .build();
         repository.save(msg);
-        return documentMapper.toChatMessageResponse(msg);
+        var response = documentMapper.toChatMessageResponse(msg);
+        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "CHAT_MESSAGE_SENT", debateId, response);
+        return response;
     }
 
     public ChatMessageResponse editMessage(Integer debateId, String messageId, Integer userId, ChatMessageEditRequest request) {
@@ -51,9 +58,11 @@ public class ChatService {
         }
 
         repository.updateMessageContent(debateId, messageId, request.content(), Instant.now());
-        return repository.findByMessageId(debateId, messageId)
+        var response = repository.findByMessageId(debateId, messageId)
                 .map(documentMapper::toChatMessageResponse)
                 .orElseThrow(MessageNotFoundException::new);
+        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "CHAT_MESSAGE_EDITED", debateId, response);
+        return response;
     }
 
     public void deleteMessage(Integer debateId, String messageId, Integer userId) {
@@ -65,6 +74,8 @@ public class ChatService {
         }
 
         repository.softDeleteMessage(debateId, messageId);
+        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "CHAT_MESSAGE_DELETED", debateId,
+                Map.of("messageId", messageId, "deletedBy", userId));
     }
 
     public ChatPageResponse getMessages(Integer debateId, Integer userId, String cursor, String direction, int limit) {

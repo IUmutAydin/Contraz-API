@@ -34,6 +34,7 @@ public class DebateParticipantCacheService {
 
     private static final String PARTICIPANT_KEY_PREFIX = "debate:participant:";
     private static final String PARTICIPANT_IDS_KEY_PREFIX = "debate:participants:";
+    private static final String ROLE_INDEX_PREFIX = "debate:participants:role:";
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
@@ -41,10 +42,14 @@ public class DebateParticipantCacheService {
 
     public void cacheParticipant(Integer debateId, Integer userId, String side, String role, String status) {
         long ttlSeconds = redisProperties.getCache().getDebateTtlSeconds();
+        Duration ttl = Duration.ofSeconds(ttlSeconds);
         String key = PARTICIPANT_KEY_PREFIX + debateId + ":" + userId;
         redisTemplate.opsForHash().putAll(key, CachedParticipant.builder()
                 .side(side).role(role).status(status).build().toMap());
-        redisTemplate.expire(key, Duration.ofSeconds(ttlSeconds));
+        redisTemplate.expire(key, ttl);
+        if (role != null) {
+            addToRoleIndex(debateId, userId, role, ttl);
+        }
         log.debug("Cached participant userId={} for debateId={} with status={}", userId, debateId, status);
     }
 
@@ -216,6 +221,16 @@ public class DebateParticipantCacheService {
                 cached.side(),
                 cached.role(),
                 cached.status());
+    }
+
+    public List<Integer> getCreatorAndModeratorIds(Integer debateId) {
+        var ids = getCachedParticipantIds(debateId);
+        return ids.stream()
+                .filter(uid -> {
+                    var p = getCachedParticipant(debateId, uid);
+                    return p != null && ("CREATOR".equals(p.role()) || "MODERATOR".equals(p.role()));
+                })
+                .toList();
     }
 
     public void invalidateParticipants(Integer debateId) {

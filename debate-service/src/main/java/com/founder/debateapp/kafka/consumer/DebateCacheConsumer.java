@@ -5,6 +5,7 @@ import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.event.*;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaHandler;
@@ -17,10 +18,13 @@ import org.springframework.stereotype.Component;
 @KafkaListener(topics = "debate.events", groupId = "debate-redis-sync", concurrency = "3")
 public class DebateCacheConsumer {
 
+    private static final String TOPIC_DEBATE = "/topic/debate/%d";
+
     private final CacheMapper cacheMapper;
     private final DebateLiveCacheService liveCacheService;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
+    private final WsPublisher wsPublisher;
 
     @KafkaHandler
     public void handleDebateStarted(DebateStartedEvent event) {
@@ -63,6 +67,7 @@ public class DebateCacheConsumer {
             voteCacheService.decrementVote(event.debateId(), event.previousSide());
         }
         voteCacheService.incrementVote(event.debateId(), event.side());
+        publishVoteSnapshot(event.debateId(), "VOTE_CAST");
         log.debug("Updated vote cache for debate id={}", event.debateId());
     }
 
@@ -75,6 +80,7 @@ public class DebateCacheConsumer {
     @KafkaHandler
     public void handleVoteClosed(VoteClosedEvent event) {
         voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus());
+        publishVoteSnapshot(event.debateId(), "VOTE_CLOSED");
         log.info("Cached voteStatus=CLOSED for debate id={}", event.debateId());
     }
 
@@ -138,5 +144,12 @@ public class DebateCacheConsumer {
     @KafkaHandler(isDefault = true)
     public void unknown(Object event) {
         log.warn("DebateCacheConsumer: unknown event received: {}", event.getClass().getName());
+    }
+
+    private void publishVoteSnapshot(Integer debateId, String eventType) {
+        var snapshot = voteCacheService.getCachedVoteCounts(debateId);
+        if (snapshot != null) {
+            wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), eventType, debateId, snapshot);
+        }
     }
 }
