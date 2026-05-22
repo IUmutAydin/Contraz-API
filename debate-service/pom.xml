@@ -92,6 +92,11 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.redis.om</groupId>
+            <artifactId>redis-om-spring</artifactId>
+            <version>2.0.4</version>
+        </dependency>
+        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <optional>true</optional>
@@ -267,6 +272,11 @@
                                     <artifactId>mapstruct-processor</artifactId>
                                     <version>1.6.3</version>
                                 </path>
+                                <path>
+                                    <groupId>com.redis.om</groupId>
+                                    <artifactId>redis-om-spring</artifactId>
+                                    <version>2.0.4</version>
+                                </path>
                             </annotationProcessorPaths>
                         </configuration>
                     </execution>
@@ -291,6 +301,11 @@
                                     <groupId>org.mapstruct</groupId>
                                     <artifactId>mapstruct-processor</artifactId>
                                     <version>1.6.3</version>
+                                </path>
+                                <path>
+                                    <groupId>com.redis.om</groupId>
+                                    <artifactId>redis-om-spring</artifactId>
+                                    <version>2.0.4</version>
                                 </path>
                             </annotationProcessorPaths>
                         </configuration>
