@@ -3,11 +3,14 @@ package com.founder.debateapp.integration.kafka;
 import com.founder.debateapp.config.KafkaBaseIT;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.document.redis.LiveDebateDocument;
+import com.founder.debateapp.document.redis.LiveParticipantDocument;
 import com.founder.debateapp.event.*;
+import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
+import com.founder.debateapp.repository.redis.LiveParticipantRedisRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -19,11 +22,14 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 class DebateCacheConsumerIT extends KafkaBaseIT {
 
     private static final String TOPIC = "debate.events";
-    private static final String LIVE_KEY_PREFIX = "debate:live:";
-    private static final String LIVE_IDS_KEY = "debate:live:ids";
     private static final String VOTES_KEY_PREFIX = "debate:votes:";
-    private static final String PARTICIPANT_KEY_PREFIX = "debate:participant:";
     private static final String PARTICIPANT_IDS_KEY_PREFIX = "debate:participants:";
+
+    @Autowired
+    private LiveDebateRedisRepository liveDebateRedisRepository;
+
+    @Autowired
+    private LiveParticipantRedisRepository participantRedisRepository;
 
     @Test
     void debateStarted_shouldCacheLiveDebate() {
@@ -44,12 +50,10 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
         kafkaTemplate.send(TOPIC, "100", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Boolean hasKey = redisTemplate.hasKey(LIVE_KEY_PREFIX + "100");
-            assertThat(hasKey).isTrue();
-
-            Map<Object, Object> cached = redisTemplate.opsForHash().entries(LIVE_KEY_PREFIX + "100");
-            assertThat(cached).isNotEmpty();
-            assertThat(cached.get("title").toString()).isEqualTo("Live Debate");
+            var cached = liveDebateRedisRepository.findById(100);
+            assertThat(cached).isPresent();
+            assertThat(cached.get().getTitle()).isEqualTo("Live Debate");
+            assertThat(cached.get().getStatus()).isEqualTo("LIVE");
         });
     }
 
@@ -87,86 +91,117 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
         kafkaTemplate.send(TOPIC, "400", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Map<Object, Object> cached = redisTemplate.opsForHash().entries(
-                    PARTICIPANT_KEY_PREFIX + "400:50");
-            assertThat(cached).isNotEmpty();
-            assertThat(cached.get("side").toString()).isEqualTo("FOR");
-            assertThat(cached.get("status").toString()).isEqualTo("ACCEPTED");
+            var cached = participantRedisRepository.findById("400:50");
+            assertThat(cached).isPresent();
+            assertThat(cached.get().getSide()).isEqualTo("FOR");
+            assertThat(cached.get().getStatus()).isEqualTo("ACCEPTED");
         });
     }
 
     @Test
     void participantLeft_shouldRemoveParticipantCache() {
-        redisTemplate.opsForHash().putAll(PARTICIPANT_KEY_PREFIX + "500:60",
-                Map.of("side", "FOR", "role", "PARTICIPANT", "status", "ACCEPTED"));
+        participantRedisRepository.save(LiveParticipantDocument.builder()
+                .id("500:60")
+                .debateId(500)
+                .userId(60)
+                .side("FOR")
+                .role("PARTICIPANT")
+                .status("ACCEPTED")
+                .build());
         redisTemplate.opsForZSet().add(PARTICIPANT_IDS_KEY_PREFIX + "500", "60", System.currentTimeMillis());
 
         var event = new ParticipantLeftEvent(5, 500, 60, "LEFT");
         kafkaTemplate.send(TOPIC, "500", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Boolean hasKey = redisTemplate.hasKey(PARTICIPANT_KEY_PREFIX + "500:60");
-            assertThat(hasKey).isFalse();
+            var cached = participantRedisRepository.findById("500:60");
+            assertThat(cached).isEmpty();
         });
     }
 
     @Test
     void participantSideChanged_shouldUpdateSideInCache() {
-        redisTemplate.opsForHash().putAll(PARTICIPANT_KEY_PREFIX + "600:70",
-                Map.of("side", "OBSERVER", "role", "PARTICIPANT", "status", "ACCEPTED"));
+        participantRedisRepository.save(LiveParticipantDocument.builder()
+                .id("600:70")
+                .debateId(600)
+                .userId(70)
+                .side("OBSERVER")
+                .role("PARTICIPANT")
+                .status("ACCEPTED")
+                .build());
 
         var event = new ParticipantSideChangedEvent(10, 600, 70, "FOR");
         kafkaTemplate.send(TOPIC, "600", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Object side = redisTemplate.opsForHash().get(PARTICIPANT_KEY_PREFIX + "600:70", "side");
-            assertThat(side).isNotNull();
-            assertThat(side.toString()).isEqualTo("FOR");
+            var cached = participantRedisRepository.findById("600:70");
+            assertThat(cached).isPresent();
+            assertThat(cached.get().getSide()).isEqualTo("FOR");
         });
     }
 
     @Test
     void debateCompleted_shouldInvalidateCache() {
-        redisTemplate.opsForHash().putAll(LIVE_KEY_PREFIX + "700",
-                Map.of("id", "700", "title", "Test", "status", "LIVE"));
-        redisTemplate.opsForSet().add(LIVE_IDS_KEY, "700");
+        liveDebateRedisRepository.save(LiveDebateDocument.builder()
+                .id(700)
+                .title("Test")
+                .status("LIVE")
+                .format("ONE_VS_ONE")
+                .visibility("PUBLIC")
+                .tags(List.of())
+                .creatorId(1)
+                .createdAt(Instant.now())
+                .build());
 
         var event = new DebateCompletedEvent(700, "COMPLETED", Instant.now());
         kafkaTemplate.send(TOPIC, "700", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Boolean hasKey = redisTemplate.hasKey(LIVE_KEY_PREFIX + "700");
-            assertThat(hasKey).isFalse();
+            var cached = liveDebateRedisRepository.findById(700);
+            assertThat(cached).isEmpty();
         });
     }
 
     @Test
     void debateCancelled_shouldInvalidateCache() {
-        redisTemplate.opsForHash().putAll(LIVE_KEY_PREFIX + "800",
-                Map.of("id", "800", "title", "Test", "status", "LIVE"));
-        redisTemplate.opsForSet().add(LIVE_IDS_KEY, "800");
+        liveDebateRedisRepository.save(LiveDebateDocument.builder()
+                .id(800)
+                .title("Test")
+                .status("LIVE")
+                .format("ONE_VS_ONE")
+                .visibility("PUBLIC")
+                .tags(List.of())
+                .creatorId(1)
+                .createdAt(Instant.now())
+                .build());
 
         var event = new DebateCancelledEvent(800, "CANCELLED");
         kafkaTemplate.send(TOPIC, "800", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Boolean hasKey = redisTemplate.hasKey(LIVE_KEY_PREFIX + "800");
-            assertThat(hasKey).isFalse();
+            var cached = liveDebateRedisRepository.findById(800);
+            assertThat(cached).isEmpty();
         });
     }
 
     @Test
     void participantKicked_shouldRemoveParticipantCache() {
-        redisTemplate.opsForHash().putAll(PARTICIPANT_KEY_PREFIX + "900:80",
-                Map.of("side", "FOR", "role", "PARTICIPANT", "status", "ACCEPTED"));
+        participantRedisRepository.save(LiveParticipantDocument.builder()
+                .id("900:80")
+                .debateId(900)
+                .userId(80)
+                .side("FOR")
+                .role("PARTICIPANT")
+                .status("ACCEPTED")
+                .build());
         redisTemplate.opsForZSet().add(PARTICIPANT_IDS_KEY_PREFIX + "900", "80", System.currentTimeMillis());
 
         var event = new ParticipantKickedEvent(15, 900, 80, "Tom", "Jones", "tomj", "FOR", "PARTICIPANT", "KICKED");
         kafkaTemplate.send(TOPIC, "900", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
-            Boolean hasKey = redisTemplate.hasKey(PARTICIPANT_KEY_PREFIX + "900:80");
-            assertThat(hasKey).isFalse();
+            var cached = participantRedisRepository.findById("900:80");
+            assertThat(cached).isEmpty();
         });
     }
 

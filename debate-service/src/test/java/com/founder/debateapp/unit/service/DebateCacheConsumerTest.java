@@ -1,12 +1,12 @@
 package com.founder.debateapp.unit.service;
 
+import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.kafka.consumer.DebateCacheConsumer;
 import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
-import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -33,12 +33,12 @@ class DebateCacheConsumerTest {
     void handleDebateStarted_shouldCacheLiveDebateAndCreatorParticipant() {
         var now = Instant.now();
         var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, now, "LIVE", now);
-        var cached = CachedLiveDebate.builder().id("1").build();
-        when(cacheMapper.toCachedLiveDebate(event)).thenReturn(cached);
+        var doc = LiveDebateDocument.builder().id(1).build();
+        when(cacheMapper.toLiveDebateDocument(event)).thenReturn(doc);
 
         consumer.handleDebateStarted(event);
 
-        verify(liveCacheService).cacheLiveDebate(cached);
+        verify(liveCacheService).cacheLiveDebate(doc);
         verify(participantCacheService).cacheParticipant(1, 100, "OBSERVER", "CREATOR", "ACCEPTED");
         verify(participantCacheService).addParticipantToSet(1, 100);
     }
@@ -48,12 +48,12 @@ class DebateCacheConsumerTest {
         var now = Instant.now();
         var event = new DebateUpdatedEvent(1, "Title", "desc", 100, now, "LIVE", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, null, false);
-        var cached = CachedLiveDebate.builder().id("1").build();
-        when(cacheMapper.toCachedLiveDebate(event)).thenReturn(cached);
+        var doc = LiveDebateDocument.builder().id(1).build();
+        when(cacheMapper.toLiveDebateDocument(event)).thenReturn(doc);
 
         consumer.handleDebateUpdated(event);
 
-        verify(liveCacheService).cacheLiveDebate(cached);
+        verify(liveCacheService).cacheLiveDebate(doc);
     }
 
     @Test
@@ -142,30 +142,30 @@ class DebateCacheConsumerTest {
     }
 
     @Test
-    void handleParticipantSideChanged_shouldUpdateSide() {
+    void handleParticipantSideChanged_shouldUpdateSideViaCacheParticipant() {
         var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR");
 
         consumer.handleParticipantSideChanged(event);
 
-        verify(participantCacheService).updateParticipantSide(10, 20, "FOR");
+        verify(participantCacheService).cacheParticipant(10, 20, "FOR", null, null);
     }
 
     @Test
-    void handleParticipantModeratorAssigned_shouldUpdateRole() {
+    void handleParticipantModeratorAssigned_shouldUpdateRoleViaCacheParticipant() {
         var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "MODERATOR");
 
         consumer.handleParticipantModeratorAssigned(event);
 
-        verify(participantCacheService).updateParticipantRole(10, 20, "MODERATOR");
+        verify(participantCacheService).cacheParticipant(10, 20, null, "MODERATOR", null);
     }
 
     @Test
-    void handleParticipantModeratorRemoved_shouldUpdateRole() {
+    void handleParticipantModeratorRemoved_shouldUpdateRoleViaCacheParticipant() {
         var event = new ParticipantModeratorRemovedEvent(9, 10, 20, "John", "Doe", "johndoe", "PARTICIPANT");
 
         consumer.handleParticipantModeratorRemoved(event);
 
-        verify(participantCacheService).updateParticipantRole(10, 20, "PARTICIPANT");
+        verify(participantCacheService).cacheParticipant(10, 20, null, "PARTICIPANT", null);
     }
 
     @Test

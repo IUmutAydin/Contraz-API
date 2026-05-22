@@ -8,7 +8,6 @@ import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse.UserInfo;
 import com.founder.debateapp.exception.error.debate.DuplicateReactionException;
 import com.founder.debateapp.exception.error.debate.ReactionNotFoundException;
-import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import com.founder.debateapp.websocket.dto.ReactionSnapshot;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
@@ -20,7 +19,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -35,7 +37,6 @@ public class ReactionCacheService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
-    private final DebateDocumentHelper helper;
     private final ObjectMapper objectMapper;
     private final RedisScript<Long> addReactionScript;
     private final RedisScript<Long> updateReactionScript;
@@ -43,27 +44,21 @@ public class ReactionCacheService {
     private final WsPublisher wsPublisher;
 
     public ReactionResponse addReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
-        helper.ensureLiveAccepted(debateId, userId);
-
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
+        String usersKey = USERS_KEY_PREFIX + debateId;
         String type = request.type().name();
-        long ttl = redisProperties.getCache().getDebateTtlSeconds();
-        Duration ttlDuration = Duration.ofSeconds(ttl);
+        long ttl = redisProperties.getDebateTtlSeconds();
 
         var pending = new PendingReaction("ADD", argumentId, userId, type, Instant.now());
-        pushPending(debateId, pending, ttlDuration);
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(addReactionScript,
-                List.of(userHashKey, countsKey), argumentId, type);
+                List.of(userHashKey, countsKey, usersKey),
+                argumentId, type, String.valueOf(ttl), userId.toString());
         if (result == null || result == 0) {
             throw new DuplicateReactionException();
         }
-
-        redisTemplate.expire(countsKey, ttlDuration);
-        redisTemplate.expire(userHashKey, ttlDuration);
-        redisTemplate.opsForSet().add(USERS_KEY_PREFIX + debateId, userId.toString());
-        redisTemplate.expire(USERS_KEY_PREFIX + debateId, ttlDuration);
 
         log.debug("Added reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, type);
         publishReactionSnapshot(debateId, argumentId, type);
@@ -71,16 +66,13 @@ public class ReactionCacheService {
     }
 
     public ReactionResponse updateReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
-        helper.ensureLiveAccepted(debateId, userId);
-
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
         String newType = request.type().name();
-        long ttl = redisProperties.getCache().getDebateTtlSeconds();
-        Duration ttlDuration = Duration.ofSeconds(ttl);
+        long ttl = redisProperties.getDebateTtlSeconds();
 
         var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
-        pushPending(debateId, pending, ttlDuration);
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(updateReactionScript,
                 List.of(userHashKey, countsKey), argumentId, newType);
@@ -94,16 +86,13 @@ public class ReactionCacheService {
     }
 
     public void deleteReaction(Integer debateId, String argumentId, Integer userId) {
-        helper.ensureLiveAccepted(debateId, userId);
-
         String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
         String usersKey = USERS_KEY_PREFIX + debateId;
-        long ttl = redisProperties.getCache().getDebateTtlSeconds();
-        Duration ttlDuration = Duration.ofSeconds(ttl);
+        long ttl = redisProperties.getDebateTtlSeconds();
 
         var pending = new PendingReaction("DELETE", argumentId, userId, null, Instant.now());
-        pushPending(debateId, pending, ttlDuration);
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(deleteReactionScript,
                 List.of(userHashKey, countsKey, usersKey), argumentId, userId.toString());
@@ -177,14 +166,18 @@ public class ReactionCacheService {
     }
 
     private void pushPending(Integer debateId, PendingReaction pending, Duration ttl) {
+        String key = PENDING_KEY_PREFIX + debateId;
         String json;
         try {
             json = objectMapper.writeValueAsString(pending);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to serialize pending reaction for debateId=" + debateId, e);
         }
-        redisTemplate.opsForList().rightPush(PENDING_KEY_PREFIX + debateId, json);
-        redisTemplate.expire(PENDING_KEY_PREFIX + debateId, ttl);
+        redisTemplate.opsForList().rightPush(key, json);
+        Long len = redisTemplate.opsForList().size(key);
+        if (len != null && len == 1) {
+            redisTemplate.expire(key, ttl);
+        }
     }
 
     private void publishReactionSnapshot(Integer debateId, String argumentId, String userReaction) {

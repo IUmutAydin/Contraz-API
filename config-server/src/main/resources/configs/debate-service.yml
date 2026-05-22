@@ -71,19 +71,14 @@ spring:
   task:
     scheduling:
       pool:
-        size: 3
+        size: 2
       thread-name-prefix: scheduler-
   mail:
     host: mail-dev
     port: 1025
 
 redis:
-  presence:
-    user-ttl-seconds: 60
-    heartbeat-interval-seconds: 30
-  cache:
-    debate-ttl-seconds: 7200
-    profile-ttl-seconds: 43200
+  debate-ttl-seconds: 7200
 
 logging:
   level:

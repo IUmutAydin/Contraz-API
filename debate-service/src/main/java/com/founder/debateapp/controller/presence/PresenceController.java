@@ -9,7 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Set;
+import java.util.List;
 
 @RestController
 @RequestMapping("/presence")
@@ -29,7 +29,7 @@ public class PresenceController {
     }
 
     @GetMapping("/online")
-    public ResponseEntity<Set<Object>> getOnlineUsers() {
+    public ResponseEntity<List<Integer>> getOnlineUsers() {
         return ResponseEntity.ok(presenceService.getOnlineUserIds());
     }
 }

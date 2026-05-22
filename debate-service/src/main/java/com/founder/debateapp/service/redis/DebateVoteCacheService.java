@@ -5,12 +5,12 @@ import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
-
-import static com.founder.debateapp.service.redis.RedisHelper.toLong;
 
 @Slf4j
 @Service
@@ -21,30 +21,33 @@ public class DebateVoteCacheService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
+    private final RedisScript<Long> voteDeltaScript;
 
     public void incrementVote(Integer debateId, String side) {
-        String key = VOTES_KEY_PREFIX + debateId;
-        redisTemplate.opsForHash().increment(key, side, 1);
-        redisTemplate.expire(key, Duration.ofSeconds(redisProperties.getCache().getDebateTtlSeconds()));
+        redisTemplate.execute(voteDeltaScript,
+                List.of(VOTES_KEY_PREFIX + debateId),
+                side, "1", String.valueOf(redisProperties.getDebateTtlSeconds()));
         log.debug("Incremented vote for debateId={}, side={}", debateId, side);
     }
 
     public void decrementVote(Integer debateId, String side) {
-        redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + debateId, side, -1);
+        redisTemplate.execute(voteDeltaScript,
+                List.of(VOTES_KEY_PREFIX + debateId),
+                side, "-1", String.valueOf(redisProperties.getDebateTtlSeconds()));
         log.debug("Decremented vote for debateId={}, side={}", debateId, side);
     }
 
     public void cacheVoteStatus(Integer debateId, String voteStatus) {
         redisTemplate.opsForHash().put(VOTES_KEY_PREFIX + debateId, "VOTE_STATUS", voteStatus);
-        redisTemplate.expire(VOTES_KEY_PREFIX + debateId, Duration.ofSeconds(redisProperties.getCache().getDebateTtlSeconds()));
+        redisTemplate.expire(VOTES_KEY_PREFIX + debateId, Duration.ofSeconds(redisProperties.getDebateTtlSeconds()));
         log.debug("Cached voteStatus={} for debateId={}", voteStatus, debateId);
     }
 
     public VoteCountResponse getCachedVoteCounts(Integer debateId) {
         Map<Object, Object> raw = redisTemplate.opsForHash().entries(VOTES_KEY_PREFIX + debateId);
         if (raw.isEmpty()) return null;
-        long forVotes = toLong(raw.get("FOR"));
-        long againstVotes = toLong(raw.get("AGAINST"));
+        long forVotes = parseCount(raw.get("FOR"));
+        long againstVotes = parseCount(raw.get("AGAINST"));
         String voteStatus = raw.get("VOTE_STATUS") != null ? raw.get("VOTE_STATUS").toString() : null;
         return VoteCountResponse.builder()
                 .forVotes(forVotes)
@@ -56,5 +59,11 @@ public class DebateVoteCacheService {
 
     public void invalidateVotes(Integer debateId) {
         redisTemplate.delete(VOTES_KEY_PREFIX + debateId);
+    }
+
+    private long parseCount(Object val) {
+        if (val == null) return 0;
+        String s = val.toString();
+        return s.isBlank() ? 0 : Long.parseLong(s);
     }
 }

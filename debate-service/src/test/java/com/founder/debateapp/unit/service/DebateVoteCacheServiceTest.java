@@ -5,19 +5,23 @@ import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.eq;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,32 +31,31 @@ class DebateVoteCacheServiceTest {
 
     @Mock private RedisTemplate<String, Object> redisTemplate;
     @Mock private RedisProperties redisProperties;
+    @Mock private RedisScript<Long> voteDeltaScript;
     @Mock private HashOperations<String, Object, Object> hashOps;
 
-    private DebateVoteCacheService service;
+    @InjectMocks private DebateVoteCacheService service;
 
     @BeforeEach
     void setUp() {
-        var cacheConfig = new RedisProperties.Cache();
-        cacheConfig.setDebateTtlSeconds(7200L);
-        when(redisProperties.getCache()).thenReturn(cacheConfig);
+        when(redisProperties.getDebateTtlSeconds()).thenReturn(7200L);
         when(redisTemplate.opsForHash()).thenReturn(hashOps);
-        service = new DebateVoteCacheService(redisTemplate, redisProperties);
     }
 
     @Test
-    void incrementVote_validParams_shouldIncrementAndExpire() {
+    void incrementVote_validParams_shouldExecuteDeltaScript() {
         service.incrementVote(1, "FOR");
 
-        verify(hashOps).increment("debate:votes:1", "FOR", 1L);
-        verify(redisTemplate).expire(eq("debate:votes:1"), eq(Duration.ofSeconds(7200L)));
+        verify(redisTemplate).execute(eq(voteDeltaScript),
+                eq(List.of("debate:votes:1")), eq("FOR"), eq("1"), eq("7200"));
     }
 
     @Test
-    void decrementVote_validParams_shouldDecrement() {
+    void decrementVote_validParams_shouldExecuteDeltaScript() {
         service.decrementVote(1, "AGAINST");
 
-        verify(hashOps).increment("debate:votes:1", "AGAINST", -1L);
+        verify(redisTemplate).execute(eq(voteDeltaScript),
+                eq(List.of("debate:votes:1")), eq("AGAINST"), eq("-1"), eq("7200"));
     }
 
     @Test

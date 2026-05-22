@@ -1,5 +1,6 @@
 package com.founder.debateapp.kafka.consumer;
 
+import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
@@ -28,7 +29,7 @@ public class DebateCacheConsumer {
 
     @KafkaHandler
     public void handleDebateStarted(DebateStartedEvent event) {
-        liveCacheService.cacheLiveDebate(cacheMapper.toCachedLiveDebate(event));
+        liveCacheService.cacheLiveDebate(cacheMapper.toLiveDebateDocument(event));
         participantCacheService.cacheParticipant(
                 event.debateId(), event.creatorId(), "OBSERVER", "CREATOR", "ACCEPTED");
         participantCacheService.addParticipantToSet(event.debateId(), event.creatorId());
@@ -38,7 +39,7 @@ public class DebateCacheConsumer {
     @KafkaHandler
     public void handleDebateUpdated(DebateUpdatedEvent event) {
         if ("LIVE".equals(event.status())) {
-            liveCacheService.cacheLiveDebate(cacheMapper.toCachedLiveDebate(event));
+            liveCacheService.cacheLiveDebate(cacheMapper.toLiveDebateDocument(event));
         }
         log.info("Refreshed LIVE debate cache id={}", event.debateId());
     }
@@ -128,17 +129,17 @@ public class DebateCacheConsumer {
 
     @KafkaHandler
     public void handleParticipantSideChanged(ParticipantSideChangedEvent event) {
-        participantCacheService.updateParticipantSide(event.debateId(), event.userId(), event.side());
+        participantCacheService.cacheParticipant(event.debateId(), event.userId(), event.side(), null, null);
     }
 
     @KafkaHandler
     public void handleParticipantModeratorAssigned(ParticipantModeratorAssignedEvent event) {
-        participantCacheService.updateParticipantRole(event.debateId(), event.userId(), event.role());
+        participantCacheService.cacheParticipant(event.debateId(), event.userId(), null, event.role(), null);
     }
 
     @KafkaHandler
     public void handleParticipantModeratorRemoved(ParticipantModeratorRemovedEvent event) {
-        participantCacheService.updateParticipantRole(event.debateId(), event.userId(), event.role());
+        participantCacheService.cacheParticipant(event.debateId(), event.userId(), null, event.role(), null);
     }
 
     @KafkaHandler(isDefault = true)

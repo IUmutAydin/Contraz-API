@@ -46,8 +46,8 @@ public class SubscriptionGuardInterceptor implements ChannelInterceptor {
             return message;
         }
 
-        var cached = participantCacheService.getCachedParticipant(debateId, userId);
-        if (cached == null || !"ACCEPTED".equals(cached.status())) {
+        var cached = participantCacheService.findCachedParticipant(debateId, userId);
+        if (cached == null || !"ACCEPTED".equals(cached.getStatus())) {
             log.warn("SUBSCRIBE rejected: userId={} not accepted in debateId={}", userId, debateId);
             throw new IllegalArgumentException("Not an accepted participant");
         }

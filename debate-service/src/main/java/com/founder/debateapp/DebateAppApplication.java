@@ -9,6 +9,7 @@ import org.springframework.data.mongodb.config.EnableMongoAuditing;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import com.founder.debateapp.config.RedisProperties;
+import com.redis.om.spring.annotations.EnableRedisDocumentRepositories;
 
 @SpringBootApplication
 @EnableJpaAuditing
@@ -16,6 +17,7 @@ import com.founder.debateapp.config.RedisProperties;
 @EnableScheduling
 @EnableDiscoveryClient
 @EnableConfigurationProperties(RedisProperties.class)
+@EnableRedisDocumentRepositories(basePackages = "com.founder.debateapp.repository.redis")
 public class DebateAppApplication {
 
     public static void main(String[] args) {
