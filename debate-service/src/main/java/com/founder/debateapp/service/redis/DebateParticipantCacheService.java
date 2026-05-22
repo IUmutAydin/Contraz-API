@@ -94,14 +94,18 @@ public class DebateParticipantCacheService {
     }
 
     private ParticipantResponse buildParticipantResponse(Integer userId, LiveParticipantDocument cached, CachedUserProfileDocument profile) {
-        return new ParticipantResponse(
-                null,
-                new ParticipantResponse.UserInfo(
-                        userId,
-                        profile != null ? profile.getFirstName() : null,
-                        profile != null ? profile.getLastName() : null,
-                        profile != null ? profile.getUsername() : null,
-                        profile != null ? profile.getProfilePictureId() : null),
-                cached.getSide(), cached.getRole(), cached.getStatus());
+        var userInfo = ParticipantResponse.UserInfo.builder()
+                .userId(userId)
+                .firstName(profile != null ? profile.getFirstName() : null)
+                .lastName(profile != null ? profile.getLastName() : null)
+                .userName(profile != null ? profile.getUsername() : null)
+                .profilePictureId(profile != null ? profile.getProfilePictureId() : null)
+                .build();
+        return ParticipantResponse.builder()
+                .user(userInfo)
+                .side(cached.getSide())
+                .role(cached.getRole())
+                .status(cached.getStatus())
+                .build();
     }
 }

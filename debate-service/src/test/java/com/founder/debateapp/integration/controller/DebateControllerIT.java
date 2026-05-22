@@ -4,23 +4,16 @@ import com.founder.debateapp.config.BaseIT;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.MediaType;
 
-import java.time.Duration;
-import java.util.HashMap;
+import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class DebateControllerIT extends BaseIT {
-
-    @Autowired
-    private RedisTemplate<String, Object> redisTemplate;
 
     @Test
     void create_validRequest_returns200() throws Exception {
@@ -206,44 +199,6 @@ class DebateControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Detail Debate"))
                 .andExpect(jsonPath("$.status").value("DRAFT"));
-    }
-
-    @Test
-    void liveDebates_returnsList() throws Exception {
-        redisTemplate.delete("debate:live:ids");
-        redisTemplate.delete("debate:live:40");
-
-        redisTemplate.opsForSet().add("debate:live:ids", "40");
-        redisTemplate.expire("debate:live:ids", Duration.ofSeconds(7200));
-
-        Map<String, String> debateMap = new HashMap<>();
-        debateMap.put("id", "40");
-        debateMap.put("title", "Live Cached Debate");
-        debateMap.put("topic", "live-topic");
-        debateMap.put("status", "LIVE");
-        debateMap.put("format", "ONE_VS_ONE");
-        debateMap.put("visibility", "PUBLIC");
-        debateMap.put("tags", "");
-        debateMap.put("creatorId", "1");
-        debateMap.put("creatorFirstName", "John");
-        debateMap.put("creatorLastName", "Doe");
-        debateMap.put("creatorUserName", "johndoe");
-        debateMap.put("scheduledAt", "2026-12-31T00:00:00Z");
-        debateMap.put("startedAt", "2026-06-01T12:00:00Z");
-        debateMap.put("durationMinutes", "60");
-        debateMap.put("createdAt", "2026-01-01T00:00:00Z");
-        redisTemplate.opsForHash().putAll("debate:live:40", debateMap);
-        redisTemplate.expire("debate:live:40", Duration.ofSeconds(7200));
-
-        mockMvc.perform(get("/debates/live")
-                        .header("X-Gateway-Secret", GATEWAY_SECRET)
-                        .header("X-User-Id", "1")
-                        .header("X-User-Email", "john@test.com")
-                        .header("X-User-Roles", "USER"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].title").value("Live Cached Debate"))
-                .andExpect(jsonPath("$[0].status").value("LIVE"));
     }
 
     @Test

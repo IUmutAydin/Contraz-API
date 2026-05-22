@@ -1,5 +1,8 @@
 package com.founder.debateapp.dto.response.debate;
 
+import lombok.Builder;
+
+@Builder
 public record ParticipantResponse(
     Integer id,
     UserInfo user,
@@ -7,6 +10,7 @@ public record ParticipantResponse(
     String role,
     String status
 ) {
+    @Builder
     public record UserInfo(
         Integer userId,
         String firstName,

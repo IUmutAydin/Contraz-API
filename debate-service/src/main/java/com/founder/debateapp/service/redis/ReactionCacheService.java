@@ -8,7 +8,6 @@ import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse.UserInfo;
 import com.founder.debateapp.exception.error.debate.DuplicateReactionException;
 import com.founder.debateapp.exception.error.debate.ReactionNotFoundException;
-import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +17,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -43,10 +45,9 @@ public class ReactionCacheService {
         String usersKey = USERS_KEY_PREFIX + debateId;
         String type = request.type().name();
         long ttl = redisProperties.getDebateTtlSeconds();
-        Duration ttlDuration = Duration.ofSeconds(ttl);
 
         var pending = new PendingReaction("ADD", argumentId, userId, type, Instant.now());
-        pushPending(debateId, pending, ttlDuration);
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(addReactionScript,
                 List.of(userHashKey, countsKey, usersKey),
@@ -64,10 +65,9 @@ public class ReactionCacheService {
         String countsKey = COUNTS_KEY_PREFIX + debateId;
         String newType = request.type().name();
         long ttl = redisProperties.getDebateTtlSeconds();
-        Duration ttlDuration = Duration.ofSeconds(ttl);
 
         var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
-        pushPending(debateId, pending, ttlDuration);
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(updateReactionScript,
                 List.of(userHashKey, countsKey), argumentId, newType);
@@ -84,10 +84,9 @@ public class ReactionCacheService {
         String countsKey = COUNTS_KEY_PREFIX + debateId;
         String usersKey = USERS_KEY_PREFIX + debateId;
         long ttl = redisProperties.getDebateTtlSeconds();
-        Duration ttlDuration = Duration.ofSeconds(ttl);
 
         var pending = new PendingReaction("DELETE", argumentId, userId, null, Instant.now());
-        pushPending(debateId, pending, ttlDuration);
+        pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(deleteReactionScript,
                 List.of(userHashKey, countsKey, usersKey), argumentId, userId.toString());

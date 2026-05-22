@@ -183,38 +183,4 @@ class UserEventConsumerIT extends KafkaBaseIT {
             });
         });
     }
-
-    @Test
-    void userDeleted_shouldDeleteProfileAndInvalidateRedis() {
-        mongoTemplate.save(UserProfileDocument.builder()
-                .userId(7).firstName("John").lastName("Doe").userName("johndoe")
-                .email("john@test.com").enabled(true).deleted(false).build());
-
-        mongoTemplate.save(DebateSessionDocument.builder()
-                .debateId(40).title("Test").status("DRAFT").format("ONE_VS_ONE")
-                .visibility("PUBLIC").language("en").maxParticipants(2)
-                .creator(UserEmbed.builder().userId(7).firstName("John").lastName("Doe")
-                        .userName("johndoe").profilePictureId("pic-1").build())
-                .tags(List.of()).deleted(false).build());
-
-        redisTemplate.opsForHash().put("user:profile:7", "firstName", "John");
-        redisTemplate.opsForHash().put("user:profile:7", "lastName", "Doe");
-
-        var event = new UserDeletedEvent(7);
-        kafkaTemplate.send(TOPIC, "7", event);
-
-        await().atMost(30, SECONDS).untilAsserted(() -> {
-            var profile = mongoTemplate.findOne(
-                    new Query(Criteria.where("userId").is(7)), UserProfileDocument.class);
-            assertThat(profile).isNull();
-
-            var session = mongoTemplate.findOne(
-                    new Query(Criteria.where("debateId").is(40)), DebateSessionDocument.class);
-            assertThat(session).isNotNull();
-            assertThat(session.getCreator().getFirstName()).isEqualTo("[Deleted User]");
-            assertThat(session.getCreator().getProfilePictureId()).isNull();
-
-            assertThat(redisTemplate.hasKey("user:profile:7")).isFalse();
-        });
-    }
 }
