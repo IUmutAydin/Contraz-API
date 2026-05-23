@@ -1,6 +1,7 @@
 package com.founder.debateapp.config;
 
 import com.founder.debateapp.websocket.interceptor.AuthChannelInterceptor;
+import com.founder.debateapp.websocket.interceptor.PresenceChannelInterceptor;
 import com.founder.debateapp.websocket.interceptor.WebSocketHandshakeInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
@@ -17,10 +18,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final WebSocketHandshakeInterceptor handshakeInterceptor;
     private final AuthChannelInterceptor authChannelInterceptor;
+    private final PresenceChannelInterceptor presenceChannelInterceptor;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
-        config.enableSimpleBroker("/topic", "/user");
+        config.enableSimpleBroker("/topic", "/user")
+                .setHeartbeatValue(new long[]{30000, 30000});
         config.setApplicationDestinationPrefixes("/app");
         config.setUserDestinationPrefix("/user");
     }
@@ -35,6 +38,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(authChannelInterceptor);
+        registration.interceptors(authChannelInterceptor, presenceChannelInterceptor);
     }
 }

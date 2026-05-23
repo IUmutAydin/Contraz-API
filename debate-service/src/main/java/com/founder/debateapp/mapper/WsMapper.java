@@ -36,6 +36,11 @@ public interface WsMapper {
     @Mapping(source = "debateId", target = "debateId")
     WsSessionPayload toSessionPayload(DebateDeletedEvent event);
 
+    @Mapping(source = "debateId", target = "debateId")
+    @Mapping(source = "status", target = "status")
+    @Mapping(source = "endedAt", target = "endedAt")
+    WsSessionPayload toSessionPayload(DebateDepletedEvent event);
+
     default ParticipantResponse toParticipantResponse(ParticipantJoinedEvent event, String profilePictureId) {
         return new ParticipantResponse(
                 event.participantId(),

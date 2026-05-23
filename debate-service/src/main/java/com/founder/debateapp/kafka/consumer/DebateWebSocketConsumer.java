@@ -36,6 +36,12 @@ public class DebateWebSocketConsumer {
     }
 
     @KafkaHandler
+    public void handleDebateDepleted(DebateDepletedEvent event) {
+        wsPublisher.publishToDebate(event.debateId(),
+                "DEBATE_DEPLETED", wsMapper.toSessionPayload(event));
+    }
+
+    @KafkaHandler
     public void handleDebateCancelled(DebateCancelledEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
                 "DEBATE_CANCELLED", wsMapper.toSessionPayload(event));

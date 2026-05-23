@@ -10,6 +10,7 @@ public enum EventType {
     DEBATE_COMPLETED(DebateCompletedEvent.class),
     DEBATE_CANCELLED(DebateCancelledEvent.class),
     DEBATE_DELETED(DebateDeletedEvent.class),
+    DEBATE_DEPLETED(DebateDepletedEvent.class),
 
     PARTICIPANT_JOINED(ParticipantJoinedEvent.class),
     PARTICIPANT_INVITED(ParticipantInvitedEvent.class),

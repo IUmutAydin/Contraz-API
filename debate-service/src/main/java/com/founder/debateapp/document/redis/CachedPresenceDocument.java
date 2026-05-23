@@ -13,7 +13,7 @@ import java.time.Instant;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(timeToLive = 60)
+@Document
 public class CachedPresenceDocument {
 
     @Id

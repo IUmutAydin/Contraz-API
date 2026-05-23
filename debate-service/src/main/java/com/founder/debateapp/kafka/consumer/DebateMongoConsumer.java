@@ -70,6 +70,14 @@ public class DebateMongoConsumer {
     }
 
     @KafkaHandler
+    public void handleDebateDepleted(DebateDepletedEvent event) {
+        withSession(event.debateId(), doc -> {
+            doc.setStatus(event.status());
+            doc.setEndedAt(event.endedAt());
+        });
+    }
+
+    @KafkaHandler
     public void handleDebateCancelled(DebateCancelledEvent event) {
         withSession(event.debateId(), doc -> doc.setStatus(event.status()));
     }

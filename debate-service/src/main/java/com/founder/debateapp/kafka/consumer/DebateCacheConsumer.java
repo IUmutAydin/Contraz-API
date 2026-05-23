@@ -49,6 +49,12 @@ public class DebateCacheConsumer {
     }
 
     @KafkaHandler
+    public void handleDebateDepleted(DebateDepletedEvent event) {
+        liveCacheService.invalidateDebate(event.debateId());
+        log.info("Invalidated cache for depleted debate id={}", event.debateId());
+    }
+
+    @KafkaHandler
     public void handleDebateCancelled(DebateCancelledEvent event) {
         liveCacheService.invalidateDebate(event.debateId());
         log.info("Invalidated cache for cancelled debate id={}", event.debateId());
