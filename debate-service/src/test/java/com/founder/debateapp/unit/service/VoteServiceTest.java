@@ -192,6 +192,18 @@ class VoteServiceTest {
     }
 
     @Test
+    void openVote_completedVote_shouldThrowInvalidStatus() {
+        var debate = Debate.builder().id(1).creatorId(1).title("Debate")
+                .status(DebateStatus.LIVE).voteStatus(VoteStatus.COMPLETED)
+                .visibility(DebateVisibility.PUBLIC).build();
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.openVoteIfValid(1)).thenReturn(0);
+
+        assertThatThrownBy(() -> voteService.openVote(1, 1))
+                .isInstanceOf(InvalidDebateStatusException.class);
+    }
+
+    @Test
     void openVote_notLive_shouldThrowDebateNotLive() {
         var debate = Debate.builder().id(1).creatorId(1).title("d")
                 .status(DebateStatus.DRAFT).build();

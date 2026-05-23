@@ -33,7 +33,6 @@ public class ReactionCacheService {
     private static final String USER_KEY_PREFIX = "debate:reaction:user:";
     private static final String PENDING_KEY_PREFIX = "debate:reactions:pending:";
     private static final String USERS_KEY_PREFIX = "debate:reaction:users:";
-    private static final String TOPIC_DEBATE = "/topic/debate/%d";
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
@@ -187,6 +186,6 @@ public class ReactionCacheService {
                 .reactionCounts(grouped.getOrDefault(argumentId, Map.of()))
                 .userReaction(userReaction)
                 .build();
-        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "REACTION_UPDATED", debateId, snapshot);
+        wsPublisher.publishToDebate(debateId, "REACTION_UPDATED", snapshot);
     }
 }

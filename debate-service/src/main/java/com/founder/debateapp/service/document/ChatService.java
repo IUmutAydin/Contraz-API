@@ -22,8 +22,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ChatService {
 
-    private static final String TOPIC_DEBATE = "/topic/debate/%d";
-
     private final DebateMessageMongoRepository repository;
     private final DocumentMapper documentMapper;
     private final DebateDocumentHelper helper;
@@ -42,7 +40,7 @@ public class ChatService {
                 .build();
         repository.save(msg);
         var response = documentMapper.toChatMessageResponse(msg);
-        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "CHAT_MESSAGE_SENT", debateId, response);
+        wsPublisher.publishToDebate(debateId, "CHAT_MESSAGE_SENT", response);
         return response;
     }
 
@@ -61,7 +59,7 @@ public class ChatService {
         var response = repository.findByMessageId(debateId, messageId)
                 .map(documentMapper::toChatMessageResponse)
                 .orElseThrow(MessageNotFoundException::new);
-        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "CHAT_MESSAGE_EDITED", debateId, response);
+        wsPublisher.publishToDebate(debateId, "CHAT_MESSAGE_EDITED", response);
         return response;
     }
 
@@ -74,7 +72,7 @@ public class ChatService {
         }
 
         repository.softDeleteMessage(debateId, messageId);
-        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "CHAT_MESSAGE_DELETED", debateId,
+        wsPublisher.publishToDebate(debateId, "CHAT_MESSAGE_DELETED",
                 Map.of("messageId", messageId, "deletedBy", userId));
     }
 

@@ -235,6 +235,14 @@ class DebateServiceHelperTest {
     }
 
     @Test
+    void checkVoteOpen_completed_shouldThrow() {
+        var debate = Debate.builder().id(1).voteStatus(VoteStatus.COMPLETED).build();
+
+        assertThatThrownBy(() -> helper.checkVoteOpen(debate))
+                .isInstanceOf(VotingNotOpenException.class);
+    }
+
+    @Test
     void requireAcceptedObserver_valid_shouldReturnParticipant() {
         var participant = DebateParticipant.builder()
                 .id(5).userId(20).side(ParticipantSide.OBSERVER)

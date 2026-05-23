@@ -11,15 +11,17 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class WsPublisher {
 
+    private static final String TOPIC_DEBATE = "/topic/debate/%d";
+
     private final SimpMessagingTemplate messagingTemplate;
 
-    public void publish(String destination, String event, Integer debateId, Object data) {
-        var envelope = new WsEnvelope(event, debateId, Instant.now(), data);
-        messagingTemplate.convertAndSend(destination, envelope);
+    public <T> void publishToDebate(Integer debateId, String event, T data) {
+        var envelope = new WsEnvelope<T>(event, debateId, Instant.now(), data);
+        messagingTemplate.convertAndSend(TOPIC_DEBATE.formatted(debateId), envelope);
     }
 
-    public void publishToUser(String userId, String event, Integer debateId, Object data) {
-        var envelope = new WsEnvelope(event, debateId, Instant.now(), data);
-        messagingTemplate.convertAndSendToUser(userId, "/queue/notifications", envelope);
+    public <T> void notifyUser(Integer userId, String event, Integer debateId, T data) {
+        var envelope = new WsEnvelope<T>(event, debateId, Instant.now(), data);
+        messagingTemplate.convertAndSendToUser(String.valueOf(userId), "/queue/notifications", envelope);
     }
 }

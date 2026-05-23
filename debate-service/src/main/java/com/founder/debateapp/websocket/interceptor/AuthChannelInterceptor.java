@@ -9,6 +9,7 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -32,15 +33,15 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
             Integer userId = (Integer) attrs.get("userId");
             String email = (String) attrs.get("email");
             @SuppressWarnings("unchecked")
-            var authorities = (List<java.security.Principal>) attrs.get("authorities");
+            var authorities = (List<SimpleGrantedAuthority>) attrs.get("authorities");
 
             if (userId == null || email == null) {
                 log.warn("STOMP CONNECT rejected: missing user identity");
                 return message;
             }
 
-            var principal = UserPrincipal.of(userId, email,
-                    authorities != null ? (List) authorities : List.of());
+            var principal = new UserPrincipal(userId, email,
+                    authorities != null ? authorities : List.of());
             var auth = new UsernamePasswordAuthenticationToken(principal, null,
                     principal.authorities());
             accessor.setUser(auth);

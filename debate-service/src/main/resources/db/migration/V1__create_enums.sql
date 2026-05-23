@@ -27,7 +27,7 @@ CREATE TYPE result_type AS ENUM (
 );
 
 CREATE TYPE vote_status AS ENUM (
-    'OPEN', 'CLOSED'
+    'OPEN', 'CLOSED', 'COMPLETED'
 );
 
 CREATE TYPE event_type AS ENUM (

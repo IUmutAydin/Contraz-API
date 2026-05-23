@@ -218,10 +218,10 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleVoteClosed_shouldCacheVoteStatus() {
-        var event = new VoteClosedEvent(1, "CLOSED");
+        var event = new VoteClosedEvent(1, "COMPLETED");
 
         consumer.handleVoteClosed(event);
 
-        verify(voteCacheService).cacheVoteStatus(1, "CLOSED");
+        verify(voteCacheService).cacheVoteStatus(1, "COMPLETED");
     }
 }

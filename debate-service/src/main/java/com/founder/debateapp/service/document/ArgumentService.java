@@ -26,8 +26,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ArgumentService {
 
-    private static final String TOPIC_DEBATE = "/topic/debate/%d";
-
     private final DebateArgumentMongoRepository argumentRepository;
     private final DocumentMapper documentMapper;
     private final DebateDocumentHelper helper;
@@ -52,7 +50,7 @@ public class ArgumentService {
                 .build();
         argumentRepository.save(arg);
         var response = documentMapper.toArgumentResponse(arg);
-        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "ARGUMENT_ADDED", debateId, response);
+        wsPublisher.publishToDebate(debateId, "ARGUMENT_ADDED", response);
         return response;
     }
 
@@ -69,7 +67,7 @@ public class ArgumentService {
         var response = argumentRepository.findByArgumentId(debateId, argumentId)
                 .map(documentMapper::toArgumentResponse)
                 .orElseThrow(ArgumentNotFoundException::new);
-        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "ARGUMENT_UPDATED", debateId, response);
+        wsPublisher.publishToDebate(debateId, "ARGUMENT_UPDATED", response);
         return response;
     }
 
@@ -81,7 +79,7 @@ public class ArgumentService {
             throw new NotOwnerException();
         }
         argumentRepository.softDeleteArgument(debateId, argumentId);
-        wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), "ARGUMENT_DELETED", debateId,
+        wsPublisher.publishToDebate(debateId, "ARGUMENT_DELETED",
                 Map.of("argumentId", argumentId, "deletedBy", userId));
     }
 

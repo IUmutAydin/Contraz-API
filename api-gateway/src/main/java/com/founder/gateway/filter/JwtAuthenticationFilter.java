@@ -28,7 +28,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 
         if (path.startsWith("/api/v1/auth/") ||
             path.startsWith("/swagger-ui") ||
-            path.startsWith("/v3/api-docs")) {
+            path.startsWith("/v3/api-docs") ||
+            path.startsWith("/ws")) {
             return chain.filter(exchange);
         }
 

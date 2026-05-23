@@ -1,7 +1,6 @@
 package com.founder.debateapp.config;
 
 import com.founder.debateapp.websocket.interceptor.AuthChannelInterceptor;
-import com.founder.debateapp.websocket.interceptor.SubscriptionGuardInterceptor;
 import com.founder.debateapp.websocket.interceptor.WebSocketHandshakeInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
@@ -18,7 +17,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final WebSocketHandshakeInterceptor handshakeInterceptor;
     private final AuthChannelInterceptor authChannelInterceptor;
-    private final SubscriptionGuardInterceptor subscriptionGuardInterceptor;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
@@ -37,6 +35,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(authChannelInterceptor, subscriptionGuardInterceptor);
+        registration.interceptors(authChannelInterceptor);
     }
 }

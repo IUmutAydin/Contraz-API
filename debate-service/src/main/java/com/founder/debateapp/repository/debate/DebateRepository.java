@@ -19,7 +19,9 @@ public interface DebateRepository extends JpaRepository<Debate, Integer> {
     int startIfValid(@Param("id") Integer id, @Param("now") Instant now);
 
     @Modifying
-    @Query("UPDATE Debate d SET d.status = 'COMPLETED', d.endedAt = :now, d.voteStatus = 'CLOSED' WHERE d.id = :id AND d.status = 'LIVE'")
+    @Query("UPDATE Debate d SET d.status = 'COMPLETED', d.endedAt = :now, " +
+            "d.voteStatus = CASE WHEN d.voteStatus = 'OPEN' THEN 'CLOSED' ELSE d.voteStatus END " +
+            "WHERE d.id = :id AND d.status = 'LIVE'")
     int endIfValid(@Param("id") Integer id, @Param("now") Instant now);
 
     @Modifying
@@ -27,7 +29,7 @@ public interface DebateRepository extends JpaRepository<Debate, Integer> {
     int openVoteIfValid(@Param("id") Integer id);
 
     @Modifying
-    @Query("UPDATE Debate d SET d.voteStatus = 'CLOSED' WHERE d.id = :id AND d.voteStatus = 'OPEN'")
+    @Query("UPDATE Debate d SET d.voteStatus = 'COMPLETED' WHERE d.id = :id AND d.voteStatus = 'OPEN'")
     int closeVoteIfValid(@Param("id") Integer id);
 }
 

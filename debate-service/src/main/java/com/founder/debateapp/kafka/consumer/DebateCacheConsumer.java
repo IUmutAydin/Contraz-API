@@ -19,8 +19,6 @@ import org.springframework.stereotype.Component;
 @KafkaListener(topics = "debate.events", groupId = "debate-redis-sync", concurrency = "3")
 public class DebateCacheConsumer {
 
-    private static final String TOPIC_DEBATE = "/topic/debate/%d";
-
     private final CacheMapper cacheMapper;
     private final DebateLiveCacheService liveCacheService;
     private final DebateParticipantCacheService participantCacheService;
@@ -82,7 +80,7 @@ public class DebateCacheConsumer {
     public void handleVoteClosed(VoteClosedEvent event) {
         voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus());
         publishVoteSnapshot(event.debateId(), "VOTE_CLOSED");
-        log.info("Cached voteStatus=CLOSED for debate id={}", event.debateId());
+        log.info("Cached voteStatus=COMPLETED for debate id={}", event.debateId());
     }
 
     @KafkaHandler
@@ -150,7 +148,7 @@ public class DebateCacheConsumer {
     private void publishVoteSnapshot(Integer debateId, String eventType) {
         var snapshot = voteCacheService.getCachedVoteCounts(debateId);
         if (snapshot != null) {
-            wsPublisher.publish(TOPIC_DEBATE.formatted(debateId), eventType, debateId, snapshot);
+            wsPublisher.publishToDebate(debateId, eventType, snapshot);
         }
     }
 }

@@ -223,19 +223,19 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
     }
 
     @Test
-    void voteClosed_shouldCacheVoteStatusClosed() {
+    void voteClosed_shouldCacheVoteStatusCompleted() {
         redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1100", "FOR", 5);
         redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1100", "AGAINST", 2);
         redisTemplate.opsForHash().put(VOTES_KEY_PREFIX + "1100", "VOTE_STATUS", "OPEN");
 
-        var event = new VoteClosedEvent(1100, "CLOSED");
+        var event = new VoteClosedEvent(1100, "COMPLETED");
         kafkaTemplate.send(TOPIC, "1100", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
             Map<Object, Object> votes = redisTemplate.opsForHash().entries(VOTES_KEY_PREFIX + "1100");
             assertThat(votes).isNotEmpty();
             assertThat(votes.get("VOTE_STATUS")).isNotNull();
-            assertThat(votes.get("VOTE_STATUS").toString()).isEqualTo("CLOSED");
+            assertThat(votes.get("VOTE_STATUS").toString()).isEqualTo("COMPLETED");
             assertThat(votes.get("FOR").toString()).isEqualTo("5");
         });
     }
