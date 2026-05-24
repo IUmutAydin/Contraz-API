@@ -1,0 +1,354 @@
+package com.founder.debateapp.unit.kafka;
+
+import com.founder.debateapp.dto.response.debate.ParticipantResponse;
+import com.founder.debateapp.event.*;
+import com.founder.debateapp.kafka.consumer.DebateWebSocketConsumer;
+import com.founder.debateapp.mapper.WsMapper;
+import com.founder.debateapp.service.redis.DebateParticipantCacheService;
+import com.founder.debateapp.websocket.dto.WsNotification;
+import com.founder.debateapp.websocket.dto.WsSessionPayload;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class DebateWebSocketConsumerTest {
+
+    @Mock private WsPublisher wsPublisher;
+    @Mock private WsMapper wsMapper;
+    @Mock private DebateParticipantCacheService participantCacheService;
+
+    @InjectMocks private DebateWebSocketConsumer consumer;
+
+    @Test
+    void handleDebateStarted_shouldPublishToDebate() {
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC",
+                List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now());
+        var payload = new WsSessionPayload(1, "Test", null, null, null, null, null, null);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+
+        consumer.handleDebateStarted(event);
+
+        verify(wsMapper).toSessionPayload(event);
+        verify(wsPublisher).publishToDebate(1, "DEBATE_STARTED", payload);
+    }
+
+    @Test
+    void handleDebateCompleted_shouldPublishToDebate() {
+        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now());
+        var payload = new WsSessionPayload(1, null, "COMPLETED", null, null, null, null, null);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+
+        consumer.handleDebateCompleted(event);
+
+        verify(wsMapper).toSessionPayload(event);
+        verify(wsPublisher).publishToDebate(1, "DEBATE_COMPLETED", payload);
+    }
+
+    @Test
+    void handleDebateDepleted_shouldPublishToDebate() {
+        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
+        var payload = new WsSessionPayload(1, null, "DEPLETED", null, null, null, null, null);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+
+        consumer.handleDebateDepleted(event);
+
+        verify(wsMapper).toSessionPayload(event);
+        verify(wsPublisher).publishToDebate(1, "DEBATE_DEPLETED", payload);
+    }
+
+    @Test
+    void handleDebateCancelled_shouldPublishToDebate() {
+        var event = new DebateCancelledEvent(1, "CANCELLED");
+        var payload = new WsSessionPayload(1, null, "CANCELLED", null, null, null, null, null);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+
+        consumer.handleDebateCancelled(event);
+
+        verify(wsMapper).toSessionPayload(event);
+        verify(wsPublisher).publishToDebate(1, "DEBATE_CANCELLED", payload);
+    }
+
+    @Test
+    void handleDebateUpdated_shouldPublishToDebate() {
+        var event = new DebateUpdatedEvent(1, "Updated", "desc", 10, Instant.now(),
+                "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null,
+                List.of("tag1"), false);
+        var payload = new WsSessionPayload(1, "Updated", null, null, null, null, null, null);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+
+        consumer.handleDebateUpdated(event);
+
+        verify(wsMapper).toSessionPayload(event);
+        verify(wsPublisher).publishToDebate(1, "DEBATE_UPDATED", payload);
+    }
+
+    @Test
+    void handleDebateDeleted_shouldPublishToDebate() {
+        var event = new DebateDeletedEvent(1);
+        var payload = new WsSessionPayload(1, null, null, null, null, null, null, null);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+
+        consumer.handleDebateDeleted(event);
+
+        verify(wsMapper).toSessionPayload(event);
+        verify(wsPublisher).publishToDebate(1, "DEBATE_DELETED", payload);
+    }
+
+    @Test
+    void handleParticipantJoined_shouldPublishToDebate() {
+        var event = new ParticipantJoinedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        var response = new ParticipantResponse(1,
+                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                null, null, null);
+        when(wsMapper.toParticipantResponse(event, null)).thenReturn(response);
+
+        consumer.handleParticipantJoined(event);
+
+        verify(wsMapper).toParticipantResponse(event, null);
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_JOINED", response);
+    }
+
+    @Test
+    void handleParticipantAccepted_shouldPublishAndNotifyUser() {
+        var event = new ParticipantAcceptedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        var response = new ParticipantResponse(1,
+                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                null, null, null);
+        var notification = new WsNotification(1, 20, null, null, null, null, null, "ACCEPTED");
+        when(wsMapper.toParticipantResponse(event, null)).thenReturn(response);
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+
+        consumer.handleParticipantAccepted(event);
+
+        verify(wsMapper).toParticipantResponse(event, null);
+        verify(wsMapper).toNotification(event);
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_ACCEPTED", response);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_ACCEPTED", 10, notification);
+    }
+
+    @Test
+    void handleParticipantInvited_shouldNotifyUserOnly() {
+        var event = new ParticipantInvitedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "OBSERVER", "PARTICIPANT", "INVITED");
+        var notification = new WsNotification(1, 20, null, null, null, null, null, "INVITED");
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+
+        consumer.handleParticipantInvited(event);
+
+        verify(wsMapper).toNotification(event);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_INVITED", 10, notification);
+        verify(wsPublisher, never()).publishToDebate(any(), any(), any());
+    }
+
+    @Test
+    void handleParticipantJoinRequested_shouldNotifyAllMods() {
+        var event = new ParticipantJoinRequestedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "OBSERVER", "PARTICIPANT", "REQUESTED");
+        var notification = new WsNotification(1, 20, null, null, null, null, null, "REQUESTED");
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+        when(participantCacheService.getCreatorAndModeratorIds(10))
+                .thenReturn(List.of(10, 20));
+
+        consumer.handleParticipantJoinRequested(event);
+
+        verify(wsMapper).toNotification(event);
+        verify(participantCacheService).getCreatorAndModeratorIds(10);
+        verify(wsPublisher).notifyUser(10, "PARTICIPANT_JOIN_REQUESTED", 10, notification);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_JOIN_REQUESTED", 10, notification);
+        verify(wsPublisher, never()).publishToDebate(any(), any(), any());
+    }
+
+    @Test
+    void handleParticipantJoinRequested_noMods_shouldNotNotify() {
+        var event = new ParticipantJoinRequestedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "OBSERVER", "PARTICIPANT", "REQUESTED");
+        var notification = new WsNotification(1, 20, null, null, null, null, null, "REQUESTED");
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+        when(participantCacheService.getCreatorAndModeratorIds(10))
+                .thenReturn(List.of());
+
+        consumer.handleParticipantJoinRequested(event);
+
+        verify(wsMapper).toNotification(event);
+        verify(participantCacheService).getCreatorAndModeratorIds(10);
+        verify(wsPublisher, never()).notifyUser(any(), any(), any(), any());
+        verify(wsPublisher, never()).publishToDebate(any(), any(), any());
+    }
+
+    @Test
+    void handleParticipantDeclined_shouldNotifyAllMods() {
+        var event = new ParticipantDeclinedEvent(1, 10, 20, "DECLINED");
+        var notification = new WsNotification(1, 20, null, null, null, null, null, "DECLINED");
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+        when(participantCacheService.getCreatorAndModeratorIds(10))
+                .thenReturn(List.of(10, 20));
+
+        consumer.handleParticipantDeclined(event);
+
+        verify(wsMapper).toNotification(event);
+        verify(participantCacheService).getCreatorAndModeratorIds(10);
+        verify(wsPublisher).notifyUser(10, "PARTICIPANT_DECLINED", 10, notification);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_DECLINED", 10, notification);
+        verify(wsPublisher, never()).publishToDebate(any(), any(), any());
+    }
+
+    @Test
+    void handleParticipantLeft_shouldPublishInlineResponse() {
+        var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
+
+        consumer.handleParticipantLeft(event);
+
+        var captor = ArgumentCaptor.forClass(ParticipantResponse.class);
+        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_LEFT"), captor.capture());
+        verifyNoInteractions(wsMapper);
+
+        var response = captor.getValue();
+        assertThat(response.id()).isEqualTo(5);
+        assertThat(response.user().userId()).isEqualTo(20);
+        assertThat(response.user().firstName()).isNull();
+        assertThat(response.user().lastName()).isNull();
+        assertThat(response.user().userName()).isNull();
+        assertThat(response.user().profilePictureId()).isNull();
+        assertThat(response.side()).isNull();
+        assertThat(response.role()).isNull();
+        assertThat(response.status()).isEqualTo("LEFT");
+    }
+
+    @Test
+    void handleParticipantKicked_shouldPublishAndNotify() {
+        var event = new ParticipantKickedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "OBSERVER", "PARTICIPANT", "KICKED");
+        var response = new ParticipantResponse(1,
+                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                null, null, null);
+        var notification = new WsNotification(1, 20, null, null, null, null, null, "KICKED");
+        when(wsMapper.toParticipantResponse(event, null)).thenReturn(response);
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+
+        consumer.handleParticipantKicked(event);
+
+        verify(wsMapper).toParticipantResponse(event, null);
+        verify(wsMapper).toNotification(event);
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_KICKED", response);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_KICKED", 10, notification);
+    }
+
+    @Test
+    void handleParticipantModeratorAssigned_shouldPublishAndNotify() {
+        var event = new ParticipantModeratorAssignedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "MODERATOR");
+        var notification = new WsNotification(1, 20, null, null, null, null, "MODERATOR", null);
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+
+        consumer.handleParticipantModeratorAssigned(event);
+
+        var captor = ArgumentCaptor.forClass(ParticipantResponse.class);
+        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_MODERATOR_ASSIGNED"), captor.capture());
+        verify(wsMapper).toNotification(event);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_MODERATOR_ASSIGNED", 10, notification);
+
+        var response = captor.getValue();
+        assertThat(response.id()).isEqualTo(1);
+        assertThat(response.user().userId()).isEqualTo(20);
+        assertThat(response.user().firstName()).isEqualTo("John");
+        assertThat(response.user().lastName()).isEqualTo("Doe");
+        assertThat(response.user().userName()).isEqualTo("johndoe");
+        assertThat(response.user().profilePictureId()).isNull();
+        assertThat(response.role()).isEqualTo("MODERATOR");
+        assertThat(response.side()).isNull();
+        assertThat(response.status()).isNull();
+    }
+
+    @Test
+    void handleParticipantModeratorRemoved_shouldPublishAndNotify() {
+        var event = new ParticipantModeratorRemovedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "PARTICIPANT");
+        var notification = new WsNotification(1, 20, null, null, null, null, "PARTICIPANT", null);
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+
+        consumer.handleParticipantModeratorRemoved(event);
+
+        var captor = ArgumentCaptor.forClass(ParticipantResponse.class);
+        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_MODERATOR_REMOVED"), captor.capture());
+        verify(wsMapper).toNotification(event);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_MODERATOR_REMOVED", 10, notification);
+
+        var response = captor.getValue();
+        assertThat(response.id()).isEqualTo(1);
+        assertThat(response.user().userId()).isEqualTo(20);
+        assertThat(response.user().firstName()).isEqualTo("John");
+        assertThat(response.user().lastName()).isEqualTo("Doe");
+        assertThat(response.user().userName()).isEqualTo("johndoe");
+        assertThat(response.user().profilePictureId()).isNull();
+        assertThat(response.role()).isEqualTo("PARTICIPANT");
+        assertThat(response.side()).isNull();
+        assertThat(response.status()).isNull();
+    }
+
+    @Test
+    void handleParticipantSideChanged_shouldPublishAndNotify() {
+        var event = new ParticipantSideChangedEvent(1, 10, 20, "FOR");
+        var notification = new WsNotification(1, 20, null, null, null, "FOR", null, null);
+        when(wsMapper.toNotification(event)).thenReturn(notification);
+
+        consumer.handleParticipantSideChanged(event);
+
+        var captor = ArgumentCaptor.forClass(ParticipantResponse.class);
+        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_SIDE_CHANGED"), captor.capture());
+        verify(wsMapper).toNotification(event);
+        verify(wsPublisher).notifyUser(20, "PARTICIPANT_SIDE_CHANGED", 10, notification);
+
+        var response = captor.getValue();
+        assertThat(response.id()).isEqualTo(1);
+        assertThat(response.user().userId()).isEqualTo(20);
+        assertThat(response.user().firstName()).isNull();
+        assertThat(response.user().lastName()).isNull();
+        assertThat(response.user().userName()).isNull();
+        assertThat(response.user().profilePictureId()).isNull();
+        assertThat(response.side()).isEqualTo("FOR");
+        assertThat(response.role()).isNull();
+        assertThat(response.status()).isNull();
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void handleVoteOpened_shouldPublishMap() {
+        var event = new VoteOpenedEvent(10, "OPEN");
+
+        consumer.handleVoteOpened(event);
+
+        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+        verify(wsPublisher).publishToDebate(eq(10), eq("VOTE_OPENED"), captor.capture());
+        verifyNoInteractions(wsMapper);
+
+        var map = captor.getValue();
+        assertThat(map).containsEntry("debateId", 10);
+        assertThat(map).containsEntry("voteStatus", "OPEN");
+    }
+
+    @Test
+    void unknown_shouldNotPublish() {
+        var event = new Object();
+
+        consumer.unknown(event);
+
+        verifyNoInteractions(wsPublisher);
+        verifyNoInteractions(wsMapper);
+    }
+}

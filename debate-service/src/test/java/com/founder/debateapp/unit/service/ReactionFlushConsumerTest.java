@@ -3,6 +3,7 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.event.DebateCancelledEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateCreatedEvent;
+import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.kafka.consumer.ReactionFlushConsumer;
 import com.founder.debateapp.service.sync.reaction.ReactionSyncProcessor;
 import org.junit.jupiter.api.Test;
@@ -47,5 +48,14 @@ class ReactionFlushConsumerTest {
                 "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of()));
 
         verifyNoInteractions(reactionSyncProcessor);
+    }
+
+    @Test
+    void handleDebateDepleted_shouldCallFinalFlush() {
+        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
+
+        consumer.handleDebateDepleted(event);
+
+        verify(reactionSyncProcessor).finalFlush(1);
     }
 }

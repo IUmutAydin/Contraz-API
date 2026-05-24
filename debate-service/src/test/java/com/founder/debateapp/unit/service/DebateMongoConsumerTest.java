@@ -203,4 +203,17 @@ class DebateMongoConsumerTest {
 
         verify(participantDocumentService).updateParticipantSide(10, 10, "FOR");
     }
+
+    @Test
+    void handleDebateDepleted_shouldUpdateStatusAndEndedAt() {
+        var sessionDoc = buildSessionDoc(1);
+        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.save(any())).thenReturn(sessionDoc);
+        var endedAt = Instant.now();
+        var event = new DebateDepletedEvent(1, "DEPLETED", endedAt);
+
+        consumer.handleDebateDepleted(event);
+
+        verify(sessionRepository).save(sessionDoc);
+    }
 }

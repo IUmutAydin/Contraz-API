@@ -8,6 +8,8 @@ import com.founder.debateapp.exception.error.debate.DuplicateReactionException;
 import com.founder.debateapp.exception.error.debate.ReactionNotFoundException;
 import com.founder.debateapp.service.redis.ReactionCacheService;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
+import com.founder.debateapp.websocket.dto.ReactionSnapshot;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,6 +54,7 @@ class ReactionCacheServiceTest {
     @Mock private RedisScript<Long> addReactionScript;
     @Mock private RedisScript<Long> updateReactionScript;
     @Mock private RedisScript<Long> deleteReactionScript;
+    @Mock private WsPublisher wsPublisher;
     @Mock private HashOperations<String, Object, Object> hashOps;
     @Mock private SetOperations<String, Object> setOps;
     @Mock private ListOperations<String, Object> listOps;
@@ -65,7 +68,7 @@ class ReactionCacheServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         service = new ReactionCacheService(redisTemplate, redisProperties, objectMapper,
-                addReactionScript, updateReactionScript, deleteReactionScript);
+                addReactionScript, updateReactionScript, deleteReactionScript, wsPublisher);
 
         lenient().when(redisProperties.getDebateTtlSeconds()).thenReturn(7200L);
         lenient().when(redisTemplate.opsForHash()).thenReturn(hashOps);
@@ -99,6 +102,7 @@ class ReactionCacheServiceTest {
                 eq(ARG_ID), eq("FIRE"), eq("7200"), eq("42"));
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"ADD\"}"));
         verify(redisTemplate).expire(eq("debate:reactions:pending:1"), eq(Duration.ofSeconds(7200L)));
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
     }
 
     @Test
@@ -125,8 +129,8 @@ class ReactionCacheServiceTest {
         assertThat(result.type()).isEqualTo("FIRE");
 
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"ADD\"}"));
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
     }
-
     @Test
     void updateReaction_success_shouldExecuteLuaAndPushPending() throws Exception {
         when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"UPDATE\"}");
@@ -143,6 +147,7 @@ class ReactionCacheServiceTest {
 
         verify(redisTemplate).execute(eq(updateReactionScript), anyList(), eq(ARG_ID), eq("FIRE"));
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"UPDATE\"}"));
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
     }
 
     @Test
@@ -167,6 +172,7 @@ class ReactionCacheServiceTest {
 
         verify(redisTemplate).execute(eq(deleteReactionScript), anyList(), eq(ARG_ID), eq("42"));
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"DELETE\"}"));
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
     }
 
     @Test

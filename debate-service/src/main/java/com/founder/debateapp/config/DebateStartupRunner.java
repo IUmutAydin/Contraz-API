@@ -26,17 +26,21 @@ public class DebateStartupRunner {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
-        log.info("Running startup safety check for LIVE debates");
-        presenceService.clearAllPresence();
+        try {
+            log.info("Running startup safety check for LIVE debates");
+            presenceService.clearAllPresence();
 
-        List<Integer> liveDebateIds = liveCacheService.getAllCachedLiveDebateIds();
-        for (Integer debateId : liveDebateIds) {
-            Boolean exists = redisTemplate.hasKey(DEPLETE_KEY_PREFIX + debateId);
-            if (exists != null && exists) continue;
-            redisTemplate.opsForValue().set(DEPLETE_KEY_PREFIX + debateId,
-                    String.valueOf(System.currentTimeMillis()),
-                    Duration.ofSeconds(DEPLETE_TTL_SECONDS));
-            log.info("Startup: deplete timer set for debateId={}", debateId);
+            List<Integer> liveDebateIds = liveCacheService.getAllCachedLiveDebateIds();
+            for (Integer debateId : liveDebateIds) {
+                Boolean exists = redisTemplate.hasKey(DEPLETE_KEY_PREFIX + debateId);
+                if (exists != null && exists) continue;
+                redisTemplate.opsForValue().set(DEPLETE_KEY_PREFIX + debateId,
+                        String.valueOf(System.currentTimeMillis()),
+                        Duration.ofSeconds(DEPLETE_TTL_SECONDS));
+                log.info("Startup: deplete timer set for debateId={}", debateId);
+            }
+        } catch (Exception e) {
+            log.warn("Startup safety check skipped: {}", e.getMessage());
         }
     }
 }

@@ -64,6 +64,11 @@
         "external_directory": "allow"
       }
     },
+    "explore": {
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4-flash",
+      "description": "Fast codebase exploration - find files by pattern, search code, answer questions about structure. Invoke with @explore."
+    },
     "reviewer": {
       "mode": "subagent",
       "model": "opencode-go/deepseek-v4-flash",

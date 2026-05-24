@@ -1,12 +1,14 @@
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.redis.LiveDebateDocument;
+import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.kafka.consumer.DebateCacheConsumer;
 import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -26,6 +29,7 @@ class DebateCacheConsumerTest {
     @Mock private DebateLiveCacheService liveCacheService;
     @Mock private DebateParticipantCacheService participantCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
+    @Mock private WsPublisher wsPublisher;
 
     @InjectMocks private DebateCacheConsumer consumer;
 
@@ -96,21 +100,27 @@ class DebateCacheConsumerTest {
     @Test
     void handleVoteCast_newVote_shouldIncrementVote() {
         var event = new VoteCastEvent(1, 10, 20, "FOR", null);
+        when(voteCacheService.getCachedVoteCounts(10)).thenReturn(VoteCountResponse.builder()
+                .forVotes(1).againstVotes(0).totalVotes(1).voteStatus("OPEN").build());
 
         consumer.handleVoteCast(event);
 
         verify(voteCacheService).incrementVote(10, "FOR");
         verify(voteCacheService, never()).decrementVote(anyInt(), anyString());
+        verify(wsPublisher).publishToDebate(eq(10), eq("VOTE_CAST"), any(VoteCountResponse.class));
     }
 
     @Test
     void handleVoteCast_changedVote_shouldDecrementOldAndIncrementNew() {
         var event = new VoteCastEvent(1, 10, 20, "AGAINST", "FOR");
+        when(voteCacheService.getCachedVoteCounts(10)).thenReturn(VoteCountResponse.builder()
+                .forVotes(0).againstVotes(1).totalVotes(1).voteStatus("OPEN").build());
 
         consumer.handleVoteCast(event);
 
         verify(voteCacheService).decrementVote(10, "FOR");
         verify(voteCacheService).incrementVote(10, "AGAINST");
+        verify(wsPublisher).publishToDebate(eq(10), eq("VOTE_CAST"), any(VoteCountResponse.class));
     }
 
     @Test
@@ -219,9 +229,42 @@ class DebateCacheConsumerTest {
     @Test
     void handleVoteClosed_shouldCacheVoteStatus() {
         var event = new VoteClosedEvent(1, "COMPLETED");
+        when(voteCacheService.getCachedVoteCounts(1)).thenReturn(VoteCountResponse.builder()
+                .forVotes(5).againstVotes(3).totalVotes(8).voteStatus("COMPLETED").build());
 
         consumer.handleVoteClosed(event);
 
         verify(voteCacheService).cacheVoteStatus(1, "COMPLETED");
+        verify(wsPublisher).publishToDebate(eq(1), eq("VOTE_CLOSED"), any(VoteCountResponse.class));
+    }
+
+    @Test
+    void handleVoteCast_nullSnapshot_shouldNotPublish() {
+        var event = new VoteCastEvent(1, 10, 20, "FOR", null);
+        when(voteCacheService.getCachedVoteCounts(10)).thenReturn(null);
+
+        consumer.handleVoteCast(event);
+
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
+    }
+
+    @Test
+    void handleDebateDepleted_shouldInvalidateDebate() {
+        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
+
+        consumer.handleDebateDepleted(event);
+
+        verify(liveCacheService).invalidateDebate(1);
+    }
+
+    @Test
+    void handleVoteClosed_nullSnapshot_shouldNotPublish() {
+        var event = new VoteClosedEvent(1, "COMPLETED");
+        when(voteCacheService.getCachedVoteCounts(1)).thenReturn(null);
+
+        consumer.handleVoteClosed(event);
+
+        verify(voteCacheService).cacheVoteStatus(1, "COMPLETED");
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
     }
 }

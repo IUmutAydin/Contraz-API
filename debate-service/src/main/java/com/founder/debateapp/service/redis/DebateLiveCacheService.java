@@ -49,11 +49,7 @@ public class DebateLiveCacheService {
     public List<Integer> getAllCachedLiveDebateIds() {
         return liveDebateQueryRepository.findAllIds();
     }
-
-    public LiveDebateDocument findCachedDebate(Integer debateId) {
-        return liveDebateRepository.findById(debateId).orElse(null);
-    }
-
+    
     public void invalidateDebate(Integer debateId) {
         participantCacheService.invalidateParticipants(debateId);
         voteCacheService.invalidateVotes(debateId);
