@@ -112,7 +112,7 @@ public class VoteService {
         outcomeRepository.save(outcome);
 
         outboxHelper.saveOutbox(debateId, EventType.VOTE_CLOSED,
-                new VoteClosedEvent(debateId, "CLOSED"));
+                new VoteClosedEvent(debateId, "COMPLETED"));
     }
 
     public VoteCountResponse getVoteCounts(Integer debateId) {

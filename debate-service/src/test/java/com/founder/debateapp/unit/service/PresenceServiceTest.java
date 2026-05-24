@@ -1,90 +1,77 @@
 package com.founder.debateapp.unit.service;
 
-import com.founder.debateapp.config.RedisProperties;
+import com.founder.debateapp.document.redis.CachedPresenceDocument;
+import com.founder.debateapp.repository.redis.PresenceRedisRepository;
+import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.PresenceService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
-import org.springframework.data.redis.core.HashOperations;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.SetOperations;
 
-import java.time.Duration;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-
-import org.springframework.data.redis.core.SessionCallback;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class PresenceServiceTest {
 
     @Mock
-    private RedisTemplate<String, Object> redisTemplate;
+    private PresenceRedisRepository presenceRedisRepository;
 
     @Mock
-    private RedisProperties redisProperties;
-
-    @Mock
-    private HashOperations<String, Object, Object> hashOps;
-
-    @Mock
-    private SetOperations<String, Object> setOps;
+    private DebateParticipantCacheService participantCacheService;
 
     @InjectMocks
     private PresenceService service;
 
-    @BeforeEach
-    void setUp() {
-        var presenceConfig = new RedisProperties.Presence();
-        presenceConfig.setUserTtlSeconds(60L);
-        when(redisProperties.getPresence()).thenReturn(presenceConfig);
-        when(redisTemplate.opsForHash()).thenReturn(hashOps);
-        when(redisTemplate.opsForSet()).thenReturn(setOps);
-    }
-
     @Test
-    void heartbeat_withDebateId_shouldSetHashFieldsAddToOnlineSetAndExpire() {
+    void heartbeat_withDebateId_shouldSaveDocument() {
         service.heartbeat(1, 42);
 
-        verify(hashOps).putAll(eq("presence:user:1"), argThat(map ->
-                "ONLINE".equals(map.get("status")) && "42".equals(map.get("currentDebate"))));
-        verify(setOps).add("presence:online", "1");
-        verify(redisTemplate).expire(eq("presence:user:1"), eq(Duration.ofSeconds(60L)));
+        var captor = ArgumentCaptor.forClass(CachedPresenceDocument.class);
+        verify(presenceRedisRepository).save(captor.capture());
+        var doc = captor.getValue();
+        assertThat(doc.getUserId()).isEqualTo(1);
+        assertThat(doc.getStatus()).isEqualTo("ONLINE");
+        assertThat(doc.getCurrentDebate()).isEqualTo(42);
+        assertThat(doc.getLastSeen()).isNotNull();
     }
 
     @Test
-    void heartbeat_nullDebateId_shouldSetCurrentDebateToEmptyString() {
+    void heartbeat_nullDebateId_shouldSaveWithNullDebate() {
         service.heartbeat(1, null);
 
-        verify(hashOps).putAll(eq("presence:user:1"), argThat(map ->
-                "ONLINE".equals(map.get("status")) && "".equals(map.get("currentDebate"))));
-        verify(setOps).add("presence:online", "1");
+        var captor = ArgumentCaptor.forClass(CachedPresenceDocument.class);
+        verify(presenceRedisRepository).save(captor.capture());
+        var doc = captor.getValue();
+        assertThat(doc.getUserId()).isEqualTo(1);
+        assertThat(doc.getStatus()).isEqualTo("ONLINE");
+        assertThat(doc.getCurrentDebate()).isNull();
     }
 
     @Test
-    void getOnlineUserIds_withMembers_shouldReturnSet() {
-        var expected = Set.of((Object) "1", (Object) "2", (Object) "3");
-        when(setOps.members("presence:online")).thenReturn(expected);
+    void getOnlineUserIds_withUsers_shouldReturnIds() {
+        var doc1 = CachedPresenceDocument.builder().userId(1).status("ONLINE").build();
+        var doc2 = CachedPresenceDocument.builder().userId(2).status("ONLINE").build();
+        var doc3 = CachedPresenceDocument.builder().userId(3).status("ONLINE").build();
+        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of(doc1, doc2, doc3));
 
         var result = service.getOnlineUserIds();
 
-        assertThat(result).isEqualTo(expected);
+        assertThat(result).containsExactly(1, 2, 3);
     }
 
     @Test
-    void getOnlineUserIds_emptySet_shouldReturnEmpty() {
-        var expected = Set.of();
-        when(setOps.members("presence:online")).thenReturn(expected);
+    void getOnlineUserIds_empty_shouldReturnEmptyList() {
+        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of());
 
         var result = service.getOnlineUserIds();
 
@@ -92,36 +79,107 @@ class PresenceServiceTest {
     }
 
     @Test
-    void cleanupStaleEntries_someStale_shouldRemoveOnlyStaleEntries() {
-        when(setOps.members("presence:online")).thenReturn(Set.of((Object) "1", (Object) "2", (Object) "3"));
-        when(redisTemplate.executePipelined(any(SessionCallback.class)))
-                .thenReturn(List.of((Object) true, (Object) false, (Object) true));
-
-        service.cleanupStaleEntries();
-
-        verify(setOps).remove("presence:online", "2");
-        verify(setOps, never()).remove(eq("presence:online"), eq("1"));
-        verify(setOps, never()).remove(eq("presence:online"), eq("3"));
+    void setOnline_shouldSaveDocumentWithOnlineStatus() {
+        service.setOnline(1, 42);
+        var captor = ArgumentCaptor.forClass(CachedPresenceDocument.class);
+        verify(presenceRedisRepository).save(captor.capture());
+        assertThat(captor.getValue().getUserId()).isEqualTo(1);
+        assertThat(captor.getValue().getStatus()).isEqualTo("ONLINE");
+        assertThat(captor.getValue().getCurrentDebate()).isEqualTo(42);
     }
 
     @Test
-    void cleanupStaleEntries_allActive_shouldRemoveNone() {
-        when(setOps.members("presence:online")).thenReturn(Set.of((Object) "1", (Object) "2"));
-        when(redisTemplate.executePipelined(any(SessionCallback.class)))
-                .thenReturn(List.of((Object) true, (Object) true));
+    void setOffline_userFound_shouldUpdateStatusToOffline() {
+        var doc = CachedPresenceDocument.builder().userId(1).status("ONLINE").currentDebate(42).build();
+        when(presenceRedisRepository.findById(1)).thenReturn(Optional.of(doc));
 
-        service.cleanupStaleEntries();
+        service.setOffline(1);
 
-        verify(setOps, never()).remove(anyString(), any());
+        assertThat(doc.getStatus()).isEqualTo("OFFLINE");
+        verify(presenceRedisRepository).save(doc);
     }
 
     @Test
-    void cleanupStaleEntries_noOnlineUsers_shouldDoNothing() {
-        when(setOps.members("presence:online")).thenReturn(null);
+    void setOffline_userNotFound_shouldDoNothing() {
+        when(presenceRedisRepository.findById(1)).thenReturn(Optional.empty());
 
-        service.cleanupStaleEntries();
+        service.setOffline(1);
 
-        verify(redisTemplate, never()).executePipelined(any(SessionCallback.class));
-        verify(setOps, never()).remove(anyString(), any());
+        verify(presenceRedisRepository, never()).save(any());
+    }
+
+    @Test
+    void isOnline_userOnline_shouldReturnTrue() {
+        var doc = CachedPresenceDocument.builder().userId(1).status("ONLINE").build();
+        when(presenceRedisRepository.findById(1)).thenReturn(Optional.of(doc));
+
+        assertThat(service.isOnline(1)).isTrue();
+    }
+
+    @Test
+    void isOnline_userOffline_shouldReturnFalse() {
+        var doc = CachedPresenceDocument.builder().userId(1).status("OFFLINE").build();
+        when(presenceRedisRepository.findById(1)).thenReturn(Optional.of(doc));
+
+        assertThat(service.isOnline(1)).isFalse();
+    }
+
+    @Test
+    void isOnline_userNotFound_shouldReturnFalse() {
+        when(presenceRedisRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThat(service.isOnline(99)).isFalse();
+    }
+
+    @Test
+    void getCurrentDebate_userFound_shouldReturnDebateId() {
+        var doc = CachedPresenceDocument.builder().userId(1).currentDebate(42).build();
+        when(presenceRedisRepository.findById(1)).thenReturn(Optional.of(doc));
+
+        assertThat(service.getCurrentDebate(1)).isEqualTo(42);
+    }
+
+    @Test
+    void getCurrentDebate_userNotFound_shouldReturnNull() {
+        when(presenceRedisRepository.findById(99)).thenReturn(Optional.empty());
+
+        assertThat(service.getCurrentDebate(99)).isNull();
+    }
+
+    @Test
+    void getOnlineCreatorOrModeratorIds_withOnlineMods_shouldReturnOnlyOnline() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(10, 20, 30));
+        var doc10 = CachedPresenceDocument.builder().userId(10).status("ONLINE").build();
+        var doc20 = CachedPresenceDocument.builder().userId(20).status("OFFLINE").build();
+        var doc30 = CachedPresenceDocument.builder().userId(30).status("ONLINE").build();
+        when(presenceRedisRepository.findAllById(List.of(10, 20, 30))).thenReturn(List.of(doc10, doc20, doc30));
+
+        var result = service.getOnlineCreatorOrModeratorIds(1);
+
+        assertThat(result).containsExactly(10, 30);
+    }
+
+    @Test
+    void getOnlineCreatorOrModeratorIds_noMods_shouldReturnEmpty() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of());
+
+        assertThat(service.getOnlineCreatorOrModeratorIds(1)).isEmpty();
+    }
+
+    @Test
+    void getOnlineCreatorOrModeratorIds_allOffline_shouldReturnEmpty() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(10, 20));
+        var doc10 = CachedPresenceDocument.builder().userId(10).status("OFFLINE").build();
+        var doc20 = CachedPresenceDocument.builder().userId(20).status("OFFLINE").build();
+        when(presenceRedisRepository.findAllById(List.of(10, 20))).thenReturn(List.of(doc10, doc20));
+
+        assertThat(service.getOnlineCreatorOrModeratorIds(1)).isEmpty();
+    }
+
+    @Test
+    void clearAllPresence_shouldDeleteAll() {
+        service.clearAllPresence();
+
+        verify(presenceRedisRepository).deleteAll();
     }
 }

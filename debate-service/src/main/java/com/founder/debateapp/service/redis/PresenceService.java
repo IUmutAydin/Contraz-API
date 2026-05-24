@@ -1,82 +1,82 @@
 package com.founder.debateapp.service.redis;
 
-import com.founder.debateapp.config.RedisProperties;
+import com.founder.debateapp.document.redis.CachedPresenceDocument;
+import com.founder.debateapp.repository.redis.PresenceRedisRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.RedisOperations;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.SessionCallback;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
-import static com.founder.debateapp.service.redis.RedisHelper.toBoolean;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PresenceService {
 
-    private static final String USER_KEY_PREFIX = "presence:user:";
-    private static final String ONLINE_KEY = "presence:online";
-
-    private final RedisTemplate<String, Object> redisTemplate;
-    private final RedisProperties redisProperties;
+    private final PresenceRedisRepository presenceRedisRepository;
+    private final DebateParticipantCacheService participantCacheService;
 
     public void heartbeat(Integer userId, Integer debateId) {
-        long ttlSeconds = redisProperties.getPresence().getUserTtlSeconds();
-
-        var userKey = USER_KEY_PREFIX + userId;
-        Map<String, String> fields = new HashMap<>();
-        fields.put("status", "ONLINE");
-        fields.put("lastSeen", Instant.now().toString());
-        fields.put("currentDebate", debateId != null ? debateId.toString() : "");
-        redisTemplate.opsForHash().putAll(userKey, fields);
-        redisTemplate.expire(userKey, Duration.ofSeconds(ttlSeconds));
-
-        redisTemplate.opsForSet().add(ONLINE_KEY, userId.toString());
-        redisTemplate.expire(ONLINE_KEY, Duration.ofSeconds(ttlSeconds * 2));
-
+        var doc = CachedPresenceDocument.builder()
+                .userId(userId)
+                .status("ONLINE")
+                .lastSeen(Instant.now())
+                .currentDebate(debateId)
+                .build();
+        presenceRedisRepository.save(doc);
         log.debug("Presence heartbeat for userId={}, debateId={}", userId, debateId);
     }
 
-    public Set<Object> getOnlineUserIds() {
-        return redisTemplate.opsForSet().members(ONLINE_KEY);
+    public void setOnline(Integer userId, Integer debateId) {
+        var doc = CachedPresenceDocument.builder()
+                .userId(userId)
+                .status("ONLINE")
+                .lastSeen(Instant.now())
+                .currentDebate(debateId)
+                .build();
+        presenceRedisRepository.save(doc);
+        log.debug("Presence set online for userId={}, debateId={}", userId, debateId);
     }
 
-    @Scheduled(fixedDelayString = "${redis.presence.cleanup-interval-ms:60000}")
-    public void cleanupStaleEntries() {
-        Set<Object> onlineIds = redisTemplate.opsForSet().members(ONLINE_KEY);
-        if (onlineIds == null || onlineIds.isEmpty()) return;
-
-        var idList = new ArrayList<>(onlineIds);
-        List<Object> results = redisTemplate.executePipelined(new SessionCallback<Object>() {
-            @Override
-            public Object execute(RedisOperations operations) {
-                for (Object id : idList) {
-                    operations.hasKey(USER_KEY_PREFIX + id);
-                }
-                return null;
-            }
+    public void setOffline(Integer userId) {
+        presenceRedisRepository.findById(userId).ifPresent(doc -> {
+            doc.setStatus("OFFLINE");
+            doc.setLastSeen(Instant.now());
+            presenceRedisRepository.save(doc);
         });
+        log.debug("Presence set offline for userId={}", userId);
+    }
 
-        List<Object> staleIds = new ArrayList<>();
-        for (int i = 0; i < idList.size(); i++) {
-            if (!toBoolean(results.get(i))) {
-                staleIds.add(idList.get(i));
-            }
-        }
+    public boolean isOnline(Integer userId) {
+        return presenceRedisRepository.findById(userId)
+                .map(doc -> "ONLINE".equals(doc.getStatus()))
+                .orElse(false);
+    }
 
-        if (!staleIds.isEmpty()) {
-            redisTemplate.opsForSet().remove(ONLINE_KEY, staleIds.toArray());
-            log.debug("Cleaned up {} stale presence entries", staleIds.size());
-        }
+    public Integer getCurrentDebate(Integer userId) {
+        return presenceRedisRepository.findById(userId)
+                .map(CachedPresenceDocument::getCurrentDebate)
+                .orElse(null);
+    }
+
+    public List<Integer> getOnlineCreatorOrModeratorIds(Integer debateId) {
+        var creatorModeratorIds = participantCacheService.getCreatorAndModeratorIds(debateId);
+        if (creatorModeratorIds.isEmpty()) return List.of();
+        return presenceRedisRepository.findAllById(creatorModeratorIds).stream()
+                .filter(doc -> "ONLINE".equals(doc.getStatus()))
+                .map(CachedPresenceDocument::getUserId)
+                .toList();
+    }
+
+    public void clearAllPresence() {
+        presenceRedisRepository.deleteAll();
+        log.info("Cleared all presence data");
+    }
+
+    public List<Integer> getOnlineUserIds() {
+        return presenceRedisRepository.findByStatus("ONLINE").stream()
+                .map(CachedPresenceDocument::getUserId)
+                .toList();
     }
 }

@@ -40,12 +40,7 @@ gateway:
   secret: test-gateway-secret
 
 redis:
-  presence:
-    user-ttl-seconds: 60
-    heartbeat-interval-seconds: 30
-  cache:
-    debate-ttl-seconds: 7200
-    profile-ttl-seconds: 43200
+  debate-ttl-seconds: 7200
 
 eureka:
   client:

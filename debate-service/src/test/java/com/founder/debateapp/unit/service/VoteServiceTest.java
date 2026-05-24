@@ -192,6 +192,18 @@ class VoteServiceTest {
     }
 
     @Test
+    void openVote_completedVote_shouldThrowInvalidStatus() {
+        var debate = Debate.builder().id(1).creatorId(1).title("Debate")
+                .status(DebateStatus.LIVE).voteStatus(VoteStatus.COMPLETED)
+                .visibility(DebateVisibility.PUBLIC).build();
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.openVoteIfValid(1)).thenReturn(0);
+
+        assertThatThrownBy(() -> voteService.openVote(1, 1))
+                .isInstanceOf(InvalidDebateStatusException.class);
+    }
+
+    @Test
     void openVote_notLive_shouldThrowDebateNotLive() {
         var debate = Debate.builder().id(1).creatorId(1).title("d")
                 .status(DebateStatus.DRAFT).build();
@@ -237,6 +249,7 @@ class VoteServiceTest {
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.DRAW);
         assertThat(outcomeCaptor.getValue().getWinningSide()).isNull();
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
     }
 
     @Test
@@ -253,6 +266,7 @@ class VoteServiceTest {
         var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateapp.entity.debate.DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
     }
 
     @Test

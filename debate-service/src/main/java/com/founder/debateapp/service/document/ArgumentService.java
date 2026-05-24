@@ -13,6 +13,7 @@ import com.founder.debateapp.repository.mongo.DebateArgumentMongoRepository;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
 import com.founder.debateapp.service.document.ReactionService;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +32,7 @@ public class ArgumentService {
     private final DebateLiveCacheService liveCacheService;
     private final ReactionCacheService reactionCacheService;
     private final ReactionService reactionService;
+    private final WsPublisher wsPublisher;
 
     public ArgumentResponse addArgument(Integer debateId, Integer userId, ArgumentCreateRequest request) {
         var participant = helper.ensureLiveSideParticipant(debateId, userId);
@@ -47,7 +49,9 @@ public class ArgumentService {
                 .createdAt(Instant.now())
                 .build();
         argumentRepository.save(arg);
-        return documentMapper.toArgumentResponse(arg);
+        var response = documentMapper.toArgumentResponse(arg);
+        wsPublisher.publishToDebate(debateId, "ARGUMENT_ADDED", response);
+        return response;
     }
 
     public ArgumentResponse updateArgument(Integer debateId, String argumentId, Integer userId, ArgumentUpdateRequest request) {
@@ -60,9 +64,11 @@ public class ArgumentService {
         }
 
         argumentRepository.updateArgumentContent(debateId, argumentId, request.content(), Instant.now());
-        return argumentRepository.findByArgumentId(debateId, argumentId)
+        var response = argumentRepository.findByArgumentId(debateId, argumentId)
                 .map(documentMapper::toArgumentResponse)
                 .orElseThrow(ArgumentNotFoundException::new);
+        wsPublisher.publishToDebate(debateId, "ARGUMENT_UPDATED", response);
+        return response;
     }
 
     public void deleteArgument(Integer debateId, String argumentId, Integer userId) {
@@ -73,6 +79,8 @@ public class ArgumentService {
             throw new NotOwnerException();
         }
         argumentRepository.softDeleteArgument(debateId, argumentId);
+        wsPublisher.publishToDebate(debateId, "ARGUMENT_DELETED",
+                Map.of("argumentId", argumentId, "deletedBy", userId));
     }
 
     public DebateArgumentDocument findByArgumentIdOrThrow(Integer debateId, String argumentId) {

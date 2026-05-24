@@ -6,6 +6,7 @@ import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
+import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.EventMapper;
@@ -461,5 +462,57 @@ class DebateServiceTest {
         debateService.create(42, request);
 
         verify(tagRepository, never()).save(any(Tag.class));
+    }
+
+    @Test
+    void deplete_liveDebate_shouldDepleteAndSaveOutcome() {
+        var debate = buildDebate(1, 42, DebateStatus.LIVE);
+        when(debateRepository.depleteIfValid(eq(1), any())).thenReturn(1);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(outcomeRepository.findByDebateId(1)).thenReturn(Optional.empty());
+        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        debateService.deplete(1);
+
+        verify(debateRepository).depleteIfValid(eq(1), any());
+        var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
+        verify(outcomeRepository).save(outcomeCaptor.capture());
+        assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DEPLETED), any());
+    }
+
+    @Test
+    void deplete_liveDebate_existingOutcome_shouldSkipOutcomeSave() {
+        var debate = buildDebate(1, 42, DebateStatus.LIVE);
+        when(debateRepository.depleteIfValid(eq(1), any())).thenReturn(1);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+        when(outcomeRepository.findByDebateId(1)).thenReturn(Optional.of(DebateOutcome.builder().id(1).build()));
+
+        debateService.deplete(1);
+
+        verify(outcomeRepository, never()).save(any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DEPLETED), any());
+    }
+
+    @Test
+    void deplete_invalidStatus_shouldReturnEarly() {
+        when(debateRepository.depleteIfValid(eq(1), any())).thenReturn(0);
+
+        debateService.deplete(1);
+
+        verify(debateRepository).depleteIfValid(eq(1), any());
+        verify(outcomeRepository, never()).save(any());
+        verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
+    }
+
+    @Test
+    void deplete_debateNotFoundAfterUpdate_shouldStillSaveOutbox() {
+        when(debateRepository.depleteIfValid(eq(1), any())).thenReturn(1);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.empty());
+
+        debateService.deplete(1);
+
+        verify(outcomeRepository, never()).save(any());
+        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DEPLETED), any());
     }
 }

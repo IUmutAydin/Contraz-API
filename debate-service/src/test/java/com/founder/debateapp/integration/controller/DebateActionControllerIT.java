@@ -343,33 +343,6 @@ class DebateActionControllerIT extends BaseIT {
     }
 
     @Test
-    void addReaction_notParticipant_returns403() throws Exception {
-        int debateId = 200;
-        int userId = 99;
-        int otherUserId = 50;
-        int creatorId = 99;
-
-        seedLiveDebate(debateId, creatorId);
-        seedParticipant(debateId, userId, "FOR");
-        seedUserProfile(userId);
-        seedUserProfile(otherUserId);
-
-        String argId = seedArgument(debateId, userId, "Argument for non-participant test");
-
-        var request = new ReactionRequest(ReactionType.FIRE);
-
-        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
-                        .header("X-Gateway-Secret", GATEWAY_SECRET)
-                        .header("X-User-Id", String.valueOf(otherUserId))
-                        .header("X-User-Email", "test@test.com")
-                        .header("X-User-Roles", "USER")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(request)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(403));
-    }
-
-    @Test
     void addReaction_multipleUsers_differentTypes_returnsOk() throws Exception {
         int debateId = 201;
         int creatorId = 99;

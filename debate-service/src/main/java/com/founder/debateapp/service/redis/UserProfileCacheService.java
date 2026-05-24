@@ -1,150 +1,93 @@
 package com.founder.debateapp.service.redis;
 
-import com.founder.debateapp.config.RedisProperties;
+import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
-import com.founder.debateapp.service.redis.cache.CachedUserProfile;
+import com.founder.debateapp.repository.redis.UserProfileRedisRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.RedisOperations;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.util.*;
-
-import static com.founder.debateapp.service.redis.RedisHelper.toStringMap;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserProfileCacheService {
 
-    private static final String PROFILE_KEY_PREFIX = "user:profile:";
-
-    private final RedisTemplate<String, Object> redisTemplate;
-    private final RedisProperties redisProperties;
+    private final UserProfileRedisRepository userProfileRedisRepository;
     private final MongoUserProfileRepository userProfileRepository;
 
-    public void upsertProfile(CachedUserProfile profile) {
-        String key = PROFILE_KEY_PREFIX + profile.userId();
-        long ttlSeconds = redisProperties.getCache().getProfileTtlSeconds();
-
-        redisTemplate.opsForHash().putAll(key, profile.toMap());
-        redisTemplate.expire(key, Duration.ofSeconds(ttlSeconds));
-        log.debug("Upserted profile cache for userId={}", profile.userId());
-    }
-
-    public void upsertProfilesBatch(Collection<CachedUserProfile> profiles) {
+    public void upsertProfiles(Collection<CachedUserProfileDocument> profiles) {
         if (profiles == null || profiles.isEmpty()) return;
-        long ttlSeconds = redisProperties.getCache().getProfileTtlSeconds();
-        redisTemplate.executePipelined(new SessionCallback<Object>() {
-            @Override
-            public Object execute(RedisOperations operations) {
-                for (var profile : profiles) {
-                    String key = PROFILE_KEY_PREFIX + profile.userId();
-                    operations.opsForHash().putAll(key, profile.toMap());
-                    operations.expire(key, Duration.ofSeconds(ttlSeconds));
-                }
-                return null;
-            }
-        });
+        userProfileRedisRepository.saveAll(profiles);
     }
 
     public void refreshProfile(Integer userId, String firstName, String lastName, String username, String profilePictureId) {
-        if (!isProfileCached(userId)) {
-            return;
-        }
-        String key = PROFILE_KEY_PREFIX + userId;
-        Map<String, String> fields = new HashMap<>();
-        if (firstName != null) fields.put("firstName", firstName);
-        if (lastName != null) fields.put("lastName", lastName);
-        if (username != null) fields.put("username", username);
-        if (profilePictureId != null) fields.put("profilePictureId", profilePictureId);
-        if (!fields.isEmpty()) {
-            redisTemplate.opsForHash().putAll(key, fields);
-        }
-        log.debug("Refreshed profile cache for userId={}", userId);
+        userProfileRedisRepository.findById(userId).ifPresent(existing -> {
+            if (firstName != null) existing.setFirstName(firstName);
+            if (lastName != null) existing.setLastName(lastName);
+            if (username != null) existing.setUsername(username);
+            if (profilePictureId != null) existing.setProfilePictureId(profilePictureId);
+            userProfileRedisRepository.save(existing);
+            log.debug("Refreshed profile cache for userId={}", userId);
+        });
     }
 
     public void invalidateProfile(Integer userId) {
-        redisTemplate.delete(PROFILE_KEY_PREFIX + userId);
+        userProfileRedisRepository.deleteById(userId);
         log.debug("Invalidated profile cache for userId={}", userId);
     }
 
     public boolean isProfileCached(Integer userId) {
-        return redisTemplate.hasKey(PROFILE_KEY_PREFIX + userId);
+        return userProfileRedisRepository.existsById(userId);
     }
 
-    public CachedUserProfile getOrLoad(Integer userId) {
-        String key = PROFILE_KEY_PREFIX + userId;
-        Map<Object, Object> raw = redisTemplate.opsForHash().entries(key);
-        if (!raw.isEmpty()) {
-            return CachedUserProfile.fromMap(toStringMap(raw));
-        }
+    public CachedUserProfileDocument getOrLoad(Integer userId) {
+        var cached = userProfileRedisRepository.findById(userId);
+        if (cached.isPresent()) return cached.get();
 
         var profile = userProfileRepository.findByUserId(userId).orElse(null);
-        if (profile == null) {
-            return null;
+        if (profile == null) return null;
+
+        var doc = toDocument(profile);
+        upsertProfiles(List.of(doc));
+        return doc;
+    }
+
+    public Map<Integer, CachedUserProfileDocument> getOrLoadBatch(Set<Integer> userIds) {
+        if (userIds == null || userIds.isEmpty()) return Map.of();
+
+        var result = userProfileRedisRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(
+                        CachedUserProfileDocument::getUserId, doc -> doc, (a, b) -> a, LinkedHashMap::new));
+
+        var missing = userIds.stream().filter(id -> !result.containsKey(id)).toList();
+        if (!missing.isEmpty()) {
+            var loaded = userProfileRepository.findByUserIdIn(missing).stream()
+                    .map(this::toDocument)
+                    .toList();
+            for (var doc : loaded) {
+                result.put(doc.getUserId(), doc);
+            }
+            upsertProfiles(loaded);
         }
 
-        var cached = CachedUserProfile.builder()
+        return result;
+    }
+
+    private CachedUserProfileDocument toDocument(UserProfileDocument profile) {
+        return CachedUserProfileDocument.builder()
                 .userId(profile.getUserId())
                 .firstName(profile.getFirstName())
                 .lastName(profile.getLastName())
                 .username(profile.getUserName())
                 .profilePictureId(profile.getProfilePictureId())
                 .build();
-        upsertProfile(cached);
-        return cached;
-    }
-
-    public Map<Integer, CachedUserProfile> getOrLoadBatch(Set<Integer> userIds) {
-        if (userIds == null || userIds.isEmpty()) return Map.of();
-
-        var idList = new ArrayList<>(userIds);
-        var result = new LinkedHashMap<Integer, CachedUserProfile>();
-        var missing = new ArrayList<Integer>();
-
-        List<Object> rawResults = redisTemplate.executePipelined(new SessionCallback<Object>() {
-            @Override
-            public Object execute(RedisOperations operations) {
-                for (Integer userId : idList) {
-                    operations.opsForHash().entries(PROFILE_KEY_PREFIX + userId);
-                }
-                return null;
-            }
-        });
-
-        for (int i = 0; i < idList.size(); i++) {
-            Map<Object, Object> raw = RedisHelper.toMapEntry(rawResults.get(i));
-            if (raw != null && !raw.isEmpty()) {
-                result.put(idList.get(i), CachedUserProfile.fromMap(toStringMap(raw)));
-            } else {
-                missing.add(idList.get(i));
-            }
-        }
-
-        if (!missing.isEmpty()) {
-            var profiles = userProfileRepository.findByUserIdIn(missing);
-            var toCache = new ArrayList<CachedUserProfile>();
-            for (var profile : profiles) {
-                var cached = CachedUserProfile.builder()
-                        .userId(profile.getUserId())
-                        .firstName(profile.getFirstName())
-                        .lastName(profile.getLastName())
-                        .username(profile.getUserName())
-                        .profilePictureId(profile.getProfilePictureId())
-                        .build();
-                toCache.add(cached);
-                result.put(profile.getUserId(), cached);
-            }
-            if (!toCache.isEmpty()) {
-                upsertProfilesBatch(toCache);
-            }
-        }
-
-        return result;
     }
 }

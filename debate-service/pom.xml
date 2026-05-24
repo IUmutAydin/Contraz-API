@@ -31,6 +31,7 @@
         <jackson-bom.version>3.1.1</jackson-bom.version>
         <testcontainers.version>1.20.4</testcontainers.version>
         <spring-cloud.version>2025.1.1</spring-cloud.version>
+        <jedis.version>7.3.0</jedis.version>
     </properties>
     <dependencies>
         <dependency>
@@ -52,6 +53,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -90,6 +95,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.redis.om</groupId>
+            <artifactId>redis-om-spring</artifactId>
+            <version>2.0.4</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -267,6 +277,11 @@
                                     <artifactId>mapstruct-processor</artifactId>
                                     <version>1.6.3</version>
                                 </path>
+                                <path>
+                                    <groupId>com.redis.om</groupId>
+                                    <artifactId>redis-om-spring</artifactId>
+                                    <version>2.0.4</version>
+                                </path>
                             </annotationProcessorPaths>
                         </configuration>
                     </execution>
@@ -291,6 +306,11 @@
                                     <groupId>org.mapstruct</groupId>
                                     <artifactId>mapstruct-processor</artifactId>
                                     <version>1.6.3</version>
+                                </path>
+                                <path>
+                                    <groupId>com.redis.om</groupId>
+                                    <artifactId>redis-om-spring</artifactId>
+                                    <version>2.0.4</version>
                                 </path>
                             </annotationProcessorPaths>
                         </configuration>

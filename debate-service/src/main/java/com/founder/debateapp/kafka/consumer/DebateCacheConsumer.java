@@ -1,10 +1,12 @@
 package com.founder.debateapp.kafka.consumer;
 
+import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.event.*;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaHandler;
@@ -21,10 +23,11 @@ public class DebateCacheConsumer {
     private final DebateLiveCacheService liveCacheService;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
+    private final WsPublisher wsPublisher;
 
     @KafkaHandler
     public void handleDebateStarted(DebateStartedEvent event) {
-        liveCacheService.cacheLiveDebate(cacheMapper.toCachedLiveDebate(event));
+        liveCacheService.cacheLiveDebate(cacheMapper.toLiveDebateDocument(event));
         participantCacheService.cacheParticipant(
                 event.debateId(), event.creatorId(), "OBSERVER", "CREATOR", "ACCEPTED");
         participantCacheService.addParticipantToSet(event.debateId(), event.creatorId());
@@ -34,7 +37,7 @@ public class DebateCacheConsumer {
     @KafkaHandler
     public void handleDebateUpdated(DebateUpdatedEvent event) {
         if ("LIVE".equals(event.status())) {
-            liveCacheService.cacheLiveDebate(cacheMapper.toCachedLiveDebate(event));
+            liveCacheService.cacheLiveDebate(cacheMapper.toLiveDebateDocument(event));
         }
         log.info("Refreshed LIVE debate cache id={}", event.debateId());
     }
@@ -43,6 +46,12 @@ public class DebateCacheConsumer {
     public void handleDebateCompleted(DebateCompletedEvent event) {
         liveCacheService.invalidateDebate(event.debateId());
         log.info("Invalidated cache for completed debate id={}", event.debateId());
+    }
+
+    @KafkaHandler
+    public void handleDebateDepleted(DebateDepletedEvent event) {
+        liveCacheService.invalidateDebate(event.debateId());
+        log.info("Invalidated cache for depleted debate id={}", event.debateId());
     }
 
     @KafkaHandler
@@ -63,6 +72,7 @@ public class DebateCacheConsumer {
             voteCacheService.decrementVote(event.debateId(), event.previousSide());
         }
         voteCacheService.incrementVote(event.debateId(), event.side());
+        publishVoteSnapshot(event.debateId(), "VOTE_CAST");
         log.debug("Updated vote cache for debate id={}", event.debateId());
     }
 
@@ -75,7 +85,8 @@ public class DebateCacheConsumer {
     @KafkaHandler
     public void handleVoteClosed(VoteClosedEvent event) {
         voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus());
-        log.info("Cached voteStatus=CLOSED for debate id={}", event.debateId());
+        publishVoteSnapshot(event.debateId(), "VOTE_CLOSED");
+        log.info("Cached voteStatus=COMPLETED for debate id={}", event.debateId());
     }
 
     @KafkaHandler
@@ -122,21 +133,28 @@ public class DebateCacheConsumer {
 
     @KafkaHandler
     public void handleParticipantSideChanged(ParticipantSideChangedEvent event) {
-        participantCacheService.updateParticipantSide(event.debateId(), event.userId(), event.side());
+        participantCacheService.cacheParticipant(event.debateId(), event.userId(), event.side(), null, null);
     }
 
     @KafkaHandler
     public void handleParticipantModeratorAssigned(ParticipantModeratorAssignedEvent event) {
-        participantCacheService.updateParticipantRole(event.debateId(), event.userId(), event.role());
+        participantCacheService.cacheParticipant(event.debateId(), event.userId(), null, event.role(), null);
     }
 
     @KafkaHandler
     public void handleParticipantModeratorRemoved(ParticipantModeratorRemovedEvent event) {
-        participantCacheService.updateParticipantRole(event.debateId(), event.userId(), event.role());
+        participantCacheService.cacheParticipant(event.debateId(), event.userId(), null, event.role(), null);
     }
 
     @KafkaHandler(isDefault = true)
     public void unknown(Object event) {
         log.warn("DebateCacheConsumer: unknown event received: {}", event.getClass().getName());
+    }
+
+    private void publishVoteSnapshot(Integer debateId, String eventType) {
+        var snapshot = voteCacheService.getCachedVoteCounts(debateId);
+        if (snapshot != null) {
+            wsPublisher.publishToDebate(debateId, eventType, snapshot);
+        }
     }
 }

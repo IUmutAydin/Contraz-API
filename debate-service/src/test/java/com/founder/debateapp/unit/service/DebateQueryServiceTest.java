@@ -33,7 +33,6 @@ import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
-import com.founder.debateapp.service.redis.cache.CachedLiveDebate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

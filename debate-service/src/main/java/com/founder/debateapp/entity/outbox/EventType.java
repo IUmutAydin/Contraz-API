@@ -10,6 +10,7 @@ public enum EventType {
     DEBATE_COMPLETED(DebateCompletedEvent.class),
     DEBATE_CANCELLED(DebateCancelledEvent.class),
     DEBATE_DELETED(DebateDeletedEvent.class),
+    DEBATE_DEPLETED(DebateDepletedEvent.class),
 
     PARTICIPANT_JOINED(ParticipantJoinedEvent.class),
     PARTICIPANT_INVITED(ParticipantInvitedEvent.class),
@@ -25,8 +26,6 @@ public enum EventType {
     VOTE_CAST(VoteCastEvent.class),
     VOTE_OPENED(VoteOpenedEvent.class),
     VOTE_CLOSED(VoteClosedEvent.class),
-
-    RESULT_DECIDED(ResultDecidedEvent.class),
 
     ARGUMENT_ADDED(ArgumentAddedEvent.class),
     ARGUMENT_UPDATED(ArgumentUpdatedEvent.class),

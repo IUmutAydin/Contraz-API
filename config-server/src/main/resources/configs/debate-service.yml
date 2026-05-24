@@ -65,25 +65,23 @@ spring:
           com.founder.debateapp.event.ParticipantModeratorAssignedEvent:com.founder.debateapp.event.ParticipantModeratorAssignedEvent,
           com.founder.debateapp.event.ParticipantModeratorRemovedEvent:com.founder.debateapp.event.ParticipantModeratorRemovedEvent,
           com.founder.debateapp.event.ParticipantSideChangedEvent:com.founder.debateapp.event.ParticipantSideChangedEvent,
-          com.founder.debateapp.event.VoteCastEvent:com.founder.debateapp.event.VoteCastEvent
+          com.founder.debateapp.event.VoteCastEvent:com.founder.debateapp.event.VoteCastEvent,
+          com.founder.debateapp.event.VoteOpenedEvent:com.founder.debateapp.event.VoteOpenedEvent,
+          com.founder.debateapp.event.VoteClosedEvent:com.founder.debateapp.event.VoteClosedEvent,
+          com.founder.debateapp.event.DebateDepletedEvent:com.founder.debateapp.event.DebateDepletedEvent
     listener:
       ack-mode: record
   task:
     scheduling:
       pool:
-        size: 3
+        size: 2
       thread-name-prefix: scheduler-
   mail:
     host: mail-dev
     port: 1025
 
 redis:
-  presence:
-    user-ttl-seconds: 60
-    heartbeat-interval-seconds: 30
-  cache:
-    debate-ttl-seconds: 7200
-    profile-ttl-seconds: 43200
+  debate-ttl-seconds: 7200
 
 logging:
   level:

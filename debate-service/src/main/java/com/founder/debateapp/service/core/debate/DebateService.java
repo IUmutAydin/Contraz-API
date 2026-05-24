@@ -16,6 +16,7 @@ import com.founder.debateapp.repository.debate.TagRepository;
 import com.founder.debateapp.event.DebateStartedEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateDeletedEvent;
+import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
@@ -176,6 +177,28 @@ public class DebateService {
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CANCELLED,
                 eventMapper.toDebateCancelledEvent(debate));
+    }
+
+    @Transactional
+    public void deplete(Integer debateId) {
+        Instant now = Instant.now();
+        int updated = debateRepository.depleteIfValid(debateId, now);
+        if (updated == 0) return;
+
+        var debate = debateRepository.findByIdAndDeletedFalse(debateId).orElse(null);
+        if (debate != null && outcomeRepository.findByDebateId(debateId).isEmpty()) {
+            outcomeRepository.save(DebateOutcome.builder()
+                    .debate(debate)
+                    .resultType(ResultType.NO_CONTEST)
+                    .totalVotesCast(0)
+                    .forVotes(0)
+                    .againstVotes(0)
+                    .decidedAt(now)
+                    .build());
+        }
+
+        outboxHelper.saveOutbox(debateId, EventType.DEBATE_DEPLETED,
+                new DebateDepletedEvent(debateId, "DEPLETED", now));
     }
 
     private void enforceFormatConstraints(Debate debate) {

@@ -1,4 +1,3 @@
-// ChatService birim testleri — MongoDB direkt mesaj CRUD işlemleri
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.debate.DebateMessageDocument;
@@ -16,6 +15,7 @@ import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateMessageMongoRepository;
 import com.founder.debateapp.service.document.ChatService;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -42,6 +42,9 @@ class ChatServiceTest {
 
     @Mock
     private DebateDocumentHelper helper;
+
+    @Mock
+    private WsPublisher wsPublisher;
 
     @InjectMocks
     private ChatService service;
@@ -114,6 +117,7 @@ class ChatServiceTest {
         verify(helper).resolveUserEmbed(10);
         verify(repository).save(any(DebateMessageDocument.class));
         verify(documentMapper).toChatMessageResponse(any(DebateMessageDocument.class));
+        verify(wsPublisher).publishToDebate(eq(1), eq("CHAT_MESSAGE_SENT"), any(ChatMessageResponse.class));
     }
 
     @Test
@@ -144,6 +148,7 @@ class ChatServiceTest {
         assertThat(result.messageId()).isEqualTo("msg-1");
         verify(helper).ensureAccepted(1, 10);
         verify(repository).updateMessageContent(eq(1), eq("msg-1"), eq("edited content"), any());
+        verify(wsPublisher).publishToDebate(eq(1), eq("CHAT_MESSAGE_EDITED"), any(ChatMessageResponse.class));
     }
 
     @Test
@@ -206,6 +211,7 @@ class ChatServiceTest {
         verify(helper).ensureAccepted(1, 10);
         verify(repository).findByMessageId(1, "msg-1");
         verify(repository).softDeleteMessage(1, "msg-1");
+        verify(wsPublisher).publishToDebate(eq(1), eq("CHAT_MESSAGE_DELETED"), anyMap());
     }
 
     @Test

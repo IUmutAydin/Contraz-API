@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -41,6 +42,9 @@ public abstract class BaseIT {
 
     @Autowired
     protected MongoTemplate mongoTemplate;
+
+    @Autowired
+    protected RedisTemplate<String, Object> redisTemplate;
 
     protected static final String GATEWAY_SECRET = "test-gateway-secret";
 

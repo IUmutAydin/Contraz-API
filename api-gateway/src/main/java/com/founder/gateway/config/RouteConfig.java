@@ -20,6 +20,9 @@ public class RouteConfig {
                 .route("debate-service", r -> r
                         .path("/api/v1/debates/**", "/api/v1/presence/**")
                         .uri("lb://debate-service"))
+                .route("ws-debate-service", r -> r
+                        .path("/ws/**")
+                        .uri("lb://debate-service"))
                 .route("user-service-api-docs", r -> r
                         .path("/v3/api-docs/user")
                         .filters(f -> f.rewritePath("/v3/api-docs/user", "/api/v1/v3/api-docs/user"))

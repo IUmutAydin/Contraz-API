@@ -19,6 +19,7 @@ import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
+import com.founder.debateapp.websocket.publisher.WsPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +38,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -64,12 +66,15 @@ class ArgumentServiceTest {
     @Mock
     private ReactionService reactionService;
 
+    @Mock
+    private WsPublisher wsPublisher;
+
     private ArgumentService service;
 
     @BeforeEach
     void setUp() {
         service = new ArgumentService(argumentRepository, documentMapper, helper,
-                liveCacheService, reactionCacheService, reactionService);
+                liveCacheService, reactionCacheService, reactionService, wsPublisher);
     }
 
     private UserEmbed buildUserEmbed(Integer userId) {
@@ -144,6 +149,7 @@ class ArgumentServiceTest {
         verify(helper).ensureLiveSideParticipant(1, 10);
         verify(helper).resolveUserEmbed(10);
         verify(argumentRepository).save(any(DebateArgumentDocument.class));
+        verify(wsPublisher).publishToDebate(eq(1), eq("ARGUMENT_ADDED"), any(ArgumentResponse.class));
     }
 
     @Test
@@ -182,6 +188,7 @@ class ArgumentServiceTest {
         assertThat(result).isEqualTo(response);
         verify(helper).ensureLiveSideParticipant(1, 10);
         verify(argumentRepository).updateArgumentContent(eq(1), eq("arg-1"), eq("new content"), any(Instant.class));
+        verify(wsPublisher).publishToDebate(eq(1), eq("ARGUMENT_UPDATED"), any(ArgumentResponse.class));
     }
 
     @Test
@@ -219,6 +226,7 @@ class ArgumentServiceTest {
 
         verify(helper).ensureLiveSideParticipant(1, 10);
         verify(argumentRepository).softDeleteArgument(1, "arg-1");
+        verify(wsPublisher).publishToDebate(eq(1), eq("ARGUMENT_DELETED"), anyMap());
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.founder.debateapp.kafka.consumer;
 
 import com.founder.debateapp.event.DebateCancelledEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
+import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.service.sync.reaction.ReactionSyncProcessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,11 @@ public class ReactionFlushConsumer {
 
     @KafkaHandler
     public void handleDebateCompleted(DebateCompletedEvent event) {
+        reactionSyncProcessor.finalFlush(event.debateId());
+    }
+
+    @KafkaHandler
+    public void handleDebateDepleted(DebateDepletedEvent event) {
         reactionSyncProcessor.finalFlush(event.debateId());
     }
 

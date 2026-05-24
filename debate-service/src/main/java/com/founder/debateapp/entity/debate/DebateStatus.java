@@ -5,5 +5,6 @@ public enum DebateStatus {
     SCHEDULED,
     LIVE,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    DEPLETED
 }

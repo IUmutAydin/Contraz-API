@@ -8,7 +8,7 @@ public class RedisTestContainer {
     private static final RedisContainer INSTANCE;
 
     static {
-        INSTANCE = new RedisContainer(DockerImageName.parse("redis:7-alpine"));
+        INSTANCE = new RedisContainer(DockerImageName.parse("redis/redis-stack-server:7.4.0-v2"));
         INSTANCE.start();
     }
 
