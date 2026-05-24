@@ -54,7 +54,7 @@ class AuthChannelInterceptorTest {
     }
 
     @Test
-    void preSend_connectMissingUserId_shouldReturnMessageUnchanged() {
+    void preSend_connectMissingUserId_shouldReturnNull() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("email", "test@test.com");
         attrs.put("authorities", List.of(new SimpleGrantedAuthority("ROLE_USER")));
@@ -62,11 +62,11 @@ class AuthChannelInterceptorTest {
 
         var result = interceptor.preSend(message, null);
 
-        assertThat(result).isSameAs(message);
+        assertThat(result).isNull();
     }
 
     @Test
-    void preSend_connectMissingEmail_shouldReturnMessageUnchanged() {
+    void preSend_connectMissingEmail_shouldReturnNull() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("userId", 1);
         attrs.put("authorities", List.of(new SimpleGrantedAuthority("ROLE_USER")));
@@ -74,16 +74,16 @@ class AuthChannelInterceptorTest {
 
         var result = interceptor.preSend(message, null);
 
-        assertThat(result).isSameAs(message);
+        assertThat(result).isNull();
     }
 
     @Test
-    void preSend_connectNullAttrs_shouldReturnMessage() {
+    void preSend_connectNullAttrs_shouldReturnNull() {
         var message = createConnectMessage(null);
 
         var result = interceptor.preSend(message, null);
 
-        assertThat(result).isSameAs(message);
+        assertThat(result).isNull();
     }
 
     @Test

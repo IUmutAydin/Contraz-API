@@ -216,4 +216,5 @@ class DebateMongoConsumerTest {
 
         verify(sessionRepository).save(sessionDoc);
     }
+
 }

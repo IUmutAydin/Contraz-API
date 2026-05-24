@@ -249,6 +249,7 @@ class VoteServiceTest {
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.DRAW);
         assertThat(outcomeCaptor.getValue().getWinningSide()).isNull();
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
     }
 
     @Test
@@ -265,6 +266,7 @@ class VoteServiceTest {
         var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateapp.entity.debate.DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
     }
 
     @Test

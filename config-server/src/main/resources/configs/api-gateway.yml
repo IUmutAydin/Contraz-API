@@ -44,6 +44,11 @@ gateway:
         capacity: 30
         refill-seconds: 60
         key-strategy: USER
+      websocket:
+        path-pattern: /api/v1/ws/**
+        capacity: 30
+        refill-seconds: 60
+        key-strategy: IP
 
 management:
   endpoints:

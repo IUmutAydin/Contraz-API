@@ -4,7 +4,24 @@
   "permission": "allow",
   "agent": {
     "build": {
-      "prompt": "{file:.opencode/agents/build.md}"
+      "prompt": "{file:.opencode/agents/build.md}",
+      "permission": {
+        "read": "allow",
+        "edit": "deny",
+        "glob": "allow",
+        "grep": "allow",
+        "list": "allow",
+        "bash": "allow",
+        "task": "allow",
+        "todowrite": "allow",
+        "question": "allow",
+        "webfetch": "allow",
+        "websearch": "allow",
+        "skill": "allow",
+        "lsp": "allow",
+        "repo_overview": "allow",
+        "external_directory": "allow"
+      }
     },
     "architect": {
       "mode": "subagent",

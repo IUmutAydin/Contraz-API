@@ -267,4 +267,5 @@ class DebateCacheConsumerTest {
         verify(voteCacheService).cacheVoteStatus(1, "COMPLETED");
         verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
     }
+
 }

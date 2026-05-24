@@ -15,6 +15,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -108,5 +109,26 @@ class PresenceChannelInterceptorTest {
 
         verify(presenceService, never()).setOnline(org.mockito.ArgumentMatchers.anyInt(),
                 org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void preSend_unsubscribeWithPrincipal_shouldSetOffline() {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.UNSUBSCRIBE);
+        accessor.setUser(new UsernamePasswordAuthenticationToken("10", null, List.of()));
+        var message = new GenericMessage<>(new byte[0], accessor.getMessageHeaders());
+
+        interceptor.preSend(message, null);
+
+        verify(presenceService).setOffline(10);
+    }
+
+    @Test
+    void preSend_unsubscribeNoPrincipal_shouldSkip() {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.UNSUBSCRIBE);
+        var message = new GenericMessage<>(new byte[0], accessor.getMessageHeaders());
+
+        interceptor.preSend(message, null);
+
+        verify(presenceService, never()).setOffline(anyInt());
     }
 }

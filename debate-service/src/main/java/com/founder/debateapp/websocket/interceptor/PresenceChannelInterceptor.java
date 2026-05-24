@@ -35,6 +35,13 @@ public class PresenceChannelInterceptor implements ChannelInterceptor {
                     }
                 }
             }
+        } else if (StompCommand.UNSUBSCRIBE.equals(accessor.getCommand())) {
+            var principal = accessor.getUser();
+            if (principal != null) {
+                Integer userId = Integer.valueOf(principal.getName());
+                presenceService.setOffline(userId);
+                log.debug("Presence OFFLINE via UNSUBSCRIBE: userId={}", userId);
+            }
         }
         return message;
     }

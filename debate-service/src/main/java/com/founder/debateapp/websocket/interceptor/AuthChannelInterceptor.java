@@ -27,7 +27,7 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
             var attrs = accessor.getSessionAttributes();
             if (attrs == null) {
                 log.warn("STOMP CONNECT rejected: no session attributes");
-                return message;
+                return null;
             }
 
             Integer userId = (Integer) attrs.get("userId");
@@ -37,7 +37,7 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
 
             if (userId == null || email == null) {
                 log.warn("STOMP CONNECT rejected: missing user identity");
-                return message;
+                return null;
             }
 
             var principal = new UserPrincipal(userId, email,

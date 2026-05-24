@@ -27,8 +27,6 @@ public enum EventType {
     VOTE_OPENED(VoteOpenedEvent.class),
     VOTE_CLOSED(VoteClosedEvent.class),
 
-    RESULT_DECIDED(ResultDecidedEvent.class),
-
     ARGUMENT_ADDED(ArgumentAddedEvent.class),
     ARGUMENT_UPDATED(ArgumentUpdatedEvent.class),
 

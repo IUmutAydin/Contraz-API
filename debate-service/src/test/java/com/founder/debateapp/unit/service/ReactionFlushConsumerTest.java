@@ -58,4 +58,5 @@ class ReactionFlushConsumerTest {
 
         verify(reactionSyncProcessor).finalFlush(1);
     }
+
 }
