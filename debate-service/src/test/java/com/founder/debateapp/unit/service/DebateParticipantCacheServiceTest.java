@@ -19,11 +19,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
@@ -31,8 +29,6 @@ import org.springframework.data.redis.core.ZSetOperations;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -298,8 +294,7 @@ class DebateParticipantCacheServiceTest {
 
     @Test
     void invalidateParticipants_withIds_shouldDeleteAllDocsAndZSetKey() {
-        var userIds = new LinkedHashSet<>(Set.of("100", "200"));
-        when(zSetOps.range("debate:participants:1", 0, -1)).thenReturn(Set.of("100", "200"));
+        when(zSetOps.range("debate:participants:1", 0, -1)).thenReturn(java.util.Set.of("100", "200"));
 
         service.invalidateParticipants(1);
 
@@ -310,7 +305,7 @@ class DebateParticipantCacheServiceTest {
 
     @Test
     void invalidateParticipants_emptySet_shouldDeleteOnlyZSetKey() {
-        when(zSetOps.range("debate:participants:1", 0, -1)).thenReturn(Set.of());
+        when(zSetOps.range("debate:participants:1", 0, -1)).thenReturn(java.util.Set.of());
 
         service.invalidateParticipants(1);
 

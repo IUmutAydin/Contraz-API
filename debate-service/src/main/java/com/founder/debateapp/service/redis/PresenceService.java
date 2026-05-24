@@ -63,11 +63,9 @@ public class PresenceService {
     public List<Integer> getOnlineCreatorOrModeratorIds(Integer debateId) {
         var creatorModeratorIds = participantCacheService.getCreatorAndModeratorIds(debateId);
         if (creatorModeratorIds.isEmpty()) return List.of();
-        return creatorModeratorIds.stream()
-                .filter(uid -> {
-                    var opt = presenceRedisRepository.findById(uid);
-                    return opt.isPresent() && "ONLINE".equals(opt.get().getStatus());
-                })
+        return presenceRedisRepository.findAllById(creatorModeratorIds).stream()
+                .filter(doc -> "ONLINE".equals(doc.getStatus()))
+                .map(CachedPresenceDocument::getUserId)
                 .toList();
     }
 
@@ -77,7 +75,7 @@ public class PresenceService {
     }
 
     public List<Integer> getOnlineUserIds() {
-        return presenceRedisRepository.findAll().stream()
+        return presenceRedisRepository.findByStatus("ONLINE").stream()
                 .map(CachedPresenceDocument::getUserId)
                 .toList();
     }

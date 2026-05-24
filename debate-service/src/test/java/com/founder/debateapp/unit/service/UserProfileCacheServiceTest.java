@@ -50,28 +50,27 @@ class UserProfileCacheServiceTest {
     }
 
     @Test
-    void upsertProfiles_validProfiles_shouldSaveEachViaRepository() {
+    void upsertProfiles_validProfiles_shouldSaveAllViaRepository() {
         var p1 = createCachedProfile(1, "John", "Doe", "johndoe", "pp-1");
         var p2 = createCachedProfile(2, "Jane", "Smith", "janesmith", "pp-2");
 
         service.upsertProfiles(List.of(p1, p2));
 
-        verify(userProfileRedisRepository).save(p1);
-        verify(userProfileRedisRepository).save(p2);
+        verify(userProfileRedisRepository).saveAll(List.of(p1, p2));
     }
 
     @Test
     void upsertProfiles_nullCollection_shouldSkip() {
         service.upsertProfiles(null);
 
-        verify(userProfileRedisRepository, never()).save(any());
+        verify(userProfileRedisRepository, never()).saveAll(any());
     }
 
     @Test
     void upsertProfiles_emptyCollection_shouldSkip() {
         service.upsertProfiles(List.of());
 
-        verify(userProfileRedisRepository, never()).save(any());
+        verify(userProfileRedisRepository, never()).saveAll(any());
     }
 
     @Test
@@ -150,7 +149,7 @@ class UserProfileCacheServiceTest {
 
         assertThat(result).isNotNull();
         assertThat(result.getFirstName()).isEqualTo("John");
-        verify(userProfileRedisRepository).save(any(CachedUserProfileDocument.class));
+        verify(userProfileRedisRepository).saveAll(any());
     }
 
     @Test

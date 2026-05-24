@@ -62,7 +62,7 @@ class PresenceServiceTest {
         var doc1 = CachedPresenceDocument.builder().userId(1).status("ONLINE").build();
         var doc2 = CachedPresenceDocument.builder().userId(2).status("ONLINE").build();
         var doc3 = CachedPresenceDocument.builder().userId(3).status("ONLINE").build();
-        when(presenceRedisRepository.findAll()).thenReturn(List.of(doc1, doc2, doc3));
+        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of(doc1, doc2, doc3));
 
         var result = service.getOnlineUserIds();
 
@@ -71,7 +71,7 @@ class PresenceServiceTest {
 
     @Test
     void getOnlineUserIds_empty_shouldReturnEmptyList() {
-        when(presenceRedisRepository.findAll()).thenReturn(List.of());
+        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of());
 
         var result = service.getOnlineUserIds();
 
@@ -152,9 +152,7 @@ class PresenceServiceTest {
         var doc10 = CachedPresenceDocument.builder().userId(10).status("ONLINE").build();
         var doc20 = CachedPresenceDocument.builder().userId(20).status("OFFLINE").build();
         var doc30 = CachedPresenceDocument.builder().userId(30).status("ONLINE").build();
-        when(presenceRedisRepository.findById(10)).thenReturn(Optional.of(doc10));
-        when(presenceRedisRepository.findById(20)).thenReturn(Optional.of(doc20));
-        when(presenceRedisRepository.findById(30)).thenReturn(Optional.of(doc30));
+        when(presenceRedisRepository.findAllById(List.of(10, 20, 30))).thenReturn(List.of(doc10, doc20, doc30));
 
         var result = service.getOnlineCreatorOrModeratorIds(1);
 
@@ -173,8 +171,7 @@ class PresenceServiceTest {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(10, 20));
         var doc10 = CachedPresenceDocument.builder().userId(10).status("OFFLINE").build();
         var doc20 = CachedPresenceDocument.builder().userId(20).status("OFFLINE").build();
-        when(presenceRedisRepository.findById(10)).thenReturn(Optional.of(doc10));
-        when(presenceRedisRepository.findById(20)).thenReturn(Optional.of(doc20));
+        when(presenceRedisRepository.findAllById(List.of(10, 20))).thenReturn(List.of(doc10, doc20));
 
         assertThat(service.getOnlineCreatorOrModeratorIds(1)).isEmpty();
     }

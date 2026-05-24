@@ -1,6 +1,7 @@
 package com.founder.debateapp.document.redis;
 
 import com.redis.om.spring.annotations.Document;
+import com.redis.om.spring.annotations.Indexed;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +20,7 @@ public class CachedPresenceDocument {
     @Id
     private Integer userId;
 
+    @Indexed
     private String status;
 
     private Instant lastSeen;

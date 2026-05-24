@@ -25,9 +25,7 @@ public class UserProfileCacheService {
 
     public void upsertProfiles(Collection<CachedUserProfileDocument> profiles) {
         if (profiles == null || profiles.isEmpty()) return;
-        for (var profile : profiles) {
-            userProfileRedisRepository.save(profile);
-        }
+        userProfileRedisRepository.saveAll(profiles);
     }
 
     public void refreshProfile(Integer userId, String firstName, String lastName, String username, String profilePictureId) {

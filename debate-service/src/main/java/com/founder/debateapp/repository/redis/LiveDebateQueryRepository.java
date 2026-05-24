@@ -33,16 +33,11 @@ public class LiveDebateQueryRepository {
             if (search != null && !search.isBlank()) {
                 filtered = filtered.filter(TITLE.containing(search));
             }
-
-            var results = filtered.collect(Collectors.toList());
-
             if (tags != null && !tags.isEmpty()) {
-                return results.stream()
-                        .filter(doc -> doc.getTags() != null && doc.getTags().containsAll(tags))
-                        .toList();
+                filtered = filtered.filter(TAGS.containsAll(tags));
             }
 
-            return results;
+            return filtered.collect(Collectors.toList());
         }
     }
 

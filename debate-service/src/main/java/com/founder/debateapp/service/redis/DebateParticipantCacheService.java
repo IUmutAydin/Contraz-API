@@ -18,7 +18,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -90,19 +89,16 @@ public class DebateParticipantCacheService {
     }
 
     public List<Integer> getCreatorAndModeratorIds(Integer debateId) {
-        var creators = participantQueryRepository.findByFilters(debateId, null, ParticipantRole.CREATOR, null);
-        var moderators = participantQueryRepository.findByFilters(debateId, null, ParticipantRole.MODERATOR, null);
-        var ids = new ArrayList<Integer>(creators.size() + moderators.size());
-        creators.forEach(doc -> ids.add(doc.getUserId()));
-        moderators.forEach(doc -> ids.add(doc.getUserId()));
-        return ids;
+        return participantRepository.findCreatorOrModeratorByDebateId(debateId).stream()
+                .map(LiveParticipantDocument::getUserId)
+                .toList();
     }
 
     public void invalidateParticipants(Integer debateId) {
         var userIds = redisTemplate.opsForZSet()
                 .range(PARTICIPANT_IDS_KEY_PREFIX + debateId, 0, -1);
         if (userIds != null) {
-            userIds.forEach(uid -> participantRepository.deleteById(debateId + ":" + uid.toString()));
+            userIds.forEach(uid -> participantRepository.deleteById(debateId + ":" + uid));
         }
         redisTemplate.delete(PARTICIPANT_IDS_KEY_PREFIX + debateId);
     }
