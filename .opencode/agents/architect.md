@@ -1,4 +1,5 @@
 ---
+model: zai-coding-plan/glm-5.1
 skill:
   - spring-boot-crud
   - redis-cache

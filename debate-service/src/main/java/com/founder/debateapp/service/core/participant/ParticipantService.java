@@ -195,6 +195,13 @@ public class ParticipantService {
         return debateMapper.toParticipantResponse(participant);
     }
 
+    @Transactional(readOnly = true)
+    public ParticipantResponse getParticipant(Integer debateId, Integer userId) {
+        return participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .map(debateMapper::toParticipantResponse)
+                .orElse(null);
+    }
+
     private ParticipantResponse saveParticipant(DebateParticipant participant, ParticipantStatus status) {
         participantRepository.save(participant);
         var eventType = status == ParticipantStatus.ACCEPTED

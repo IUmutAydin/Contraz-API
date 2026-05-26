@@ -68,7 +68,9 @@ spring:
           com.founder.debateapp.event.VoteCastEvent:com.founder.debateapp.event.VoteCastEvent,
           com.founder.debateapp.event.VoteOpenedEvent:com.founder.debateapp.event.VoteOpenedEvent,
           com.founder.debateapp.event.VoteClosedEvent:com.founder.debateapp.event.VoteClosedEvent,
-          com.founder.debateapp.event.DebateDepletedEvent:com.founder.debateapp.event.DebateDepletedEvent
+          com.founder.debateapp.event.DebateDepletedEvent:com.founder.debateapp.event.DebateDepletedEvent,
+          com.founder.fileservice.event.FileUploadedEvent:com.founder.debateapp.kafka.inbound.FileUploadedEvent,
+          com.founder.fileservice.event.FileDeletedEvent:com.founder.debateapp.kafka.inbound.FileDeletedEvent
     listener:
       ack-mode: record
   task:

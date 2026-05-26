@@ -57,7 +57,11 @@ public interface DebateMapper {
     DebateDetailResponse toResponse(Debate debate);
 
     @Mapping(source = "id", target = "id")
-    @Mapping(target = "user", ignore = true)
+    @Mapping(source = "userId", target = "user.userId")
+    @Mapping(target = "user.firstName", ignore = true)
+    @Mapping(target = "user.lastName", ignore = true)
+    @Mapping(target = "user.userName", ignore = true)
+    @Mapping(target = "user.profilePictureId", ignore = true)
     ParticipantResponse toParticipantResponse(DebateParticipant participant);
 
     DebateDetailResponse.Outcome toOutcome(DebateOutcome outcome);
