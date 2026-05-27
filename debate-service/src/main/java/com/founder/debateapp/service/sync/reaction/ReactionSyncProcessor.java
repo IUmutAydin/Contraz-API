@@ -2,20 +2,21 @@ package com.founder.debateapp.service.sync.reaction;
 
 import com.founder.debateapp.document.debate.DebateReactionDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
-import com.founder.debateapp.service.document.DebateDocumentHelper;
+import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.document.user.UserProfileDocument;
+import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.document.ReactionService;
-import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.Lock;
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -24,111 +25,62 @@ public class ReactionSyncProcessor {
 
     private final ReactionCacheService reactionCacheService;
     private final ReactionService reactionService;
-    private final DebateDocumentHelper helper;
-    private final DebateLiveCacheService liveCacheService;
+    private final MongoUserProfileRepository userProfileRepository;
+    private final DocumentMapper documentMapper;
 
-    private final ConcurrentHashMap<Integer, Lock> locks = new ConcurrentHashMap<>();
-
-    private Lock getLock(Integer debateId) {
-        return locks.computeIfAbsent(debateId, k -> new ReentrantLock());
-    }
-
-    @Scheduled(fixedDelay = 5000, initialDelay = 10000)
-    public void flushPendingReactions() {
-        var liveIds = liveCacheService.getAllCachedLiveDebateIds();
-        if (liveIds == null || liveIds.isEmpty()) {
-            locks.keySet().retainAll(Set.of());
+    public void finalFlush(Integer debateId) {
+        var items = reactionCacheService.getPendingItems(debateId);
+        if (items.isEmpty()) {
+            reactionCacheService.deleteReactionKeys(debateId);
+            log.info("No pending reactions for debateId={}, keys cleaned", debateId);
             return;
         }
 
-        locks.keySet().retainAll(liveIds);
+        var userIds = items.stream()
+                .map(PendingReaction::userId)
+                .collect(Collectors.toSet());
 
-        for (Integer debateId : liveIds) {
-            Lock lock = getLock(debateId);
-            if (!lock.tryLock()) continue;
-            try {
-                doFlush(debateId);
-            } catch (Exception e) {
-                log.error("Failed reaction-flush for debateId={}", debateId, e);
-            } finally {
-                lock.unlock();
-            }
-        }
-    }
+        Map<Integer, UserEmbed> userEmbeds = resolveUserEmbeds(userIds);
 
-    public void finalFlush(Integer debateId) {
-        Lock lock = getLock(debateId);
-        lock.lock();
-        try {
-            boolean complete = doFlush(debateId);
-            if (!complete) {
-                throw new RuntimeException("Pending reactions remain for debateId=" + debateId);
-            }
-            reactionCacheService.deleteReactionKeys(debateId);
-            log.info("Final reaction flush completed for debateId={}", debateId);
-        } finally {
-            lock.unlock();
-            locks.remove(debateId);
-        }
-    }
+        List<DebateReactionDocument> inserts = new ArrayList<>();
+        List<PendingReaction> updates = new ArrayList<>();
+        List<PendingReaction> deletes = new ArrayList<>();
 
-    private boolean doFlush(Integer debateId) {
-        var items = reactionCacheService.getPendingItems(debateId);
-        if (items.isEmpty()) return true;
-
-        int processed = 0;
-        boolean complete = true;
         for (var item : items) {
-            try {
-                applyOperation(debateId, item);
-                processed++;
-            } catch (Exception e) {
-                log.error("Failed to flush {} for debateId={} argId={} userId={}, stopping batch",
-                        item.operation(), debateId, item.argumentId(), item.userId(), e);
-                complete = false;
-                break;
+            switch (item.operation()) {
+                case "ADD" -> {
+                    var userEmbed = userEmbeds.getOrDefault(item.userId(),
+                            UserEmbed.builder().userId(item.userId()).build());
+                    inserts.add(DebateReactionDocument.builder()
+                            .argumentId(item.argumentId())
+                            .session(SessionEmbed.builder().debateId(debateId).build())
+                            .user(userEmbed)
+                            .type(item.type())
+                            .createdAt(item.createdAt())
+                            .build());
+                }
+                case "UPDATE" -> updates.add(item);
+                case "DELETE" -> deletes.add(item);
+                default -> log.warn("Unknown pending reaction operation: {}", item.operation());
             }
         }
 
-        if (processed > 0) {
-            reactionCacheService.clearPending(debateId, processed);
-        }
-        log.debug("Flushed {}/{} pending reactions for debateId={}",
-                processed, items.size(), debateId);
-        return complete;
+        if (!inserts.isEmpty()) reactionService.bulkSave(inserts);
+        if (!updates.isEmpty()) reactionService.bulkUpdateType(debateId, updates);
+        if (!deletes.isEmpty()) reactionService.bulkDelete(debateId, deletes);
+
+        reactionCacheService.clearPending(debateId, items.size());
+        reactionCacheService.deleteReactionKeys(debateId);
+        log.info("Flushed {} reactions for debateId={} ({}A {}U {}D)",
+                items.size(), debateId, inserts.size(), updates.size(), deletes.size());
     }
 
-    private void applyOperation(Integer debateId, PendingReaction pending) {
-        switch (pending.operation()) {
-            case "ADD" -> applyAdd(debateId, pending);
-            case "UPDATE" -> applyUpdate(debateId, pending);
-            case "DELETE" -> applyDelete(debateId, pending);
-            default -> log.warn("Unknown pending reaction operation: {}", pending.operation());
-        }
-    }
-
-    private void applyAdd(Integer debateId, PendingReaction pending) {
-        var userEmbed = helper.resolveUserEmbed(pending.userId());
-        var doc = DebateReactionDocument.builder()
-                .argumentId(pending.argumentId())
-                .session(SessionEmbed.builder().debateId(debateId).build())
-                .user(userEmbed)
-                .type(pending.type())
-                .createdAt(pending.createdAt())
-                .build();
-        try {
-            reactionService.save(doc);
-        } catch (DuplicateKeyException e) {
-            log.debug("Reaction already exists debateId={} argId={} userId={}, idempotent",
-                    debateId, pending.argumentId(), pending.userId());
-        }
-    }
-
-    private void applyUpdate(Integer debateId, PendingReaction pending) {
-        reactionService.updateType(debateId, pending.argumentId(), pending.userId(), pending.type());
-    }
-
-    private void applyDelete(Integer debateId, PendingReaction pending) {
-        reactionService.delete(debateId, pending.argumentId(), pending.userId());
+    private Map<Integer, UserEmbed> resolveUserEmbeds(Set<Integer> userIds) {
+        var profiles = userProfileRepository.findByUserIdIn(userIds);
+        return profiles.stream()
+                .collect(Collectors.toMap(
+                        UserProfileDocument::getUserId,
+                        documentMapper::toUserEmbed,
+                        (a, b) -> a));
     }
 }

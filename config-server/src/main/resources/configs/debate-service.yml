@@ -83,7 +83,7 @@ spring:
     port: 1025
 
 redis:
-  debate-ttl-seconds: 7200
+  debate-ttl-seconds: 14400
 
 logging:
   level:

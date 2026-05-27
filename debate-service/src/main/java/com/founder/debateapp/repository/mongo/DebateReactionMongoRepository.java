@@ -1,9 +1,11 @@
 package com.founder.debateapp.repository.mongo;
 
 import com.founder.debateapp.document.debate.DebateReactionDocument;
+import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import lombok.RequiredArgsConstructor;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -65,5 +67,38 @@ public class DebateReactionMongoRepository {
             counts.computeIfAbsent(argId, k -> new LinkedHashMap<>()).put(type, count);
         }
         return counts;
+    }
+
+    public void bulkInsert(List<DebateReactionDocument> documents) {
+        if (documents == null || documents.isEmpty()) return;
+        var ops = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, DebateReactionDocument.class);
+        for (var doc : documents) {
+            ops.insert(doc);
+        }
+        ops.execute();
+    }
+
+    public void bulkUpdateType(Integer debateId, List<PendingReaction> updates) {
+        if (updates == null || updates.isEmpty()) return;
+        var ops = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, DebateReactionDocument.class);
+        for (var u : updates) {
+            var query = Query.query(Criteria.where("session.debateId").is(debateId)
+                    .and("argumentId").is(u.argumentId())
+                    .and("user.userId").is(u.userId()));
+            ops.updateOne(query, new Update().set("type", u.type()));
+        }
+        ops.execute();
+    }
+
+    public void bulkDelete(Integer debateId, List<PendingReaction> deletes) {
+        if (deletes == null || deletes.isEmpty()) return;
+        var ops = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, DebateReactionDocument.class);
+        for (var d : deletes) {
+            var query = Query.query(Criteria.where("session.debateId").is(debateId)
+                    .and("argumentId").is(d.argumentId())
+                    .and("user.userId").is(d.userId()));
+            ops.remove(query);
+        }
+        ops.execute();
     }
 }

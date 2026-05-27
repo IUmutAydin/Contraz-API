@@ -4,6 +4,7 @@ import com.founder.debateapp.document.debate.DebateReactionDocument;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateReactionMongoRepository;
+import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -38,5 +39,17 @@ public class ReactionService {
 
     public void delete(Integer debateId, String argumentId, Integer userId) {
         repository.deleteByArgumentIdAndUserId(debateId, argumentId, userId);
+    }
+
+    public void bulkSave(List<DebateReactionDocument> documents) {
+        repository.bulkInsert(documents);
+    }
+
+    public void bulkUpdateType(Integer debateId, List<PendingReaction> updates) {
+        repository.bulkUpdateType(debateId, updates);
+    }
+
+    public void bulkDelete(Integer debateId, List<PendingReaction> deletes) {
+        repository.bulkDelete(debateId, deletes);
     }
 }
