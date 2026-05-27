@@ -1,11 +1,11 @@
 package com.founder.fileservice.controller;
 
-import com.founder.fileservice.dto.request.FileUploadRequest;
+import com.founder.fileservice.dto.request.DebateFileUploadRequest;
 import com.founder.fileservice.dto.request.ProfilePictureUploadRequest;
-import com.founder.fileservice.dto.response.FileResponse;
+import com.founder.fileservice.dto.response.DebateFileResponse;
 import com.founder.fileservice.dto.response.ProfilePictureResponse;
 import com.founder.fileservice.security.UserPrincipal;
-import com.founder.fileservice.service.FileService;
+import com.founder.fileservice.service.DebateFileService;
 import com.founder.fileservice.service.ProfilePictureService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -23,14 +23,14 @@ import java.util.List;
 @Tag(name = "Files")
 public class FileController {
 
-    private final FileService fileService;
+    private final DebateFileService debateFileService;
     private final ProfilePictureService profilePictureService;
 
     @PostMapping("/debates")
-    public ResponseEntity<FileResponse> uploadDebateFile(
+    public ResponseEntity<DebateFileResponse> uploadDebateFile(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @RequestBody @Valid FileUploadRequest request) {
-        FileResponse response = fileService.requestDebateFileUploadUrl(
+            @RequestBody @Valid DebateFileUploadRequest request) {
+        DebateFileResponse response = debateFileService.requestDebateFileUploadUrl(
                 request.debateId(), currentUser.id(),
                 request.fileName(), request.contentType(), request.sizeBytes());
         return ResponseEntity.created(URI.create("/files/" + response.id())).body(response);
@@ -64,21 +64,21 @@ public class FileController {
     public ResponseEntity<Void> deleteDebateFile(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer fileId) {
-        fileService.delete(fileId, currentUser.id());
+        debateFileService.delete(fileId, currentUser.id());
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/debates/debate/{debateId}")
-    public ResponseEntity<List<FileResponse>> listDebateFiles(
+    public ResponseEntity<List<DebateFileResponse>> listDebateFiles(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer debateId) {
-        return ResponseEntity.ok(fileService.listDebateFiles(debateId, currentUser.id()));
+        return ResponseEntity.ok(debateFileService.listDebateFiles(debateId, currentUser.id()));
     }
 
     @PostMapping("/debates/{fileId}/confirm")
-    public ResponseEntity<FileResponse> confirmDebateFile(
+    public ResponseEntity<DebateFileResponse> confirmDebateFile(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer fileId) {
-        return ResponseEntity.ok(fileService.confirmDebateFile(fileId, currentUser.id()));
+        return ResponseEntity.ok(debateFileService.confirmDebateFile(fileId, currentUser.id()));
     }
 }

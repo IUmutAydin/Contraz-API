@@ -33,7 +33,7 @@ public class S3Config {
                 ))
                 .region(Region.of(storage.region()))
                 .serviceConfiguration(S3Configuration.builder()
-                        .pathStyleAccessEnabled(true)
+                        .pathStyleAccessEnabled(storage.pathStyleAccess())
                         .build())
                 .build();
     }
@@ -42,15 +42,17 @@ public class S3Config {
     @Bean
     public S3Presigner s3Presigner() {
         var storage = s3Properties.storage();
+        String presignUrl = storage.presignEndpoint() != null && !storage.presignEndpoint().isBlank()
+                ? storage.presignEndpoint() : storage.endpoint();
 
         return S3Presigner.builder()
-                .endpointOverride(URI.create(storage.endpoint()))
+                .endpointOverride(URI.create(presignUrl))
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(storage.accessKey(), storage.secretKey())
                 ))
                 .region(Region.of(storage.region()))
                 .serviceConfiguration(S3Configuration.builder()
-                        .pathStyleAccessEnabled(true)
+                        .pathStyleAccessEnabled(storage.pathStyleAccess())
                         .build())
                 .build();
     }

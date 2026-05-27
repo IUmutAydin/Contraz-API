@@ -1,11 +1,11 @@
 package com.founder.fileservice.unit.mapper;
 
-import com.founder.fileservice.dto.response.FileResponse;
-import com.founder.fileservice.entity.FileMetadata;
+import com.founder.fileservice.dto.response.DebateFileResponse;
+import com.founder.fileservice.entity.DebateFileMetadata;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.event.FileDeletedEvent;
 import com.founder.fileservice.event.FileUploadedEvent;
-import com.founder.fileservice.mapper.FileMapper;
+import com.founder.fileservice.mapper.DebateFileMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -14,17 +14,17 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class FileMapperTest {
+class DebateFileMapperTest {
 
-    private static FileMapper fileMapper;
+    private static DebateFileMapper debateFileMapper;
 
     @BeforeAll
     static void setUp() {
-        fileMapper = Mappers.getMapper(FileMapper.class);
+        debateFileMapper = Mappers.getMapper(DebateFileMapper.class);
     }
 
-    private FileMetadata buildMetadata() {
-        return FileMetadata.builder()
+    private DebateFileMetadata buildMetadata() {
+        return DebateFileMetadata.builder()
                 .id(1)
                 .debateId(10)
                 .userId(100)
@@ -39,9 +39,9 @@ class FileMapperTest {
 
     @Test
     void toResponse_mapsAllFields_urlsNull() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
 
-        FileResponse response = fileMapper.toResponse(metadata);
+        DebateFileResponse response = debateFileMapper.toResponse(metadata);
 
         assertThat(response.id()).isEqualTo(1);
         assertThat(response.debateId()).isEqualTo(10);
@@ -57,9 +57,9 @@ class FileMapperTest {
 
     @Test
     void toResponseWithDownloadUrl_mapsDownloadUrl_uploadUrlNull() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
 
-        FileResponse response = fileMapper.toResponseWithDownloadUrl(metadata, "https://s3.example.com/download");
+        DebateFileResponse response = debateFileMapper.toResponseWithDownloadUrl(metadata, "https://s3.example.com/download");
 
         assertThat(response.id()).isEqualTo(1);
         assertThat(response.debateId()).isEqualTo(10);
@@ -69,9 +69,9 @@ class FileMapperTest {
 
     @Test
     void toResponseWithUploadUrl_mapsUploadUrl_downloadUrlNull() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
 
-        FileResponse response = fileMapper.toResponseWithUploadUrl(metadata, "https://s3.example.com/upload");
+        DebateFileResponse response = debateFileMapper.toResponseWithUploadUrl(metadata, "https://s3.example.com/upload");
 
         assertThat(response.id()).isEqualTo(1);
         assertThat(response.debateId()).isEqualTo(10);
@@ -81,18 +81,18 @@ class FileMapperTest {
 
     @Test
     void toUploadedEvent_mapsFileId() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
 
-        FileUploadedEvent event = fileMapper.toUploadedEvent(metadata);
+        FileUploadedEvent event = debateFileMapper.toUploadedEvent(metadata);
 
         assertThat(event.fileId()).isEqualTo(1);
     }
 
     @Test
     void toUploadedEvent_mapsAllFields() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
 
-        FileUploadedEvent event = fileMapper.toUploadedEvent(metadata);
+        FileUploadedEvent event = debateFileMapper.toUploadedEvent(metadata);
 
         assertThat(event.fileId()).isEqualTo(1);
         assertThat(event.debateId()).isEqualTo(10);
@@ -105,18 +105,18 @@ class FileMapperTest {
 
     @Test
     void toDeletedEvent_mapsFileId() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
 
-        FileDeletedEvent event = fileMapper.toDeletedEvent(metadata);
+        FileDeletedEvent event = debateFileMapper.toDeletedEvent(metadata);
 
         assertThat(event.fileId()).isEqualTo(1);
     }
 
     @Test
     void toDeletedEvent_mapsAllFields() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
 
-        FileDeletedEvent event = fileMapper.toDeletedEvent(metadata);
+        FileDeletedEvent event = debateFileMapper.toDeletedEvent(metadata);
 
         assertThat(event.fileId()).isEqualTo(1);
         assertThat(event.debateId()).isEqualTo(10);
@@ -126,10 +126,10 @@ class FileMapperTest {
 
     @Test
     void toResponse_statusEnumToString() {
-        FileMetadata metadata = buildMetadata();
+        DebateFileMetadata metadata = buildMetadata();
         metadata.setStatus(FileStatus.COMPLETED);
 
-        FileResponse response = fileMapper.toResponse(metadata);
+        DebateFileResponse response = debateFileMapper.toResponse(metadata);
 
         assertThat(response.status()).isEqualTo("COMPLETED");
     }

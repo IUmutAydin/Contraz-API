@@ -9,17 +9,22 @@ public record S3Properties(
 
         Storage storage,
 
-        Upload upload
+        Upload upload,
+
+        Cleanup cleanup
 ) {
 
     
     public record Storage(
             String endpoint,
+            String presignEndpoint,
             String accessKey,
             String secretKey,
-            String bucket,
+            String debateBucket,
             String profilesBucket,
-            String region
+            String region,
+            boolean pathStyleAccess,
+            boolean autoCreateBuckets
     ) {}
 
     
@@ -33,5 +38,12 @@ public record S3Properties(
     public record Presign(
             int uploadExpirySeconds,
             int downloadExpirySeconds
+    ) {}
+
+    
+    public record Cleanup(
+            int batchSize,
+            long pendingIntervalMs,
+            long failedIntervalMs
     ) {}
 }

@@ -28,10 +28,14 @@ public class S3Service {
 
     @PostConstruct
     void init() {
-        this.bucketName = s3Properties.storage().bucket();
+        this.bucketName = s3Properties.storage().debateBucket();
         this.profilesBucketName = s3Properties.storage().profilesBucket();
-        ensureBucketExists(bucketName);
-        ensureBucketExists(profilesBucketName);
+        if (s3Properties.storage().autoCreateBuckets()) {
+            ensureBucketExists(bucketName);
+            ensureBucketExists(profilesBucketName);
+        } else {
+            log.info("Auto bucket creation disabled — buckets must exist: '{}', '{}'", bucketName, profilesBucketName);
+        }
     }
 
     private void ensureBucketExists(String bucket) {

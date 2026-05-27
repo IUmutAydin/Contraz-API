@@ -18,13 +18,14 @@ public class BeanConfig {
     
     @Bean
     public RestClient debateRestClient(RestClient.Builder builder,
+                                       @Value("${file.client.debate-service-url:http://debate-service/api/v1}") String debateServiceUrl,
                                        @Value("${gateway.secret}") String gatewaySecret) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(2));
         requestFactory.setReadTimeout(Duration.ofSeconds(5));
 
         return builder
-                .baseUrl("http://debate-service/api/v1")
+                .baseUrl(debateServiceUrl)
                 .defaultHeader("X-Gateway-Secret", gatewaySecret)
                 .requestFactory(requestFactory)
                 .build();

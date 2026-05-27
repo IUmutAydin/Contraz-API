@@ -1,9 +1,9 @@
 package com.founder.fileservice.unit.service;
 
 import com.founder.fileservice.client.DebateClient;
-import com.founder.fileservice.dto.response.FileResponse;
+import com.founder.fileservice.dto.response.DebateFileResponse;
 import com.founder.fileservice.dto.response.ParticipantResponse;
-import com.founder.fileservice.entity.FileMetadata;
+import com.founder.fileservice.entity.DebateFileMetadata;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.outbox.EventType;
 import com.founder.fileservice.event.FileDeletedEvent;
@@ -12,9 +12,9 @@ import com.founder.fileservice.exception.error.FileNotFoundException;
 import com.founder.fileservice.exception.error.FileOwnershipException;
 import com.founder.fileservice.exception.error.ParticipantCheckException;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
-import com.founder.fileservice.mapper.FileMapper;
-import com.founder.fileservice.repository.FileMetadataRepository;
-import com.founder.fileservice.service.FileService;
+import com.founder.fileservice.mapper.DebateFileMapper;
+import com.founder.fileservice.repository.DebateFileMetadataRepository;
+import com.founder.fileservice.service.DebateFileService;
 import com.founder.fileservice.service.FileValidator;
 import com.founder.fileservice.service.S3Service;
 import org.junit.jupiter.api.Test;
@@ -36,16 +36,16 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class FileServiceTest {
+class DebateFileServiceTest {
 
-    @Mock private FileMetadataRepository repository;
+    @Mock private DebateFileMetadataRepository repository;
     @Mock private OutboxHelper outboxHelper;
     @Mock private S3Service s3Service;
     @Mock private FileValidator fileValidator;
     @Mock private DebateClient debateClient;
-    @Mock private FileMapper fileMapper;
+    @Mock private DebateFileMapper debateFileMapper;
 
-    @InjectMocks private FileService fileService;
+    @InjectMocks private DebateFileService debateFileService;
 
     private static final Integer DEBATE_ID = 1;
     private static final Integer USER_ID = 1;
@@ -64,8 +64,8 @@ class FileServiceTest {
                 .build();
     }
 
-    private FileMetadata buildPendingMetadata() {
-        return FileMetadata.builder()
+    private DebateFileMetadata buildPendingMetadata() {
+        return DebateFileMetadata.builder()
                 .id(FILE_ID)
                 .debateId(DEBATE_ID)
                 .userId(USER_ID)
@@ -78,8 +78,8 @@ class FileServiceTest {
                 .build();
     }
 
-    private FileMetadata buildCompletedMetadata() {
-        return FileMetadata.builder()
+    private DebateFileMetadata buildCompletedMetadata() {
+        return DebateFileMetadata.builder()
                 .id(FILE_ID)
                 .debateId(DEBATE_ID)
                 .userId(USER_ID)
@@ -97,19 +97,19 @@ class FileServiceTest {
         var participant = buildParticipant("PARTICIPANT", "ACCEPTED", "PRO");
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
         when(fileValidator.preValidate(FILE_NAME, CONTENT_TYPE, SIZE_BYTES)).thenReturn("png");
-        when(repository.save(any(FileMetadata.class))).thenAnswer(inv -> {
-            var m = inv.getArgument(0, FileMetadata.class);
+        when(repository.save(any(DebateFileMetadata.class))).thenAnswer(inv -> {
+            var m = inv.getArgument(0, DebateFileMetadata.class);
             ReflectionTestUtils.setField(m, "id", FILE_ID);
             return m;
         });
         when(s3Service.generatePresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES)))
                 .thenReturn("http://upload-url");
-        when(fileMapper.toResponseWithUploadUrl(any(FileMetadata.class), eq("http://upload-url")))
-                .thenReturn(FileResponse.builder()
+        when(debateFileMapper.toResponseWithUploadUrl(any(DebateFileMetadata.class), eq("http://upload-url")))
+                .thenReturn(DebateFileResponse.builder()
                         .id(FILE_ID).debateId(DEBATE_ID).userId(USER_ID)
                         .uploadUrl("http://upload-url").status("PENDING").build());
 
-        var result = fileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
+        var result = debateFileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
 
         assertThat(result.uploadUrl()).isEqualTo("http://upload-url");
         assertThat(result.id()).isEqualTo(FILE_ID);
@@ -125,17 +125,17 @@ class FileServiceTest {
         var participant = buildParticipant("CREATOR", "ACCEPTED", "PRO");
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
         when(fileValidator.preValidate(FILE_NAME, CONTENT_TYPE, SIZE_BYTES)).thenReturn("png");
-        when(repository.save(any(FileMetadata.class))).thenAnswer(inv -> {
-            var m = inv.getArgument(0, FileMetadata.class);
+        when(repository.save(any(DebateFileMetadata.class))).thenAnswer(inv -> {
+            var m = inv.getArgument(0, DebateFileMetadata.class);
             ReflectionTestUtils.setField(m, "id", FILE_ID);
             return m;
         });
         when(s3Service.generatePresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES)))
                 .thenReturn("http://upload-url");
-        when(fileMapper.toResponseWithUploadUrl(any(FileMetadata.class), eq("http://upload-url")))
-                .thenReturn(FileResponse.builder().id(FILE_ID).uploadUrl("http://upload-url").build());
+        when(debateFileMapper.toResponseWithUploadUrl(any(DebateFileMetadata.class), eq("http://upload-url")))
+                .thenReturn(DebateFileResponse.builder().id(FILE_ID).uploadUrl("http://upload-url").build());
 
-        var result = fileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
+        var result = debateFileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
 
         assertThat(result).isNotNull();
     }
@@ -145,17 +145,17 @@ class FileServiceTest {
         var participant = buildParticipant("MODERATOR", "ACCEPTED", "PRO");
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
         when(fileValidator.preValidate(FILE_NAME, CONTENT_TYPE, SIZE_BYTES)).thenReturn("png");
-        when(repository.save(any(FileMetadata.class))).thenAnswer(inv -> {
-            var m = inv.getArgument(0, FileMetadata.class);
+        when(repository.save(any(DebateFileMetadata.class))).thenAnswer(inv -> {
+            var m = inv.getArgument(0, DebateFileMetadata.class);
             ReflectionTestUtils.setField(m, "id", FILE_ID);
             return m;
         });
         when(s3Service.generatePresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES)))
                 .thenReturn("http://upload-url");
-        when(fileMapper.toResponseWithUploadUrl(any(FileMetadata.class), eq("http://upload-url")))
-                .thenReturn(FileResponse.builder().id(FILE_ID).uploadUrl("http://upload-url").build());
+        when(debateFileMapper.toResponseWithUploadUrl(any(DebateFileMetadata.class), eq("http://upload-url")))
+                .thenReturn(DebateFileResponse.builder().id(FILE_ID).uploadUrl("http://upload-url").build());
 
-        var result = fileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
+        var result = debateFileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
 
         assertThat(result).isNotNull();
     }
@@ -165,7 +165,7 @@ class FileServiceTest {
         var participant = buildParticipant("PARTICIPANT", "ACCEPTED", "OBSERVER");
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
 
-        assertThatThrownBy(() -> fileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES))
+        assertThatThrownBy(() -> debateFileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES))
                 .isInstanceOf(ParticipantCheckException.class);
 
         verify(repository, never()).save(any());
@@ -175,7 +175,7 @@ class FileServiceTest {
     void requestDebateFileUploadUrl_nullParticipant_throwsParticipantCheck() {
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(null);
 
-        assertThatThrownBy(() -> fileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES))
+        assertThatThrownBy(() -> debateFileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES))
                 .isInstanceOf(ParticipantCheckException.class);
     }
 
@@ -184,17 +184,17 @@ class FileServiceTest {
         var participant = buildParticipant("PARTICIPANT", "ACCEPTED", "PRO");
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
         when(fileValidator.preValidate(FILE_NAME, CONTENT_TYPE, SIZE_BYTES)).thenReturn("png");
-        when(repository.save(any(FileMetadata.class))).thenAnswer(inv -> {
-            var m = inv.getArgument(0, FileMetadata.class);
+        when(repository.save(any(DebateFileMetadata.class))).thenAnswer(inv -> {
+            var m = inv.getArgument(0, DebateFileMetadata.class);
             ReflectionTestUtils.setField(m, "id", FILE_ID);
             return m;
         });
         when(s3Service.generatePresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES)))
                 .thenReturn("http://upload-url");
-        when(fileMapper.toResponseWithUploadUrl(any(FileMetadata.class), anyString()))
-                .thenReturn(FileResponse.builder().id(FILE_ID).build());
+        when(debateFileMapper.toResponseWithUploadUrl(any(DebateFileMetadata.class), anyString()))
+                .thenReturn(DebateFileResponse.builder().id(FILE_ID).build());
 
-        fileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
+        debateFileService.requestDebateFileUploadUrl(DEBATE_ID, USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
 
         verify(fileValidator).preValidate(FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
     }
@@ -206,14 +206,14 @@ class FileServiceTest {
         var participant = buildParticipant("PARTICIPANT", "ACCEPTED", "PRO");
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
         when(s3Service.headObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
-        when(repository.save(any(FileMetadata.class))).thenAnswer(inv -> inv.getArgument(0, FileMetadata.class));
+        when(repository.save(any(DebateFileMetadata.class))).thenAnswer(inv -> inv.getArgument(0, DebateFileMetadata.class));
         var uploadedEvent = FileUploadedEvent.builder().fileId(FILE_ID).build();
-        when(fileMapper.toUploadedEvent(any(FileMetadata.class))).thenReturn(uploadedEvent);
+        when(debateFileMapper.toUploadedEvent(any(DebateFileMetadata.class))).thenReturn(uploadedEvent);
         when(s3Service.generatePresignedDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
-        when(fileMapper.toResponseWithDownloadUrl(any(FileMetadata.class), eq("http://download-url")))
-                .thenReturn(FileResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
+        when(debateFileMapper.toResponseWithDownloadUrl(any(DebateFileMetadata.class), eq("http://download-url")))
+                .thenReturn(DebateFileResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
 
-        var result = fileService.confirmDebateFile(FILE_ID, USER_ID);
+        var result = debateFileService.confirmDebateFile(FILE_ID, USER_ID);
 
         assertThat(result.status()).isEqualTo("COMPLETED");
         assertThat(result.downloadUrl()).isEqualTo("http://download-url");
@@ -227,10 +227,10 @@ class FileServiceTest {
         var participant = buildParticipant("PARTICIPANT", "ACCEPTED", "PRO");
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
         when(s3Service.generatePresignedDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
-        when(fileMapper.toResponseWithDownloadUrl(metadata, "http://download-url"))
-                .thenReturn(FileResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
+        when(debateFileMapper.toResponseWithDownloadUrl(metadata, "http://download-url"))
+                .thenReturn(DebateFileResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
 
-        var result = fileService.confirmDebateFile(FILE_ID, USER_ID);
+        var result = debateFileService.confirmDebateFile(FILE_ID, USER_ID);
 
         assertThat(result.downloadUrl()).isEqualTo("http://download-url");
         verify(s3Service, never()).headObject(anyString());
@@ -245,10 +245,10 @@ class FileServiceTest {
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(participant);
         when(s3Service.headObject(metadata.getObjectKey())).thenThrow(NoSuchKeyException.builder().build());
 
-        assertThatThrownBy(() -> fileService.confirmDebateFile(FILE_ID, USER_ID))
+        assertThatThrownBy(() -> debateFileService.confirmDebateFile(FILE_ID, USER_ID))
                 .isInstanceOf(FileNotFoundException.class);
 
-        verify(repository, never()).save(any(FileMetadata.class));
+        verify(repository, never()).save(any(DebateFileMetadata.class));
     }
 
     @Test
@@ -257,7 +257,7 @@ class FileServiceTest {
         when(repository.findByIdAndDeletedFalseForUpdate(FILE_ID)).thenReturn(Optional.of(metadata));
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(null);
 
-        assertThatThrownBy(() -> fileService.confirmDebateFile(FILE_ID, USER_ID))
+        assertThatThrownBy(() -> debateFileService.confirmDebateFile(FILE_ID, USER_ID))
                 .isInstanceOf(ParticipantCheckException.class);
     }
 
@@ -265,7 +265,7 @@ class FileServiceTest {
     void confirmDebateFile_notFound_throwsFileNotFoundException() {
         when(repository.findByIdAndDeletedFalseForUpdate(FILE_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.confirmDebateFile(FILE_ID, USER_ID))
+        assertThatThrownBy(() -> debateFileService.confirmDebateFile(FILE_ID, USER_ID))
                 .isInstanceOf(FileNotFoundException.class);
     }
 
@@ -273,11 +273,11 @@ class FileServiceTest {
     void delete_owner_succeeds() {
         var metadata = buildCompletedMetadata();
         when(repository.findByIdAndDeletedFalseForUpdate(FILE_ID)).thenReturn(Optional.of(metadata));
-        when(repository.save(any(FileMetadata.class))).thenAnswer(inv -> inv.getArgument(0, FileMetadata.class));
+        when(repository.save(any(DebateFileMetadata.class))).thenAnswer(inv -> inv.getArgument(0, DebateFileMetadata.class));
         var deletedEvent = FileDeletedEvent.builder().fileId(FILE_ID).build();
-        when(fileMapper.toDeletedEvent(any(FileMetadata.class))).thenReturn(deletedEvent);
+        when(debateFileMapper.toDeletedEvent(any(DebateFileMetadata.class))).thenReturn(deletedEvent);
 
-        fileService.delete(FILE_ID, USER_ID);
+        debateFileService.delete(FILE_ID, USER_ID);
 
         verify(repository).save(argThat(m ->
                 m.isDeleted() && m.getStatus() == FileStatus.DELETED
@@ -291,7 +291,7 @@ class FileServiceTest {
         var metadata = buildCompletedMetadata();
         when(repository.findByIdAndDeletedFalseForUpdate(FILE_ID)).thenReturn(Optional.of(metadata));
 
-        assertThatThrownBy(() -> fileService.delete(FILE_ID, 999))
+        assertThatThrownBy(() -> debateFileService.delete(FILE_ID, 999))
                 .isInstanceOf(FileOwnershipException.class);
 
         verify(repository, never()).save(any());
@@ -302,7 +302,7 @@ class FileServiceTest {
     void delete_notFound_throwsFileNotFoundException() {
         when(repository.findByIdAndDeletedFalseForUpdate(FILE_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> fileService.delete(FILE_ID, USER_ID))
+        assertThatThrownBy(() -> debateFileService.delete(FILE_ID, USER_ID))
                 .isInstanceOf(FileNotFoundException.class);
     }
 
@@ -317,13 +317,13 @@ class FileServiceTest {
         when(repository.findAllByDebateIdAndDeletedFalseAndStatusOrderByCreatedAtDesc(DEBATE_ID, FileStatus.COMPLETED))
                 .thenReturn(List.of(metadata1, metadata2));
         when(s3Service.generatePresignedDownloadUrl(anyString())).thenReturn("http://download-url");
-        when(fileMapper.toResponseWithDownloadUrl(any(FileMetadata.class), eq("http://download-url")))
+        when(debateFileMapper.toResponseWithDownloadUrl(any(DebateFileMetadata.class), eq("http://download-url")))
                 .thenAnswer(inv -> {
-                    var m = inv.getArgument(0, FileMetadata.class);
-                    return FileResponse.builder().id(m.getId()).downloadUrl("http://download-url").status("COMPLETED").build();
+                    var m = inv.getArgument(0, DebateFileMetadata.class);
+                    return DebateFileResponse.builder().id(m.getId()).downloadUrl("http://download-url").status("COMPLETED").build();
                 });
 
-        var result = fileService.listDebateFiles(DEBATE_ID, USER_ID);
+        var result = debateFileService.listDebateFiles(DEBATE_ID, USER_ID);
 
         assertThat(result).hasSize(2);
         assertThat(result.get(0).downloadUrl()).isEqualTo("http://download-url");
@@ -333,7 +333,7 @@ class FileServiceTest {
     void listDebateFiles_notParticipant_throwsParticipantCheck() {
         when(debateClient.getParticipant(DEBATE_ID, USER_ID)).thenReturn(null);
 
-        assertThatThrownBy(() -> fileService.listDebateFiles(DEBATE_ID, USER_ID))
+        assertThatThrownBy(() -> debateFileService.listDebateFiles(DEBATE_ID, USER_ID))
                 .isInstanceOf(ParticipantCheckException.class);
 
         verify(repository, never()).findAllByDebateIdAndDeletedFalseAndStatusOrderByCreatedAtDesc(anyInt(), any());
@@ -346,7 +346,7 @@ class FileServiceTest {
         when(repository.findAllByDebateIdAndDeletedFalseAndStatusOrderByCreatedAtDesc(DEBATE_ID, FileStatus.COMPLETED))
                 .thenReturn(List.of());
 
-        var result = fileService.listDebateFiles(DEBATE_ID, USER_ID);
+        var result = debateFileService.listDebateFiles(DEBATE_ID, USER_ID);
 
         assertThat(result).isEmpty();
         verify(repository).findAllByDebateIdAndDeletedFalseAndStatusOrderByCreatedAtDesc(DEBATE_ID, FileStatus.COMPLETED);
@@ -359,7 +359,7 @@ class FileServiceTest {
         when(repository.findAllByDebateIdAndDeletedFalseAndStatusOrderByCreatedAtDesc(DEBATE_ID, FileStatus.COMPLETED))
                 .thenReturn(List.of());
 
-        var result = fileService.listDebateFiles(DEBATE_ID, USER_ID);
+        var result = debateFileService.listDebateFiles(DEBATE_ID, USER_ID);
 
         assertThat(result).isEmpty();
         verify(repository).findAllByDebateIdAndDeletedFalseAndStatusOrderByCreatedAtDesc(eq(DEBATE_ID), eq(FileStatus.COMPLETED));

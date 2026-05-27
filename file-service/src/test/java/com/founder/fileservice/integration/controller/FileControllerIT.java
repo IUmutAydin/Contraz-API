@@ -3,7 +3,7 @@ package com.founder.fileservice.integration.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.founder.fileservice.client.DebateClient;
 import com.founder.fileservice.config.BaseIT;
-import com.founder.fileservice.dto.request.FileUploadRequest;
+import com.founder.fileservice.dto.request.DebateFileUploadRequest;
 import com.founder.fileservice.dto.response.ParticipantResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,7 +66,7 @@ class FileControllerIT extends BaseIT {
     }
 
     private JsonNode requestUploadUrl(int debateId, String fileName, String contentType, int sizeBytes, Integer userId) throws Exception {
-        var request = new FileUploadRequest(debateId, fileName, contentType, (long) sizeBytes);
+        var request = new DebateFileUploadRequest(debateId, fileName, contentType, (long) sizeBytes);
         var result = mockMvc.perform(post("/files/debates")
                         .headers(authHeaders(userId))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -94,7 +94,7 @@ class FileControllerIT extends BaseIT {
 
     @Test
     void uploadDebateFile_validRequest_returns201WithUploadUrl() throws Exception {
-        var request = new FileUploadRequest(1, "test.pdf", "application/pdf", 100L);
+        var request = new DebateFileUploadRequest(1, "test.pdf", "application/pdf", 100L);
 
         var result = mockMvc.perform(post("/files/debates")
                         .headers(authHeaders(1))
@@ -215,7 +215,7 @@ class FileControllerIT extends BaseIT {
 
     @Test
     void uploadDebateFile_withoutAuth_returns401() throws Exception {
-        var request = new FileUploadRequest(1, "test.pdf", "application/pdf", 100L);
+        var request = new DebateFileUploadRequest(1, "test.pdf", "application/pdf", 100L);
 
         mockMvc.perform(post("/files/debates")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -225,7 +225,7 @@ class FileControllerIT extends BaseIT {
 
     @Test
     void uploadDebateFile_invalidExtension_returns415() throws Exception {
-        var request = new FileUploadRequest(1, "malware.exe", "application/octet-stream", 100L);
+        var request = new DebateFileUploadRequest(1, "malware.exe", "application/octet-stream", 100L);
 
         mockMvc.perform(post("/files/debates")
                         .headers(authHeaders(1))
@@ -236,7 +236,7 @@ class FileControllerIT extends BaseIT {
 
     @Test
     void uploadDebateFile_invalidMimeType_returns415() throws Exception {
-        var request = new FileUploadRequest(1, "test.pdf", "application/x-msdownload", 100L);
+        var request = new DebateFileUploadRequest(1, "test.pdf", "application/x-msdownload", 100L);
 
         mockMvc.perform(post("/files/debates")
                         .headers(authHeaders(1))
@@ -247,7 +247,7 @@ class FileControllerIT extends BaseIT {
 
     @Test
     void uploadDebateFile_exceedsMaxSize_returns413() throws Exception {
-        var request = new FileUploadRequest(1, "test.pdf", "application/pdf", 52428801L);
+        var request = new DebateFileUploadRequest(1, "test.pdf", "application/pdf", 52428801L);
 
         mockMvc.perform(post("/files/debates")
                         .headers(authHeaders(1))

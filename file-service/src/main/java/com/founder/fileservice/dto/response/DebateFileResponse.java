@@ -5,7 +5,7 @@ import lombok.Builder;
 import java.time.Instant;
 
 @Builder
-public record FileResponse(
+public record DebateFileResponse(
         Integer id,
         Integer debateId,
         Integer userId,

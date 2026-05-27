@@ -1,4 +1,4 @@
-package com.founder.userservice.kafka;
+package com.founder.debateapp.config;
 
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,16 +13,16 @@ public class TopicConfig {
     private short replicationFactor;
 
     @Bean
-    public NewTopic userEvents() {
-        return TopicBuilder.name("user.events")
+    public NewTopic debateEvents() {
+        return TopicBuilder.name("debate.events")
                 .partitions(3)
                 .replicas(replicationFactor)
                 .build();
     }
 
     @Bean
-    public NewTopic userEventsDlt() {
-        return TopicBuilder.name("user.events.DLT")
+    public NewTopic debateEventsDlt() {
+        return TopicBuilder.name("debate.events.DLT")
                 .partitions(3)
                 .replicas(replicationFactor)
                 .build();
