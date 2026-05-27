@@ -35,6 +35,7 @@
 | 23 | **Event enrichment:** Debezium consumer'lar MongoDB okumaz — gerekli tüm veri event payload'da taşınır |
 | 24 | **Cache bağımsızlığı:** Cache servisleri asla MongoDB'ye doğrudan erişmez. İstisna: `UserProfileCacheService` |
 | 25 | **EAGER fetch yasağı:** `@OneToOne` her zaman `fetch = FetchType.LAZY` |
+| 26 | **WebSocket STOMP:** Gateway proxy, downstream SecurityContext yok — AuthChannelInterceptor ile session attribute'tan SecurityContext'e set |
 
 ---
 
@@ -47,6 +48,7 @@
 | api-gateway | 8080 | JWT validation, header enrichment, routing | Yok |
 | user-service | 8081 | Auth, user CRUD, profile, email, Kafka producer | PostgreSQL |
 | debate-service | 8088 | Debate, participant, vote, chat, argument, reaction, presence | PG + MongoDB + Redis |
+| file-service | 8082 | File upload/download via S3 presigned URLs, profile pictures | PostgreSQL + S3-compatible storage |
 
 ---
 
@@ -65,6 +67,8 @@
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
 | Testcontainers | 1.20.4 | Integration testleri |
 | jjwt | 0.12.6 | JWT kütüphanesi |
+| AWS SDK v2 | 2.31.8 | S3-compatible storage (MinIO / Cloudflare R2) |
+| Redis OM Spring | latest | Redis document repository (debate-service) |
 
 ### Authentication Flow
 
@@ -80,6 +84,7 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 |-------|----------|----------|----------------|
 | `user.events` | user-service | debate-service | 3 retry (2s) → DLT |
 | `debate.events` | debate-service | debate-service (3 consumer groups) | 3 retry (2s) → DLT |
+| `file.events` | file-service | debate-service (debate-file-sync) | 3 retry (2s) → DLT |
 
 ### Development Commands
 
@@ -88,9 +93,9 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 cd debate-service && .\mvnw.cmd clean package -DskipTests -B
 
 # Docker (from monorepo root)
-docker compose up -d postgres-user postgres-debate redis mongodb kafka zookeeper mail-dev
+docker compose up -d postgres-user postgres-debate postgres-file redis mongodb kafka zookeeper mail-dev minio
 docker compose up -d config-server eureka-server
-docker compose up -d api-gateway user-service debate-service
+docker compose up -d api-gateway user-service debate-service file-service
 
 # Database reset (dev only)
 cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
@@ -109,14 +114,17 @@ cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Phase 4 | Redis Lazy Cache, Kafka Consumer, Document Normalization, Reactions, CDC | ✅ |
 | Phase 5 | Tests, Swagger, Rate Limit, Production Readiness | ✅ |
 | Phase 6 | Event Enrichment, EAGER→LAZY, PG Index, N+1 fix, Lua atomic, Pipeline | ✅ |
-| Phase 7 | WebSocket: STOMP tabanlı real-time iletişim | Planlandı |
+| Phase 7 | Performance: Redis OM migration, Reaction bulk sync | ✅ |
+| Phase 8 | WebSocket: STOMP tabanlı real-time iletişim, depletion timer | ✅ |
+| Phase 9 | File Service: S3 presigned URLs, profile pictures, dual bucket | ✅ |
 
 ---
 
 ## 5. Test Özeti
 
-- **user-service:** 49 test
-- **debate-service:** 510 test
+- **user-service:** 79 test
+- **debate-service:** 588 test
+- **file-service:** 111 test
 
 ---
 
@@ -129,12 +137,6 @@ cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
 | Debezium connector hardcoded credentials → dedicated user + secret management | MEDIUM |
 | Kafka `auto.create.topics.enable=true` → prod'da `false` | MEDIUM |
 | Bootstrap sync mekanizması yok — mevcut user'lar MongoDB'de orphan | LOW |
-
-### Performans (WS fazında değerlendirilecek)
-
-| Sorun | Öncelik |
-|-------|---------|
-| ReactionSyncProcessor per-item `resolveUserEmbed` + MongoDB write (scheduled thread, API'yi bloklamıyor) | LOW |
 
 ### Race Condition (Kabul edildi)
 

@@ -41,8 +41,11 @@ com.founder.gateway/
 | `/api/v1/user/**` | `lb://user-service` | JWT required |
 | `/api/v1/debates/**` | `lb://debate-service` | JWT required |
 | `/api/v1/presence/**` | `lb://debate-service` | JWT required |
+| `/api/v1/files/**` | `lb://file-service` | JWT required |
+| `/ws/**` | `lb://debate-service` | JWT required (STOMP WebSocket proxy) |
 | `/v3/api-docs/user` | `lb://user-service/api/v1` | Public |
 | `/v3/api-docs/debate` | `lb://debate-service/api/v1` | Public |
+| `/v3/api-docs/file` | `lb://file-service/api/v1` | Public |
 | `/swagger-ui/**` | Gateway (springdoc) | Public |
 
 ---
@@ -63,7 +66,7 @@ com.founder.gateway/
 
 API Gateway; JWT validation, header enrichment, rate limiting, Swagger aggregation ve routing yapar. WebFlux tabanlı (reactive), stateless session. `JwtAuthenticationFilter`(@Order(1)) her request'i yakalar: `/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**` → skip, diğerleri → JWT validate → header ekle → downstream'a ilet. `RateLimiterFilter`(@Order(2)) JWT filter sonrası çalışır: route bazlı rate limit kontrolü yapar, aşılırsa `429 Too Many Requests` döner. Routing Eureka-based load balancing ile.
 
-**Swagger:** Gateway'deki tek Swagger UI (`/swagger-ui.html`) user-service ve debate-service endpoint'lerini aggregated gösterir. Her servis kendi `/v3/api-docs/{name}` endpoint'ini expose eder.
+**Swagger:** Gateway'deki tek Swagger UI (`/swagger-ui.html`) user-service, debate-service ve **file-service** endpoint'lerini aggregated gösterir. Her servis kendi `/v3/api-docs/{name}` endpoint'ini expose eder.
 
 ### Authentication Flow
 
@@ -113,7 +116,7 @@ return count
 
 | Özellik | Durum |
 |---------|-------|
-| WebSocket proxy | STOMP/WS routing (Phase 8 ile birlikte) |
+| WebSocket proxy | ✅ Tamamlandı — STOMP/WS routing `/ws/**` → debate-service |
 | Swagger auth | Swagger UI'da JWT ile authorize support |
 
 ---

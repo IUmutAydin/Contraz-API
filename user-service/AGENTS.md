@@ -30,12 +30,15 @@
 com.founder.userservice/
 ├── UserServiceApplication.java
 ├── config/
-│   └── BeanConfig.java                    ← Bean tanımları
+│   ├── BeanConfig.java                    ← Bean tanımları
+│   ├── KafkaConfig.java                   ← user.events topic (compact)
+│   └── TopicConfig.java                   ← user.events topic (DLT)
 ├── controller/
 │   ├── AuthenticationController.java      ← /auth/** (public)
+│   ├── ProfileController.java             ← /user/me/profile/** (authenticated)
 │   └── UserController.java                ← /user/me/** (authenticated)
 ├── dto/
-│   ├── request/                           ← Java records + Jakarta Validation
+│   ├── request/
 │   │   ├── AuthenticationRequest.java     ← Login
 │   │   ├── RegistrationRequest.java       ← Kayıt
 │   │   ├── RefreshTokenRequest.java       ← Refresh/Logout
@@ -44,43 +47,47 @@ com.founder.userservice/
 │   │   ├── EmailChangeConfirmRequest.java ← Email onayı
 │   │   ├── PasswordChangeRequest.java     ← Şifre değişiklik talebi
 │   │   ├── PasswordChangeConfirmRequest.java ← Şifre onayı
+│   │   ├── ProfileUpdateRequest.java      ← Profil güncelleme (bio, education, location, profilePictureId)
 │   │   ├── UserUpdateRequest.java         ← Full update
 │   │   └── UserPatchRequest.java          ← Partial update
 │   └── response/
 │       ├── AuthenticationResponse.java    ← JWT token
+│       ├── ProfileResponse.java           ← @Builder, profil bilgisi
 │       └── UserResponse.java              ← User info
 ├── entity/
 │   ├── BaseEntity.java                    ← createdAt, updatedAt, deleted
 │   ├── user/
 │   │   ├── User.java                      ← implements UserDetails
-│   │   ├── UserProfile.java               ← bio, education, location, avatar
+│   │   ├── UserProfile.java               ← bio, education, location, profilePictureId
+│   │   ├── RefreshToken.java              ← Opaque UUID refresh token
 │   │   ├── Token.java                     ← Aktivasyon/reset token'ları
 │   │   ├── TokenType.java                 ← ACTIVATION, PASSWORD_RESET, EMAIL_CHANGE
 │   │   └── TokenStatus.java              ← PENDING, USED, EXPIRED, REVOKED
-│   └── role/
-│       └── Role.java                      ← USER, ADMIN
+│   ├── role/
+│   │   └── Role.java                      ← USER, ADMIN
 │   └── outbox/
 │       ├── OutboxEvent.java               ← Outbox event entity
 │       └── EventType.java                 ← 5 değer (USER_CREATED, USER_UPDATED, PROFILE_UPDATED, USER_SOFT_DELETED, USER_DELETED)
 ├── exception/
-│   ├── error/                             ← 6 domain exception
+│   ├── error/                             ← 7 domain exception
 │   └── handler/
+│       ├── BusinessErrorCodes.java        ← 11 error code (300-315 range)
 │       ├── GlobalExceptionHandler.java    ← Validation + generic
-│       ├── UserExceptionHandler.java      ← User domain handler
+│       ├── UserExceptionHandler.java      ← User domain handler @Order(1)
 │       └── ExceptionResponse.java
 ├── kafka/
-│   ├── TopicConfig.java                  ← NewTopic bean (user.events, 3 partitions)
 │   ├── outbox/
-│   │   ├── OutboxHelper.java             ← Outbox DB kayıt (saveOutbox only)
-│   │   └── OutboxProcessor.java          ← @Scheduled(2s) outbox → KafkaTemplate.send() blocking
+│   │   ├── OutboxCleanupScheduler.java   ← @Scheduled(1h) outbox cleanup
+│   │   └── OutboxHelper.java             ← Outbox DB kayıt (saveOutbox only)
 │   └── event/                            ← 5 event record
-│       ├── UserCreatedEvent.java              ← enabled alanı içerir
-│       ├── UserUpdatedEvent.java              ← enabled alanı içerir
+│       ├── UserCreatedEvent.java
+│       ├── UserUpdatedEvent.java
 │       ├── ProfileUpdatedEvent.java
 │       ├── UserSoftDeletedEvent.java
 │       └── UserDeletedEvent.java
 ├── mapper/
 │   ├── UserMapper.java                    ← DTO ↔ Entity
+│   ├── ProfileMapper.java                 ← ProfileUpdateRequest → UserProfile, UserProfile → ProfileResponse
 │   └── EventMapper.java                   ← Entity → Kafka event record
 ├── repository/
 │   ├── user/
@@ -88,8 +95,8 @@ com.founder.userservice/
 │   │   ├── UserProfileRepository.java     ← findByUserId
 │   │   ├── RefreshTokenRepository.java    ← findByTokenAndStatus, revokeAllByUserId
 │   │   └── TokenRepository.java           ← token CRUD
-│   └── role/
-│       └── RoleRepository.java            ← findByName
+│   ├── role/
+│   │   └── RoleRepository.java            ← findByName
 │   └── outbox/
 │       └── OutboxEventRepository.java     ← Outbox event JPA
 ├── security/
@@ -101,21 +108,10 @@ com.founder.userservice/
 └── service/
     ├── AuthenticationService.java         ← register, authenticate, activate, resendActivation, refreshToken, logout
     ├── RefreshTokenService.java           ← create, validateAndRotate, revoke, revokeAll
-    ├── UserService.java                   ← CRUD, profile, email/password, soft/hard delete
-    └── EmailService.java                  ← Async email (Thymeleaf)
-
-src/main/resources/
-├── application.yml                        ← spring.application.name + config.import
-├── db/migration/
-│   ├── V1__create_enums.sql               ← token_type, token_status
-│   ├── V2__create_tables.sql              ← role, users, user_role, tokens
-│   ├── V3__create_user_profiles.sql       ← user_profiles
-│   ├── V4__create_refresh_tokens.sql      ← refresh_tokens
-│   └── V5__create_outbox_events.sql       ← outbox_events tablosu
-└── templates/
-    ├── activate_account.html              ← Aktivasyon email şablonu
-    ├── email_change.html                  ← Email değişiklik şablonu
-    └── password_change.html               ← Şifre değişiklik şablonu
+    ├── UserService.java                   ← CRUD, email/password change, soft/hard delete
+    ├── ProfileService.java                ← getProfile, updateProfile (outbox: PROFILE_UPDATED)
+    ├── EmailService.java                  ← Async email (Thymeleaf)
+    └── TokenCleanupScheduler.java         ← @Scheduled(1h) expired/old token cleanup
 ```
 
 ---
@@ -132,6 +128,7 @@ src/main/resources/
 | jjwt 0.12.6 | JWT generation |
 | Thymeleaf | Email template'leri |
 | JavaMailSender | Email gönderimi (MailDev) |
+| Actuator | Health + info endpoints |
 
 ---
 
@@ -154,6 +151,8 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | PUT | `/user/me` | Header | Full güncelleme |
 | PATCH | `/user/me` | Header | Kısmi güncelleme |
 | DELETE | `/user/me` | Header | Soft/hard delete (?permanent=true) |
+| GET | `/user/me/profile` | Header | Profil bilgisi |
+| PUT | `/user/me/profile` | Header | Profil güncelleme (bio, education, location, profilePictureId) |
 | POST | `/user/me/change-email` | Header | Email değişiklik talebi |
 | POST | `/user/me/confirm-email` | Header | Email değişiklik onayı |
 | POST | `/user/me/change-password` | Header | Şifre değişiklik talebi |
@@ -193,6 +192,21 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 - `DELETE /user/me` (default) → soft delete: `enabled=false`, `deleted=true` → `UserSoftDeletedEvent`
 - `DELETE /user/me?permanent=true` → hard delete: fiziksel silme (password gerekli) → `UserDeletedEvent`
 
+### BusinessErrorCodes
+
+| Code | HTTP Status | Description |
+|------|-------------|-------------|
+| 304 | 401 | Bad credentials |
+| 305 | 400 | Activation token invalid |
+| 307 | 404 | User not found |
+| 309 | 409 | User already exists |
+| 310 | 400 | Account already activated |
+| 311 | 400 | Password mismatch |
+| 312 | 400 | Incorrect password |
+| 313 | 401 | Refresh token invalid/expired |
+| 314 | 403 | Account disabled |
+| 315 | 403 | Account locked |
+
 ---
 
 ## 5. Uygulanması Planlanan Kısımlar
@@ -204,21 +218,20 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ---
 
-## 6. Test Özeti ve Eksik Kısımlar
+## 6. Test Özeti
 
-49 test mevcut (13 unit + 2 security + 4 mapper + 7 refresh + 23 service).
-
-### Mevcut Testler
+**79 test** — 0 failure
 
 | Kategori | Sınıf | Test Sayısı | Kapsam |
 |----------|-------|-------------|--------|
 | Unit | AuthenticationServiceTest | 13 | register (email+userName uniqueness), authenticate, activate, resend, refreshToken, logout |
 | Unit | RefreshTokenServiceTest | 7 | create, rotate, validate, revoke, revokeAll |
-| Unit | UserServiceTest | 23 | CRUD, delete, email/password change, userName uniqueness (update+patch) |
+| Unit | UserServiceTest | 23 | CRUD, delete, email/password change, userName uniqueness |
 | Unit | JwtServiceTest | 2 | token generation |
-| Unit | UserMapperTest | 4 | toUser (userName+birthDate), toResponse, update, patch |
+| Unit | UserMapperTest | 4 | toUser, toResponse, update, patch |
 | Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints |
-| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me, flows |
+| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me |
+| Integration | ProfileControllerIT | 9 | GET/PUT /me/profile |
 
 ### Test Altyapısı
 

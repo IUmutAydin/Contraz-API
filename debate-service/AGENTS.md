@@ -13,8 +13,10 @@
 - **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline
 - **MongoDB stream/filter YASAK** — `exists()`, aggregation veya `elemMatch` kullan
 - **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil (istisna: Reaction LIVE → Redis-first)
+- **Redis OM Spring:** Document repository — `RedisRepository` extend edilir, Redis Hash tabanlı
 - **Event enrichment:** Consumer'lar MongoDB okumaz — veri event payload'da taşınır
 - **Cache bağımsızlığı:** Cache servisleri asla MongoDB'ye erişmez. İstisna: `UserProfileCacheService`
+- **WebSocket STOMP:** Gateway `/ws/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → SecurityContext
 - **Oy kuralı:** SADECE `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir
 - **Deleted user:** PG dokunulmaz, MongoDB UserEmbed → `[Deleted User]`, Redis invalidate
 
@@ -24,13 +26,16 @@
 
 ```
 com.founder.debateapp/
-├── config/                         ← BeanConfig, KafkaConfig, MongoConfig, RedisConfig, RedisProperties, LuaScriptConfig
+├── DebateAppApplication.java
+├── config/                         ← BeanConfig, DebateStartupRunner, KafkaConfig, MongoConfig, RedisConfig, RedisProperties, LuaScriptConfig, TopicConfig, WebSocketConfig
 ├── controller/
 │   ├── debate/                     ← Debate, Participant, Vote, Action, Chat, Session controllers
+│   ├── inter/                      ← InterParticipantController (internal REST endpoint)
 │   └── presence/                   ← PresenceController (heartbeat + online)
 ├── document/
 │   ├── debate/                     ← Session, Participant, Message, Argument, Reaction documents
 │   │   └── embed/                  ← ArgumentItem, MessageItem, ParticipantItem, ReactionItem, SessionEmbed, UserEmbed
+│   ├── redis/                      ← LiveDebateDocument, LiveParticipantDocument, CachedPresenceDocument, CachedUserProfileDocument
 │   └── user/                       ← UserProfileDocument (Kafka upsert, userId unique)
 ├── dto/
 │   ├── request/debate/             ← 11 request record
@@ -39,45 +44,67 @@ com.founder.debateapp/
 ├── entity/
 │   ├── BaseEntity                  ← createdAt, updatedAt, deleted | ID: Integer + IDENTITY
 │   ├── debate/                     ← Debate, DebateParticipant, Vote, Tag, DebateOutcome, 9 enum
-│   ├── outbox/                     ← OutboxEvent, EventType (24 değer, her biri eventClass taşır)
-│   └── event/                      ← 24 outbox event record + 5 Kafka inbound event
+│   └── outbox/                     ← OutboxEvent, EventType (26 değer, her biri eventClass taşır)
+├── event/                          ← 26 outbox event record
 ├── exception/
-│   ├── error/debate/               ← 19 domain exception
+│   ├── error/debate/               ← 20 domain exception
 │   └── handler/                    ← BusinessErrorCodes (400-416), DebateExceptionHandler @Order(1), GlobalExceptionHandler @Order()
 ├── kafka/
-│   ├── TopicConfig.java            ← NewTopic (debate.events, 3 partitions)
-│   ├── outbox/OutboxHelper.java    ← Event publish + outbox save (same @Transactional)
-│   └── consumer/
-│       ├── UserEventConsumer       ← user.events → UserProfileSyncService
-│       ├── DebateMongoConsumer     ← debate.events (debate-mongo-sync) → MongoDB
-│       ├── DebateCacheConsumer     ← debate.events (debate-redis-sync) → Redis
-│       └── ReactionFlushConsumer   ← debate.events (debate-reaction-sync) → reaction final flush
-├── mapper/                         ← DebateMapper, CacheMapper (event→cache), DocumentMapper, EventMapper
+│   ├── TopicConfig.java            ← NewTopic (debate.events, 3 partitions) — config/ içinde
+│   ├── outbox/
+│   │   ├── OutboxHelper.java       ← Event publish + outbox save (same @Transactional)
+│   │   └── OutboxCleanupScheduler.java ← @Scheduled outbox cleanup
+│   ├── consumer/
+│   │   ├── UserEventConsumer       ← user.events → UserProfileSyncService
+│   │   ├── DebateMongoConsumer     ← debate.events (debate-mongo-sync) → MongoDB
+│   │   ├── DebateCacheConsumer     ← debate.events (debate-redis-sync) → Redis
+│   │   ├── DebateWebSocketConsumer ← debate.events (debate-ws-sync) → WebSocket broadcast
+│   │   ├── FileWebSocketConsumer   ← file.events (debate-file-sync) → WebSocket broadcast
+│   │   └── ReactionFlushConsumer   ← debate.events (debate-reaction-sync) → reaction final flush
+│   └── inbound/                    ← 7 Kafka inbound event (5 user + 2 file)
+│       ├── UserCreatedEvent, UserUpdatedEvent, ProfileUpdatedEvent, UserSoftDeletedEvent, UserDeletedEvent
+│       └── FileUploadedEvent, FileDeletedEvent
+├── listener/
+│   └── DebateDepletionListener.java ← Redis key expire listener → debate depletion
+├── mapper/                         ← DebateMapper, CacheMapper, DocumentMapper, EventMapper, WsMapper
 ├── repository/
 │   ├── debate/                     ← 5 JPA repository
 │   ├── mongo/                      ← 6 MongoTemplate repository
+│   ├── redis/                      ← 6 Redis OM repository (LiveDebate, LiveParticipant, Presence, UserProfile)
 │   └── outbox/OutboxEventRepository
 ├── security/                       ← HeaderAuthFilter, UserPrincipal, SecurityConfig
-└── service/
-    ├── core/                       ← DebateService, DebateServiceHelper, ParticipantService, VoteService
-    ├── document/                   ← ArgumentService, ChatService, ReactionService, DebateDocumentHelper, SessionService
-    ├── query/                      ← DebateQueryService (Redis → MongoDB)
-    ├── redis/
-    │   ├── RedisHelper             ← toStringMap, toLong, toMapEntry, toBoolean
-    │   ├── DebateLiveCacheService  ← Live debate cache (event→cache, Mongo-bağımsız)
-    │   ├── DebateParticipantCacheService ← Participant cache + batch zCard
-    │   ├── DebateVoteCacheService  ← Vote counts
-    │   ├── ReactionCacheService    ← Redis-first write + Lua atomic + grouped counts
-    │   ├── UserProfileCacheService ← Lazy profile cache (getOrLoad/getOrLoadBatch, MongoDB fallback)
-    │   ├── PresenceService         ← Heartbeat + scheduled stale cleanup
-    │   └── cache/                  ← CachedLiveDebate, CachedParticipant, CachedUserProfile (@Builder records)
-    └── sync/
-        ├── reaction/               ← PendingReaction, ReactionSyncProcessor (@Scheduled 5s flush)
-        └── user/                   ← UserProfileSyncService (Kafka → MongoDB + Redis)
+├── service/
+│   ├── core/                       ← DebateService (debate/ alt paket), ParticipantService, VoteService, DebateServiceHelper
+│   ├── document/                   ← ArgumentService, ChatService, DebateDocumentHelper, ParticipantDocumentService, ReactionService, SessionService
+│   ├── query/                      ← DebateQueryService (Redis → MongoDB)
+│   ├── redis/
+│   │   ├── RedisHelper             ← toStringMap, toLong, toMapEntry, toBoolean
+│   │   ├── DebateLiveCacheService  ← Live debate cache
+│   │   ├── DebateParticipantCacheService ← Participant cache + batch zCard
+│   │   ├── DebateVoteCacheService  ← Vote counts
+│   │   ├── ReactionCacheService    ← Redis-first write + Lua atomic + grouped counts
+│   │   ├── UserProfileCacheService ← Lazy profile cache (getOrLoad/getOrLoadBatch, MongoDB fallback)
+│   │   ├── PresenceService         ← Heartbeat + scheduled stale cleanup
+│   │   └── cache/                  ← CachedLiveDebate, CachedParticipant, CachedUserProfile (@Builder records)
+│   └── sync/
+│       ├── reaction/               ← PendingReaction, ReactionSyncProcessor (@Scheduled 5s bulk flush)
+│       └── user/                   ← UserProfileSyncService (Kafka → MongoDB + Redis)
+├── util/
+│   └── PageUtils.java              ← MongoDB + in-memory paging utilities
+└── websocket/
+    ├── dto/                        ← WsEnvelope, WsNotification, WsSessionPayload, ReactionSnapshot
+    ├── handler/
+    │   └── WebSocketDisconnectHandler ← Disconnect → offline + depletion timer
+    ├── interceptor/
+    │   ├── AuthChannelInterceptor      ← STOMP CONNECT → SecurityContext setup
+    │   ├── PresenceChannelInterceptor  ← SUBSCRIBE/UNSUBSCRIBE → online/offline
+    │   └── WebSocketHandshakeInterceptor ← Gateway secret verify + user header → session
+    └── publisher/
+        └── WsPublisher.java            ← /topic/debate/{id} broadcast + /user/{id}/queue/notifications
 
 src/main/resources/
 ├── application.yml                 ← spring.application.name + config.import
-├── scripts/                        ← add_reaction.lua, update_reaction.lua, delete_reaction.lua
+├── scripts/                        ← add_reaction.lua, update_reaction.lua, delete_reaction.lua, vote_delta.lua
 └── db/migration/                   ← V1-V4 (enums, tables+indexes, outbox, seed)
 ```
 
@@ -133,6 +160,9 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 | GET | `/debates/{id}/votes` | Oy sayıları |
 | PATCH | `/debates/{id}/side/{userId}` | Taraf değiştir |
 | POST/GET | `/presence/heartbeat` `/presence/online` | Presence |
+| WS | `/ws` | STOMP endpoint (SockJS fallback) |
+| SUBSCRIBE | `/topic/debate/{id}` | Debate event broadcast |
+| SUBSCRIBE | `/user/{id}/queue/notifications` | User-specific notifications |
 
 ### Redis Key Yapısı
 
@@ -150,6 +180,8 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 | `debate:reaction:user:{id}:{uid}` | Hash | 2h | Duplicate check (argId → type) |
 | `debate:reaction:users:{id}` | Set | 2h | Cleanup index |
 | `debate:reactions:pending:{id}` | List | 2h | MongoDB flush queue |
+| `debate:deplete:{id}` | String | 300s | Moderator absence depletion timer |
+| `ratelimit:{key}:{route}` | String | configurable | Rate limit counter |
 
 ### MongoDB Documents
 
@@ -181,7 +213,8 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 ```
 CoreService.save() + OutboxHelper.saveOutbox() — same @Transactional
     → Debezium CDC → Kafka "debate.events" (3 partitions)
-    → 3 consumer groups: debate-mongo-sync, debate-redis-sync, debate-reaction-sync
+    → 4 consumer groups: debate-mongo-sync, debate-redis-sync, debate-ws-sync, debate-reaction-sync
+    + file.events consumer: debate-file-sync
 ```
 
 ### Kafka Error Handling
@@ -203,22 +236,17 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 | Faz | İçerik | Durum |
 |-----|--------|-------|
 | Phase 2 — Debate Core | CRUD, participant, vote, outbox, MongoDB, Redis | ✅ |
-| Phase 5 — Redis Reactions + CDC | Redis-first reactions, Debezium CDC, document normalization | ✅ |
-| Phase 6 — Production | Tests, Swagger, Rate Limit, Production fixes | ✅ |
-| Phase 7 — Performance | Event enrichment, LAZY fetch, PG indexes, Lua atomic, Redis pipeline | ✅ |
-| Phase 8 — WebSocket | STOMP tabanlı real-time iletişim | Planlandı |
+| Phase 4 — Redis Reactions + CDC | Redis-first reactions, Debezium CDC, document normalization | ✅ |
+| Phase 5 — Redis Lazy Cache | Tests, Swagger, Rate Limit, Production fixes | ✅ |
+| Phase 6 — Performance | Event enrichment, LAZY fetch, PG indexes, Lua atomic, Redis pipeline | ✅ |
+| Phase 7 — Redis OM | Redis OM migration, reaction bulk sync | ✅ |
+| Phase 8 — WebSocket | STOMP real-time, depletion timer, presence via subscribe | ✅ |
 
-**510 test** — 0 failure, 0 error
+**588 test** — 0 failure, 0 error
 
 ---
 
 ## 7. Güncel Sorunlar
-
-### Performans (WS fazında değerlendirilecek)
-
-| Sorun | Öncelik |
-|-------|---------|
-| ReactionSyncProcessor per-item `resolveUserEmbed` + MongoDB write (scheduled thread, API'yi bloklamıyor) | LOW |
 
 ### Race Condition (Kabul edildi)
 
