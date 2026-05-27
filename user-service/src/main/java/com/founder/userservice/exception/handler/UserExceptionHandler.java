@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
 
-import static org.springframework.http.HttpStatus.*;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.*;
 
 @RestControllerAdvice
 @Order(1)
@@ -19,11 +19,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(UserNotFoundException.class)
     public ResponseEntity<ExceptionResponse> handleException(UserNotFoundException exp) {
-        return ResponseEntity.status(NOT_FOUND).body(
+        return ResponseEntity.status(USER_NOT_FOUND.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(307)
-                        .businessErrorDescription("User not found")
+                        .businessErrorCode(USER_NOT_FOUND.getCode())
+                        .businessErrorDescription(USER_NOT_FOUND.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -31,11 +31,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(UserAlreadyExistsException.class)
     public ResponseEntity<ExceptionResponse> handleException(UserAlreadyExistsException exp) {
-        return ResponseEntity.status(CONFLICT).body(
+        return ResponseEntity.status(USER_ALREADY_EXISTS.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(309)
-                        .businessErrorDescription("User already exists")
+                        .businessErrorCode(USER_ALREADY_EXISTS.getCode())
+                        .businessErrorDescription(USER_ALREADY_EXISTS.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -43,11 +43,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(AccountAlreadyActivatedException.class)
     public ResponseEntity<ExceptionResponse> handleException(AccountAlreadyActivatedException exp) {
-        return ResponseEntity.status(BAD_REQUEST).body(
+        return ResponseEntity.status(ACCOUNT_ALREADY_ACTIVATED.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(310)
-                        .businessErrorDescription("Account is already activated")
+                        .businessErrorCode(ACCOUNT_ALREADY_ACTIVATED.getCode())
+                        .businessErrorDescription(ACCOUNT_ALREADY_ACTIVATED.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -55,11 +55,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(ActivationTokenException.class)
     public ResponseEntity<ExceptionResponse> handleException(ActivationTokenException exp) {
-        return ResponseEntity.status(BAD_REQUEST).body(
+        return ResponseEntity.status(ACTIVATION_TOKEN_INVALID.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(305)
-                        .businessErrorDescription("Activation token is invalid")
+                        .businessErrorCode(ACTIVATION_TOKEN_INVALID.getCode())
+                        .businessErrorDescription(ACTIVATION_TOKEN_INVALID.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -67,11 +67,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(IncorrectPasswordException.class)
     public ResponseEntity<ExceptionResponse> handleException(IncorrectPasswordException exp) {
-        return ResponseEntity.status(BAD_REQUEST).body(
+        return ResponseEntity.status(INCORRECT_PASSWORD.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(312)
-                        .businessErrorDescription("Current password is incorrect")
+                        .businessErrorCode(INCORRECT_PASSWORD.getCode())
+                        .businessErrorDescription(INCORRECT_PASSWORD.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -79,11 +79,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(PasswordMismatchException.class)
     public ResponseEntity<ExceptionResponse> handleException(PasswordMismatchException exp) {
-        return ResponseEntity.status(BAD_REQUEST).body(
+        return ResponseEntity.status(PASSWORD_MISMATCH.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(311)
-                        .businessErrorDescription("Password confirmation does not match")
+                        .businessErrorCode(PASSWORD_MISMATCH.getCode())
+                        .businessErrorDescription(PASSWORD_MISMATCH.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -91,11 +91,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ExceptionResponse> handleException(BadCredentialsException exp) {
-        return ResponseEntity.status(UNAUTHORIZED).body(
+        return ResponseEntity.status(BAD_CREDENTIALS.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(304)
-                        .businessErrorDescription("Login and / or Password is incorrect")
+                        .businessErrorCode(BAD_CREDENTIALS.getCode())
+                        .businessErrorDescription(BAD_CREDENTIALS.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -103,11 +103,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ExceptionResponse> handleException(DisabledException exp) {
-        return ResponseEntity.status(FORBIDDEN).body(
+        return ResponseEntity.status(ACCOUNT_DISABLED.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(314)
-                        .businessErrorDescription("Account is disabled")
+                        .businessErrorCode(ACCOUNT_DISABLED.getCode())
+                        .businessErrorDescription(ACCOUNT_DISABLED.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -115,11 +115,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(LockedException.class)
     public ResponseEntity<ExceptionResponse> handleException(LockedException exp) {
-        return ResponseEntity.status(FORBIDDEN).body(
+        return ResponseEntity.status(ACCOUNT_LOCKED.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(315)
-                        .businessErrorDescription("Account is locked")
+                        .businessErrorCode(ACCOUNT_LOCKED.getCode())
+                        .businessErrorDescription(ACCOUNT_LOCKED.getDescription())
                         .error(exp.getMessage())
                         .build()
         );
@@ -127,11 +127,11 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(RefreshTokenException.class)
     public ResponseEntity<ExceptionResponse> handleException(RefreshTokenException exp) {
-        return ResponseEntity.status(UNAUTHORIZED).body(
+        return ResponseEntity.status(REFRESH_TOKEN_INVALID.getHttpStatus()).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
-                        .businessErrorCode(313)
-                        .businessErrorDescription("Refresh token is invalid or expired")
+                        .businessErrorCode(REFRESH_TOKEN_INVALID.getCode())
+                        .businessErrorDescription(REFRESH_TOKEN_INVALID.getDescription())
                         .error(exp.getMessage())
                         .build()
         );

@@ -1,0 +1,54 @@
+spring:
+  config:
+    import: "optional:configserver:"
+  cloud:
+    config:
+      enabled: false
+      fail-fast: false
+  flyway:
+    enabled: true
+    clean-disabled: false
+  kafka:
+    bootstrap-servers: localhost:9092
+    admin:
+      auto-create: false
+      auto-alter: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: true
+
+server:
+  servlet:
+    context-path: /api/v1
+
+gateway:
+  secret: test-gateway-secret
+
+eureka:
+  client:
+    enabled: false
+
+file:
+  storage:
+    debate-bucket: debate-app-files
+    profiles-bucket: debate-app-profiles
+    region: auto
+    path-style-access: true
+    auto-create-buckets: true
+  upload:
+    max-file-size-bytes: 52428800
+    allowed-mime-types: application/pdf,image/png,image/jpeg,image/gif,image/webp,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation
+    presign:
+      upload-expiry-seconds: 300
+      download-expiry-seconds: 900
+  cleanup:
+    batch-size: 100
+    pending-interval-ms: 300000
+    failed-interval-ms: 600000
+    outbox-interval-ms: 86400000
+
+logging:
+  level:
+    com.founder.fileservice: DEBUG

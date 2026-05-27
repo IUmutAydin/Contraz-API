@@ -13,6 +13,8 @@ springdoc:
         url: /v3/api-docs/user
       - name: Debate Service
         url: /v3/api-docs/debate
+      - name: File Service
+        url: /v3/api-docs/file
   api-docs:
     enabled: true
 
@@ -49,6 +51,11 @@ gateway:
         capacity: 30
         refill-seconds: 60
         key-strategy: IP
+      file:
+        path-pattern: /api/v1/files/**
+        capacity: 30
+        refill-seconds: 60
+        key-strategy: USER
 
 management:
   endpoints:

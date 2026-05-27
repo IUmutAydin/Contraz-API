@@ -15,6 +15,7 @@ import java.util.Optional;
 @Repository
 public interface DebateParticipantRepository extends JpaRepository<DebateParticipant, Integer> {
     Optional<DebateParticipant> findByDebateIdAndUserId(Integer debateId, Integer userId);
+    Optional<DebateParticipant> findByDebateIdAndUserIdAndStatus(Integer debateId, Integer userId, ParticipantStatus status);
     boolean existsByDebateIdAndUserIdAndStatusIn(Integer debateId, Integer userId, List<ParticipantStatus> statuses);
 
     @Query("SELECT p FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.userId = :userId AND p.role IN :roles")

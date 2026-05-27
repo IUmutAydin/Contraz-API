@@ -1,0 +1,75 @@
+server:
+  port: 8082
+  servlet:
+    context-path: /api/v1
+
+spring:
+  application:
+    name: file-service
+  datasource:
+    url: jdbc:postgresql://postgres-file:5432/file_db
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 3
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  kafka:
+    producer:
+      properties:
+        spring.json.add.type.headers: true
+  task:
+    scheduling:
+      pool:
+        size: 1
+      thread-name-prefix: file-cleanup-
+
+file:
+  storage:
+    endpoint: ${STORAGE_ENDPOINT:http://minio:9000}
+    presign-endpoint: ${STORAGE_PRESIGN_ENDPOINT:}
+    access-key: ${STORAGE_ACCESS_KEY:minioadmin}
+    secret-key: ${STORAGE_SECRET_KEY:minioadmin123}
+    debate-bucket: ${STORAGE_DEBATE_BUCKET:debate-app-files}
+    profiles-bucket: ${STORAGE_PROFILES_BUCKET:debate-app-profiles}
+    region: ${STORAGE_REGION:auto}
+    path-style-access: ${STORAGE_PATH_STYLE:true}
+    auto-create-buckets: ${STORAGE_AUTO_CREATE:true}
+  upload:
+    max-file-size-bytes: 52428800
+    allowed-mime-types: application/pdf,image/png,image/jpeg,image/gif,image/webp,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation
+    presign:
+      upload-expiry-seconds: 300
+      download-expiry-seconds: 900
+  cleanup:
+    batch-size: 100
+    pending-interval-ms: 300000
+    failed-interval-ms: 600000
+    outbox-interval-ms: 86400000
+
+logging:
+  level:
+    com.founder.fileservice: INFO
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs/file
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      show-details: always

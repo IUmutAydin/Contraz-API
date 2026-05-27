@@ -42,9 +42,10 @@ log "Kafka Connect ready"
 
 deploy_connector "user-outbox-connector"   "register-user-outbox-connector.json"
 deploy_connector "debate-outbox-connector" "register-debate-outbox-connector.json"
+deploy_connector "file-outbox-connector"   "register-file-outbox-connector.json"
 
 log "Connector statuses:"
-for conn in user-outbox-connector debate-outbox-connector; do
+for conn in user-outbox-connector debate-outbox-connector file-outbox-connector; do
     state=$(curl -sf "$CONNECT_URL/connectors/$conn/status" 2>/dev/null | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
     log "  $conn: ${state:-UNKNOWN}"
 done

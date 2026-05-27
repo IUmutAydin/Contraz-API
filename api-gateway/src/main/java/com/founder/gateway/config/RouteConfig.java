@@ -27,6 +27,13 @@ public class RouteConfig {
                         .path("/v3/api-docs/user")
                         .filters(f -> f.rewritePath("/v3/api-docs/user", "/api/v1/v3/api-docs/user"))
                         .uri("lb://user-service"))
+                .route("file-service", r -> r
+                        .path("/api/v1/files/**")
+                        .uri("lb://file-service"))
+                .route("file-service-api-docs", r -> r
+                        .path("/v3/api-docs/file")
+                        .filters(f -> f.rewritePath("/v3/api-docs/file", "/api/v1/v3/api-docs/file"))
+                        .uri("lb://file-service"))
                 .route("debate-service-api-docs", r -> r
                         .path("/v3/api-docs/debate")
                         .filters(f -> f.rewritePath("/v3/api-docs/debate", "/api/v1/v3/api-docs/debate"))
