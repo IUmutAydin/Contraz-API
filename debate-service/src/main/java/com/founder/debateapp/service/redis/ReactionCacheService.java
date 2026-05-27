@@ -173,10 +173,7 @@ public class ReactionCacheService {
             throw new IllegalStateException("Failed to serialize pending reaction for debateId=" + debateId, e);
         }
         redisTemplate.opsForList().rightPush(key, json);
-        Long len = redisTemplate.opsForList().size(key);
-        if (len != null && len == 1) {
-            redisTemplate.expire(key, ttl);
-        }
+        redisTemplate.expire(key, ttl);
     }
 
     private void publishReactionSnapshot(Integer debateId, String argumentId, String userReaction) {
