@@ -1,28 +1,27 @@
 package com.founder.fileservice.service;
 
 import com.founder.fileservice.entity.FileStatus;
+import com.founder.fileservice.entity.ProfilePictureMetadata;
 import com.founder.fileservice.properties.S3Properties;
 import com.founder.fileservice.repository.DebateFileMetadataRepository;
 import com.founder.fileservice.repository.ProfilePictureRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FileCleanupService {
 
-    @Lazy
-    private final FileCleanupService self;
     private final DebateFileMetadataRepository debateFileRepository;
     private final ProfilePictureRepository profilePictureRepository;
+    private final FilePersistenceHelper persistenceHelper;
     private final S3Service s3Service;
     private final S3Properties s3Properties;
 
@@ -34,14 +33,14 @@ public class FileCleanupService {
         var expiredDebateFiles = debateFileRepository.findExpiredByStatus(FileStatus.PENDING, now, pageable);
         for (var metadata : expiredDebateFiles) {
             safeDeleteFromS3(metadata.getObjectKey(), false);
-            self.markAsFailedDebateFile(metadata.getId());
+            persistenceHelper.markDebateFileAsFailed(metadata.getId());
             log.info("Cleaned up expired pending debate file: fileId={}, objectKey={}", metadata.getId(), metadata.getObjectKey());
         }
 
         var expiredProfilePictures = profilePictureRepository.findExpiredByStatus(FileStatus.PENDING, now, pageable);
         for (var metadata : expiredProfilePictures) {
             safeDeleteFromS3(metadata.getObjectKey(), true);
-            self.markAsFailedProfilePicture(metadata.getId());
+            persistenceHelper.markProfilePictureAsFailed(metadata.getId());
             log.info("Cleaned up expired pending profile picture: fileId={}, objectKey={}", metadata.getId(), metadata.getObjectKey());
         }
 
@@ -59,14 +58,14 @@ public class FileCleanupService {
         var failedDebateFiles = debateFileRepository.findAllFailed(pageable);
         for (var metadata : failedDebateFiles) {
             safeDeleteFromS3(metadata.getObjectKey(), false);
-            self.softDeleteDebateFile(metadata.getId());
+            persistenceHelper.softDeleteDebateFileById(metadata.getId());
             log.info("Cleaned up failed debate file: fileId={}, objectKey={}", metadata.getId(), metadata.getObjectKey());
         }
 
         var failedProfilePictures = profilePictureRepository.findAllFailed(pageable);
         for (var metadata : failedProfilePictures) {
             safeDeleteFromS3(metadata.getObjectKey(), true);
-            self.softDeleteProfilePicture(metadata.getId());
+            persistenceHelper.softDeleteProfilePictureById(metadata.getId());
             log.info("Cleaned up failed profile picture: fileId={}, objectKey={}", metadata.getId(), metadata.getObjectKey());
         }
 
@@ -77,38 +76,27 @@ public class FileCleanupService {
         }
     }
 
-    @Transactional
-    public void markAsFailedDebateFile(Integer id) {
-        debateFileRepository.findById(id).ifPresent(m -> {
-            m.setDeleted(true);
-            m.setStatus(FileStatus.FAILED);
-            debateFileRepository.save(m);
-        });
+    public void cleanupProfilePicturesByUserId(Integer userId) {
+        List<ProfilePictureMetadata> pictures = profilePictureRepository.findAllByUserIdAndDeletedFalse(userId);
+        for (var picture : pictures) {
+            safeDeleteFromS3(picture.getObjectKey(), true);
+            persistenceHelper.softDeleteProfilePictureById(picture.getId());
+            log.info("Cleaned up profile picture for deleted user: fileId={}, userId={}", picture.getId(), userId);
+        }
+        if (!pictures.isEmpty()) {
+            log.info("Cleaned up {} profile pictures for deleted user: userId={}", pictures.size(), userId);
+        }
     }
 
-    @Transactional
-    public void markAsFailedProfilePicture(Integer id) {
-        profilePictureRepository.findById(id).ifPresent(m -> {
-            m.setDeleted(true);
-            m.setStatus(FileStatus.FAILED);
-            profilePictureRepository.save(m);
-        });
-    }
-
-    @Transactional
-    public void softDeleteDebateFile(Integer id) {
-        debateFileRepository.findById(id).ifPresent(m -> {
-            m.setDeleted(true);
-            debateFileRepository.save(m);
-        });
-    }
-
-    @Transactional
-    public void softDeleteProfilePicture(Integer id) {
-        profilePictureRepository.findById(id).ifPresent(m -> {
-            m.setDeleted(true);
-            profilePictureRepository.save(m);
-        });
+    public void cleanupOtherProfilePictures(Integer userId, Integer keepFileId) {
+        List<ProfilePictureMetadata> pictures = profilePictureRepository.findAllByUserIdAndDeletedFalse(userId);
+        for (var picture : pictures) {
+            if (!picture.getId().equals(keepFileId)) {
+                safeDeleteFromS3(picture.getObjectKey(), true);
+                persistenceHelper.softDeleteProfilePictureById(picture.getId());
+                log.info("Cleaned up old profile picture: fileId={}, userId={}", picture.getId(), userId);
+            }
+        }
     }
 
     private void safeDeleteFromS3(String objectKey, boolean isProfile) {

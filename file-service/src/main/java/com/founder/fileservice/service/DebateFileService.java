@@ -5,24 +5,16 @@ import com.founder.fileservice.dto.response.DebateFileResponse;
 import com.founder.fileservice.dto.response.ParticipantResponse;
 import com.founder.fileservice.entity.DebateFileMetadata;
 import com.founder.fileservice.entity.FileStatus;
-import com.founder.fileservice.entity.outbox.EventType;
-import com.founder.fileservice.event.FileDeletedEvent;
-import com.founder.fileservice.event.FileUploadedEvent;
 import com.founder.fileservice.exception.error.FileNotFoundException;
 import com.founder.fileservice.exception.error.FileOwnershipException;
 import com.founder.fileservice.exception.error.ParticipantCheckException;
-import com.founder.fileservice.kafka.outbox.OutboxHelper;
 import com.founder.fileservice.mapper.DebateFileMapper;
 import com.founder.fileservice.repository.DebateFileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,17 +23,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DebateFileService {
 
-    @Lazy
-    private final DebateFileService self;
-
     private final DebateFileMetadataRepository repository;
-    private final OutboxHelper outboxHelper;
+    private final FilePersistenceHelper persistenceHelper;
     private final S3Service s3Service;
     private final FileValidator fileValidator;
     private final DebateClient debateClient;
     private final DebateFileMapper debateFileMapper;
-
-    private static final int UPLOAD_URL_EXPIRY_MINUTES = 5;
 
     public DebateFileResponse requestDebateFileUploadUrl(Integer debateId, Integer userId,
                                                          String fileName, String contentType, long sizeBytes) {
@@ -53,7 +40,7 @@ public class DebateFileService {
         String extension = fileValidator.preValidate(fileName, contentType, sizeBytes);
         String objectKey = "debates/" + debateId + "/files/" + UUID.randomUUID() + "." + extension;
 
-        DebateFileMetadata metadata = self.saveNewMetadata(debateId, userId, fileName, objectKey, contentType, sizeBytes);
+        DebateFileMetadata metadata = persistenceHelper.saveNewDebateFileMetadata(debateId, userId, fileName, objectKey, contentType, sizeBytes);
 
         String uploadUrl = s3Service.generatePresignedUploadUrl(objectKey, contentType, sizeBytes);
 
@@ -64,14 +51,14 @@ public class DebateFileService {
     }
 
     public void delete(Integer fileId, Integer userId) {
-        DebateFileMetadata metadata = self.findForUpdate(fileId);
+        DebateFileMetadata metadata = persistenceHelper.findDebateFileForUpdate(fileId);
 
         if (!metadata.getUserId().equals(userId)) {
             throw new FileOwnershipException(fileId, userId);
         }
 
         String objectKey = metadata.getObjectKey();
-        self.softDeleteAndPublishEvent(metadata);
+        persistenceHelper.softDeleteDebateFileAndPublishEvent(metadata);
 
         s3Service.deleteFile(objectKey);
 
@@ -84,7 +71,7 @@ public class DebateFileService {
             throw new ParticipantCheckException(debateId, userId);
         }
 
-        List<DebateFileMetadata> files = self.findCompletedByDebate(debateId);
+        List<DebateFileMetadata> files = persistenceHelper.findCompletedDebateFiles(debateId);
 
         return files.stream()
                 .map(this::toResponseWithUrl)
@@ -92,7 +79,7 @@ public class DebateFileService {
     }
 
     public DebateFileResponse confirmDebateFile(Integer fileId, Integer userId) {
-        DebateFileMetadata metadata = self.findForUpdate(fileId);
+        DebateFileMetadata metadata = persistenceHelper.findDebateFileForUpdate(fileId);
 
         var participant = debateClient.getParticipant(metadata.getDebateId(), userId);
         if (!canAccessFile(participant)) {
@@ -122,55 +109,9 @@ public class DebateFileService {
             throw new FileNotFoundException(metadata.getId());
         }
 
-        self.confirmPendingAndPublish(metadata);
+        persistenceHelper.confirmDebateFileAndPublish(metadata);
 
         log.info("File confirmed via lazy confirm: fileId={}", metadata.getId());
-    }
-
-    @Transactional
-    public DebateFileMetadata saveNewMetadata(Integer debateId, Integer userId,
-                                               String fileName, String objectKey,
-                                               String contentType, long sizeBytes) {
-        return repository.save(DebateFileMetadata.builder()
-                .debateId(debateId)
-                .userId(userId)
-                .originalName(fileName)
-                .objectKey(objectKey)
-                .contentType(contentType)
-                .sizeBytes(sizeBytes)
-                .status(FileStatus.PENDING)
-                .expiresAt(Instant.now().plus(Duration.ofMinutes(UPLOAD_URL_EXPIRY_MINUTES)))
-                .build());
-    }
-
-    @Transactional
-    public DebateFileMetadata findForUpdate(Integer fileId) {
-        return repository.findByIdAndDeletedFalseForUpdate(fileId)
-                .orElseThrow(() -> new FileNotFoundException(fileId));
-    }
-
-    @Transactional
-    public void softDeleteAndPublishEvent(DebateFileMetadata metadata) {
-        metadata.setDeleted(true);
-        metadata.setStatus(FileStatus.DELETED);
-        repository.save(metadata);
-
-        FileDeletedEvent event = debateFileMapper.toDeletedEvent(metadata);
-        outboxHelper.saveOutbox(metadata.getId(), EventType.FILE_DELETED, event);
-    }
-
-    @Transactional(readOnly = true)
-    public List<DebateFileMetadata> findCompletedByDebate(Integer debateId) {
-        return repository.findAllByDebateIdAndDeletedFalseAndStatusOrderByCreatedAtDesc(debateId, FileStatus.COMPLETED);
-    }
-
-    @Transactional
-    public void confirmPendingAndPublish(DebateFileMetadata metadata) {
-        metadata.setStatus(FileStatus.COMPLETED);
-        repository.save(metadata);
-
-        FileUploadedEvent event = debateFileMapper.toUploadedEvent(metadata);
-        outboxHelper.saveOutbox(metadata.getId(), EventType.FILE_UPLOADED, event);
     }
 
     private DebateFileResponse toResponseWithUrl(DebateFileMetadata metadata) {

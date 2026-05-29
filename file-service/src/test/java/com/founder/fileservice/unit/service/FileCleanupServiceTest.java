@@ -7,6 +7,7 @@ import com.founder.fileservice.properties.S3Properties;
 import com.founder.fileservice.repository.DebateFileMetadataRepository;
 import com.founder.fileservice.repository.ProfilePictureRepository;
 import com.founder.fileservice.service.FileCleanupService;
+import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,6 +32,7 @@ class FileCleanupServiceTest {
 
     @Mock private DebateFileMetadataRepository debateFileRepository;
     @Mock private ProfilePictureRepository profilePictureRepository;
+    @Mock private FilePersistenceHelper persistenceHelper;
     @Mock private S3Service s3Service;
     @Mock private S3Properties s3Properties;
 
@@ -92,7 +95,7 @@ class FileCleanupServiceTest {
     @BeforeEach
     void setUp() {
         S3Properties.Cleanup cleanup = new S3Properties.Cleanup(BATCH_SIZE, 300000, 600000);
-        when(s3Properties.cleanup()).thenReturn(cleanup);
+        lenient().when(s3Properties.cleanup()).thenReturn(cleanup);
     }
 
     @Test
@@ -115,9 +118,8 @@ class FileCleanupServiceTest {
 
         verify(s3Service).deleteFile("debates/10/files/uuid.pdf");
         verify(s3Service).deleteFile("debates/11/files/uuid2.pdf");
-        verify(debateFileRepository, times(2)).save(argThat(metadata ->
-                metadata.isDeleted() && metadata.getStatus() == FileStatus.FAILED
-        ));
+        verify(persistenceHelper).markDebateFileAsFailed(1);
+        verify(persistenceHelper).markDebateFileAsFailed(5);
     }
 
     @Test
@@ -131,9 +133,7 @@ class FileCleanupServiceTest {
         fileCleanupService.cleanupExpiredPendingFiles();
 
         verify(s3Service).deleteProfilesFile("100/uuid.png");
-        verify(profilePictureRepository).save(argThat(metadata ->
-                metadata.isDeleted() && metadata.getStatus() == FileStatus.FAILED
-        ));
+        verify(persistenceHelper).markProfilePictureAsFailed(2);
     }
 
     @Test
@@ -147,8 +147,8 @@ class FileCleanupServiceTest {
 
         verify(s3Service, never()).deleteFile(anyString());
         verify(s3Service, never()).deleteProfilesFile(anyString());
-        verify(debateFileRepository, never()).save(any());
-        verify(profilePictureRepository, never()).save(any());
+        verify(persistenceHelper, never()).markDebateFileAsFailed(anyInt());
+        verify(persistenceHelper, never()).markProfilePictureAsFailed(anyInt());
     }
 
     @Test
@@ -162,9 +162,7 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
-        verify(debateFileRepository).save(argThat(metadata ->
-                metadata.isDeleted() && metadata.getStatus() == FileStatus.FAILED
-        ));
+        verify(persistenceHelper).markDebateFileAsFailed(1);
     }
 
     @Test
@@ -192,12 +190,7 @@ class FileCleanupServiceTest {
         fileCleanupService.cleanupFailedFiles();
 
         verify(s3Service).deleteFile("debates/10/files/failed-uuid.pdf");
-        verify(debateFileRepository).save(argThat(metadata ->
-                metadata.isDeleted()
-        ));
-        verify(debateFileRepository).save(argThat(metadata ->
-                metadata.getStatus() == FileStatus.FAILED
-        ));
+        verify(persistenceHelper).softDeleteDebateFileById(3);
     }
 
     @Test
@@ -211,7 +204,7 @@ class FileCleanupServiceTest {
         fileCleanupService.cleanupFailedFiles();
 
         verify(s3Service).deleteProfilesFile("100/failed-uuid.png");
-        verify(profilePictureRepository).save(argThat(ProfilePictureMetadata::isDeleted));
+        verify(persistenceHelper).softDeleteProfilePictureById(4);
     }
 
     @Test
@@ -225,8 +218,8 @@ class FileCleanupServiceTest {
 
         verify(s3Service, never()).deleteFile(anyString());
         verify(s3Service, never()).deleteProfilesFile(anyString());
-        verify(debateFileRepository, never()).save(any());
-        verify(profilePictureRepository, never()).save(any());
+        verify(persistenceHelper, never()).softDeleteDebateFileById(anyInt());
+        verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
     }
 
     @Test
@@ -240,8 +233,85 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupFailedFiles();
 
-        verify(debateFileRepository).save(argThat(metadata ->
-                metadata.isDeleted()
-        ));
+        verify(persistenceHelper).softDeleteDebateFileById(3);
+    }
+
+    @Test
+    void cleanupProfilePicturesByUserId_withPictures_deletesFromS3AndSoftDeletes() {
+        var picture1 = ProfilePictureMetadata.builder().id(10).userId(100).objectKey("100/uuid1.png").status(FileStatus.COMPLETED).build();
+        var picture2 = ProfilePictureMetadata.builder().id(11).userId(100).objectKey("100/uuid2.png").status(FileStatus.COMPLETED).build();
+        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
+                .thenReturn(List.of(picture1, picture2));
+
+        fileCleanupService.cleanupProfilePicturesByUserId(100);
+
+        verify(s3Service).deleteProfilesFile("100/uuid1.png");
+        verify(s3Service).deleteProfilesFile("100/uuid2.png");
+        verify(persistenceHelper).softDeleteProfilePictureById(10);
+        verify(persistenceHelper).softDeleteProfilePictureById(11);
+    }
+
+    @Test
+    void cleanupProfilePicturesByUserId_noPictures_doesNothing() {
+        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
+                .thenReturn(List.of());
+
+        fileCleanupService.cleanupProfilePicturesByUserId(100);
+
+        verify(s3Service, never()).deleteProfilesFile(anyString());
+        verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
+    }
+
+    @Test
+    void cleanupProfilePicturesByUserId_s3DeleteFails_stillSoftDeletes() {
+        var picture = ProfilePictureMetadata.builder().id(10).userId(100).objectKey("100/uuid1.png").status(FileStatus.COMPLETED).build();
+        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
+                .thenReturn(List.of(picture));
+        doThrow(new RuntimeException("S3 down")).when(s3Service).deleteProfilesFile(anyString());
+
+        fileCleanupService.cleanupProfilePicturesByUserId(100);
+
+        verify(persistenceHelper).softDeleteProfilePictureById(10);
+    }
+
+    @Test
+    void cleanupOtherProfilePictures_withMultiplePictures_deletesOnlyOthers() {
+        var keep = ProfilePictureMetadata.builder().id(5).userId(100).objectKey("100/new.png").status(FileStatus.COMPLETED).build();
+        var old1 = ProfilePictureMetadata.builder().id(6).userId(100).objectKey("100/old1.png").status(FileStatus.COMPLETED).build();
+        var old2 = ProfilePictureMetadata.builder().id(7).userId(100).objectKey("100/old2.png").status(FileStatus.COMPLETED).build();
+        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
+                .thenReturn(List.of(keep, old1, old2));
+
+        fileCleanupService.cleanupOtherProfilePictures(100, 5);
+
+        verify(s3Service).deleteProfilesFile("100/old1.png");
+        verify(s3Service).deleteProfilesFile("100/old2.png");
+        verify(s3Service, never()).deleteProfilesFile("100/new.png");
+        verify(persistenceHelper).softDeleteProfilePictureById(6);
+        verify(persistenceHelper).softDeleteProfilePictureById(7);
+        verify(persistenceHelper, never()).softDeleteProfilePictureById(5);
+    }
+
+    @Test
+    void cleanupOtherProfilePictures_onlyKeepPictureExists_doesNothing() {
+        var keep = ProfilePictureMetadata.builder().id(5).userId(100).objectKey("100/only.png").status(FileStatus.COMPLETED).build();
+        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
+                .thenReturn(List.of(keep));
+
+        fileCleanupService.cleanupOtherProfilePictures(100, 5);
+
+        verify(s3Service, never()).deleteProfilesFile(anyString());
+        verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
+    }
+
+    @Test
+    void cleanupOtherProfilePictures_noPictures_doesNothing() {
+        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
+                .thenReturn(List.of());
+
+        fileCleanupService.cleanupOtherProfilePictures(100, 5);
+
+        verify(s3Service, never()).deleteProfilesFile(anyString());
+        verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
     }
 }

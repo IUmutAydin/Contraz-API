@@ -9,7 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
@@ -30,6 +30,9 @@ class RateLimitServiceTest {
 
     @Mock
     private RateLimitProperties properties;
+
+    @Mock
+    private RedisScript<Long> rateLimitScript;
 
     @InjectMocks
     private RateLimitService rateLimitService;
@@ -58,7 +61,7 @@ class RateLimitServiceTest {
     void isAllowed_withinCapacity_shouldReturnTrue() {
         when(properties.getRoutes()).thenReturn(Map.of("debate", routeLimit));
         when(properties.getKeyPrefix()).thenReturn("ratelimit:");
-        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList(), anyString()))
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
                 .thenReturn(Flux.just(1L));
 
         var result = rateLimitService.isAllowed("debate", "42");
@@ -72,7 +75,7 @@ class RateLimitServiceTest {
     void isAllowed_exactlyAtCapacity_shouldReturnTrue() {
         when(properties.getRoutes()).thenReturn(Map.of("debate", routeLimit));
         when(properties.getKeyPrefix()).thenReturn("ratelimit:");
-        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList(), anyString()))
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
                 .thenReturn(Flux.just(3L));
 
         var result = rateLimitService.isAllowed("debate", "42");
@@ -86,7 +89,7 @@ class RateLimitServiceTest {
     void isAllowed_exceedsCapacity_shouldReturnFalse() {
         when(properties.getRoutes()).thenReturn(Map.of("debate", routeLimit));
         when(properties.getKeyPrefix()).thenReturn("ratelimit:");
-        when(redisTemplate.execute(any(DefaultRedisScript.class), anyList(), anyString()))
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), anyString()))
                 .thenReturn(Flux.just(4L));
 
         var result = rateLimitService.isAllowed("debate", "42");

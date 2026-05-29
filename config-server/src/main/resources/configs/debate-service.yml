@@ -85,6 +85,11 @@ spring:
 redis:
   debate-ttl-seconds: 14400
 
+debate:
+  scheduler:
+    outbox-cleanup-interval-ms: 3600000
+    outbox-retention-hours: 1
+
 logging:
   level:
     com.founder.debateapp: DEBUG

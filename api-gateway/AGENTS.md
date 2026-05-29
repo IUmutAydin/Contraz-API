@@ -22,6 +22,7 @@ com.founder.gateway/
 ├── config/
 │   ├── SecurityConfig.java           ← WebFlux security (stateless, session yok)
 │   ├── CorsConfig.java               ← CORS ayarları
+│   ├── LuaScriptConfig.java          ← Rate limit Lua script bean (resources/scripts/rate_limit.lua)
 │   └── RedisConfig.java              ← ReactiveStringRedisTemplate bean
 ├── security/
 │   └── JwtService.java               ← JWT parse + validate (jjwt 0.12.6)
@@ -31,6 +32,10 @@ com.founder.gateway/
     ├── RateLimitProperties.java      ← @ConfigurationProperties — route bazlı limit tanımları
     ├── RateLimitService.java         ← Redis Lua script ile fixed window counter
     └── RateLimiterFilter.java        ← WebFilter @Order(2): rate limit kontrolü
+
+src/main/resources/
+└── scripts/
+    └── rate_limit.lua               ← Fixed window counter Lua script (INCR + conditional EXPIRE)
 ```
 
 ### Routes
@@ -91,13 +96,7 @@ Request → RateLimiterFilter (@Order(2)):
 
 **Algoritma:** Fixed window counter (Redis Lua script ile atomik)
 
-```lua
-local count = redis.call('INCR', KEYS[1])
-if count == 1 then
-    redis.call('EXPIRE', KEYS[1], ARGV[1])
-end
-return count
-```
+Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean olarak inject eder, `RateLimitService` constructor injection ile kullanır (hardcoded script yok, debate-service pattern'ı ile aynı).
 
 **Redis key yapısı:** `ratelimit:{key}:{route}` — `ratelimit:` prefix'i debate-service'in `presence:`, `cache:` key'leriyle izole.
 

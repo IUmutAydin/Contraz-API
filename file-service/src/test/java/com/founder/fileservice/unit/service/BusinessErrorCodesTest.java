@@ -37,13 +37,6 @@ class BusinessErrorCodesTest {
     }
 
     @Test
-    void fileCorrupted_hasCorrectValues() {
-        assertThat(BusinessErrorCodes.FILE_CORRUPTED.getCode()).isEqualTo(503);
-        assertThat(BusinessErrorCodes.FILE_CORRUPTED.getHttpStatus()).isEqualTo(BAD_REQUEST);
-        assertThat(BusinessErrorCodes.FILE_CORRUPTED.getDescription()).isEqualTo("File content does not match declared type");
-    }
-
-    @Test
     void fileOwnershipError_hasCorrectValues() {
         assertThat(BusinessErrorCodes.FILE_OWNERSHIP_ERROR.getCode()).isEqualTo(504);
         assertThat(BusinessErrorCodes.FILE_OWNERSHIP_ERROR.getHttpStatus()).isEqualTo(FORBIDDEN);

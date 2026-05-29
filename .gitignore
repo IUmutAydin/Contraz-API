@@ -80,4 +80,6 @@ redis-data/
 application-prod.yml
 application-*.local.yml
 
+diagrams/
+
 nul

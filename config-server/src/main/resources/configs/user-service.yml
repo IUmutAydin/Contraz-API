@@ -35,6 +35,13 @@ spring:
         size: 2
       thread-name-prefix: scheduler-
 
+user:
+  scheduler:
+    token-cleanup-interval-ms: 3600000
+    token-retention-days: 7
+    outbox-cleanup-interval-ms: 3600000
+    outbox-retention-hours: 1
+
 logging:
   level:
     com.founder.userservice: DEBUG

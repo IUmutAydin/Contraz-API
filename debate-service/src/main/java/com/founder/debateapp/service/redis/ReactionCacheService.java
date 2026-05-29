@@ -133,7 +133,7 @@ public class ReactionCacheService {
         if (raw == null || raw.isEmpty()) return List.of();
 
         var items = new ArrayList<PendingReaction>();
-        for (Object item : raw) {
+        for (var item : raw) {
             try {
                 items.add(objectMapper.readValue(item.toString(), PendingReaction.class));
             } catch (Exception e) {

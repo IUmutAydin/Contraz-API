@@ -1,7 +1,7 @@
 # AGENTS.md — file-service
 
 > Port: 8082 | Package: `com.founder.fileservice` | DB: PostgreSQL (`file_db`) + S3-compatible storage (MinIO dev / Cloudflare R2 prod)
-> Kafka: **Producer** — Outbox pattern + Debezium CDC → `file.events` topic (3 partitions)
+> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `file.events` topic (3 partitions) | Consumer: `user.events` (file-service-user-sync)
 > **Tek sync inter-service REST çağrısı:** debate-service participant check
 
 ---
@@ -13,7 +13,9 @@
 - **Cross-service FK YASAK** — debateId sadece plain `Integer`, debate verisine erişmez
 - **MapStruct** — DTO ↔ Entity dönüşümleri sadece mapper üzerinden
 - **BaseEntity** — `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY`
-- **External calls outside `@Transactional`** — `@Lazy` self-injection pattern ile S3/REST çağrıları TX dışında tutulur
+- **External calls outside `@Transactional`** — `FilePersistenceHelper` ile @Transactional DB işlemleri ayrıştırılır, S3/REST çağrıları TX dışında tutulur
+- **@Lazy self-injection YASAK** — Tüm @Transactional DB işlemleri `FilePersistenceHelper` component'inde toplanır
+- **PESSIMISTIC_WRITE YOK** — Application-level idempotency + PG UNIQUE constraint yeterli
 - **Presigned URL pattern** — Client S3'e direkt yükler (upload URL) / direkt indirir (download URL)
 - **Profile picture events intentionally omitted** — C4 design decision, profile picture operations outbox event publish etmez
 - **S3 dual bucket** — `debateBucket` (debate files) + `profilesBucket` (profile pictures)
@@ -35,6 +37,7 @@ com.founder.fileservice/
 │   ├── BeanConfig.java                     ← RestClient bean (configurable URL + gateway secret header)
 │   ├── KafkaConfig.java                    ← DefaultErrorHandler + DLT (future-proofing, consumer yok)
 │   ├── S3Config.java                       ← S3Client + S3Presigner (dynamic path-style, separate presigner endpoint)
+│   ├── S3BucketInitializer.java            ← ApplicationRunner — bucket auto-create (dev only)
 │   └── TopicConfig.java                    ← file.events (3 partitions) — DLT topic bean yok
 ├── controller/
 │   └── FileController.java                 ← 7 endpoint under /files/
@@ -70,6 +73,10 @@ com.founder.fileservice/
 │       ├── GlobalExceptionHandler.java     ← @Order(), catch-all
 │       └── ExceptionResponse.java
 ├── kafka/
+│   ├── consumer/
+│   │   └── UserEventConsumer.java         ← @KafkaListener(user.events, groupId=file-service-user-sync)
+│   ├── inbound/
+│   │   └── UserDeletedEvent.java          ← record(userId) — inbound from user-service
 │   └── outbox/
 │       └── OutboxHelper.java              ← Outbox DB kayıt (saveOutbox only)
 ├── mapper/
@@ -90,11 +97,12 @@ com.founder.fileservice/
 │   ├── SecurityConfig.java                ← HeaderAuthFilter + Swagger public
 │   └── UserPrincipal.java                 ← record(id, email, authorities)
 └── service/
-    ├── DebateFileService.java             ← @Lazy self-injection, external calls outside TX
-    ├── ProfilePictureService.java         ← @Lazy self-injection, NO outbox events
-    ├── S3Service.java                     ← Dual bucket, presigned URLs, conditional auto-create
+    ├── DebateFileService.java             ← FilePersistenceHelper kullanır, external calls outside TX
+    ├── ProfilePictureService.java         ← FilePersistenceHelper kullanır, confirm sonrası eski resimleri temizler
+    ├── S3Service.java                     ← Dual bucket, presigned URLs, bucket adları s3Properties'den okunur
+    ├── FilePersistenceHelper.java         ← @Transactional DB işlemleri (13 metod), @Lazy self-injection yerine
     ├── FileValidator.java                 ← Extension + MIME + size validation
-    └── FileCleanupService.java            ← Per-item TX, S3 delete outside TX
+    └── FileCleanupService.java            ← Per-item TX, S3 delete outside TX, user delete cleanup
 
 src/main/resources/
 ├── application.yml                        ← spring.application.name + config.import
@@ -112,7 +120,7 @@ src/main/resources/
 | PostgreSQL 17 | Primary DB (file_db) |
 | Flyway | DB Migration |
 | MapStruct 1.6.3 | DTO ↔ Entity mapping |
-| Kafka 7.6.1 | Event producer (file.events) |
+| Kafka 7.6.1 | Event producer (file.events) + consumer (user.events) |
 | AWS SDK v2 2.31.8 | S3-compatible storage (MinIO / Cloudflare R2) |
 | RestClient | Sync inter-service call to debate-service |
 
@@ -166,7 +174,7 @@ DebateFileService.save() + OutboxHelper.saveOutbox() — same @Transactional
 1. Client → POST /files/debates → DebateFileService.requestDebateFileUploadUrl()
    → DebateClient.getParticipant() (REST → debate-service internal endpoint)
    → FileValidator.preValidate() (extension + MIME + size)
-   → saveNewMetadata() (PG, PENDING) — @Transactional via self
+   → saveNewMetadata() (PG, PENDING) — @Transactional via persistenceHelper
    → S3Service.generatePresignedUploadUrl() — OUTSIDE TX
    → Response: metadata + uploadUrl
 
@@ -174,7 +182,7 @@ DebateFileService.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 3. Client → POST /files/debates/{fileId}/confirm → DebateFileService.confirmDebateFile()
    → S3Service.headObject() verify existence — OUTSIDE TX
-   → confirmPendingAndPublish() (PG, COMPLETED + outbox) — @Transactional via self
+   → confirmPendingAndPublish() (PG, COMPLETED + outbox) — @Transactional via persistenceHelper
    → S3Service.generatePresignedDownloadUrl() — OUTSIDE TX
    → Response: metadata + downloadUrl
 ```
@@ -222,6 +230,7 @@ DebateFileService.save() + OutboxHelper.saveOutbox() — same @Transactional
 |-----------|----------|----------|---------|
 | file-service → debate-service | REST (sync) | `GET /internal/debates/{debateId}/participants/{userId}` | Participant check (side, role, status) |
 | file-service → Kafka | Async (Debezium CDC) | `file.events` topic | File uploaded/deleted events |
+| user-service → Kafka | Async (Debezium CDC) | `user.events` topic | User hard-delete events → file-service cleanup |
 
 ### S3Properties Configuration
 
@@ -261,7 +270,7 @@ file:
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-**108 test** — 0 failure
+**117 test** — 0 failure
 
 ### Mevcut Testler
 
@@ -269,8 +278,9 @@ file:
 |----------|-------|-------------|--------|
 | Unit | FileValidatorTest | 21 | Extension, MIME, size validation, profile picture restrictions |
 | Unit | DebateFileServiceTest | 18 | Upload URL, confirm, delete, list, participant check |
-| Unit | ProfilePictureServiceTest | 11 | Upload URL, confirm, delete, ownership |
-| Unit | FileCleanupServiceTest | 9 | Pending/failed cleanup, S3 delete outside TX |
+| Unit | ProfilePictureServiceTest | 13 | Upload URL, confirm + cleanup, delete, ownership |
+| Unit | FileCleanupServiceTest | 15 | Pending/failed cleanup, user cleanup, other profile cleanup, S3 delete outside TX |
+| Unit | UserEventConsumerTest | 2 | UserDeleted event handling, unknown event |
 | Unit | BusinessErrorCodesTest | 9 | Error code enum verification |
 | Unit | DebateFileMapperTest | 8 | MapStruct mapping verification |
 | Unit | ProfilePictureMapperTest | 5 | MapStruct mapping verification |

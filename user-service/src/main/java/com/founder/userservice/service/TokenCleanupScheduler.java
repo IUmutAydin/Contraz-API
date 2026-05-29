@@ -4,6 +4,7 @@ import com.founder.userservice.entity.user.TokenStatus;
 import com.founder.userservice.repository.user.TokenRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,9 +18,12 @@ import java.util.List;
 @Slf4j
 public class TokenCleanupScheduler {
 
+    @Value("${user.scheduler.token-retention-days:7}")
+    private int tokenRetentionDays;
+
     private final TokenRepository tokenRepository;
 
-    @Scheduled(cron = "0 0 */1 * * *")
+    @Scheduled(fixedDelayString = "${user.scheduler.token-cleanup-interval-ms:3600000}")
     @Transactional
     public void cleanup() {
         LocalDateTime now = LocalDateTime.now();
@@ -27,7 +31,7 @@ public class TokenCleanupScheduler {
         int expired = tokenRepository.expirePendingTokens(now);
         int deleted = tokenRepository.deleteByStatusInAndCreatedAtBefore(
                 List.of(TokenStatus.EXPIRED, TokenStatus.USED, TokenStatus.REVOKED),
-                now.minus(7, ChronoUnit.DAYS)
+                now.minus(tokenRetentionDays, ChronoUnit.DAYS)
         );
 
         if (expired > 0 || deleted > 0) {

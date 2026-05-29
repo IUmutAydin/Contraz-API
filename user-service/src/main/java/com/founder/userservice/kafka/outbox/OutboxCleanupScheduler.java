@@ -3,6 +3,7 @@ package com.founder.userservice.kafka.outbox;
 import com.founder.userservice.repository.outbox.OutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +16,15 @@ import java.time.temporal.ChronoUnit;
 @Slf4j
 public class OutboxCleanupScheduler {
 
+    @Value("${user.scheduler.outbox-retention-hours:1}")
+    private int outboxRetentionHours;
+
     private final OutboxEventRepository outboxEventRepository;
 
-    @Scheduled(cron = "0 0 */1 * * *")
+    @Scheduled(fixedDelayString = "${user.scheduler.outbox-cleanup-interval-ms:3600000}")
     @Transactional
     public void cleanup() {
-        var cutoff = Instant.now().minus(1, ChronoUnit.HOURS);
+        var cutoff = Instant.now().minus(outboxRetentionHours, ChronoUnit.HOURS);
         outboxEventRepository.deleteOlderThan(cutoff);
         log.info("Cleaned up outbox events older than {}", cutoff);
     }

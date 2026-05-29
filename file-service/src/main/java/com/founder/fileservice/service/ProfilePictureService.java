@@ -9,13 +9,9 @@ import com.founder.fileservice.mapper.ProfilePictureMapper;
 import com.founder.fileservice.repository.ProfilePictureRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 
 @Slf4j
@@ -23,21 +19,18 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ProfilePictureService {
 
-    @Lazy
-    private final ProfilePictureService self;
-
     private final ProfilePictureRepository repository;
+    private final FilePersistenceHelper persistenceHelper;
     private final S3Service s3Service;
     private final FileValidator fileValidator;
     private final ProfilePictureMapper profilePictureMapper;
-
-    private static final int UPLOAD_URL_EXPIRY_MINUTES = 5;
+    private final FileCleanupService fileCleanupService;
 
     public ProfilePictureResponse requestUploadUrl(Integer userId, String fileName, String contentType, long sizeBytes) {
         String extension = fileValidator.preValidateProfilePicture(fileName, contentType, sizeBytes);
         String objectKey = userId + "/" + UUID.randomUUID() + "." + extension;
 
-        ProfilePictureMetadata metadata = self.saveNewMetadata(userId, fileName, objectKey, contentType, sizeBytes);
+        ProfilePictureMetadata metadata = persistenceHelper.saveNewProfilePictureMetadata(userId, fileName, objectKey, contentType, sizeBytes);
 
         String uploadUrl = s3Service.generateProfilesPresignedUploadUrl(objectKey, contentType, sizeBytes);
 
@@ -47,14 +40,14 @@ public class ProfilePictureService {
     }
 
     public void delete(Integer fileId, Integer userId) {
-        ProfilePictureMetadata metadata = self.findForUpdate(fileId);
+        ProfilePictureMetadata metadata = persistenceHelper.findProfilePictureForUpdate(fileId);
 
         if (!metadata.getUserId().equals(userId)) {
             throw new FileOwnershipException(fileId, userId);
         }
 
         String objectKey = metadata.getObjectKey();
-        self.softDelete(metadata);
+        persistenceHelper.softDeleteProfilePicture(metadata);
 
         s3Service.deleteProfilesFile(objectKey);
 
@@ -62,7 +55,7 @@ public class ProfilePictureService {
     }
 
     public ProfilePictureResponse confirmProfilePicture(Integer fileId, Integer userId) {
-        ProfilePictureMetadata metadata = self.findForUpdate(fileId);
+        ProfilePictureMetadata metadata = persistenceHelper.findProfilePictureForUpdate(fileId);
 
         if (!metadata.getUserId().equals(userId)) {
             throw new FileOwnershipException(fileId, userId);
@@ -75,6 +68,7 @@ public class ProfilePictureService {
 
         if (metadata.getStatus() == FileStatus.PENDING) {
             confirmPending(metadata);
+            fileCleanupService.cleanupOtherProfilePictures(userId, fileId);
             String downloadUrl = s3Service.generateProfilesPresignedDownloadUrl(metadata.getObjectKey());
             return profilePictureMapper.toResponseWithDownloadUrl(metadata, downloadUrl);
         }
@@ -90,41 +84,8 @@ public class ProfilePictureService {
             throw new FileNotFoundException(metadata.getId());
         }
 
-        self.confirmPendingStatus(metadata);
+        persistenceHelper.confirmProfilePictureStatus(metadata);
 
         log.info("Profile picture confirmed: fileId={}", metadata.getId());
-    }
-
-    @Transactional
-    public ProfilePictureMetadata saveNewMetadata(Integer userId, String fileName,
-                                                   String objectKey, String contentType, long sizeBytes) {
-        return repository.save(ProfilePictureMetadata.builder()
-                .userId(userId)
-                .originalName(fileName)
-                .objectKey(objectKey)
-                .contentType(contentType)
-                .sizeBytes(sizeBytes)
-                .status(FileStatus.PENDING)
-                .expiresAt(Instant.now().plus(Duration.ofMinutes(UPLOAD_URL_EXPIRY_MINUTES)))
-                .build());
-    }
-
-    @Transactional
-    public ProfilePictureMetadata findForUpdate(Integer fileId) {
-        return repository.findByIdAndDeletedFalseForUpdate(fileId)
-                .orElseThrow(() -> new FileNotFoundException(fileId));
-    }
-
-    @Transactional
-    public void softDelete(ProfilePictureMetadata metadata) {
-        metadata.setDeleted(true);
-        metadata.setStatus(FileStatus.DELETED);
-        repository.save(metadata);
-    }
-
-    @Transactional
-    public void confirmPendingStatus(ProfilePictureMetadata metadata) {
-        metadata.setStatus(FileStatus.COMPLETED);
-        repository.save(metadata);
     }
 }

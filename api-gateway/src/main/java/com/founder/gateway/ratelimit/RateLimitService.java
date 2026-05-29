@@ -2,7 +2,7 @@ package com.founder.gateway.ratelimit;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -14,16 +14,9 @@ import static com.founder.gateway.ratelimit.RateLimitProperties.RouteLimit;
 @RequiredArgsConstructor
 public class RateLimitService {
 
-    private static final String INCREMENT_AND_EXPIRE_SCRIPT = """
-            local count = redis.call('INCR', KEYS[1])
-            if count == 1 then
-                redis.call('EXPIRE', KEYS[1], ARGV[1])
-            end
-            return count
-            """;
-
     private final ReactiveStringRedisTemplate redisTemplate;
     private final RateLimitProperties properties;
+    private final RedisScript<Long> rateLimitScript;
 
     public Mono<Boolean> isAllowed(String routeName, String key) {
         RouteLimit routeLimit = properties.getRoutes().get(routeName);
@@ -32,9 +25,8 @@ public class RateLimitService {
         }
 
         String redisKey = properties.getKeyPrefix() + key + ":" + routeName;
-        DefaultRedisScript<Long> script = new DefaultRedisScript<>(INCREMENT_AND_EXPIRE_SCRIPT, Long.class);
 
-        return redisTemplate.execute(script,
+        return redisTemplate.execute(rateLimitScript,
                         List.of(redisKey),
                         String.valueOf(routeLimit.getRefillSeconds()))
                 .next()
