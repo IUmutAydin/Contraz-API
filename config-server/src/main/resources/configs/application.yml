@@ -38,3 +38,9 @@ jwt:
 
 gateway:
   secret: ${GATEWAY_SECRET}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
