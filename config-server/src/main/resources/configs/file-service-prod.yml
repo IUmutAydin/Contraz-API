@@ -1,0 +1,4 @@
+spring:
+  datasource:
+    username: ${POSTGRES_FILE_DB_USER}
+    password: ${POSTGRES_FILE_DB_PASSWORD}

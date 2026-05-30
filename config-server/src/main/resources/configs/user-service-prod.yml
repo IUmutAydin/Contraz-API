@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    username: ${POSTGRES_USER_DB_USER}
+    password: ${POSTGRES_USER_DB_PASSWORD}
+  mail:
+    host: ${MAIL_HOST:smtp.resend.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:resend}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true

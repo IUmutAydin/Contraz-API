@@ -28,9 +28,8 @@ deploy_connector() {
     fi
 
     log "Creating connector '$name'..."
-    curl -s --max-time 15 -X POST "$CONNECT_URL/connectors" \
-        -H "Content-Type: application/json" \
-        -d @"$file" 2>/dev/null && echo "" || { err "Failed to create '$name'"; return 1; }
+    envsubst < "$file" | curl -s --max-time 15 -X POST "$CONNECT_URL/connectors" \
+        -H "Content-Type: application/json" -d @- 2>/dev/null && echo "" || { err "Failed to create '$name'"; return 1; }
 }
 
 log "Waiting for Kafka Connect..."
@@ -39,6 +38,9 @@ while ! curl -sf "$CONNECT_URL/" > /dev/null 2>&1; do
     i=$((i + 1)); [ $i -ge 60 ] && { err "Kafka Connect timeout"; exit 1; }; sleep 2
 done
 log "Kafka Connect ready"
+
+export DB_USER=${DEBEZIUM_DB_USER:-admin}
+export DB_PASSWORD=${DEBEZIUM_DB_PASSWORD:-1234}
 
 deploy_connector "user-outbox-connector"   "register-user-outbox-connector.json"
 deploy_connector "debate-outbox-connector" "register-debate-outbox-connector.json"

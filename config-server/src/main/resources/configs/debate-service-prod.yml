@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    username: ${POSTGRES_DEBATE_DB_USER}
+    password: ${POSTGRES_DEBATE_DB_PASSWORD}
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://${MONGO_USER:admin}:${MONGO_PASSWORD:}@mongodb:27017/debate_db?authSource=admin}
+    redis:
+      password: ${REDIS_PASSWORD:}

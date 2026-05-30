@@ -11,4 +11,5 @@ RUN addgroup -S gateway && adduser -S gateway -G gateway
 COPY --from=build /app/target/*.jar app.jar
 USER gateway
 EXPOSE 8080
+ENV SPRING_PROFILES_ACTIVE=prod
 ENTRYPOINT ["java", "-jar", "app.jar"]
