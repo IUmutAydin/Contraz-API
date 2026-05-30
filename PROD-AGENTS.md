@@ -14,13 +14,13 @@
 | 3 | Observability | `feature/prod-observability` | ⬜ Bekliyor |
 | 4 | R2 Migration | — | ⬜ Ops (Dashboard) |
 | 5 | Domain & Cloudflare | — | ⬜ Ops (Dashboard) |
-| 6 | Kafka Prod Config | `feature/prod-kafka-config` | 🔶 Kısmen (6.3 kaldı) |
-| 7 | Swagger | `feature/prod-observability` | ⬜ Bekliyor |
+| 6 | Kafka Prod Config | `feature/prod-kafka-config` | ✅ Tamamlandı |
+| 7 | Swagger | `feature/prod-observability` | ✅ Tamamlandı |
 | 8 | Prod Profile & Config | `feature/prod-docker-infra` | ✅ Tamamlandı |
 | 9 | Email (Resend) | — | ⬜ Ops (Dashboard) |
 
-**Production-ready:** Faz 1 + 2 + 8 tamamlandı. Faz 4 + 5 ops task'leri bitince deploy yapılabilir.
-**Sonra:** Faz 3 (Observability) + Faz 7 (Swagger). Faz 6.3 tek satırlık fix.
+**Production-ready:** Faz 1 + 2 + 6 + 7 + 8 tamamlandı. Faz 4 + 5 + 9 ops task'leri bitince deploy yapılabilir.
+**Sonra:** Faz 3 (Observability) — Prometheus, Grafana, Loki, exporters.
 
 ---
 
@@ -47,12 +47,14 @@
 - Debezium connector credentials: `${DB_USER}/${DB_PASSWORD}` + envsubst
 - CORS: CorsConfig.java silindi, SecurityConfig config-driven
 - WebSocket: config-driven origin patterns
+- file.events.DLT topic eklendi (debate-service TopicConfig)
+- Swagger: JWT Bearer Auth SecurityScheme + SWAGGER_ENABLED toggle
 
 ---
 
 ## ⬜ Kalan Code Branch'leri
 
-### `feature/prod-observability` — Faz 3 + Faz 7
+### `feature/prod-observability` — Faz 3
 
 **Faz 3: Observability**
 
@@ -69,21 +71,6 @@
 - Prometheus (256M) + Grafana (256M) + Loki (256M) + Promtail (128M) + Tempo (256M)
 
 Kullanım: `docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d`
-
-**Faz 7: Swagger**
-
-| # | İşlem | Dosya |
-|---|-------|-------|
-| 1 | OpenAPI SecurityScheme bean ekle | user/debate/file `BeanConfig.java` |
-| 2 | Swagger toggle: `${SWAGGER_ENABLED:false}` | `configs/application.yml` |
-
-### `feature/prod-kafka-config` — Faz 6.3
-
-| # | İşlem | Dosya |
-|---|-------|-------|
-| 1 | `file.events.DLT` topic ekle | `debate-service/.../kafka/config/TopicConfig.java` |
-
-Tek satırlık ekleme. Mevcut topic tanımlarının yanına DLT topic bean'i eklenecek.
 
 ---
 
