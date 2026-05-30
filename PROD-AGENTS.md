@@ -721,14 +721,14 @@ Faz 5: Domain  Faz 4: R2    Faz 6: Kafka   Faz 9: Email
 
 - [ ] Tüm secret'lar `openssl rand -base64 64` ile yeniden üretilmiş
 - [ ] PostgreSQL dedicated user'lar oluşturulmuş (`user_svc`, `debate_svc`, `file_svc`, `debezium`)
-- [ ] MongoDB authentication aktif
-- [ ] Redis password koruması eklendi
+- [x] MongoDB authentication aktif ✅ (docker-compose.prod.yml)
+- [x] Redis password koruması eklendi ✅ (docker-compose.prod.yml)
 - [x] CORS wildcard → config-driven origins ✅ (code done, env set needed)
 - [x] `CorsConfig.java` silindi, tek yerden yönetim ✅
-- [ ] `docker-compose.prod.yml` oluşturuldu
-- [ ] Sadece api-gateway port expose
-- [ ] Resource limits tanımlı
-- [ ] Health checks tamamlanmış
+- [x] `docker-compose.prod.yml` oluşturuldu ✅
+- [x] Sadece api-gateway port expose ✅
+- [x] Resource limits tanımlı ✅
+- [x] Health checks tamamlanmış ✅
 - [x] Prod profile config dosyaları oluşturuldu ✅
 - [x] Debezium connector credential'ları env'den geliyor ✅
 
@@ -737,7 +737,7 @@ Faz 5: Domain  Faz 4: R2    Faz 6: Kafka   Faz 9: Email
 - [ ] Domain + Cloudflare DNS aktif
 - [ ] SSL Full Strict aktif
 - [ ] R2 bucket + env variables
-- [ ] Kafka `auto.create.topics.enable=false`
+- [x] Kafka `auto.create.topics.enable=false` ✅ (docker-compose.prod.yml)
 - [ ] `file.events.DLT` topic tanımlı
 - [ ] Email service (Resend) aktif
 - [ ] Swagger prod'da kapalı (`SWAGGER_ENABLED=false`)
@@ -794,3 +794,30 @@ Faz 5: Domain  Faz 4: R2    Faz 6: Kafka   Faz 9: Email
 - [ ] MongoDB auth aktif et
 - [ ] Redis password aktif et
 - [ ] Secret rotation: JWT_SECRET, GATEWAY_SECRET, tüm DB şifreleri
+
+### `feature/prod-docker-infra` — Faz 2 + Faz 1.3/1.4 + Faz 6 ✅
+
+**Durum:** Tamamlandı
+
+**Yeni dosyalar:**
+
+| # | Dosya | İçerik |
+|---|-------|--------|
+| 1 | `docker-compose.prod.yml` | Prod override: port kapatma, resource limits, health checks, MongoDB auth, Redis password, Kafka hardening |
+
+**docker-compose.prod.yml kapsamı:**
+
+| Kategori | Detay |
+|----------|-------|
+| Port kapatma | `!override []` ile postgres (×3), mongodb, redis, zookeeper, kafka, kafka-connect, eureka — sadece api-gateway:8080 açık |
+| Resource limits | 16 servis — toplam ~5.5 GB (8 GB VPS için) |
+| Health checks | zookeeper, kafka, api-gateway, user-service, debate-service |
+| MongoDB auth | `MONGO_INITDB_ROOT_USERNAME`/`PASSWORD` + `mongod --auth` |
+| Redis password | `redis-stack-server --requirepass ${REDIS_PASSWORD}` |
+| Kafka hardening | `AUTO_CREATE_TOPICS_ENABLE=false`, `LOG_RETENTION_HOURS=168` |
+| Dev-only tools | kafka-ui, minio, mail-dev → `profiles: [dev]` |
+
+**Kullanım:**
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+```
