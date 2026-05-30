@@ -10,8 +10,8 @@ eureka:
     service-url:
       defaultZone: http://eureka-server:8761/eureka/
   server:
-    enable-self-preservation: false
-    eviction-interval-timer-in-ms: 10000
+    enable-self-preservation: ${EUREKA_SELF_PRESERVATION:true}
+    eviction-interval-timer-in-ms: ${EUREKA_EVICTION_INTERVAL:60000}
 
 management:
   endpoints:

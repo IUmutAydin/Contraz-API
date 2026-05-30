@@ -1,7 +1,4 @@
 spring:
-  datasource:
-    username: ${POSTGRES_USER_DB_USER}
-    password: ${POSTGRES_USER_DB_PASSWORD}
   mail:
     host: ${MAIL_HOST:smtp.resend.com}
     port: ${MAIL_PORT:465}

@@ -28,10 +28,6 @@ services:
 
   mongodb:
     ports: !override []
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-}
-    command: mongod --auth
     deploy:
       resources:
         limits:
@@ -41,25 +37,12 @@ services:
 
   redis:
     ports: !override []
-    command: redis-stack-server --requirepass ${REDIS_PASSWORD:-}
     deploy:
       resources:
         limits:
           memory: 256M
         reservations:
           memory: 128M
-
-  zookeeper:
-    ports: !override []
-    healthcheck:
-      test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep imok"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          memory: 256M
 
   kafka:
     ports: !override []
@@ -84,18 +67,6 @@ services:
       resources:
         limits:
           memory: 512M
-
-  kafka-ui:
-    profiles:
-      - dev
-
-  minio:
-    profiles:
-      - dev
-
-  mail-dev:
-    profiles:
-      - dev
 
   config-server:
     deploy:

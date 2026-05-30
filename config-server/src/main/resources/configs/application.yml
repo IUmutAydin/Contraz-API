@@ -19,9 +19,10 @@ spring:
         spring.json.trusted.packages: "*"
   data:
     mongodb:
-      host: mongodb
+      uri: mongodb://${MONGO_USER:admin}:${MONGO_PASSWORD:secret}@mongodb:27017/debate_db?authSource=admin
     redis:
       host: redis
+      password: ${REDIS_PASSWORD:}
 
 eureka:
   client:

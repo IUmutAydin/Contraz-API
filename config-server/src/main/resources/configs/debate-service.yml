@@ -29,7 +29,6 @@ spring:
         max-size: 50
         min-size: 5
     redis:
-      host: redis
       lettuce:
         pool:
           max-active: 16
@@ -79,8 +78,8 @@ spring:
         size: 2
       thread-name-prefix: scheduler-
   mail:
-    host: mail-dev
-    port: 1025
+    host: ${MAIL_HOST:mail-dev}
+    port: ${MAIL_PORT:1025}
 
 redis:
   debate-ttl-seconds: 14400
@@ -92,7 +91,7 @@ debate:
 
 logging:
   level:
-    com.founder.debateapp: DEBUG
+    com.founder.debateapp: ${LOG_LEVEL:INFO}
 
 springdoc:
   swagger-ui:

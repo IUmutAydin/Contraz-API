@@ -27,8 +27,13 @@ spring:
       properties:
         spring.json.add.type.headers: true
   mail:
-    host: mail-dev
-    port: 1025
+    host: ${MAIL_HOST:mail-dev}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
   task:
     scheduling:
       pool:
@@ -44,7 +49,7 @@ user:
 
 logging:
   level:
-    com.founder.userservice: DEBUG
+    com.founder.userservice: ${LOG_LEVEL:INFO}
 
 springdoc:
   swagger-ui:

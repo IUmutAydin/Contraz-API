@@ -62,7 +62,7 @@ file:
 
 logging:
   level:
-    com.founder.fileservice: INFO
+    com.founder.fileservice: ${LOG_LEVEL:INFO}
 
 springdoc:
   swagger-ui:

@@ -51,9 +51,38 @@ services:
       retries: 5
     restart: unless-stopped
 
+  postgres-file:
+    image: postgres:17-alpine
+    container_name: debate-app-postgres-file
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_wal_senders=4
+      -c max_replication_slots=4
+    environment:
+      POSTGRES_DB: ${POSTGRES_FILE_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_file_data:/var/lib/postgresql/data
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_FILE_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   mongodb:
     image: mongo:7.0
     container_name: debate-app-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-secret}
+    command: mongod --auth
     ports:
       - "27017:27017"
     volumes:
@@ -61,7 +90,7 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "-u", "${MONGO_USER:-admin}", "-p", "${MONGO_PASSWORD:-secret}", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -70,6 +99,7 @@ services:
   redis:
     image: redis/redis-stack-server:7.4.0-v2
     container_name: debate-app-redis
+    command: redis-stack-server --requirepass ${REDIS_PASSWORD:-}
     ports:
       - "6379:6379"
     volumes:
@@ -77,20 +107,10 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
-
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.6.1
-    container_name: debate-app-zookeeper
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-    networks:
-      - debate-network
     restart: unless-stopped
 
   kafka:
@@ -100,17 +120,19 @@ services:
       - "9092:9092"
       - "29092:29092"
     environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:29092
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
     networks:
       - debate-network
-    depends_on:
-      - zookeeper
     restart: unless-stopped
 
   kafka-connect:
@@ -145,6 +167,8 @@ services:
   kafka-ui:
     image: tchiotludo/akhq:latest
     container_name: debate-app-kafka-ui
+    profiles:
+      - dev
     ports:
       - "8084:8080"
     environment:
@@ -166,40 +190,19 @@ services:
   mail-dev:
     image: maildev/maildev
     container_name: debate-app-maildev
+    profiles:
+      - dev
     ports:
       - "1080:1080"
       - "1025:1025"
     networks:
       - debate-network
 
-  postgres-file:
-    image: postgres:17-alpine
-    container_name: debate-app-postgres-file
-    command: >
-      postgres
-      -c wal_level=logical
-      -c max_wal_senders=4
-      -c max_replication_slots=4
-    environment:
-      POSTGRES_DB: ${POSTGRES_FILE_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5434:5432"
-    volumes:
-      - postgres_file_data:/var/lib/postgresql/data
-    networks:
-      - debate-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_FILE_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
   minio:
     image: minio/minio:latest
     container_name: debate-app-minio
+    profiles:
+      - dev
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -301,8 +304,6 @@ services:
         condition: service_healthy
       kafka:
         condition: service_started
-      mail-dev:
-        condition: service_started
     networks:
       - debate-network
     restart: unless-stopped
@@ -314,6 +315,9 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_DEBATE_DB_USER: ${POSTGRES_DEBATE_DB_USER}
       POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
+      MONGO_USER: ${MONGO_USER:-admin}
+      MONGO_PASSWORD: ${MONGO_PASSWORD:-secret}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
@@ -352,8 +356,6 @@ services:
       eureka-server:
         condition: service_started
       postgres-file:
-        condition: service_healthy
-      minio:
         condition: service_healthy
     networks:
       - debate-network

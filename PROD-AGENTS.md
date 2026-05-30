@@ -18,7 +18,7 @@
 | Faz 9: Email (Resend) | `feature/prod-docker-infra` | user-service-prod.yml zaten Faz 8'de |
 | Faz 10: Maliyet Planı | ❌ Branch gerekmez | Sadece bilgi |
 
-> **Strateji:** Per-service env var'ları kullan (`POSTGRES_USER_DB_USER` gibi, generic `POSTGRES_USER` değil). Base config'ler per-service env var'larını referans eder. Prod override'lar `*-prod.yml` dosyalarında tanımlı. Dev ortamı `.env` dosyasından, prod Coolify env'lerinden beslenir.
+> **Strateji:** Base config'ler prod-ready (INFO logging, env-driven mail, self-preservation on). Credentials env'den gelir. Sadece 2 servis için prod override var (user-service → Resend mail, api-gateway → CORS origins + swagger toggle). `docker-compose.yml` base = prod-ready, MongoDB auth + Redis password dahil. Dev araçları `profiles: [dev]`. `docker-compose.prod.yml` sadece port kapatma + resource limits + health checks.
 
 ---
 
@@ -79,31 +79,31 @@ DEBEZIUM_DB_PASSWORD=<strong>
 
 ### 1.3 MongoDB Authentication
 
-`docker-compose.prod.yml`'de MongoDB'ya auth ekle:
+`docker-compose.yml`'de MongoDB'ya auth eklendi:
 
 ```yaml
 mongodb:
   environment:
-    MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
-    MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
+    MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-secret}
   command: mongod --auth
 ```
 
-`config-server/.../configs/debate-service-prod.yml` → MongoDB URI override (Faz 8 ile birlikte):
+`config-server/.../configs/application.yml` → MongoDB URI güncelle:
 ```
-mongodb://mongodb:27017/debate_db → mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/debate_db?authSource=admin
+mongodb://${MONGO_USER:admin}:${MONGO_PASSWORD:secret}@mongodb:27017/debate_db?authSource=admin
 ```
 
 ### 1.4 Redis Password
 
-`docker-compose.prod.yml`'de Redis'e password ekle:
+`docker-compose.yml`'de Redis'e password eklendi:
 
 ```yaml
 redis:
-  command: redis-stack-server --requirepass ${REDIS_PASSWORD}
+  command: redis-stack-server --requirepass ${REDIS_PASSWORD:-}
 ```
 
-Config-server `application-prod.yml` (Faz 8 ile birlikte):
+Config-server `application.yml`:
 ```yaml
 spring:
   data:
@@ -179,22 +179,18 @@ services:
     ports: !override []
   kafka:
     ports: !override []
+    environment:
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
   kafka-connect:
     ports: !override []
   eureka-server:
     ports: !override []
-  kafka-ui:
-    profiles: [dev]
-  minio:
-    profiles: [dev]
-  mail-dev:
-    profiles: [dev]
-  api-gateway:
-    ports:
-      - "8080:8080"
 ```
 
 Coolify: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`
+
+> **Not:** No kafka-ui, minio, mail-dev, zookeeper entries — they're either `profiles: [dev]` in base or removed entirely (zookeeper → KRaft).
 
 ### 2.2 Resource Limits
 
@@ -268,6 +264,22 @@ debate-service:
 |---|-------|-------|-------|
 | 1 | `maildev/maildev` | ARM64 build yok | Prod'da `profiles: [dev]` zaten kaldırıldı. Dev'de `--platform linux/amd64` veya `axllent/mailpit` |
 | 2 | `tchiotludo/akhq` | ARM64 değişken | Prod'da `profiles: [dev]` zaten kaldırıldı |
+
+### 2.5 Kafka KRaft Mode
+
+Zookeeper kaldırıldı, Kafka KRaft (controller-only) mode kullanılıyor:
+
+```yaml
+kafka:
+  environment:
+    KAFKA_NODE_ID: 1
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+```
+
+Zookeeper container yok. Kafka tek başına çalışıyor.
 
 ---
 
@@ -553,69 +565,25 @@ Coolify env: Dev'de `SWAGGER_ENABLED=true`, Prod'da `false` (veya kalsın defaul
 
 ### 8.1 Config Dosyaları
 
-Oluşturulacak dosyalar (`config-server/src/main/resources/configs/`):
+Base config'ler prod-ready yapıldı. Sadece 2 servis için prod override dosyası var:
 
 | Dosya | İçerik |
 |-------|--------|
-| `application-prod.yml` | Shared prod overrides |
-| `user-service-prod.yml` | User service prod overrides |
-| `debate-service-prod.yml` | Debate service prod overrides |
-| `file-service-prod.yml` | File service prod overrides |
-| `api-gateway-prod.yml` | Gateway prod overrides |
-| `eureka-server-prod.yml` | Eureka prod overrides |
+| `user-service-prod.yml` | Resend mail config (host, port, auth) |
+| `api-gateway-prod.yml` | CORS origins + swagger toggle |
 
-**`application-prod.yml`:**
+**Silinen dosyalar** (base artık prod-ready):
+- ~~`application-prod.yml`~~ → Redis password + mongo URI base'de
+- ~~`debate-service-prod.yml`~~ → DB credentials base ile aynı env var
+- ~~`file-service-prod.yml`~~ → DB credentials base ile aynı env var
+- ~~`eureka-server-prod.yml`~~ → self-preservation base'de env-driven
 
-```yaml
-spring:
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
-  data:
-    mongodb:
-      uri: ${MONGO_URI:mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/debate_db?authSource=admin}
-    redis:
-      host: redis
-      password: ${REDIS_PASSWORD:}
-logging:
-  level:
-    com.founder: INFO
-```
-
-**`user-service-prod.yml`:**
-
-```yaml
-spring:
-  mail:
-    host: ${MAIL_HOST:smtp.resend.com}
-    port: ${MAIL_PORT:465}
-    username: ${MAIL_USERNAME:resend}
-    password: ${MAIL_PASSWORD}
-    properties:
-      mail.smtp.auth: true
-      mail.smtp.starttls.enable: true
-```
-
-**`eureka-server-prod.yml`:**
-
-```yaml
-eureka:
-  server:
-    enable-self-preservation: true
-    eviction-interval-timer-in-ms: 60000
-```
-
-**`api-gateway-prod.yml`:**
-
-```yaml
-springdoc:
-  api-docs:
-    enabled: ${SWAGGER_ENABLED:false}
-  swagger-ui:
-    enabled: ${SWAGGER_ENABLED:false}
-
-cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://debate.app,https://app.debate.app}
-```
+**Base config değişiklikleri:**
+- `application.yml`: MongoDB auth URI, Redis password
+- `user-service.yml`: Mail env-driven, LOG_LEVEL env
+- `debate-service.yml`: Mail env-driven, LOG_LEVEL env
+- `file-service.yml`: LOG_LEVEL env
+- `eureka-server.yml`: EUREKA_SELF_PRESERVATION, EUREKA_EVICTION_INTERVAL env
 
 ### 8.2 Dockerfile Güncelleme
 
@@ -762,62 +730,50 @@ Faz 5: Domain  Faz 4: R2    Faz 6: Kafka   Faz 9: Email
 
 ## Implementation Log
 
-### `feature/prod-security-hardening` — Faz 1 + Faz 8 ✅
+### `feature/prod-docker-infra` — Faz 1 + 2 + 6 + 8 ✅
 
 **Durum:** Tamamlandı
 
-**Değişen dosyalar (20):**
+**Yaklaşım:** Base = prod-ready. Credentials env'den. Minimal prod override.
 
-| # | Dosya | Değişiklik |
-|---|-------|-----------|
-| 1 | `config-server/.../configs/user-service.yml` | `POSTGRES_USER` → `POSTGRES_USER_DB_USER` per-service env |
-| 2 | `config-server/.../configs/debate-service.yml` | `POSTGRES_USER` → `POSTGRES_DEBATE_DB_USER` per-service env |
-| 3 | `config-server/.../configs/file-service.yml` | `POSTGRES_USER` → `POSTGRES_FILE_DB_USER` per-service env |
-| 4 | `config-server/.../configs/application-prod.yml` | **YENİ** — Redis password, log level INFO |
-| 5 | `config-server/.../configs/user-service-prod.yml` | **YENİ** — DB user, mail config (Resend) |
-| 6 | `config-server/.../configs/debate-service-prod.yml` | **YENİ** — DB user, MongoDB auth URI, Redis password |
-| 7 | `config-server/.../configs/file-service-prod.yml` | **YENİ** — DB user |
-| 8 | `config-server/.../configs/api-gateway-prod.yml` | **YENİ** — Swagger toggle, CORS origins |
-| 9 | `config-server/.../configs/eureka-server-prod.yml` | **YENİ** — Self-preservation, eviction timer |
-| 10 | `docker-compose.yml` | 3 servis env: `POSTGRES_USER` → per-service `*_DB_USER`/`*_DB_PASSWORD` |
-| 11 | `debezium/register-user-outbox-connector.json` | Hardcoded `admin`/`1234` → `${DB_USER}`/`${DB_PASSWORD}` |
-| 12 | `debezium/register-debate-outbox-connector.json` | Aynı |
-| 13 | `debezium/register-file-outbox-connector.json` | Aynı |
-| 14 | `scripts/deploy-connectors.sh` | `envsubst` + env export (dev fallback: admin/1234) |
-| 15 | `api-gateway/.../config/CorsConfig.java` | **SİLİNDİ** — CORS tek noktadan yönetim |
-| 16 | `api-gateway/.../config/SecurityConfig.java` | Config-driven CORS (`@Value` ile `cors.*`) |
-| 17 | `debate-service/.../config/WebSocketConfig.java` | Config-driven WebSocket origin |
-| 18-23 | `*/Dockerfile` (6 dosya) | `ENV SPRING_PROFILES_ACTIVE=prod` eklendi |
+**Docker değişiklikleri:**
+
+| # | Değişiklik | Dosya |
+|---|-----------|-------|
+| 1 | Zookeeper kaldırıldı → Kafka KRaft mode | `docker-compose.yml` |
+| 2 | MongoDB auth eklendi | `docker-compose.yml` |
+| 3 | Redis password eklendi | `docker-compose.yml` |
+| 4 | kafka-ui, minio, mail-dev → `profiles: [dev]` | `docker-compose.yml` |
+| 5 | Per-service DB env vars | `docker-compose.yml` |
+| 6 | debate-service MONGO/REDIS env eklendi | `docker-compose.yml` |
+| 7 | `docker-compose.prod.yml` sadeleştirildi | `docker-compose.prod.yml` |
+
+**Config değişiklikleri:**
+
+| # | Değişiklik | Dosya |
+|---|-----------|-------|
+| 1 | MongoDB auth URI, Redis password | `application.yml` |
+| 2 | Mail env-driven, LOG_LEVEL env | `user-service.yml` |
+| 3 | Mail env-driven, LOG_LEVEL env | `debate-service.yml` |
+| 4 | LOG_LEVEL env | `file-service.yml` |
+| 5 | EUREKA_SELF_PRESERVATION, EVICTION_INTERVAL env | `eureka-server.yml` |
+| 6 | Per-service DB credentials | `user/debate/file-service.yml` |
+
+**Silinen prod dosyaları (4):**
+- `application-prod.yml`, `debate-service-prod.yml`, `file-service-prod.yml`, `eureka-server-prod.yml`
+
+**Kalan prod dosyaları (2):**
+- `user-service-prod.yml` (Resend mail), `api-gateway-prod.yml` (CORS + swagger)
+
+**Code değişiklikleri (security-hardening branch'inden):**
+
+| # | Değişiklik | Dosya |
+|---|-----------|-------|
+| 1 | Debezium env substitution | 3 JSON + deploy script |
+| 2 | CORS cleanup | CorsConfig silindi, SecurityConfig config-driven |
+| 3 | WebSocket config-driven origin | WebSocketConfig.java |
+| 4 | Dockerfile SPRING_PROFILES_ACTIVE=prod | 6 Dockerfile |
 
 **Ops task'ler (deploy sırasında yapılacak):**
+- [ ] Secret rotation: `openssl rand -base64 64` ile JWT_SECRET, GATEWAY_SECRET, tüm DB/Redis/Mongo şifreleri
 - [ ] PostgreSQL'de `user_svc`, `debate_svc`, `file_svc`, `debezium` user oluştur
-- [ ] MongoDB auth aktif et
-- [ ] Redis password aktif et
-- [ ] Secret rotation: JWT_SECRET, GATEWAY_SECRET, tüm DB şifreleri
-
-### `feature/prod-docker-infra` — Faz 2 + Faz 1.3/1.4 + Faz 6 ✅
-
-**Durum:** Tamamlandı
-
-**Yeni dosyalar:**
-
-| # | Dosya | İçerik |
-|---|-------|--------|
-| 1 | `docker-compose.prod.yml` | Prod override: port kapatma, resource limits, health checks, MongoDB auth, Redis password, Kafka hardening |
-
-**docker-compose.prod.yml kapsamı:**
-
-| Kategori | Detay |
-|----------|-------|
-| Port kapatma | `!override []` ile postgres (×3), mongodb, redis, zookeeper, kafka, kafka-connect, eureka — sadece api-gateway:8080 açık |
-| Resource limits | 16 servis — toplam ~5.5 GB (8 GB VPS için) |
-| Health checks | zookeeper, kafka, api-gateway, user-service, debate-service |
-| MongoDB auth | `MONGO_INITDB_ROOT_USERNAME`/`PASSWORD` + `mongod --auth` |
-| Redis password | `redis-stack-server --requirepass ${REDIS_PASSWORD}` |
-| Kafka hardening | `AUTO_CREATE_TOPICS_ENABLE=false`, `LOG_RETENTION_HOURS=168` |
-| Dev-only tools | kafka-ui, minio, mail-dev → `profiles: [dev]` |
-
-**Kullanım:**
-```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-```
