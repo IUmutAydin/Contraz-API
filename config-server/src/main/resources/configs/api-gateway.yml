@@ -56,12 +56,3 @@ gateway:
         capacity: 30
         refill-seconds: 60
         key-strategy: USER
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-  endpoint:
-    health:
-      show-details: always
