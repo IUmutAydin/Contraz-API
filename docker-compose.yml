@@ -458,6 +458,27 @@ services:
       - loki
     restart: unless-stopped
 
+  tempo:
+    image: grafana/tempo:2.7.2
+    container_name: debate-app-tempo
+    profiles:
+      - monitoring
+    ports:
+      - "3200:3200"
+      - "9411:9411"
+    volumes:
+      - ./monitoring/tempo/tempo-config.yml:/etc/tempo/tempo-config.yaml:ro
+      - tempo_data:/var/tempo
+    networks:
+      - debate-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 networks:
   debate-network:
     driver: bridge
@@ -472,3 +493,4 @@ volumes:
   prometheus_data:
   grafana_data:
   loki_data:
+  tempo_data:
