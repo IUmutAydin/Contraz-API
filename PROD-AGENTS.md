@@ -11,22 +11,24 @@
 |-----|--------|--------|-------|
 | 1 | Security Hardening | `feature/prod-security-hardening` | ✅ Tamamlandı |
 | 2 | Docker & Networking | `feature/prod-docker-infra` | ✅ Tamamlandı |
-| 3 | Observability | `feature/prod-observability` | ⬜ Bekliyor |
-| 4 | R2 Migration | — | ⬜ Ops (Dashboard) |
-| 5 | Domain & Cloudflare | — | ⬜ Ops (Dashboard) |
+| 3.1 | Metrics: Prometheus + Grafana | `feature/prod-observability` | ✅ Tamamlandı |
+| 3.2 | Logging: Loki + Promtail | `feature/prod-observability` | ⬜ Sonraki |
+| 3.3 | Tracing: Tempo | `feature/prod-observability` | ⬜ Bekliyor |
+| 4 | R2 Migration | — | ⬜ Ops |
+| 5 | Domain & Cloudflare | — | ⬜ Ops |
 | 6 | Kafka Prod Config | `feature/prod-kafka-config` | ✅ Tamamlandı |
 | 7 | Swagger | `feature/prod-observability` | ✅ Tamamlandı |
 | 8 | Prod Profile & Config | `feature/prod-docker-infra` | ✅ Tamamlandı |
-| 9 | Email (Resend) | — | ⬜ Ops (Dashboard) |
+| 9 | Email (Resend) | — | ⬜ Ops |
 
-**Production-ready:** Faz 1 + 2 + 6 + 7 + 8 tamamlandı. Faz 4 + 5 + 9 ops task'leri bitince deploy yapılabilir.
-**Sonra:** Faz 3 (Observability) — Prometheus, Grafana, Loki, exporters.
+**Production-ready:** Faz 1 + 2 + 3.1 + 6 + 7 + 8 tamamlandı. Faz 4 + 5 + 9 ops task'leri bitince deploy yapılabilir.
+**Sonra:** Faz 3.2 (Logging) → Faz 3.3 (Tracing).
 
 ---
 
 ## ✅ Tamamlananlar
 
-### Faz 1 + 2 + 6 + 8 — `feature/prod-security-hardening` + `feature/prod-docker-infra`
+### Faz 1 + 2 + 3.1 + 6 + 7 + 8 — `feature/prod-security-hardening` + `feature/prod-docker-infra`
 
 **Docker:**
 - Zookeeper kaldırıldı → Kafka KRaft mode
@@ -49,6 +51,7 @@
 - WebSocket: config-driven origin patterns
 - file.events.DLT topic eklendi (debate-service TopicConfig)
 - Swagger: JWT Bearer Auth SecurityScheme + SWAGGER_ENABLED toggle
+- Observability Faz 1: micrometer-registry-prometheus (4 servis), shared management config, Prometheus + Grafana (profiles: [monitoring])
 
 ---
 
@@ -56,21 +59,67 @@
 
 ### `feature/prod-observability` — Faz 3
 
-**Faz 3: Observability**
+#### Faz 3.1: Metrics (Prometheus + Grafana) ✅
+
+| # | İşlem | Durum |
+|---|-------|-------|
+| 1 | `micrometer-registry-prometheus` dependency (4 servis) | ✅ |
+| 2 | Shared `management:` config (prometheus,metrics expose + app tag) | ✅ |
+| 3 | Servis bazlı `management:` override kaldırıldı (shared inherit) | ✅ |
+| 4 | `monitoring/prometheus.yml` (4 scrape job) | ✅ |
+| 5 | `monitoring/grafana/provisioning/` (datasource + dashboard provider) | ✅ |
+| 6 | `docker-compose.yml`'e Prometheus + Grafana (`profiles: [monitoring]`) | ✅ |
+| 7 | Grafana credentials `.env`'e eklendi | ✅ |
+
+Commit: `0ae160c` — `feat: add Prometheus + Grafana metrics stack (Phase 1 observability)`
+
+Otomatik gelen metric'ler: JVM (heap, GC, threads), System (CPU, disk, uptime), HTTP (request count, latency, error rate), HikariCP (active/idle/pending connections), Redis (Lettuce latency), Kafka (producer/consumer metrics).
+
+#### Faz 3.2: Logging (Loki + Promtail) ⬜
 
 | # | İşlem | Dosya |
 |---|-------|-------|
-| 1 | `micrometer-registry-prometheus` dependency ekle | user/debate/file/api-gateway `pom.xml` |
-| 2 | Actuator expose güncelle (prometheus,metrics) | `configs/application.yml` |
-| 3 | Prometheus scrape config oluştur | `monitoring/prometheus.yml` |
-| 4 | Log format JSON | `configs/application.yml` |
-| 5 | Monitoring docker stack oluştur | `docker-compose.monitoring.yml` |
-| 6 | DB exporters ekle | `docker-compose.monitoring.yml` |
+| 1 | JSON logging pattern ekle | `configs/application.yml` |
+| 2 | `monitoring/loki/loki-config.yml` oluştur | Yeni |
+| 3 | `monitoring/promtail/promtail-config.yml` oluştur | Yeni |
+| 4 | Loki + Promtail ekle | `docker-compose.yml` |
+| 5 | Loki datasource ekle | `monitoring/grafana/provisioning/datasources/datasources.yml` |
 
-`docker-compose.monitoring.yml` servisleri (toplam ~1.1 GB):
-- Prometheus (256M) + Grafana (256M) + Loki (256M) + Promtail (128M) + Tempo (256M)
+Container: Loki (256M) + Promtail (128M) = +384 MB RAM, +510 MB disk
 
-Kullanım: `docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d`
+#### Faz 3.3: Tracing (Tempo) ⬜
+
+| # | İşlem | Dosya |
+|---|-------|-------|
+| 1 | `micrometer-tracing-bridge-brave` + `zipkin-reporter-brave` ekle | 4 servis `pom.xml` |
+| 2 | Tracing config ekle (sampling, endpoint) | `configs/application.yml` |
+| 3 | `monitoring/tempo/tempo-config.yml` oluştur | Yeni |
+| 4 | Tempo ekle | `docker-compose.yml` |
+| 5 | Tempo datasource ekle | `monitoring/grafana/provisioning/datasources/datasources.yml` |
+
+Container: Tempo (256M) = +256 MB RAM, +300 MB disk
+
+#### Monitoring Stack Toplam
+
+| Container | RAM Limit | Açıklama |
+|-----------|-----------|----------|
+| Prometheus | 256M | Metric toplama |
+| Grafana | 256M | Dashboard |
+| Loki | 256M | Log deposu (Faz 3.2) |
+| Promtail | 128M | Log toplayıcı (Faz 3.2) |
+| Tempo | 256M | Trace deposu (Faz 3.3) |
+| **Toplam** | **~1.15 GB** | |
+
+Kullanım:
+```bash
+# Dev
+docker compose --profile dev --profile monitoring up -d
+
+# Prod (Coolify compose command)
+docker compose --profile monitoring up -d
+```
+
+Erişim: `grafana.debate.app` → Cloudflare Access (Faz 5)
 
 ---
 
@@ -152,7 +201,7 @@ STORAGE_AUTO_CREATE=false
 
 | # | İşlem |
 |---|-------|
-| 1 | DNS: `api.debate.app` → Coolify (Proxied), `ws.debate.app` → Gateway, `grafana.debate.app` → Grafana |
+| 1 | DNS: `api.debate.app` → Coolify (Proxied), `ws.debate.app` → Gateway, `grafana.debate.app` → Grafana:3000 |
 | 2 | SSL: Full (Strict) |
 | 3 | Firewall: `/actuator/*` block, `/swagger-ui/*` IP whitelist, `/api/v1/auth/*` rate limit 20/dk |
 | 4 | grafana.debate.app → Cloudflare Access (SSO) |
