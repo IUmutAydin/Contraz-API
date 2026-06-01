@@ -12,8 +12,8 @@
 | 1 | Security Hardening | `feature/prod-security-hardening` | ✅ Tamamlandı |
 | 2 | Docker & Networking | `feature/prod-docker-infra` | ✅ Tamamlandı |
 | 3.1 | Metrics: Prometheus + Grafana | `feature/prod-observability` | ✅ Tamamlandı |
-| 3.2 | Logging: Loki + Promtail | `feature/prod-observability` | ⬜ Sonraki |
-| 3.3 | Tracing: Tempo | `feature/prod-observability` | ⬜ Bekliyor |
+| 3.2 | Logging: Loki + Promtail | `feature/prod-observability` | ✅ Tamamlandı |
+| 3.3 | Tracing: Tempo | `feature/prod-observability` | ✅ Tamamlandı |
 | 4 | R2 Migration | — | ⬜ Ops |
 | 5 | Domain & Cloudflare | — | ⬜ Ops |
 | 6 | Kafka Prod Config | `feature/prod-kafka-config` | ✅ Tamamlandı |
@@ -21,14 +21,14 @@
 | 8 | Prod Profile & Config | `feature/prod-docker-infra` | ✅ Tamamlandı |
 | 9 | Email (Resend) | — | ⬜ Ops |
 
-**Production-ready:** Faz 1 + 2 + 3.1 + 6 + 7 + 8 tamamlandı. Faz 4 + 5 + 9 ops task'leri bitince deploy yapılabilir.
-**Sonra:** Faz 3.2 (Logging) → Faz 3.3 (Tracing).
+**Production-ready:** Faz 1 + 2 + 3 + 6 + 7 + 8 tamamlandı. Faz 4 + 5 + 9 ops task'leri bitince deploy yapılabilir.
+**Sonra:** Branch'leri main'e merge et → Faz 4 + 5 + 9 (ops).
 
 ---
 
 ## ✅ Tamamlananlar
 
-### Faz 1 + 2 + 3.1 + 6 + 7 + 8 — `feature/prod-security-hardening` + `feature/prod-docker-infra`
+### Faz 1 + 2 + 3 + 6 + 7 + 8 — `feature/prod-security-hardening` + `feature/prod-docker-infra`
 
 **Docker:**
 - Zookeeper kaldırıldı → Kafka KRaft mode
@@ -51,7 +51,9 @@
 - WebSocket: config-driven origin patterns
 - file.events.DLT topic eklendi (debate-service TopicConfig)
 - Swagger: JWT Bearer Auth SecurityScheme + SWAGGER_ENABLED toggle
-- Observability Faz 1: micrometer-registry-prometheus (4 servis), shared management config, Prometheus + Grafana (profiles: [monitoring])
+- Observability: Prometheus + Grafana + Loki + Promtail + Tempo (5 container, profiles: [monitoring], ~1.15 GB RAM)
+- Observability Faz 2: JSON logging, Loki + Promtail (Docker SD, network filter, JSON pipeline)
+- Observability Faz 3: Distributed tracing (Brave bridge, Tempo, tracesToLogs/tracesToMetrics)
 
 ---
 
@@ -75,40 +77,46 @@ Commit: `0ae160c` — `feat: add Prometheus + Grafana metrics stack (Phase 1 obs
 
 Otomatik gelen metric'ler: JVM (heap, GC, threads), System (CPU, disk, uptime), HTTP (request count, latency, error rate), HikariCP (active/idle/pending connections), Redis (Lettuce latency), Kafka (producer/consumer metrics).
 
-#### Faz 3.2: Logging (Loki + Promtail) ⬜
+#### Faz 3.2: Logging (Loki + Promtail) ✅
 
-| # | İşlem | Dosya |
+| # | İşlem | Durum |
 |---|-------|-------|
-| 1 | JSON logging pattern ekle | `configs/application.yml` |
-| 2 | `monitoring/loki/loki-config.yml` oluştur | Yeni |
-| 3 | `monitoring/promtail/promtail-config.yml` oluştur | Yeni |
-| 4 | Loki + Promtail ekle | `docker-compose.yml` |
-| 5 | Loki datasource ekle | `monitoring/grafana/provisioning/datasources/datasources.yml` |
+| 1 | JSON logging pattern ekle | ✅ |
+| 2 | `monitoring/loki/loki-config.yml` oluştur | ✅ |
+| 3 | `monitoring/promtail/promtail-config.yml` oluştur | ✅ |
+| 4 | Loki + Promtail ekle | ✅ |
+| 5 | Loki datasource ekle | ✅ |
 
 Container: Loki (256M) + Promtail (128M) = +384 MB RAM, +510 MB disk
 
-#### Faz 3.3: Tracing (Tempo) ⬜
+#### Faz 3.3: Tracing (Tempo) ✅
 
-| # | İşlem | Dosya |
+| # | İşlem | Durum |
 |---|-------|-------|
-| 1 | `micrometer-tracing-bridge-brave` + `zipkin-reporter-brave` ekle | 4 servis `pom.xml` |
-| 2 | Tracing config ekle (sampling, endpoint) | `configs/application.yml` |
-| 3 | `monitoring/tempo/tempo-config.yml` oluştur | Yeni |
-| 4 | Tempo ekle | `docker-compose.yml` |
-| 5 | Tempo datasource ekle | `monitoring/grafana/provisioning/datasources/datasources.yml` |
+| 1 | `micrometer-tracing-bridge-brave` + `zipkin-reporter-brave` (4 servis) | ✅ |
+| 2 | Tracing config (env-driven sampling + Tempo endpoint) | ✅ |
+| 3 | `monitoring/tempo/tempo-config.yml` (Zipkin receiver, local storage, metrics generator) | ✅ |
+| 4 | Tempo container (`profiles: [monitoring]`, 256M limit) | ✅ |
+| 5 | Tempo datasource (tracesToLogs + tracesToMetrics) | ✅ |
+
+Commit: `f36608a` — `feat: add Tempo distributed tracing with Brave bridge (Phase 3 observability)`
+
+Otomatik gelen trace verileri: HTTP request span'ları, servisler arası latency, service graph, span-metrics.
+Trace→Log bağlantısı: Loki derivedFields ile log'dan trace'e atlama.
+Trace→Metric bağlantısı: Tempo metrics_generator → Prometheus remote_write.
 
 Container: Tempo (256M) = +256 MB RAM, +300 MB disk
 
 #### Monitoring Stack Toplam
 
-| Container | RAM Limit | Açıklama |
-|-----------|-----------|----------|
-| Prometheus | 256M | Metric toplama |
-| Grafana | 256M | Dashboard |
-| Loki | 256M | Log deposu (Faz 3.2) |
-| Promtail | 128M | Log toplayıcı (Faz 3.2) |
-| Tempo | 256M | Trace deposu (Faz 3.3) |
-| **Toplam** | **~1.15 GB** | |
+| Container | RAM Limit | Açıklama | Durum |
+|-----------|-----------|----------|-------|
+| Prometheus | 256M | Metric toplama | ✅ |
+| Grafana | 256M | Dashboard | ✅ |
+| Loki | 256M | Log deposu | ✅ |
+| Promtail | 128M | Log toplayıcı | ✅ |
+| Tempo | 256M | Trace deposu | ✅ |
+| **Toplam** | **~1.15 GB** | | **Tamamlandı** |
 
 Kullanım:
 ```bash
