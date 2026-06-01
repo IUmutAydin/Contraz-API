@@ -53,6 +53,8 @@ file:
     presign:
       upload-expiry-seconds: 300
       download-expiry-seconds: 900
+  client:
+    debate-service-url: http://debate-service:8088/api/v1
   cleanup:
     batch-size: 100
     pending-interval-ms: 300000

@@ -122,3 +122,36 @@ services:
       resources:
         limits:
           memory: 256M
+
+  prometheus:
+    ports: !override []
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  grafana:
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  loki:
+    ports: !override []
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  tempo:
+    ports: !override []
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  promtail:
+    deploy:
+      resources:
+        limits:
+          memory: 128M
