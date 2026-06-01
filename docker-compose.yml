@@ -414,6 +414,48 @@ services:
           memory: 256M
     depends_on:
       - prometheus
+      - loki
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.4.3
+    container_name: debate-app-loki
+    profiles:
+      - monitoring
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - debate-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:3100/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.4.3
+    container_name: debate-app-promtail
+    profiles:
+      - monitoring
+    volumes:
+      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - debate-network
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    depends_on:
+      - loki
     restart: unless-stopped
 
 networks:
@@ -429,3 +471,4 @@ volumes:
   mongo_data:
   prometheus_data:
   grafana_data:
+  loki_data:
