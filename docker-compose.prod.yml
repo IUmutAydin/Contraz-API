@@ -4,29 +4,20 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 768M
         reservations:
-          memory: 256M
+          memory: 384M
 
   postgres-debate:
     ports: !override []
     deploy:
       resources:
         limits:
-          memory: 768M
+          memory: 1G
         reservations:
-          memory: 384M
+          memory: 512M
 
   postgres-file:
-    ports: !override []
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-        reservations:
-          memory: 128M
-
-  mongodb:
     ports: !override []
     deploy:
       resources:
@@ -35,14 +26,23 @@ services:
         reservations:
           memory: 256M
 
+  mongodb:
+    ports: !override []
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+
   redis:
     ports: !override []
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 512M
         reservations:
-          memory: 128M
+          memory: 256M
 
   kafka:
     ports: !override []
@@ -57,7 +57,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 768M
+          memory: 1G
         reservations:
           memory: 512M
 
@@ -66,13 +66,17 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 768M
+        reservations:
+          memory: 384M
 
   config-server:
     deploy:
       resources:
         limits:
           memory: 256M
+        reservations:
+          memory: 128M
 
   eureka-server:
     ports: !override []
@@ -80,6 +84,8 @@ services:
       resources:
         limits:
           memory: 256M
+        reservations:
+          memory: 128M
 
   api-gateway:
     healthcheck:
@@ -91,7 +97,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 384M
+          memory: 512M
+        reservations:
+          memory: 256M
 
   user-service:
     healthcheck:
@@ -103,7 +111,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 384M
+          memory: 512M
+        reservations:
+          memory: 256M
 
   debate-service:
     healthcheck:
@@ -115,12 +125,16 @@ services:
     deploy:
       resources:
         limits:
+          memory: 1G
+        reservations:
           memory: 512M
 
   file-service:
     deploy:
       resources:
         limits:
+          memory: 512M
+        reservations:
           memory: 256M
 
   prometheus:
@@ -128,19 +142,25 @@ services:
     deploy:
       resources:
         limits:
+          memory: 512M
+        reservations:
           memory: 256M
 
   grafana:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 384M
+        reservations:
+          memory: 192M
 
   loki:
     ports: !override []
     deploy:
       resources:
         limits:
+          memory: 512M
+        reservations:
           memory: 256M
 
   tempo:
@@ -148,10 +168,14 @@ services:
     deploy:
       resources:
         limits:
+          memory: 512M
+        reservations:
           memory: 256M
 
   promtail:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 192M
+        reservations:
+          memory: 96M
