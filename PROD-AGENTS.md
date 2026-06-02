@@ -36,7 +36,7 @@
 - Redis password aktif (REDIS_PASSWORD env)
 - kafka-ui, minio, mail-dev → `profiles: [dev]`
 - Per-service DB credentials (POSTGRES_USER_DB_USER vb.)
-- `docker-compose.prod.yml` oluşturuldu (port kapatma, resource limits, health checks)
+- `docker-compose.prod.yml` — port kapatma, resource limits (16GB VPS), health checks, monitoring ports locked
 - Kafka: AUTO_CREATE_TOPICS_ENABLE=false, LOG_RETENTION_HOURS=168
 
 **Config:**
@@ -253,8 +253,79 @@ Config `user-service-prod.yml`'de hazır.
 | Kale | Fiyat |
 |------|-------|
 | Domain | ~$1/ay |
-| VPS Hetzner CAX21 (4vCPU/8GB) | ~€10/ay |
+| VPS Hetzner CAX31 (4vCPU/16GB) | ~€20/ay |
 | Cloudflare | $0 |
 | R2 (10GB ücretsiz) | ~$0-2/ay |
 | Resend (100/gün ücretsiz) | $0 |
-| **Toplam** | **~$12/ay** |
+| **Toplam** | **~$22/ay** |
+
+---
+
+## Deploy Checklist
+
+### Deploy Öncesi (Local)
+
+- [ ] Branch'leri main'e merge et (security-hardening → docker-infra → kafka-config → observability)
+- [ ] R2: Cloudflare dashboard'da `debate-app-files` ve `debate-app-profiles` bucket oluştur
+- [ ] R2: API token oluştur → `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` env hazırla
+- [ ] Resend: Hesap aç → domain ekle → DNS TXT (SPF, DKIM, DMARC) kayıtları
+- [ ] Resend: API key al → `MAIL_PASSWORD` env hazırla
+- [ ] Tüm secret'ları üret (`openssl rand -base64 64/48`)
+- [ ] Coolify env listesini hazırla (tüm değişkenler)
+
+### VPS Kurulumu
+
+- [ ] Coolify kur + GitHub repo bağla
+- [ ] Compose path: `docker-compose.yml:docker-compose.prod.yml`
+- [ ] Profile: `monitoring`
+- [ ] Tüm env'leri gir (şifreler, R2, Resend, JWT, vb.)
+- [ ] Deploy tetikle
+
+### Deploy Sonrası (SSH)
+
+- [ ] `docker compose ps` → tümü healthy mı?
+- [ ] `curl http://localhost:8080/actuator/health` → API Gateway UP
+- [ ] Kayıt testi: `POST /api/v1/auth/register` → email geldi mi?
+- [ ] Debate oluşturma testi (JWT ile)
+- [ ] File upload testi (R2'ye yazıyor mu?)
+- [ ] WebSocket testi (`ws://<VPS>:8080/api/v1/ws`)
+- [ ] Debezium connector register: `ssh -L 8083:localhost:8083` + `bash scripts/deploy-connectors.sh`
+- [ ] Grafana: login → dashboard import (ID: 12900, 4701)
+
+### Domain + Cloudflare (Deploy sonrası)
+
+- [ ] `api.debate.app` → VPS IP (Proxied)
+- [ ] `grafana.debate.app` → VPS:3000
+- [ ] SSL: Full (Strict)
+- [ ] Cloudflare Access: `grafana.debate.app` → email OTP
+- [ ] Firewall: `/actuator/*` block, `/swagger-ui/*` IP whitelist
+- [ ] `SWAGGER_ENABLED=false` env ekle
+
+### PostgreSQL Dedicated User'lar
+
+```sql
+-- Her DB'de superuser ile:
+CREATE USER user_svc WITH PASSWORD '<POSTGRES_USER_DB_PASSWORD>';
+GRANT ALL PRIVILEGES ON DATABASE user_db TO user_svc;
+
+CREATE USER debate_svc WITH PASSWORD '<POSTGRES_DEBATE_DB_PASSWORD>';
+GRANT ALL PRIVILEGES ON DATABASE debate_db TO debate_svc;
+
+CREATE USER file_svc WITH PASSWORD '<POSTGRES_FILE_DB_PASSWORD>';
+GRANT ALL PRIVILEGES ON DATABASE file_db TO file_svc;
+
+CREATE USER debezium WITH REPLICATION PASSWORD '<DEBEZIUM_DB_PASSWORD>';
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO debezium;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO debezium;
+```
+
+### VPS Kaynak Kullanımı
+
+| Grup | Memory Limit | Memory Rezervasyon |
+|------|-------------|-------------------|
+| Altyapı (PG×3 + Mongo + Redis + Kafka + Connect) | 5.5 GB | 2.88 GB |
+| Platform (Config + Eureka) | 0.5 GB | 0.25 GB |
+| Uygulama (Gateway + User + Debate + File) | 2.5 GB | 1.28 GB |
+| Monitoring (Prom + Graf + Loki + Tempo + Promtail) | 2.1 GB | 1.05 GB |
+| **Toplam** | **~10.6 GB** | **~5.5 GB** |
+| **Boş (ek uygulama için)** | **~5.4 GB** | — |
