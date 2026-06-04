@@ -62,14 +62,14 @@ public class ProfilePictureService {
         }
 
         if (metadata.getStatus() == FileStatus.COMPLETED) {
-            String downloadUrl = s3Service.generateProfilesPresignedDownloadUrl(metadata.getObjectKey());
+            String downloadUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
             return profilePictureMapper.toResponseWithDownloadUrl(metadata, downloadUrl);
         }
 
         if (metadata.getStatus() == FileStatus.PENDING) {
             confirmPending(metadata);
             fileCleanupService.cleanupOtherProfilePictures(userId, fileId);
-            String downloadUrl = s3Service.generateProfilesPresignedDownloadUrl(metadata.getObjectKey());
+            String downloadUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
             return profilePictureMapper.toResponseWithDownloadUrl(metadata, downloadUrl);
         }
 

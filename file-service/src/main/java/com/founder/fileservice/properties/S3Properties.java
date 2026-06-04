@@ -24,7 +24,8 @@ public record S3Properties(
             String profilesBucket,
             String region,
             boolean pathStyleAccess,
-            boolean autoCreateBuckets
+            boolean autoCreateBuckets,
+            String profilesPublicUrl
     ) {}
 
     

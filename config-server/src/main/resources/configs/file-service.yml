@@ -47,6 +47,7 @@ file:
     region: ${STORAGE_REGION:auto}
     path-style-access: ${STORAGE_PATH_STYLE:true}
     auto-create-buckets: ${STORAGE_AUTO_CREATE:true}
+    profiles-public-url: ${STORAGE_PROFILES_PUBLIC_URL:}
   upload:
     max-file-size-bytes: 52428800
     allowed-mime-types: application/pdf,image/png,image/jpeg,image/gif,image/webp,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation

@@ -55,7 +55,19 @@ public class S3Service {
         return presignedRequest.url().toString();
     }
 
-    public String generateProfilesPresignedDownloadUrl(String objectKey) {
+    public String generateProfilesDownloadUrl(String objectKey) {
+        String publicUrl = s3Properties.storage().profilesPublicUrl();
+        if (publicUrl != null && !publicUrl.isBlank()) {
+            String url = publicUrl.endsWith("/")
+                    ? publicUrl + objectKey
+                    : publicUrl + "/" + objectKey;
+            log.info("Generated public CDN URL for '{}'", objectKey);
+            return url;
+        }
+        return generateProfilesPresignedDownloadUrl(objectKey);
+    }
+
+    private String generateProfilesPresignedDownloadUrl(String objectKey) {
         var expirySeconds = s3Properties.upload().presign().downloadExpirySeconds();
         var presignedRequest = s3Presigner.presignGetObject(
                 GetObjectPresignRequest.builder()

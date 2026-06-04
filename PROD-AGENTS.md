@@ -14,14 +14,14 @@
 | 3.1 | Metrics: Prometheus + Grafana | `feature/prod-observability` | ✅ Tamamlandı |
 | 3.2 | Logging: Loki + Promtail | `feature/prod-observability` | ✅ Tamamlandı |
 | 3.3 | Tracing: Tempo | `feature/prod-observability` | ✅ Tamamlandı |
-| 4 | R2 Migration | — | ⬜ Ops |
-| 5 | Domain & Cloudflare | — | ⬜ Ops |
+| 4 | R2 Migration + CDN URL | `feature/ops-prod-setup` | ⬜ Ops (bucket config ready, code done) |
+| 5 | Domain & Cloudflare | — | ⬜ Ops (contraz.app alındı) |
 | 6 | Kafka Prod Config | `feature/prod-kafka-config` | ✅ Tamamlandı |
 | 7 | Swagger | `feature/prod-observability` | ✅ Tamamlandı |
 | 8 | Prod Profile & Config | `feature/prod-docker-infra` | ✅ Tamamlandı |
-| 9 | Email (Resend) | — | ⬜ Ops |
+| 9 | Email (Resend) | — | ⬜ Ops (hesap+domain ready) |
 
-**Production-ready:** Faz 1 + 2 + 3 + 6 + 7 + 8 tamamlandı. Faz 4 + 5 + 9 ops task'leri bitince deploy yapılabilir.
+**Production-ready:** Faz 1 + 2 + 3 + 6 + 7 + 8 tamamlandı. Faz 4 kodu tamamlandı (CDN URL). Faz 5 + 9 ops task'leri bitince deploy yapılabilir.
 **Sonra:** Branch'leri main'e merge et → Faz 4 + 5 + 9 (ops).
 
 ---
@@ -127,7 +127,7 @@ docker compose --profile dev --profile monitoring up -d
 docker compose --profile monitoring up -d
 ```
 
-Erişim: `grafana.debate.app` → Cloudflare Access (Faz 5)
+Erişim: `grafana.contraz.app` → Cloudflare Access (Faz 5)
 
 ---
 
@@ -188,9 +188,10 @@ DEBEZIUM_DB_PASSWORD=<strong>
 
 | # | İşlem |
 |---|-------|
-| 1 | Cloudflare R2'de `debate-app-files` ve `debate-app-profiles` bucket oluştur |
-| 2 | R2 API token oluştur |
-| 3 | Coolify env güncelle |
+| 1 | Cloudflare R2'de `contraz-private` (debate files) ve `contraz-public` (profile pictures) bucket oluştur |
+| 2 | `contraz-public`'a custom domain bağla: `media.contraz.app` |
+| 3 | R2 API token oluştur (Access Key + Secret) |
+| 4 | Coolify env güncelle |
 
 Coolify env:
 ```
@@ -198,31 +199,33 @@ STORAGE_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
 STORAGE_PRESIGN_ENDPOINT=
 STORAGE_ACCESS_KEY=<r2-key>
 STORAGE_SECRET_KEY=<r2-secret>
-STORAGE_DEBATE_BUCKET=debate-app-files
-STORAGE_PROFILES_BUCKET=debate-app-profiles
+STORAGE_DEBATE_BUCKET=contraz-private
+STORAGE_PROFILES_BUCKET=contraz-public
 STORAGE_REGION=auto
 STORAGE_PATH_STYLE=false
 STORAGE_AUTO_CREATE=false
+STORAGE_PROFILES_PUBLIC_URL=https://media.contraz.app
 ```
 
 ### Faz 5 — Domain & Cloudflare
 
 | # | İşlem |
 |---|-------|
-| 1 | DNS: `api.debate.app` → Coolify (Proxied), `ws.debate.app` → Gateway, `grafana.debate.app` → Grafana:3000 |
+| 1 | DNS: `api.contraz.app` → VPS IP (Proxied), `media.contraz.app` → R2 contraz-public, `grafana.contraz.app` → Grafana:3000 |
 | 2 | SSL: Full (Strict) |
 | 3 | Firewall: `/actuator/*` block, `/swagger-ui/*` IP whitelist, `/api/v1/auth/*` rate limit 20/dk |
-| 4 | grafana.debate.app → Cloudflare Access (SSO) |
-| 5 | Cache bypass page rule: `api.debate.app/*` |
+| 4 | grafana.contraz.app → Cloudflare Access (SSO) |
+| 5 | Cache bypass page rule: `api.contraz.app/*` |
 
 ### Faz 9 — Email (Resend)
 
 | # | İşlem |
 |---|-------|
-| 1 | https://resend.com hesabı aç |
-| 2 | API key al |
-| 3 | DNS TXT record'ları ekle (SPF, DKIM, DMARC) |
-| 4 | Coolify env: `MAIL_HOST=smtp.resend.com`, `MAIL_PORT=465`, `MAIL_USERNAME=resend`, `MAIL_PASSWORD=<api-key>` |
+| 1 | ✅ Resend hesabı açıldı |
+| 2 | ✅ `contraz.app` domain'i Resend'e eklendi |
+| 3 | Resend API key al |
+| 4 | DNS: MX, SPF, DKIM, DMARC kayıtlarını Cloudflare'e ekle (Resend dashboard'tan değerleri al) |
+| 5 | Coolify env: `MAIL_HOST=smtp.resend.com`, `MAIL_PORT=465`, `MAIL_USERNAME=resend`, `MAIL_PASSWORD=<api-key>` |
 
 Config `user-service-prod.yml`'de hazır.
 
@@ -238,7 +241,7 @@ Config `user-service-prod.yml`'de hazır.
 | Redis | parolasız | `<strong>` |
 | Mail | `mail-dev` container | `smtp.resend.com` |
 | Storage | MinIO container | Cloudflare R2 |
-| CORS origins | `localhost:3000,localhost:5173` | `debate.app,app.debate.app` |
+| CORS origins | `localhost:3000,localhost:5173` | (boş — mobil app CORS'a takılmaz) |
 | Swagger | varsayılan açık | `SWAGGER_ENABLED=false` |
 | Kafka topics | auto-create açık | auto-create kapalı |
 | Log level | `INFO` (env ile `DEBUG` yapılabilir) | `INFO` |
@@ -252,7 +255,7 @@ Config `user-service-prod.yml`'de hazır.
 
 | Kale | Fiyat |
 |------|-------|
-| Domain | ~$1/ay |
+| Domain (`contraz.app`) | ~$1/ay |
 | VPS Hetzner CAX31 (4vCPU/16GB) | ~€20/ay |
 | Cloudflare | $0 |
 | R2 (10GB ücretsiz) | ~$0-2/ay |
@@ -266,10 +269,11 @@ Config `user-service-prod.yml`'de hazır.
 ### Deploy Öncesi (Local)
 
 - [ ] Branch'leri main'e merge et (security-hardening → docker-infra → kafka-config → observability)
-- [ ] R2: Cloudflare dashboard'da `debate-app-files` ve `debate-app-profiles` bucket oluştur
-- [ ] R2: API token oluştur → `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` env hazırla
-- [ ] Resend: Hesap aç → domain ekle → DNS TXT (SPF, DKIM, DMARC) kayıtları
-- [ ] Resend: API key al → `MAIL_PASSWORD` env hazırla
+- [ ] R2: `contraz-private` ve `contraz-public` bucket oluştur
+- [ ] R2: `contraz-public`'a `media.contraz.app` custom domain bağla
+- [ ] R2: API token oluştur → `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_PROFILES_PUBLIC_URL` env hazırla
+- [ ] ✅ Resend: Hesap açıldı, domain eklendi
+- [ ] Resend: API key al → DNS (MX, SPF, DKIM, DMARC) kayıtlarını Cloudflare'e ekle → `MAIL_PASSWORD` env hazırla
 - [ ] Tüm secret'ları üret (`openssl rand -base64 64/48`)
 - [ ] Coolify env listesini hazırla (tüm değişkenler)
 
@@ -294,10 +298,11 @@ Config `user-service-prod.yml`'de hazır.
 
 ### Domain + Cloudflare (Deploy sonrası)
 
-- [ ] `api.debate.app` → VPS IP (Proxied)
-- [ ] `grafana.debate.app` → VPS:3000
+- [ ] `api.contraz.app` → VPS IP (Proxied)
+- [ ] `media.contraz.app` → R2 contraz-public bucket (Custom Domain)
+- [ ] `grafana.contraz.app` → VPS:3000
 - [ ] SSL: Full (Strict)
-- [ ] Cloudflare Access: `grafana.debate.app` → email OTP
+- [ ] Cloudflare Access: `grafana.contraz.app` → email OTP
 - [ ] Firewall: `/actuator/*` block, `/swagger-ui/*` IP whitelist
 - [ ] `SWAGGER_ENABLED=false` env ekle
 

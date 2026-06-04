@@ -123,7 +123,7 @@ class ProfilePictureServiceTest {
         var metadata = buildPendingMetadata();
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.headProfilesObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
-        when(s3Service.generateProfilesPresignedDownloadUrl(metadata.getObjectKey())).thenReturn("http://profiles-download-url");
+        when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://profiles-download-url");
         when(profilePictureMapper.toResponseWithDownloadUrl(any(ProfilePictureMetadata.class), eq("http://profiles-download-url")))
                 .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://profiles-download-url").status("COMPLETED").build());
 
@@ -139,7 +139,7 @@ class ProfilePictureServiceTest {
     void confirmProfilePicture_alreadyCompleted_returnsDownloadUrl() {
         var metadata = buildCompletedMetadata();
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
-        when(s3Service.generateProfilesPresignedDownloadUrl(metadata.getObjectKey())).thenReturn("http://profiles-download-url");
+        when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://profiles-download-url");
         when(profilePictureMapper.toResponseWithDownloadUrl(metadata, "http://profiles-download-url"))
                 .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://profiles-download-url").status("COMPLETED").build());
 
@@ -220,7 +220,7 @@ class ProfilePictureServiceTest {
         var metadata = buildPendingMetadata();
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.headProfilesObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
-        when(s3Service.generateProfilesPresignedDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
+        when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
         when(profilePictureMapper.toResponseWithDownloadUrl(any(ProfilePictureMetadata.class), eq("http://download-url")))
                 .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
 
@@ -234,7 +234,7 @@ class ProfilePictureServiceTest {
     void confirmProfilePicture_alreadyCompleted_doesNotCleanUpOtherPictures() {
         var metadata = buildCompletedMetadata();
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
-        when(s3Service.generateProfilesPresignedDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
+        when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
         when(profilePictureMapper.toResponseWithDownloadUrl(metadata, "http://download-url"))
                 .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
 
