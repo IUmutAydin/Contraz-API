@@ -11,5 +11,4 @@ RUN addgroup -S eureka && adduser -S eureka -G eureka
 COPY --from=build /app/target/*.jar app.jar
 USER eureka
 EXPOSE 8761
-ENV SPRING_PROFILES_ACTIVE=prod
 ENTRYPOINT ["java", "-jar", "app.jar"]

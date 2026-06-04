@@ -11,5 +11,4 @@ RUN addgroup -S config && adduser -S config -G config
 COPY --from=build /app/target/*.jar app.jar
 USER config
 EXPOSE 8888
-ENV SPRING_PROFILES_ACTIVE=prod
 ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -236,6 +236,7 @@ services:
     build: ./config-server
     container_name: debate-app-config-server
     environment:
+      SPRING_PROFILES_ACTIVE: native
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
@@ -257,6 +258,7 @@ services:
     ports:
       - "8761:8761"
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
     depends_on:
       config-server:
@@ -278,6 +280,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
@@ -297,6 +300,7 @@ services:
     build: ./user-service
     container_name: debate-app-user-service
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_USER_DB_USER: ${POSTGRES_USER_DB_USER}
       POSTGRES_USER_DB_PASSWORD: ${POSTGRES_USER_DB_PASSWORD}
@@ -321,6 +325,7 @@ services:
     build: ./debate-service
     container_name: debate-app-debate-service
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_DEBATE_DB_USER: ${POSTGRES_DEBATE_DB_USER}
       POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
@@ -352,6 +357,7 @@ services:
     build: ./file-service
     container_name: debate-app-file-service
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_FILE_DB_USER: ${POSTGRES_FILE_DB_USER}
       POSTGRES_FILE_DB_PASSWORD: ${POSTGRES_FILE_DB_PASSWORD}
