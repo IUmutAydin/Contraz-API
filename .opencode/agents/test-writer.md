@@ -1,5 +1,5 @@
 ---
-model: zai-coding-plan/glm-5.1
+model: opencode/deepseek-v4-flash
 skill:
   - test-pattern
 ---
