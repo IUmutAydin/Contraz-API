@@ -18,6 +18,7 @@ import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateDeletedEvent;
 import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.service.core.DebateServiceHelper;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ public class DebateService {
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
+    private final UserProfileCacheService userProfileCacheService;
 
     @Transactional
     public DebateDetailResponse create(Integer creatorId, DebateCreateRequest request) {
@@ -60,8 +62,14 @@ public class DebateService {
                 .build();
         participantRepository.save(creatorParticipant);
 
+        var creatorProfile = userProfileCacheService.getOrLoad(creatorId);
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CREATED,
-                eventMapper.toDebateCreatedEvent(debate));
+                eventMapper.toDebateCreatedEvent(
+                        debate,
+                        creatorParticipant.getId(),
+                        creatorProfile != null ? creatorProfile.getFirstName() : null,
+                        creatorProfile != null ? creatorProfile.getLastName() : null,
+                        creatorProfile != null ? creatorProfile.getUsername() : null));
 
         return debateMapper.toResponse(debate);
     }

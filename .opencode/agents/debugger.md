@@ -1,5 +1,5 @@
 ---
-model: opencode/deepseek-v4-pro
+model: opencode-go/deepseek-v4-pro
 skill:
   - spring-boot-crud
   - redis-cache

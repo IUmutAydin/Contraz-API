@@ -49,7 +49,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
 
     @Test
     void debateCreated_shouldCreateSessionDocument() {
-        var event = new DebateCreatedEvent(100, "Test Title", "desc", 1, "John", "Doe", "johndoe",
+        var event = new DebateCreatedEvent(100, "Test Title", "desc", 1, null, "John", "Doe", "johndoe",
                 "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of());
         kafkaTemplate.send(TOPIC, "100", event);
 

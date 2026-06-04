@@ -47,7 +47,7 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleDebateCreated_shouldSaveSessionAndAddCreatorParticipant() {
-        var event = new DebateCreatedEvent(1, "Test", "desc", 10, "John", "Doe", "johndoe",
+        var event = new DebateCreatedEvent(1, "Test", "desc", 10, null, "John", "Doe", "johndoe",
                 "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of());
         var creator = buildUserEmbed(10);
         when(helper.resolveUserEmbed(10)).thenReturn(creator);

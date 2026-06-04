@@ -16,6 +16,7 @@ import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.debate.DebateService;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,7 @@ class DebateServiceTest {
     @Mock private EventMapper eventMapper;
     @Mock private OutboxHelper outboxHelper;
     @Mock private DebateServiceHelper helper;
+    @Mock private UserProfileCacheService userProfileCacheService;
 
     @InjectMocks private DebateService debateService;
 

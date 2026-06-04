@@ -8,6 +8,7 @@ public record DebateCreatedEvent(
         String title,
         String description,
         Integer creatorId,
+        Integer creatorParticipantId,
         String creatorFirstName,
         String creatorLastName,
         String creatorUserName,

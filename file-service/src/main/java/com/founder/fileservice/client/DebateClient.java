@@ -23,6 +23,8 @@ public class DebateClient {
         try {
             return restClient.get()
                     .uri("/internal/debates/{debateId}/participants/{userId}", debateId, userId)
+                    .header("X-User-Id", String.valueOf(userId))
+                    .header("X-User-Email", "internal@file-service")
                     .retrieve()
                     .body(ParticipantResponse.class);
         } catch (RestClientException e) {

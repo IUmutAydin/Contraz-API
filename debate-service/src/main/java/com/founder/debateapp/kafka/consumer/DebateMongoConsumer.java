@@ -35,7 +35,7 @@ public class DebateMongoConsumer {
         sessionRepository.save(documentMapper.toDebateSessionDocument(event, creator));
 
         var creatorItem = ParticipantItem.builder()
-                .participantId(null)
+                .participantId(event.creatorParticipantId())
                 .user(creator)
                 .side(ParticipantSide.OBSERVER.name())
                 .role(ParticipantRole.CREATOR.name())
