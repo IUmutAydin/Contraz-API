@@ -86,11 +86,14 @@ Veri sorunu:      infra-reset → svc-up
 | Eureka | 8761 | Public (dev) |
 | PostgreSQL (user) | 5432 | Infra |
 | PostgreSQL (debate) | 5433 | Infra |
+| PostgreSQL (file) | 5434 | Infra |
 | MongoDB | 27017 | Infra |
 | Redis | 6379 | Infra |
 | Kafka | 29092 | Infra |
 | Kafka Connect | 8083 | Infra |
 | AKHQ | 8084 | Infra |
 | MailDev | 1080 | Infra |
+| MinIO Console | 9001 | Infra |
+| MinIO API | 9000 | Infra |
 
-**Dışarıya kapalı:** config-server, user-service, debate-service — sadece internal Docker network.
+**Dışarıya kapalı:** config-server, user-service, debate-service, file-service — sadece internal Docker network.

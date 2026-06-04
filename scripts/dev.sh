@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_DIR"
 
-ALL_SERVICES="config-server eureka-server api-gateway user-service debate-service"
+ALL_SERVICES="config-server eureka-server api-gateway user-service debate-service file-service"
 
 wait_for() {
     local name=$1 url=$2 max=${3:-30}
@@ -28,8 +28,8 @@ wait_for() {
 infra_up() {
     log "Starting infrastructure..."
     docker compose up -d \
-        postgres-user postgres-debate mongodb redis \
-        zookeeper kafka kafka-connect kafka-ui mail-dev
+        postgres-user postgres-debate postgres-file mongodb redis \
+        kafka kafka-connect kafka-ui mail-dev minio
 
     log "Waiting for PostgreSQL..."
     local i=0
@@ -54,12 +54,14 @@ infra_up() {
     echo ""
     echo "  PostgreSQL (user):    localhost:5432"
     echo "  PostgreSQL (debate):  localhost:5433"
+    echo "  PostgreSQL (file):    localhost:5434"
     echo "  MongoDB:              localhost:27017"
     echo "  Redis:                localhost:6379"
     echo "  Kafka:                localhost:29092"
     echo "  Kafka Connect:        localhost:8083"
     echo "  AKHQ:                 http://localhost:8084"
     echo "  MailDev:              http://localhost:1080"
+    echo "  MinIO Console:        http://localhost:9001"
 }
 
 infra_down() {
@@ -108,7 +110,7 @@ svc_up() {
     done
 
     log "Starting remaining services..."
-    docker compose up -d eureka-server api-gateway user-service debate-service
+    docker compose up -d eureka-server api-gateway user-service debate-service file-service
 
     echo ""
     log "All services starting. Use 'logs' to watch."
@@ -117,6 +119,8 @@ svc_up() {
     echo "  Eureka:         http://localhost:8761"
     echo "  AKHQ:           http://localhost:8084"
     echo "  MailDev:        http://localhost:1080"
+    echo "  MinIO Console:  http://localhost:9001"
+    echo "  File Service:   internal (port 8082)"
 }
 
 svc_restart() {
@@ -189,7 +193,7 @@ test_debezium() {
     fi
 
     log "1. Connector status:"
-    for conn in user-outbox-connector debate-outbox-connector; do
+    for conn in user-outbox-connector debate-outbox-connector file-outbox-connector; do
         local state=$(curl -sf "http://localhost:8083/connectors/$conn/status" 2>/dev/null | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
         if [ "$state" = "RUNNING" ]; then
             log "  $conn: RUNNING"
@@ -202,8 +206,10 @@ test_debezium() {
     log "2. Checking outbox_events tables..."
     local user_count=$(docker exec debate-app-postgres-user psql -U admin -d user_db -t -c "SELECT COUNT(*) FROM outbox_events" 2>/dev/null | xargs)
     local debate_count=$(docker exec debate-app-postgres-debate psql -U admin -d debate_db -t -c "SELECT COUNT(*) FROM outbox_events" 2>/dev/null | xargs)
+    local file_count=$(docker exec debate-app-postgres-file psql -U admin -d file_db -t -c "SELECT COUNT(*) FROM outbox_events" 2>/dev/null | xargs)
     log "  user_db.outbox_events: $user_count rows"
     log "  debate_db.outbox_events: $debate_count rows"
+    log "  file_db.outbox_events: $file_count rows"
 
     echo ""
     log "3. Manual verification steps:"
