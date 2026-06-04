@@ -14,13 +14,10 @@ import org.springframework.data.mongodb.repository.config.EnableMongoRepositorie
 @EnableMongoRepositories(basePackages = "com.founder.debateapp.repository")
 public class MongoConfig {
 
-    @Value("${spring.data.mongodb.host:localhost}")
-    private String host;
+    @Value("${spring.data.mongodb.uri}")
+    private String uri;
 
-    @Value("${spring.data.mongodb.port:27017}")
-    private int port;
-
-    @Value("${spring.data.mongodb.database:debate_app}")
+    @Value("${spring.data.mongodb.database:debate_db}")
     private String database;
 
     @Value("${spring.data.mongodb.pool.max-size:50}")
@@ -32,7 +29,7 @@ public class MongoConfig {
     @Bean
     public MongoClient mongoClient() {
         var settings = MongoClientSettings.builder()
-                .applyConnectionString(new ConnectionString("mongodb://" + host + ":" + port))
+                .applyConnectionString(new ConnectionString(uri))
                 .applyToConnectionPoolSettings(builder -> builder
                         .maxSize(poolMaxSize)
                         .minSize(poolMinSize))
