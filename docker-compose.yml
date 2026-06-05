@@ -535,6 +535,7 @@ services:
 networks:
   debate-network:
     driver: bridge
+    driver: bridge
 
 volumes:
   postgres_user_data:
@@ -546,3 +547,6 @@ volumes:
   grafana_data:
   loki_data:
   tempo_data:
+
+  coolify:
+    external: true
