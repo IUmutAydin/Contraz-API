@@ -246,10 +246,11 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8888/actuator/health || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8888/actuator/health || exit 1"]
+      interval: 15s
       timeout: 5s
-      retries: 10
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
   eureka-server:
@@ -266,10 +267,11 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8761/actuator/health || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8761/actuator/health || exit 1"]
+      interval: 15s
       timeout: 5s
-      retries: 10
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
   # ──────────────────── Application Services ────────────────────
@@ -295,6 +297,12 @@ services:
         condition: service_healthy
     networks:
       - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
   user-service:
@@ -320,6 +328,12 @@ services:
         condition: service_started
     networks:
       - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8081/api/v1/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
   debate-service:
@@ -352,6 +366,12 @@ services:
         condition: service_started
     networks:
       - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8088/api/v1/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
   file-service:
@@ -376,10 +396,10 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8082/api/v1/actuator/health || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8082/api/v1/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
       start_period: 60s
     restart: unless-stopped
 
@@ -402,10 +422,11 @@ services:
         limits:
           memory: 256M
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:9090/-/healthy || exit 1"]
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:9090/-/healthy || exit 1"]
       interval: 15s
       timeout: 5s
-      retries: 3
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
   grafana:
