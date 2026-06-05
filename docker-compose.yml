@@ -265,6 +265,12 @@ services:
   api-gateway:
     build: ./api-gateway
     container_name: debate-app-api-gateway
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=Host(`api.contraz.app`)"
+      - "traefik.http.routers.api.entrypoints=websecure"
+      - "traefik.http.routers.api.tls=true"
+      - "traefik.http.services.api.loadbalancer.server.port=8080"
     
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
@@ -282,6 +288,7 @@ services:
         condition: service_healthy
     networks:
       - debate-network
+      - coolify
     healthcheck:
       test: ["CMD-SHELL", "wget --spider -q http://localhost:8080/actuator/health || exit 1"]
       interval: 15s
