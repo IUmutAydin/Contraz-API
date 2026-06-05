@@ -17,7 +17,7 @@ import com.redis.om.spring.annotations.EnableRedisDocumentRepositories;
 @EnableScheduling
 @EnableDiscoveryClient
 @EnableConfigurationProperties(RedisProperties.class)
-@EnableRedisDocumentRepositories(basePackages = "com.founder.debateapp.repository.redis")
+@EnableRedisDocumentRepositories(basePackages = "com.founder.debateapp.*")
 public class DebateAppApplication {
 
     public static void main(String[] args) {
