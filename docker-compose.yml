@@ -534,7 +534,8 @@ services:
 
 networks:
   debate-network:
-    driver: bridge
+  coolify:
+    external: true
     driver: bridge
 
 volumes:
@@ -548,5 +549,3 @@ volumes:
   loki_data:
   tempo_data:
 
-  coolify:
-    external: true
