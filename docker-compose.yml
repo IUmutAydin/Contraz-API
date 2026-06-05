@@ -209,7 +209,7 @@ services:
   # ──────────────────── Platform Services ────────────────────
 
   config-server:
-    build: ./config-server
+    image: config-server:latest
     container_name: debate-app-config-server
     environment:
       SPRING_PROFILES_ACTIVE: native
@@ -236,7 +236,7 @@ services:
     restart: unless-stopped
 
   eureka-server:
-    build: ./eureka-server
+    image: eureka-server:latest
     container_name: debate-app-eureka-server
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
@@ -263,7 +263,7 @@ services:
   # ──────────────────── Application Services ────────────────────
 
   api-gateway:
-    build: ./api-gateway
+    image: api-gateway:latest
     container_name: debate-app-api-gateway
     labels:
       - "traefik.enable=true"
@@ -304,7 +304,7 @@ services:
     restart: unless-stopped
 
   user-service:
-    build: ./user-service
+    image: user-service:latest
     container_name: debate-app-user-service
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
@@ -341,7 +341,7 @@ services:
     restart: unless-stopped
 
   debate-service:
-    build: ./debate-service
+    image: debate-service:latest
     container_name: debate-app-debate-service
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
@@ -385,7 +385,7 @@ services:
     restart: unless-stopped
 
   file-service:
-    build: ./file-service
+    image: file-service:latest
     container_name: debate-app-file-service
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
