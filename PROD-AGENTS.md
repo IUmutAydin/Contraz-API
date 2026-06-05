@@ -1,7 +1,7 @@
 # PROD-AGENTS.md — Production Deployment
 
 > Hedef: ARM64 VPS + Coolify + Cloudflare
-> Strateji: Base config = prod-ready. Credentials env'den. `docker-compose.prod.yml` sadece port/limit/health.
+> Strateji: Base config = prod-ready (`docker-compose.yml`). Credentials env'den. Tek dosya, profil yok, flag yok. Lokal dev için `docker-compose.dev.yml` override.
 
 ---
 
@@ -34,9 +34,9 @@
 - Zookeeper kaldırıldı → Kafka KRaft mode
 - MongoDB auth aktif (MONGO_USER/PASSWORD env)
 - Redis password aktif (REDIS_PASSWORD env)
-- kafka-ui, minio, mail-dev → `profiles: [dev]`
+- kafka-ui, minio, mail-dev → `docker-compose.dev.yml`'e taşındı (sadece lokal dev)
 - Per-service DB credentials (POSTGRES_USER_DB_USER vb.)
-- `docker-compose.prod.yml` — port kapatma, resource limits (16GB VPS), health checks, monitoring ports locked
+- `docker-compose.yml` — tek dosya prod-ready: port kapatma, resource limits (16GB VPS), health checks, monitoring her zaman açık
 - Kafka: AUTO_CREATE_TOPICS_ENABLE=false, LOG_RETENTION_HOURS=168
 
 **Config:**
@@ -51,7 +51,7 @@
 - WebSocket: config-driven origin patterns
 - file.events.DLT topic eklendi (debate-service TopicConfig)
 - Swagger: JWT Bearer Auth SecurityScheme + SWAGGER_ENABLED toggle
-- Observability: Prometheus + Grafana + Loki + Promtail + Tempo (5 container, profiles: [monitoring], ~1.15 GB RAM)
+- Observability: Prometheus + Grafana + Loki + Promtail + Tempo (5 container, her zaman açık, ~2.1 GB RAM)
 - Observability Faz 2: JSON logging, Loki + Promtail (Docker SD, network filter, JSON pipeline)
 - Observability Faz 3: Distributed tracing (Brave bridge, Tempo, tracesToLogs/tracesToMetrics)
 
@@ -70,7 +70,7 @@
 | 3 | Servis bazlı `management:` override kaldırıldı (shared inherit) | ✅ |
 | 4 | `monitoring/prometheus.yml` (4 scrape job) | ✅ |
 | 5 | `monitoring/grafana/provisioning/` (datasource + dashboard provider) | ✅ |
-| 6 | `docker-compose.yml`'e Prometheus + Grafana (`profiles: [monitoring]`) | ✅ |
+| 6 | `docker-compose.yml`'e Prometheus + Grafana eklendi (her zaman açık) | ✅ |
 | 7 | Grafana credentials `.env`'e eklendi | ✅ |
 
 Commit: `0ae160c` — `feat: add Prometheus + Grafana metrics stack (Phase 1 observability)`
@@ -96,7 +96,7 @@ Container: Loki (256M) + Promtail (128M) = +384 MB RAM, +510 MB disk
 | 1 | `micrometer-tracing-bridge-brave` + `zipkin-reporter-brave` (4 servis) | ✅ |
 | 2 | Tracing config (env-driven sampling + Tempo endpoint) | ✅ |
 | 3 | `monitoring/tempo/tempo-config.yml` (Zipkin receiver, local storage, metrics generator) | ✅ |
-| 4 | Tempo container (`profiles: [monitoring]`, 256M limit) | ✅ |
+| 4 | Tempo container (her zaman açık, 256M limit) | ✅ |
 | 5 | Tempo datasource (tracesToLogs + tracesToMetrics) | ✅ |
 
 Commit: `f36608a` — `feat: add Tempo distributed tracing with Brave bridge (Phase 3 observability)`
@@ -111,20 +111,20 @@ Container: Tempo (256M) = +256 MB RAM, +300 MB disk
 
 | Container | RAM Limit | Açıklama | Durum |
 |-----------|-----------|----------|-------|
-| Prometheus | 256M | Metric toplama | ✅ |
-| Grafana | 256M | Dashboard | ✅ |
-| Loki | 256M | Log deposu | ✅ |
-| Promtail | 128M | Log toplayıcı | ✅ |
-| Tempo | 256M | Trace deposu | ✅ |
-| **Toplam** | **~1.15 GB** | | **Tamamlandı** |
+| Prometheus | 512M | Metric toplama | ✅ |
+| Grafana | 384M | Dashboard | ✅ |
+| Loki | 512M | Log deposu | ✅ |
+| Promtail | 192M | Log toplayıcı | ✅ |
+| Tempo | 512M | Trace deposu | ✅ |
+| **Toplam** | **~2.1 GB** | | **Tamamlandı** |
 
 Kullanım:
 ```bash
 # Dev
-docker compose --profile dev --profile monitoring up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 
-# Prod (Coolify compose command)
-docker compose --profile monitoring up -d
+# Prod (Coolify)
+docker compose up -d
 ```
 
 Erişim: `grafana.contraz.app` → Cloudflare Access (Faz 5)
@@ -280,8 +280,7 @@ Config `user-service-prod.yml`'de hazır.
 ### VPS Kurulumu
 
 - [ ] Coolify kur + GitHub repo bağla
-- [ ] Compose path: `docker-compose.yml:docker-compose.prod.yml`
-- [ ] Profile: `monitoring`
+- [ ] Compose path: `/docker-compose.yml` (tek dosya, flag BOŞ)
 - [ ] Tüm env'leri gir (şifreler, R2, Resend, JWT, vb.)
 - [ ] Deploy tetikle
 

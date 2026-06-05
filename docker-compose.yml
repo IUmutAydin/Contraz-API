@@ -15,8 +15,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       POSTGRES_USER_DB_PASSWORD: ${POSTGRES_USER_DB_PASSWORD}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_user_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-user-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
@@ -27,6 +25,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 384M
     restart: unless-stopped
 
   postgres-debate:
@@ -43,8 +47,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
-    ports:
-      - "5433:5432"
     volumes:
       - postgres_debate_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-debate-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
@@ -55,6 +57,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
     restart: unless-stopped
 
   postgres-file:
@@ -71,8 +79,6 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       POSTGRES_FILE_DB_PASSWORD: ${POSTGRES_FILE_DB_PASSWORD}
-    ports:
-      - "5434:5432"
     volumes:
       - postgres_file_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-file-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
@@ -83,6 +89,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
     restart: unless-stopped
 
   mongodb:
@@ -92,8 +104,6 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-secret}
     command: mongod --auth
-    ports:
-      - "27017:27017"
     volumes:
       - mongo_data:/data/db
     networks:
@@ -103,14 +113,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
     restart: unless-stopped
 
   redis:
     image: redis/redis-stack-server:7.4.0-v2
     container_name: debate-app-redis
     command: redis-stack-server --requirepass ${REDIS_PASSWORD:-}
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -120,14 +134,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
     restart: unless-stopped
 
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     container_name: debate-app-kafka
-    ports:
-      - "9092:9092"
-      - "29092:29092"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -138,17 +155,27 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
       CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
     networks:
       - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
     restart: unless-stopped
 
   kafka-connect:
     image: debezium/connect:2.7.3.Final
     container_name: debate-app-kafka-connect
-    ports:
-      - "8083:8083"
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
       GROUP_ID: kafka-connect-cluster
@@ -171,63 +198,12 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
-    restart: unless-stopped
-
-  kafka-ui:
-    image: tchiotludo/akhq:latest
-    container_name: debate-app-kafka-ui
-    profiles:
-      - dev
-    ports:
-      - "8084:8080"
-    environment:
-      AKHQ_CONFIGURATION: |
-        akhq:
-          connections:
-            docker:
-              properties:
-                bootstrap.servers: "kafka:9092"
-              connect:
-                - name: "kafka-connect"
-                  url: "http://kafka-connect:8083"
-    networks:
-      - debate-network
-    depends_on:
-      - kafka
-    restart: unless-stopped
-
-  mail-dev:
-    image: maildev/maildev
-    container_name: debate-app-maildev
-    profiles:
-      - dev
-    ports:
-      - "1080:1080"
-      - "1025:1025"
-    networks:
-      - debate-network
-
-  minio:
-    image: minio/minio:latest
-    container_name: debate-app-minio
-    profiles:
-      - dev
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-    command: server /data --console-address ":9001"
-    volumes:
-      - minio_data:/data
-    networks:
-      - debate-network
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 384M
     restart: unless-stopped
 
   # ──────────────────── Platform Services ────────────────────
@@ -251,13 +227,17 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
     restart: unless-stopped
 
   eureka-server:
     build: ./eureka-server
     container_name: debate-app-eureka-server
-    ports:
-      - "8761:8761"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
@@ -272,6 +252,12 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
     restart: unless-stopped
 
   # ──────────────────── Application Services ────────────────────
@@ -303,6 +289,12 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
     restart: unless-stopped
 
   user-service:
@@ -334,6 +326,12 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
     restart: unless-stopped
 
   debate-service:
@@ -372,6 +370,12 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
     restart: unless-stopped
 
   file-service:
@@ -401,6 +405,12 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
     restart: unless-stopped
 
   # ──────────────────── Monitoring ────────────────────
@@ -408,8 +418,6 @@ services:
   prometheus:
     image: prom/prometheus:v3.3.1
     container_name: debate-app-prometheus
-    profiles:
-      - monitoring
     ports:
       - "9090:9090"
     volumes:
@@ -420,6 +428,8 @@ services:
     deploy:
       resources:
         limits:
+          memory: 512M
+        reservations:
           memory: 256M
     healthcheck:
       test: ["CMD-SHELL", "wget --spider -q http://localhost:9090/-/healthy || exit 1"]
@@ -432,8 +442,6 @@ services:
   grafana:
     image: grafana/grafana:11.6.1
     container_name: debate-app-grafana
-    profiles:
-      - monitoring
     ports:
       - "3000:3000"
     environment:
@@ -448,7 +456,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 384M
+        reservations:
+          memory: 192M
     depends_on:
       - prometheus
       - loki
@@ -457,8 +467,6 @@ services:
   loki:
     image: grafana/loki:3.4.3
     container_name: debate-app-loki
-    profiles:
-      - monitoring
     ports:
       - "3100:3100"
     volumes:
@@ -469,6 +477,8 @@ services:
     deploy:
       resources:
         limits:
+          memory: 512M
+        reservations:
           memory: 256M
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:3100/ready || exit 1"]
@@ -480,8 +490,6 @@ services:
   promtail:
     image: grafana/promtail:3.4.3
     container_name: debate-app-promtail
-    profiles:
-      - monitoring
     volumes:
       - ./monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -490,7 +498,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 192M
+        reservations:
+          memory: 96M
     depends_on:
       - loki
     restart: unless-stopped
@@ -498,8 +508,6 @@ services:
   tempo:
     image: grafana/tempo:2.7.2
     container_name: debate-app-tempo
-    profiles:
-      - monitoring
     ports:
       - "3200:3200"
       - "9411:9411"
@@ -511,6 +519,8 @@ services:
     deploy:
       resources:
         limits:
+          memory: 512M
+        reservations:
           memory: 256M
     depends_on:
       - prometheus
@@ -524,7 +534,6 @@ volumes:
   postgres_user_data:
   postgres_debate_data:
   postgres_file_data:
-  minio_data:
   redis_data:
   mongo_data:
   prometheus_data:

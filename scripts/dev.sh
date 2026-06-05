@@ -10,6 +10,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_DIR"
 
+DC="docker compose -f docker-compose.yml -f docker-compose.dev.yml"
+
 ALL_SERVICES="config-server eureka-server api-gateway user-service debate-service file-service"
 
 wait_for() {
@@ -27,7 +29,7 @@ wait_for() {
 
 infra_up() {
     log "Starting infrastructure..."
-    docker compose up -d \
+    $DC up -d \
         postgres-user postgres-debate postgres-file mongodb redis \
         kafka kafka-connect kafka-ui mail-dev minio
 
@@ -66,12 +68,12 @@ infra_up() {
 
 infra_down() {
     log "Stopping all containers..."
-    docker compose down
+    $DC down
     log "Stopped"
 }
 
 infra_status() {
-    docker compose ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null
+    $DC ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}" 2>/dev/null
     echo ""
     if curl -sf http://localhost:8083/ > /dev/null 2>&1; then
         echo "Kafka Connect connectors:"
@@ -89,7 +91,7 @@ infra_reset() {
     warn "This will delete all data volumes (postgres, mongo, redis)"
     read -p "Continue? [y/N] " confirm
     [ "$confirm" = "y" ] || { log "Cancelled"; exit 0; }
-    docker compose down -v
+    $DC down -v
     log "Volumes deleted"
     infra_up
 }
@@ -98,7 +100,7 @@ infra_reset() {
 
 svc_up() {
     log "Starting config-server..."
-    docker compose up -d config-server
+    $DC up -d config-server
 
     local i=0
     while [ $i -lt 60 ]; do
@@ -110,7 +112,7 @@ svc_up() {
     done
 
     log "Starting remaining services..."
-    docker compose up -d eureka-server api-gateway user-service debate-service file-service
+    $DC up -d eureka-server api-gateway user-service debate-service file-service
 
     echo ""
     log "All services starting. Use 'logs' to watch."
@@ -127,10 +129,10 @@ svc_restart() {
     local target="${2:-all}"
     if [ "$target" = "all" ]; then
         log "Restarting all services..."
-        docker compose restart $ALL_SERVICES
+        $DC restart $ALL_SERVICES
     else
         log "Restarting $target..."
-        docker compose restart "$target"
+        $DC restart "$target"
     fi
     log "Done."
 }
@@ -141,13 +143,13 @@ svc_reset() {
     if [ "$target" = "all" ]; then
         log "Rebuilding all services..."
         for svc in $ALL_SERVICES; do
-            docker compose build --no-cache $svc
+            $DC build --no-cache $svc
         done
-        docker compose up -d $ALL_SERVICES
+        $DC up -d $ALL_SERVICES
     else
         log "Rebuilding $target..."
-        docker compose build --no-cache "$target"
-        docker compose up -d "$target"
+        $DC build --no-cache "$target"
+        $DC up -d "$target"
     fi
     log "Done."
 }
@@ -168,9 +170,9 @@ down() {
 logs() {
     local target="${2:-}"
     if [ -n "$target" ]; then
-        docker compose logs -f "$target"
+        $DC logs -f "$target"
     else
-        docker compose logs -f $ALL_SERVICES
+        $DC logs -f $ALL_SERVICES
     fi
 }
 

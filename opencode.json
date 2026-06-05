@@ -51,7 +51,7 @@
     },
     "builder": {
       "mode": "subagent",
-      "model": "zai-coding-plan/glm-5.1",
+      "model": "opencode-go/deepseek-v4-pro",
       "description": "Production code writing - CRUD, services, controllers, entities, config. All skills available. Invoke with @builder.",
       "prompt": "{file:.opencode/agents/builder.md}"
     },
