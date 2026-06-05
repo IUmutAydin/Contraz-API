@@ -197,15 +197,15 @@ class ReactionCacheServiceTest {
         }
         List<Object> values = new ArrayList<>(Collections.nCopies(fields.size(), null));
         values.set(0, 5);
-        values.set(9, 3);
-        values.set(10, 2);
+        values.set(8, 3);
+        values.set(9, 2);
         when(hashOps.multiGet("debate:reactions:1", fields)).thenReturn(values);
 
         var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));
 
         assertThat(result).containsOnlyKeys("arg1", "arg2");
         assertThat(result.get("arg1")).containsEntry("FIRE", 5);
-        assertThat(result.get("arg2")).containsEntry("HEART", 3).containsEntry("FLAME", 2);
+        assertThat(result.get("arg2")).containsEntry("HEART", 3).containsEntry("THUMBS_UP", 2);
     }
 
     @Test
@@ -227,7 +227,7 @@ class ReactionCacheServiceTest {
             }
         }
         List<Object> values = new ArrayList<>(Collections.nCopies(fields.size(), null));
-        values.set(8, 4);
+        values.set(7, 4);
         when(hashOps.multiGet("debate:reactions:1", fields)).thenReturn(values);
 
         var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));
