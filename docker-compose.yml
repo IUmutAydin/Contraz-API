@@ -265,8 +265,7 @@ services:
   api-gateway:
     build: ./api-gateway
     container_name: debate-app-api-gateway
-    ports:
-      - "8080:8080"
+    
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
