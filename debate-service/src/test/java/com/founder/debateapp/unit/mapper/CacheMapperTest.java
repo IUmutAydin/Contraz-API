@@ -114,8 +114,14 @@ class CacheMapperTest {
                 .creatorId(42)
                 .createdAt(now)
                 .build();
+        var creator = DebateListResponse.CreatorInfo.builder()
+                .userId(42)
+                .firstName("John")
+                .lastName("Doe")
+                .userName("johndoe")
+                .build();
 
-        var result = mapper.toListResponse(doc);
+        var result = mapper.toListResponse(doc, creator);
 
         assertThat(result.debateId()).isEqualTo(5);
         assertThat(result.title()).isEqualTo("Mapped Debate");
@@ -125,16 +131,21 @@ class CacheMapperTest {
         assertThat(result.tags()).containsExactly("tag1", "tag2");
         assertThat(result.createdAt()).isEqualTo(now);
         assertThat(result.participantCount()).isNull();
-        assertThat(result.creator()).isNull();
+        assertThat(result.creator()).isNotNull();
+        assertThat(result.creator().userId()).isEqualTo(42);
+        assertThat(result.creator().firstName()).isEqualTo("John");
+        assertThat(result.creator().lastName()).isEqualTo("Doe");
+        assertThat(result.creator().userName()).isEqualTo("johndoe");
     }
 
     @Test
     void toListResponse_nullTags_shouldMapNullTags() {
         var doc = LiveDebateDocument.builder().id(1).tags(null).build();
 
-        var result = mapper.toListResponse(doc);
+        var result = mapper.toListResponse(doc, null);
 
         assertThat(result.tags()).isNull();
+        assertThat(result.creator()).isNull();
     }
 
     @Test

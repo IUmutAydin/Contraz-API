@@ -44,7 +44,7 @@ class ReactionFlushConsumerTest {
 
     @Test
     void unknown_shouldIgnore() {
-        consumer.unknown(new DebateCreatedEvent(1, "Title", "desc", 10, null, "John", "Doe", "johndoe",
+        consumer.unknown(new DebateCreatedEvent(1, "Title", "desc", 10, null,
                 "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of()));
 
         verifyNoInteractions(reactionSyncProcessor);

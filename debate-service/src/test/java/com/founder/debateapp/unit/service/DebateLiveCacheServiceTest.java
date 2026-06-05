@@ -1,5 +1,6 @@
 package com.founder.debateapp.unit.service;
 
+import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
@@ -10,6 +11,7 @@ import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,10 +19,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,6 +37,7 @@ class DebateLiveCacheServiceTest {
     @Mock private LiveDebateQueryRepository liveDebateQueryRepository;
     @Mock private DebateParticipantCacheService participantCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
+    @Mock private UserProfileCacheService userProfileCacheService;
     @Mock private CacheMapper cacheMapper;
 
     private DebateLiveCacheService service;
@@ -39,7 +45,7 @@ class DebateLiveCacheServiceTest {
     @BeforeEach
     void setUp() {
         service = new DebateLiveCacheService(liveDebateRepository, liveDebateQueryRepository,
-                participantCacheService, voteCacheService, cacheMapper);
+                participantCacheService, voteCacheService, userProfileCacheService, cacheMapper);
     }
 
     private LiveDebateDocument createDoc(Integer id, String title, String format, String visibility, List<String> tags) {
@@ -58,6 +64,15 @@ class DebateLiveCacheServiceTest {
         return DebateListResponse.builder()
                 .debateId(debateId)
                 .participantCount(participantCount)
+                .build();
+    }
+
+    private CachedUserProfileDocument createProfile(Integer userId) {
+        return CachedUserProfileDocument.builder()
+                .userId(userId)
+                .firstName("John")
+                .lastName("Doe")
+                .username("johndoe")
                 .build();
     }
 
@@ -89,10 +104,12 @@ class DebateLiveCacheServiceTest {
         var doc1 = createDoc(1, "Debate One", "ONE_VS_ONE", "PUBLIC", List.of());
         var doc2 = createDoc(2, "Debate Two", "TEAM", "PUBLIC", List.of());
         when(liveDebateQueryRepository.findByFilters(null, null, null, null)).thenReturn(List.of(doc1, doc2));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
+                .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(5);
         when(participantCacheService.getCachedParticipantCount(2)).thenReturn(0);
-        when(cacheMapper.toListResponse(doc1)).thenReturn(createListResponse(1, null));
-        when(cacheMapper.toListResponse(doc2)).thenReturn(createListResponse(2, null));
+        when(cacheMapper.toListResponse(eq(doc1), any())).thenReturn(createListResponse(1, null));
+        when(cacheMapper.toListResponse(eq(doc2), any())).thenReturn(createListResponse(2, null));
 
         var result = service.getLiveDebatesList(null, null, null, null);
 
@@ -106,8 +123,10 @@ class DebateLiveCacheServiceTest {
         var doc = createDoc(1, "Debate One", "ONE_VS_ONE", "PUBLIC", List.of());
         when(liveDebateQueryRepository.findByFilters(DebateFormat.ONE_VS_ONE, null, null, null))
                 .thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
+                .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(3);
-        when(cacheMapper.toListResponse(doc)).thenReturn(createListResponse(1, null));
+        when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(DebateFormat.ONE_VS_ONE, null, null, null);
 
@@ -121,8 +140,10 @@ class DebateLiveCacheServiceTest {
         var doc = createDoc(1, "Debate One", "ONE_VS_ONE", "PUBLIC", List.of());
         when(liveDebateQueryRepository.findByFilters(null, DebateVisibility.PUBLIC, null, null))
                 .thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
+                .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(0);
-        when(cacheMapper.toListResponse(doc)).thenReturn(createListResponse(1, null));
+        when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, DebateVisibility.PUBLIC, null, null);
 
@@ -136,8 +157,10 @@ class DebateLiveCacheServiceTest {
         var doc = createDoc(1, "Science Debate", "ONE_VS_ONE", "PUBLIC", tags);
         when(liveDebateQueryRepository.findByFilters(null, null, tags, null))
                 .thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
+                .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(10);
-        when(cacheMapper.toListResponse(doc)).thenReturn(createListResponse(1, null));
+        when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, null, tags, null);
 
@@ -150,8 +173,10 @@ class DebateLiveCacheServiceTest {
         var doc = createDoc(1, "AI Ethics Debate", "ONE_VS_ONE", "PUBLIC", List.of());
         when(liveDebateQueryRepository.findByFilters(null, null, null, "ethics"))
                 .thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
+                .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(2);
-        when(cacheMapper.toListResponse(doc)).thenReturn(createListResponse(1, null));
+        when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, null, null, "ethics");
 
@@ -166,7 +191,7 @@ class DebateLiveCacheServiceTest {
         var result = service.getLiveDebatesList(null, null, null, null);
 
         assertThat(result).isEmpty();
-        verify(cacheMapper, never()).toListResponse(any());
+        verify(cacheMapper, never()).toListResponse(any(), any());
     }
 
     @Test
@@ -175,8 +200,10 @@ class DebateLiveCacheServiceTest {
         var doc = createDoc(1, "AI Ethics", "ONE_VS_ONE", "PUBLIC", tags);
         when(liveDebateQueryRepository.findByFilters(DebateFormat.ONE_VS_ONE, DebateVisibility.PUBLIC, tags, "ethics"))
                 .thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
+                .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(7);
-        when(cacheMapper.toListResponse(doc)).thenReturn(createListResponse(1, null));
+        when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(DebateFormat.ONE_VS_ONE, DebateVisibility.PUBLIC, tags, "ethics");
 
@@ -189,12 +216,28 @@ class DebateLiveCacheServiceTest {
         var doc = createDoc(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of());
         when(liveDebateQueryRepository.findByFilters(null, null, null, null))
                 .thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
+                .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(0);
-        when(cacheMapper.toListResponse(doc)).thenReturn(createListResponse(1, null));
+        when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, null, null, null);
 
         assertThat(result.get(0).participantCount()).isNull();
+    }
+
+    @Test
+    void getLiveDebatesList_missingProfile_shouldStillMapCreatorWithNulls() {
+        var doc = createDoc(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of());
+        when(liveDebateQueryRepository.findByFilters(null, null, null, null))
+                .thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(any(Set.class))).thenReturn(Map.of());
+        when(participantCacheService.getCachedParticipantCount(1)).thenReturn(0);
+        when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
+
+        var result = service.getLiveDebatesList(null, null, null, null);
+
+        assertThat(result).hasSize(1);
     }
 
     @Test

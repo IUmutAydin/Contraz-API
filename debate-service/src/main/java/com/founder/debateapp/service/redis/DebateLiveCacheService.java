@@ -12,6 +12,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -22,6 +24,7 @@ public class DebateLiveCacheService {
     private final LiveDebateQueryRepository liveDebateQueryRepository;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
+    private final UserProfileCacheService userProfileCacheService;
     private final CacheMapper cacheMapper;
 
     public void cacheLiveDebate(LiveDebateDocument doc) {
@@ -38,10 +41,25 @@ public class DebateLiveCacheService {
         var cachedDebates = liveDebateQueryRepository.findByFilters(format, visibility, tags, search);
         if (cachedDebates.isEmpty()) return List.of();
 
+        var creatorIds = cachedDebates.stream()
+                .map(LiveDebateDocument::getCreatorId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        var profiles = userProfileCacheService.getOrLoadBatch(creatorIds);
+
         return cachedDebates.stream()
                 .map(doc -> {
                     int count = participantCacheService.getCachedParticipantCount(doc.getId());
-                    return cacheMapper.toListResponse(doc).withParticipantCount(count > 0 ? count : null);
+                    var profile = profiles.get(doc.getCreatorId());
+                    var creator = DebateListResponse.CreatorInfo.builder()
+                            .userId(doc.getCreatorId())
+                            .firstName(profile != null ? profile.getFirstName() : null)
+                            .lastName(profile != null ? profile.getLastName() : null)
+                            .userName(profile != null ? profile.getUsername() : null)
+                            .profilePictureId(profile != null ? profile.getProfilePictureId() : null)
+                            .build();
+                    return cacheMapper.toListResponse(doc, creator)
+                            .withParticipantCount(count > 0 ? count : null);
                 })
                 .toList();
     }
@@ -49,7 +67,7 @@ public class DebateLiveCacheService {
     public List<Integer> getAllCachedLiveDebateIds() {
         return liveDebateQueryRepository.findAllIds();
     }
-    
+
     public void invalidateDebate(Integer debateId) {
         participantCacheService.invalidateParticipants(debateId);
         voteCacheService.invalidateVotes(debateId);

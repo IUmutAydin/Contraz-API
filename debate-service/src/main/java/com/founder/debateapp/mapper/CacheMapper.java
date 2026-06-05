@@ -27,12 +27,11 @@ public interface CacheMapper {
     @Mapping(target = "id", expression = "java(debateId + \":\" + userId)")
     LiveParticipantDocument toLiveParticipantDocument(Integer debateId, Integer userId, String side, String role, String status);
 
-    @Mapping(target = "debateId", source = "id")
-    @Mapping(target = "tags", source = "tags")
-    @Mapping(target = "createdAt", source = "createdAt")
+    @Mapping(target = "debateId", source = "doc.id")
+    @Mapping(target = "tags", source = "doc.tags")
+    @Mapping(target = "createdAt", source = "doc.createdAt")
     @Mapping(target = "participantCount", ignore = true)
-    @Mapping(target = "creator", ignore = true)
-    DebateListResponse toListResponse(LiveDebateDocument doc);
+    DebateListResponse toListResponse(LiveDebateDocument doc, DebateListResponse.CreatorInfo creator);
 
     default Instant parseInstant(String value) {
         if (value == null) return null;

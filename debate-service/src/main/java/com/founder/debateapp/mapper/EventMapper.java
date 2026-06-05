@@ -14,12 +14,8 @@ public interface EventMapper {
     @Mapping(source = "debate.id", target = "debateId")
     @Mapping(source = "debate.creatorId", target = "creatorId")
     @Mapping(source = "creatorParticipantId", target = "creatorParticipantId")
-    @Mapping(source = "creatorFirstName", target = "creatorFirstName")
-    @Mapping(source = "creatorLastName", target = "creatorLastName")
-    @Mapping(source = "creatorUserName", target = "creatorUserName")
     @Mapping(target = "tags", expression = "java(debate.getTags().stream().map(t -> t.getName()).toList())")
-    DebateCreatedEvent toDebateCreatedEvent(Debate debate, Integer creatorParticipantId,
-                                             String creatorFirstName, String creatorLastName, String creatorUserName);
+    DebateCreatedEvent toDebateCreatedEvent(Debate debate, Integer creatorParticipantId);
 
     @Mapping(source = "id", target = "debateId")
     @Mapping(target = "tags", expression = "java(debate.getTags().stream().map(t -> t.getName()).toList())")

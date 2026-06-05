@@ -49,7 +49,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
 
     @Test
     void debateCreated_shouldCreateSessionDocument() {
-        var event = new DebateCreatedEvent(100, "Test Title", "desc", 1, null, "John", "Doe", "johndoe",
+        var event = new DebateCreatedEvent(100, "Test Title", "desc", 1, null,
                 "DRAFT", "ONE_VS_ONE", "PUBLIC", "en", 2, null, 60, null, List.of());
         kafkaTemplate.send(TOPIC, "100", event);
 
@@ -224,6 +224,172 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
             assertThat(doc).isNotNull();
             assertThat(doc.getParticipants()).anySatisfy(p ->
                     assertThat(p.getRole()).isEqualTo("MODERATOR"));
+        });
+    }
+
+    @Test
+    void participantSideChanged_shouldUpdateByParticipantId() {
+        seedSession(1000, "LIVE");
+        seedParticipantDocument(1000);
+
+        var joinEvent = new ParticipantJoinedEvent(40, 1000, 110, "Side", "Changer", "sidechanger",
+                "FOR", "PARTICIPANT", "ACCEPTED");
+        kafkaTemplate.send(TOPIC, "1000", joinEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1000)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p ->
+                    assertThat(p.getSide()).isEqualTo("FOR"));
+        });
+
+        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "AGAINST");
+        kafkaTemplate.send(TOPIC, "1000", sideEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1000)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p -> {
+                assertThat(p.getParticipantId()).isEqualTo(40);
+                assertThat(p.getSide()).isEqualTo("AGAINST");
+            });
+        });
+    }
+
+    @Test
+    void participantDeclined_shouldUpdateByParticipantId() {
+        seedSession(1100, "LIVE");
+        seedParticipantDocument(1100);
+
+        var joinEvent = new ParticipantJoinedEvent(50, 1100, 120, "Decline", "User", "declineuser",
+                "OBSERVER", "PARTICIPANT", "INVITED");
+        kafkaTemplate.send(TOPIC, "1100", joinEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1100)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p ->
+                    assertThat(p.getStatus()).isEqualTo("INVITED"));
+        });
+
+        var declineEvent = new ParticipantDeclinedEvent(50, 1100, 120, "DECLINED");
+        kafkaTemplate.send(TOPIC, "1100", declineEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1100)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p -> {
+                assertThat(p.getParticipantId()).isEqualTo(50);
+                assertThat(p.getStatus()).isEqualTo("DECLINED");
+            });
+        });
+    }
+
+    @Test
+    void participantLeft_shouldUpdateByParticipantId() {
+        seedSession(1200, "LIVE");
+        seedParticipantDocument(1200);
+
+        var joinEvent = new ParticipantJoinedEvent(60, 1200, 130, "Leave", "User", "leaveuser",
+                "FOR", "PARTICIPANT", "ACCEPTED");
+        kafkaTemplate.send(TOPIC, "1200", joinEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1200)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p ->
+                    assertThat(p.getStatus()).isEqualTo("ACCEPTED"));
+        });
+
+        var leftEvent = new ParticipantLeftEvent(60, 1200, 130, "LEFT");
+        kafkaTemplate.send(TOPIC, "1200", leftEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1200)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p -> {
+                assertThat(p.getParticipantId()).isEqualTo(60);
+                assertThat(p.getStatus()).isEqualTo("LEFT");
+            });
+        });
+    }
+
+    @Test
+    void participantKicked_shouldUpdateByParticipantId() {
+        seedSession(1300, "LIVE");
+        seedParticipantDocument(1300);
+
+        var joinEvent = new ParticipantJoinedEvent(70, 1300, 140, "Kick", "User", "kickuser",
+                "AGAINST", "PARTICIPANT", "ACCEPTED");
+        kafkaTemplate.send(TOPIC, "1300", joinEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1300)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p ->
+                    assertThat(p.getStatus()).isEqualTo("ACCEPTED"));
+        });
+
+        var kickEvent = new ParticipantKickedEvent(70, 1300, 140, "Kick", "User", "kickuser",
+                "AGAINST", "PARTICIPANT", "KICKED");
+        kafkaTemplate.send(TOPIC, "1300", kickEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1300)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p -> {
+                assertThat(p.getParticipantId()).isEqualTo(70);
+                assertThat(p.getStatus()).isEqualTo("KICKED");
+            });
+        });
+    }
+
+    @Test
+    void participantModeratorRemoved_shouldUpdateByParticipantId() {
+        seedSession(1400, "LIVE");
+        seedParticipantDocument(1400);
+
+        var joinEvent = new ParticipantJoinedEvent(80, 1400, 150, "Mod", "Removed", "modremoved",
+                "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        kafkaTemplate.send(TOPIC, "1400", joinEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1400)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).isNotEmpty();
+        });
+
+        var assignEvent = new ParticipantModeratorAssignedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "MODERATOR");
+        kafkaTemplate.send(TOPIC, "1400", assignEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1400)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p ->
+                    assertThat(p.getRole()).isEqualTo("MODERATOR"));
+        });
+
+        var removeEvent = new ParticipantModeratorRemovedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "PARTICIPANT");
+        kafkaTemplate.send(TOPIC, "1400", removeEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(1400)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p -> {
+                assertThat(p.getParticipantId()).isEqualTo(80);
+                assertThat(p.getRole()).isEqualTo("PARTICIPANT");
+            });
         });
     }
 }
