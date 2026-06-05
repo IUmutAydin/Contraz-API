@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_DIR"
 
-DC="docker compose -f docker-compose.yml -f docker-compose.dev.yml"
+DC="docker compose -f docker-compose.yaml -f docker-compose.dev.yaml"
 
 ALL_SERVICES="config-server eureka-server api-gateway user-service debate-service file-service"
 
