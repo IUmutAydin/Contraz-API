@@ -83,3 +83,4 @@ application-*.local.yml
 diagrams/
 
 nul
+.env.prod
