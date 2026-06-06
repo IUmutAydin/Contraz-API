@@ -9,3 +9,7 @@ spring:
       mail.smtp.ssl.enable: true
       mail.smtp.starttls.enable: false
       mail.smtp.ssl.trust: smtp.resend.com
+
+app:
+  mail:
+    from: ${MAIL_FROM:noreply@mail.contraz.app}

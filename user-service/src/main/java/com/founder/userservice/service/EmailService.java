@@ -1,6 +1,6 @@
 package com.founder.userservice.service;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -12,11 +12,20 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
 @Service
-@RequiredArgsConstructor
 public class EmailService {
 
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
+    private final String mailFrom;
+
+    public EmailService(
+            JavaMailSender mailSender,
+            TemplateEngine templateEngine,
+            @Value("${app.mail.from:noreply@mail.contraz.app}") String mailFrom) {
+        this.mailSender = mailSender;
+        this.templateEngine = templateEngine;
+        this.mailFrom = mailFrom;
+    }
 
     @Async
     public void sendActivationEmail(String to, String token) {
@@ -28,6 +37,7 @@ public class EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(to);
+            helper.setFrom(mailFrom);
             helper.setSubject("Account Activation");
             helper.setText(html, true);
             mailSender.send(message);
@@ -46,6 +56,7 @@ public class EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(to);
+            helper.setFrom(mailFrom);
             helper.setSubject("Email Change Confirmation");
             helper.setText(html, true);
             mailSender.send(message);
@@ -64,6 +75,7 @@ public class EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(to);
+            helper.setFrom(mailFrom);
             helper.setSubject("Password Change Confirmation");
             helper.setText(html, true);
             mailSender.send(message);
