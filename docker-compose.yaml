@@ -15,6 +15,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       POSTGRES_USER_DB_PASSWORD: ${POSTGRES_USER_DB_PASSWORD}
+      POSTGRES_USER_DB: ${POSTGRES_USER_DB}
     volumes:
       - postgres_user_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-user-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
@@ -47,6 +48,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
+      POSTGRES_DEBATE_DB: ${POSTGRES_DEBATE_DB}
     volumes:
       - postgres_debate_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-debate-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
@@ -79,6 +81,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       POSTGRES_FILE_DB_PASSWORD: ${POSTGRES_FILE_DB_PASSWORD}
+      POSTGRES_FILE_DB: ${POSTGRES_FILE_DB}
     volumes:
       - postgres_file_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-file-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
