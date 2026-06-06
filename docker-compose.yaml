@@ -18,7 +18,7 @@ services:
       POSTGRES_USER_DB: ${POSTGRES_USER_DB}
     volumes:
       - postgres_user_data:/var/lib/postgresql/data
-      - ./docker/init-scripts/postgres-user-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
+      - ./docker/init-scripts/postgres-user:/docker-entrypoint-initdb.d:ro
     networks:
       - debate-network
     healthcheck:
@@ -51,7 +51,7 @@ services:
       POSTGRES_DEBATE_DB: ${POSTGRES_DEBATE_DB}
     volumes:
       - postgres_debate_data:/var/lib/postgresql/data
-      - ./docker/init-scripts/postgres-debate-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
+      - ./docker/init-scripts/postgres-debate:/docker-entrypoint-initdb.d:ro
     networks:
       - debate-network
     healthcheck:
@@ -84,7 +84,7 @@ services:
       POSTGRES_FILE_DB: ${POSTGRES_FILE_DB}
     volumes:
       - postgres_file_data:/var/lib/postgresql/data
-      - ./docker/init-scripts/postgres-file-init.sh:/docker-entrypoint-initdb.d/01-create-users.sh:ro
+      - ./docker/init-scripts/postgres-file:/docker-entrypoint-initdb.d:ro
     networks:
       - debate-network
     healthcheck:
@@ -430,7 +430,7 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus:/etc/prometheus:ro
       - prometheus_data:/prometheus
     networks:
       - debate-network
@@ -478,8 +478,9 @@ services:
     container_name: debate-app-loki
     ports:
       - "3100:3100"
+    command: ["-config.file=/etc/loki/loki-config.yml"]
     volumes:
-      - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - ./monitoring/loki:/etc/loki:ro
       - loki_data:/loki
     networks:
       - debate-network
@@ -499,8 +500,9 @@ services:
   promtail:
     image: grafana/promtail:3.4.3
     container_name: debate-app-promtail
+    command: ["-config.file=/etc/promtail/promtail-config.yml"]
     volumes:
-      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - ./monitoring/promtail:/etc/promtail:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - debate-network
@@ -520,8 +522,9 @@ services:
     ports:
       - "3200:3200"
       - "9411:9411"
+    command: ["-config.file=/etc/tempo/tempo-config.yml"]
     volumes:
-      - ./monitoring/tempo/tempo-config.yml:/etc/tempo/tempo-config.yaml:ro
+      - ./monitoring/tempo:/etc/tempo:ro
       - tempo_data:/var/tempo
     networks:
       - debate-network
