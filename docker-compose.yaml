@@ -136,13 +136,13 @@ services:
   redis:
     image: redis/redis-stack-server:7.4.0-v2
     container_name: redis
-    command: redis-stack-server
+    command: redis-stack-server --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -290,6 +290,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     depends_on:
       config-server:
         condition: service_healthy
@@ -370,6 +371,7 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     depends_on:
       config-server:
         condition: service_healthy
