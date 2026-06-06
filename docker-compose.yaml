@@ -124,13 +124,13 @@ services:
   redis:
     image: redis/redis-stack-server:7.4.0-v2
     container_name: debate-app-redis
-    command: redis-stack-server --requirepass ${REDIS_PASSWORD:-}
+    command: redis-stack-server
     volumes:
       - redis_data:/data
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-}", "ping"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -278,7 +278,6 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     depends_on:
       config-server:
         condition: service_healthy
@@ -350,7 +349,6 @@ services:
       POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
       MONGO_USER: ${MONGO_USER:-admin}
       MONGO_PASSWORD: ${MONGO_PASSWORD:-secret}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
