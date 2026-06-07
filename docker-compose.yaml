@@ -560,7 +560,7 @@ services:
     depends_on:
       - loki
     healthcheck:
-      test: ["CMD-SHELL", "pgrep promtail || exit 1"]
+      test: ["CMD-SHELL", "cat /proc/1/cmdline | grep -q promtail || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
