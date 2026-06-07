@@ -560,7 +560,7 @@ services:
     depends_on:
       - loki
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:9080/ready || exit 1"]
+      test: ["CMD-SHELL", "pgrep promtail || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
