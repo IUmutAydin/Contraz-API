@@ -286,6 +286,7 @@ services:
     container_name: api-gateway
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
       - "traefik.http.routers.api.rule=Host(`api.contraz.app`)"
       - "traefik.http.routers.api.entrypoints=websecure"
       - "traefik.http.routers.api.tls=true"
