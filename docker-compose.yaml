@@ -133,9 +133,9 @@ services:
           memory: 512M
     restart: unless-stopped
 
-  redis:
+  app-redis:
     image: redis/redis-stack-server:7.4.0-v2
-    container_name: redis
+    container_name: app-redis
     command: redis-stack-server --requirepass "${REDIS_PASSWORD}"
     volumes:
       - redis_data:/data
@@ -303,7 +303,7 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_started
-      redis:
+      app-redis:
         condition: service_healthy
     networks:
       - debate-network
@@ -388,7 +388,7 @@ services:
         condition: service_healthy
       mongodb:
         condition: service_healthy
-      redis:
+      app-redis:
         condition: service_healthy
       kafka:
         condition: service_started
