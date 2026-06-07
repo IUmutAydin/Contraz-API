@@ -559,6 +559,11 @@ services:
           memory: 96M
     depends_on:
       - loki
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:9080/ready || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
 
   tempo:
