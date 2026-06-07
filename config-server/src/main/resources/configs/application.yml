@@ -25,6 +25,7 @@ spring:
       uri: mongodb://${MONGO_USER:admin}:${MONGO_PASSWORD:secret}@mongodb:27017/debate_db?authSource=admin
     redis:
       host: redis
+      username: default
       password: ${REDIS_PASSWORD}
 
 eureka:
