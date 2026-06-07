@@ -22,9 +22,10 @@ spring:
         spring.json.trusted.packages: "*"
   data:
     mongodb:
-      database: debate_db
+      uri: mongodb://${MONGO_USER:admin}:${MONGO_PASSWORD:secret}@mongodb:27017/debate_db?authSource=admin
     redis:
       host: redis
+      password: ${REDIS_PASSWORD}
 
 eureka:
   client:
@@ -32,6 +33,14 @@ eureka:
       defaultZone: http://eureka-server:8761/eureka/
   instance:
     prefer-ip-address: true
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION}
+
+gateway:
+  secret: ${GATEWAY_SECRET}
 
 springdoc:
   api-docs:
