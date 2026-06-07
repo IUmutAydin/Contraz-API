@@ -297,7 +297,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
-      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     depends_on:
       config-server:
         condition: service_healthy
@@ -378,7 +378,7 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
-      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     depends_on:
       config-server:
         condition: service_healthy
