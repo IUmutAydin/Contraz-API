@@ -800,6 +800,24 @@ configs:
               regex: '/(.*)'
             - source_labels: ['__meta_docker_container_log_stream']
               target_label: 'stream'
+          pipeline_stages:
+            - json:
+                expressions:
+                  level: level
+                  service: service
+                  timestamp: timestamp
+                  traceId: traceId
+                  spanId: spanId
+            - labels:
+                level:
+                service:
+                traceId:
+                spanId:
+            - timestamp:
+                source: timestamp
+                format: RFC3339Nano
+            - output:
+                source: message
   tempo_config:
     content: |
       server:
