@@ -12,7 +12,7 @@ import org.springframework.data.annotation.Id;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(timeToLive = 7200)
+@Document(timeToLive = 43200)
 public class LiveParticipantDocument {
 
     @Id

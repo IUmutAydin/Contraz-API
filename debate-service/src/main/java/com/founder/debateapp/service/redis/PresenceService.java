@@ -8,8 +8,10 @@ import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import com.founder.debateapp.repository.redis.PresenceRedisRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,7 @@ public class PresenceService {
     private final UserProfileCacheService userProfileCacheService;
     private final LiveDebateRedisRepository liveDebateRedisRepository;
     private final PresenceMapper presenceMapper;
+    private final RedisTemplate<String, Object> redisTemplate;
 
     public void heartbeat(Integer userId, Integer debateId) {
         var doc = CachedPresenceDocument.builder()
@@ -36,6 +39,7 @@ public class PresenceService {
                 .currentDebate(debateId)
                 .build();
         presenceRedisRepository.save(doc);
+        redisTemplate.expire("presence:user:" + userId, Duration.ofSeconds(60));
         log.debug("Presence heartbeat for userId={}, debateId={}", userId, debateId);
     }
 

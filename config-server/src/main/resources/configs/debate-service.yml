@@ -82,7 +82,7 @@ spring:
     port: ${MAIL_PORT:1025}
 
 redis:
-  debate-ttl-seconds: 14400
+  debate-ttl-seconds: 43200
 
 debate:
   scheduler:

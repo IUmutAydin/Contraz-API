@@ -18,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -50,6 +51,7 @@ public class DebateParticipantCacheService {
 
     public void addParticipantToSet(Integer debateId, Integer userId) {
         redisTemplate.opsForZSet().add(PARTICIPANT_IDS_KEY_PREFIX + debateId, userId.toString(), System.currentTimeMillis());
+        redisTemplate.expire(PARTICIPANT_IDS_KEY_PREFIX + debateId, Duration.ofSeconds(43200));
     }
 
     public void removeParticipant(Integer debateId, Integer userId) {

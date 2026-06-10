@@ -16,7 +16,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(timeToLive = 7200)
+@Document(timeToLive = 43200)
 public class LiveDebateDocument {
 
     @Id

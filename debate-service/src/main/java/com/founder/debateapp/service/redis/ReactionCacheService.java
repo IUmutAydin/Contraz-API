@@ -74,7 +74,7 @@ public class ReactionCacheService {
         pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(updateReactionScript,
-                List.of(userHashKey, countsKey), argumentId, newType);
+                List.of(userHashKey, countsKey), argumentId, newType, String.valueOf(ttl));
         if (result == null || result == 0) {
             throw new ReactionNotFoundException();
         }
@@ -94,7 +94,7 @@ public class ReactionCacheService {
         pushPending(debateId, pending, Duration.ofSeconds(ttl));
 
         Long result = redisTemplate.execute(deleteReactionScript,
-                List.of(userHashKey, countsKey, usersKey), argumentId, userId.toString());
+                List.of(userHashKey, countsKey, usersKey), argumentId, userId.toString(), String.valueOf(ttl));
         if (result == null || result == 0) {
             throw new ReactionNotFoundException();
         }
