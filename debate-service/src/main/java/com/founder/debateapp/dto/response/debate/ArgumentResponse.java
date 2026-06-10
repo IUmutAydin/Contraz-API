@@ -1,5 +1,6 @@
 package com.founder.debateapp.dto.response.debate;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 
 import java.time.Instant;
@@ -7,21 +8,21 @@ import java.util.Map;
 
 @Builder
 public record ArgumentResponse(
-    String argumentId,
-    Integer participantId,
-    UserInfo user,
-    String side,
-    String content,
-    String replyTo,
-    Instant createdAt,
-    Instant updatedAt,
-    Map<String, Integer> reactionCounts
+    @Schema(description = "Unique argument identifier (MongoDB ObjectId)", example = "684a1b2c3d4e5f6a7b8c9d0e") String argumentId,
+    @Schema(description = "ID of the participant who submitted the argument", example = "3") Integer participantId,
+    @Schema(description = "User information of the argument author") UserInfo user,
+    @Schema(description = "Side the argument supports", example = "FOR") String side,
+    @Schema(description = "Content of the argument", example = "Studies show that AI tutoring improves student outcomes by 30%.") String content,
+    @Schema(description = "ID of the parent argument this replies to, if any", example = "684a1b2c3d4e5f6a7b8c9d0a") String replyTo,
+    @Schema(description = "Timestamp when the argument was created", example = "2026-07-01T18:15:30Z") Instant createdAt,
+    @Schema(description = "Timestamp when the argument was last edited", example = "2026-07-01T18:20:00Z") Instant updatedAt,
+    @Schema(description = "Reaction counts grouped by type", example = "{\"LIKE\":12,\"DISLIKE\":2}") Map<String, Integer> reactionCounts
 ) {
     public record UserInfo(
-        Integer userId,
-        String firstName,
-        String lastName,
-        String userName,
-        String profilePictureId
+        @Schema(description = "User ID", example = "5") Integer userId,
+        @Schema(description = "First name of the user", example = "Jane") String firstName,
+        @Schema(description = "Last name of the user", example = "Smith") String lastName,
+        @Schema(description = "Username of the user", example = "jane_smith") String userName,
+        @Schema(description = "Profile picture file identifier", example = "42") String profilePictureId
     ) {}
 }

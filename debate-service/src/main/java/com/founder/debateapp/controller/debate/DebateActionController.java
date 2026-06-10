@@ -11,6 +11,10 @@ import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.query.DebateQueryService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,73 +35,125 @@ public class DebateActionController {
     private final ReactionService reactionService;
     private final ReactionCacheService reactionCacheService;
 
+    @Operation(summary = "Get arguments for a debate", description = "Returns arguments for a debate using cursor-based pagination.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Arguments returned")
+    })
     @GetMapping("/{id}/arguments")
     public ResponseEntity<ArgumentPageResponse> arguments(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @RequestParam(required = false) String cursor,
-            @RequestParam(required = false, defaultValue = "BEFORE") String direction,
-            @RequestParam(defaultValue = "20") int limit) {
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Cursor for pagination (argument ID)") @RequestParam(required = false) String cursor,
+            @Parameter(description = "Pagination direction: FORWARD or BACKWARD") @RequestParam(required = false, defaultValue = "BEFORE") String direction,
+            @Parameter(description = "Number of arguments to return") @RequestParam(defaultValue = "20") int limit) {
         return ResponseEntity.ok(debateQueryService.arguments(id, currentUser.id(), cursor, direction, limit));
     }
 
+    @Operation(summary = "Create an argument", description = "Creates a new argument in a debate. The user must be an accepted participant.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Argument created successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — not an accepted participant"),
+            @ApiResponse(responseCode = "404", description = "Debate not found")
+    })
     @PostMapping("/{id}/argument")
     public ResponseEntity<ArgumentResponse> addArgument(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
             @RequestBody @Valid ArgumentCreateRequest request) {
         return ResponseEntity.ok(argumentService.addArgument(id, currentUser.id(), request));
     }
 
+    @Operation(summary = "Edit an argument", description = "Edits an existing argument. Only the argument author can edit.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Argument updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — not the argument author"),
+            @ApiResponse(responseCode = "404", description = "Debate or argument not found")
+    })
     @PutMapping("/{id}/argument/{argId}")
     public ResponseEntity<ArgumentResponse> updateArgument(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @PathVariable String argId,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Argument ID", required = true) @PathVariable String argId,
             @RequestBody @Valid ArgumentUpdateRequest request) {
         return ResponseEntity.ok(argumentService.updateArgument(id, argId, currentUser.id(), request));
     }
 
+    @Operation(summary = "Delete an argument", description = "Deletes an argument. Only the argument author or a moderator can delete.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Argument deleted successfully"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — not the argument author or moderator"),
+            @ApiResponse(responseCode = "404", description = "Debate or argument not found")
+    })
     @DeleteMapping("/{id}/argument/{argId}")
     public ResponseEntity<Void> deleteArgument(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @PathVariable String argId) {
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Argument ID", required = true) @PathVariable String argId) {
         argumentService.deleteArgument(id, argId, currentUser.id());
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Get reactions for an argument", description = "Returns all reactions for a specific argument in a debate.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Reactions returned")
+    })
     @GetMapping("/{id}/argument/{argId}/reactions")
     public ResponseEntity<List<ReactionResponse>> reactions(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @PathVariable String argId) {
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Argument ID", required = true) @PathVariable String argId) {
         return ResponseEntity.ok(reactionService.getReactionsByArgument(id, argId, currentUser.id()));
     }
 
+    @Operation(summary = "Add a reaction to an argument", description = "Adds a reaction (e.g. LIKE, DISAGREE) to a specific argument. Redis-first write with scheduled MongoDB flush.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Reaction added successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid reaction type or request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "404", description = "Debate or argument not found"),
+            @ApiResponse(responseCode = "409", description = "User has already reacted to this argument")
+    })
     @PostMapping("/{id}/argument/{argId}/react")
     public ResponseEntity<ReactionResponse> addReaction(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @PathVariable String argId,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Argument ID", required = true) @PathVariable String argId,
             @RequestBody @Valid ReactionRequest request) {
         return ResponseEntity.ok(reactionCacheService.addReaction(id, argId, currentUser.id(), request));
     }
 
+    @Operation(summary = "Change reaction on an argument", description = "Updates the current user's reaction type on a specific argument. Redis-first write with scheduled MongoDB flush.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Reaction updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid reaction type or request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "404", description = "Debate, argument, or existing reaction not found")
+    })
     @PutMapping("/{id}/argument/{argId}/react")
     public ResponseEntity<ReactionResponse> updateReaction(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @PathVariable String argId,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Argument ID", required = true) @PathVariable String argId,
             @RequestBody @Valid ReactionRequest request) {
         return ResponseEntity.ok(reactionCacheService.updateReaction(id, argId, currentUser.id(), request));
     }
 
+    @Operation(summary = "Remove reaction from an argument", description = "Removes the current user's reaction from a specific argument. Redis-first delete with scheduled MongoDB flush.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Reaction removed successfully"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "404", description = "Debate, argument, or reaction not found")
+    })
     @DeleteMapping("/{id}/argument/{argId}/react")
     public ResponseEntity<Void> deleteReaction(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
-            @PathVariable String argId) {
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Argument ID", required = true) @PathVariable String argId) {
         reactionCacheService.deleteReaction(id, argId, currentUser.id());
         return ResponseEntity.noContent().build();
     }

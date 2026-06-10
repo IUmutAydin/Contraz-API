@@ -1,12 +1,15 @@
 package com.founder.userservice.dto.request;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record PasswordChangeConfirmRequest(
+        @Schema(description = "Verification token sent for password change confirmation", example = "483921", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank(message = "Token is required")
         String token,
+        @Schema(description = "New password — min 8 chars, at least one uppercase, one lowercase, one digit, one special character", example = "NewStr0ng!Pass", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 8, maxLength = 128)
         @NotBlank(message = "New password is required")
         @Size(min = 8, max = 128, message = "New password must be between 8 and 128 characters")
         @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?]).+$",

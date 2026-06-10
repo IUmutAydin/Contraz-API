@@ -2,6 +2,7 @@ package com.founder.debateapp.dto.request.debate;
 
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateVisibility;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
@@ -9,18 +10,18 @@ import java.time.Instant;
 import java.util.List;
 
 public record DebatePatchRequest(
-    @Valid Settings settings
+    @Valid @Schema(description = "Partial debate settings — only provided fields will be updated") Settings settings
 ) {
     public record Settings(
-        @Size(max = 500) String title,
-        String description,
-        DebateFormat format,
-        DebateVisibility visibility,
-        @Size(max = 5) String language,
-        Integer maxParticipants,
-        Instant scheduledAt,
-        Integer durationMinutes,
-        String rules,
-        List<String> tags
+        @Size(max = 500) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 500, nullable = true) String title,
+        @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education", nullable = true) String description,
+        @Schema(description = "Debate format", example = "OXFORD", nullable = true) DebateFormat format,
+        @Schema(description = "Visibility level of the debate", example = "PUBLIC", nullable = true) DebateVisibility visibility,
+        @Size(max = 5) @Schema(description = "ISO 639-1 language code", example = "en", maxLength = 5, nullable = true) String language,
+        @Schema(description = "Maximum number of participants allowed", example = "10", nullable = true) Integer maxParticipants,
+        @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2026-07-01T18:00:00Z", nullable = true) Instant scheduledAt,
+        @Schema(description = "Debate duration in minutes", example = "60", nullable = true) Integer durationMinutes,
+        @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims", nullable = true) String rules,
+        @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]", nullable = true) List<String> tags
     ) {}
 }

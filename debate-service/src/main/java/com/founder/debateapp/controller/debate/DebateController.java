@@ -11,7 +11,10 @@ import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.query.DebateQueryService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,13 @@ public class DebateController {
     private final DebateService debateService;
     private final DebateQueryService debateQueryService;
 
+    @Operation(summary = "Create a new debate", description = "Creates a new debate with the provided details. The authenticated user becomes the creator.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Debate created successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
+    })
     @PostMapping
     public ResponseEntity<DebateDetailResponse> create(
             @AuthenticationPrincipal UserPrincipal currentUser,
@@ -41,55 +51,91 @@ public class DebateController {
         return ResponseEntity.ok(debateService.create(currentUser.id(), request));
     }
 
+    @Operation(summary = "Full update a debate", description = "Replaces all editable fields of an existing debate. Only the creator can update.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Debate updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
+            @ApiResponse(responseCode = "404", description = "Debate not found")
+    })
     @PutMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> update(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
             @RequestBody @Valid DebateUpdateRequest request) {
         return ResponseEntity.ok(debateService.update(id, currentUser.id(), request));
     }
 
+    @Operation(summary = "Partial update a debate", description = "Partially updates debate fields such as status and visibility. Only the creator can patch.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Debate patched successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
+            @ApiResponse(responseCode = "404", description = "Debate not found")
+    })
     @PatchMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> patch(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
             @RequestBody @Valid DebatePatchRequest request) {
         return ResponseEntity.ok(debateService.patch(id, currentUser.id(), request));
     }
 
+    @Operation(summary = "Delete a debate", description = "Soft-deletes a debate. Only the creator can delete.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Debate deleted successfully"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
+            @ApiResponse(responseCode = "404", description = "Debate not found")
+    })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id) {
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
         debateService.delete(id, currentUser.id());
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "List debates with filters", description = "Returns a paginated list of debates with optional filtering by status, visibility, format, tags, and search term.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Paginated debate list returned")
+    })
     @GetMapping
     public ResponseEntity<Page<DebateListResponse>> list(
-            @RequestParam(required = false) DebateStatus status,
-            @RequestParam(required = false) DebateVisibility visibility,
-            @RequestParam(required = false) DebateFormat format,
-            @RequestParam(required = false) List<String> tags,
-            @RequestParam(required = false) String search,
+            @Parameter(description = "Filter by debate status") @RequestParam(required = false) DebateStatus status,
+            @Parameter(description = "Filter by visibility") @RequestParam(required = false) DebateVisibility visibility,
+            @Parameter(description = "Filter by debate format") @RequestParam(required = false) DebateFormat format,
+            @Parameter(description = "Filter by tags") @RequestParam(required = false) List<String> tags,
+            @Parameter(description = "Search term for title/description") @RequestParam(required = false) String search,
             @Parameter(description = "Sort fields: createdAt, scheduledAt, startedAt, title, debateId. Format: field,direction")
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(debateQueryService.list(status, visibility, format, tags, search, pageable));
     }
 
+    @Operation(summary = "Get debate detail by ID", description = "Returns full debate details including participants, votes, and session info.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Debate detail returned"),
+            @ApiResponse(responseCode = "404", description = "Debate not found")
+    })
     @GetMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> detail(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer id) {
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
         return ResponseEntity.ok(debateQueryService.detail(id, currentUser.id()));
     }
 
+    @Operation(summary = "Get ongoing live debates", description = "Returns debates that are currently in LIVE status from Redis cache.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Live debate list returned")
+    })
     @GetMapping("/live")
     public ResponseEntity<List<DebateListResponse>> liveDebates(
-            @RequestParam(required = false) DebateFormat format,
-            @RequestParam(required = false) DebateVisibility visibility,
-            @RequestParam(required = false) List<String> tags,
-            @RequestParam(required = false) String search) {
+            @Parameter(description = "Filter by debate format") @RequestParam(required = false) DebateFormat format,
+            @Parameter(description = "Filter by visibility") @RequestParam(required = false) DebateVisibility visibility,
+            @Parameter(description = "Filter by tags") @RequestParam(required = false) List<String> tags,
+            @Parameter(description = "Search term for title/description") @RequestParam(required = false) String search) {
         return ResponseEntity.ok(debateQueryService.liveDebates(format, visibility, tags, search));
     }
 }

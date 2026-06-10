@@ -1,5 +1,6 @@
 package com.founder.debateapp.dto.response.debate;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.With;
 
@@ -10,22 +11,22 @@ import java.util.List;
 @Builder
 @With
 public record DebateListResponse(
-    Integer debateId,
-    String title,
-    String status,
-    String format,
-    String visibility,
-    List<String> tags,
-    CreatorInfo creator,
-    Instant createdAt,
-    Integer participantCount
+    @Schema(description = "Unique debate identifier", example = "1") Integer debateId,
+    @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?") String title,
+    @Schema(description = "Current status of the debate", example = "LIVE") String status,
+    @Schema(description = "Debate format", example = "OXFORD") String format,
+    @Schema(description = "Visibility level", example = "PUBLIC") String visibility,
+    @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<String> tags,
+    @Schema(description = "Creator information") CreatorInfo creator,
+    @Schema(description = "Timestamp when the debate was created", example = "2026-06-15T10:30:00Z") Instant createdAt,
+    @Schema(description = "Number of participants currently in the debate", example = "7") Integer participantCount
 ) {
     @Builder
     public record CreatorInfo(
-        Integer userId,
-        String firstName,
-        String lastName,
-        String userName,
-        String profilePictureId
+        @Schema(description = "User ID of the debate creator", example = "1") Integer userId,
+        @Schema(description = "First name of the creator", example = "John") String firstName,
+        @Schema(description = "Last name of the creator", example = "Doe") String lastName,
+        @Schema(description = "Username of the creator", example = "john_doe42") String userName,
+        @Schema(description = "Profile picture file identifier", example = "42") String profilePictureId
     ) {}
 }
