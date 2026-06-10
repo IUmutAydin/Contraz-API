@@ -44,7 +44,7 @@ Aktivasyon kodu email'e gönderilir. Giriş yapabilmek için önce aktivasyon ge
 | `userName` | 3-30 karakter, sadece `[a-zA-Z0-9_]`, zorunlu, unique |
 | `birthDate` | Geçmiş tarih, zorunlu (format: `YYYY-MM-DD`) |
 | `email` | Geçerli email, zorunlu, unique |
-| `password` | 8-128 karakter; en az 1 büyük, 1 küçük, 1 rakam, 1 özel karakter |
+| `password` | 8-16 karakter; en az 1 büyük, 1 küçük, 1 rakam, 1 özel karakter |
 
 ### Özel Karakterler (password)
 

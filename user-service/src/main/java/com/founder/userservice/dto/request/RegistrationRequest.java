@@ -33,9 +33,9 @@ public record RegistrationRequest(
         @Email(message = "Email is not valid")
         @Pattern(regexp = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", message = "Email is not valid")
         String email,
-        @Schema(description = "Password — min 8 chars, at least one uppercase, one lowercase, one digit, one special character", example = "Str0ng!Pass", minLength = 8, maxLength = 128)
+        @Schema(description = "Password — min 8 chars, at least one uppercase, one lowercase, one digit, one special character", example = "Str0ng!Pass", minLength = 8, maxLength = 16)
         @NotBlank(message = "Password is required")
-        @Size(min = 8, max = 128, message = "Password must be between 8 and 128 characters")
+        @Size(min = 8, max = 16, message = "Password must be between 8 and 16 characters")
         @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?]).+$",
                 message = "Password must contain at least one uppercase letter, one lowercase letter, one digit and one special character")
         String password

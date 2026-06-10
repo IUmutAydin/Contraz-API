@@ -14,6 +14,6 @@ public record EmailChangeRequest(
         String newEmail,
         @Schema(description = "Current account password for verification", example = "Str0ng!Pass", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank(message = "Password is required")
-        @Size(max = 128, message = "Password must be at most 128 characters")
+        @Size(max = 16, message = "Password must be at most 16 characters")
         String password
 ) {}

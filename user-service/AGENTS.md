@@ -16,7 +16,7 @@
 - **MapStruct** — DTO ↔ Entity dönüşümleri sadece mapper üzerinden
 - **BaseEntity** — `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY`
 - **Username:** Register'da zorunlu (`@Size(3-30)`, `@Pattern(a-zA-Z0-9_)`), `existsByUserName()` uniqueness kontrolü, `GET /auth/check-username` availability endpoint
-- **Password:** Min 8, max 128 karakter, en az 1 büyük harf, 1 küçük harf, 1 rakam, 1 özel karakter
+- **Password:** Min 8, max 16 karakter, en az 1 büyük harf, 1 küçük harf, 1 rakam, 1 özel karakter
 - **Email:** Jakarta `@Email` + regex pattern sıkılaştırma
 - Token: 6 haneli numeric kod, 10 dakika expiry, `SecureRandom`
 - TokenStatus: `PENDING`, `USED`, `EXPIRED`, `REVOKED`

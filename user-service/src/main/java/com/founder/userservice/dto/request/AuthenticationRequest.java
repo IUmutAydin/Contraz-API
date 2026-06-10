@@ -13,6 +13,6 @@ public record AuthenticationRequest(
         String email,
         @Schema(description = "Account password", example = "Str0ng!Pass")
         @NotBlank(message = "Password is required")
-        @Size(max = 128, message = "Password must be at most 128 characters")
+        @Size(max = 16, message = "Password must be at most 16 characters")
         String password
 ) {}

@@ -5,6 +5,6 @@ import jakarta.validation.constraints.Size;
 
 public record DeleteAccountRequest(
         @NotBlank(message = "Password is required")
-        @Size(max = 128, message = "Password must be at most 128 characters")
+        @Size(max = 16, message = "Password must be at most 16 characters")
         String password
 ) {}

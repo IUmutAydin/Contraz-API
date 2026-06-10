@@ -18,15 +18,15 @@ public record DebatePatchRequest(
     @Valid @Schema(description = "Partial debate settings — only provided fields will be updated") Settings settings
 ) {
     public record Settings(
-        @Size(max = 500) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 500, nullable = true) String title,
-        @Size(max = 5000) @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education", nullable = true) String description,
+        @Size(max = 100) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 100, nullable = true) String title,
+        @Size(max = 100) @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education", nullable = true) String description,
         @Schema(description = "Debate format", example = "OXFORD", nullable = true) DebateFormat format,
         @Schema(description = "Visibility level of the debate", example = "PUBLIC", nullable = true) DebateVisibility visibility,
         @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en", maxLength = 5, nullable = true) String language,
         @Min(2) @Max(100) @Schema(description = "Maximum number of participants allowed", example = "10", nullable = true) Integer maxParticipants,
         @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2026-07-01T18:00:00Z", nullable = true) Instant scheduledAt,
         @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60", nullable = true) Integer durationMinutes,
-        @Size(max = 2000) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims", nullable = true) String rules,
+        @Size(max = 100) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims", nullable = true) String rules,
         @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]", nullable = true) List<String> tags
     ) {}
 }

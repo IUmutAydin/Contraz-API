@@ -275,7 +275,7 @@ curl -s -w "\n%{http_code}" -X POST https://api.contraz.app/api/v1/user/me/confi
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
 | `currentPassword` | string | ✅ | Mevcut şifre |
-| `newPassword` | string | ✅ | 8-128 karakter; 1 büyük, 1 küçük, 1 rakam, 1 özel |
+| `newPassword` | string | ✅ | 8-16 karakter; 1 büyük, 1 küçük, 1 rakam, 1 özel |
 | `confirmPassword` | string | ✅ | `newPassword` ile eşleşmeli |
 
 **Response:** `200 OK` (boş body)
@@ -315,7 +315,7 @@ curl -s -w "\n%{http_code}" -X POST https://api.contraz.app/api/v1/user/me/chang
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
 | `token` | string | ✅ | Doğrulama kodu |
-| `newPassword` | string | ✅ | 8-128 karakter; 1 büyük, 1 küçük, 1 rakam, 1 özel |
+| `newPassword` | string | ✅ | 8-16 karakter; 1 büyük, 1 küçük, 1 rakam, 1 özel |
 
 **Response:** `200 OK` (boş body)
 
@@ -396,7 +396,7 @@ curl -s -w "\n%{http_code}" https://api.contraz.app/api/v1/user/me/profile \
 
 | Alan | Tür | Zorunlu | Max Uzunluk |
 |------|-----|---------|-------------|
-| `bio` | string? | ❌ | 500 |
+| `bio` | string? | ❌ | 100 |
 | `education` | string? | ❌ | 255 |
 | `profilePictureId` | string? | ❌ | 500 |
 | `location` | string? | ❌ | 255 |

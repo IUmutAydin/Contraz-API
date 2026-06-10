@@ -131,7 +131,7 @@ curl -s -w "\n%{http_code}" "https://api.contraz.app/api/v1/debates/1/chat?limit
 
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
-| `content` | string | ✅ | Maks 2000 karakter |
+| `content` | string | ✅ | Maks 300 karakter |
 | `replyTo` | string? | ❌ | Yanıtlanan mesaj ID |
 
 **Response:** `200 OK` → ChatMessageResponse
@@ -176,7 +176,7 @@ curl -s -w "\n%{http_code}" -X POST https://api.contraz.app/api/v1/debates/1/cha
 
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
-| `content` | string | ✅ | Maks 2000 karakter |
+| `content` | string | ✅ | Maks 300 karakter |
 
 **Response:** `200 OK` → ChatMessageResponse
 

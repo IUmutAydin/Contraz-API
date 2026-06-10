@@ -32,7 +32,7 @@ Kimlik doğrulama ve hesap yönetimi endpoint'leri. Toplam 7 endpoint.
 | `userName` | string | ✅ | 3-30 karakter, `[a-zA-Z0-9_]` |
 | `birthDate` | string | ✅ | `YYYY-MM-DD`, geçmiş tarih |
 | `email` | string | ✅ | Geçerli email formatı |
-| `password` | string | ✅ | 8-128 karakter; 1 büyük, 1 küçük, 1 rakam, 1 özel |
+| `password` | string | ✅ | 8-16 karakter; 1 büyük, 1 küçük, 1 rakam, 1 özel |
 
 **Response:** `202 Accepted` (boş body)
 

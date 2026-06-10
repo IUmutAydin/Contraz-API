@@ -151,7 +151,7 @@ curl -s -w "\n%{http_code}" "https://api.contraz.app/api/v1/debates/1/arguments?
 
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
-| `content` | string | ✅ | Maks 5000 karakter |
+| `content` | string | ✅ | Maks 300 karakter |
 | `replyTo` | string? | ❌ | Yanıtlanan argüman ID |
 
 **Response:** `200 OK` → ArgumentResponse
@@ -196,7 +196,7 @@ curl -s -w "\n%{http_code}" -X POST https://api.contraz.app/api/v1/debates/1/arg
 
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
-| `content` | string | ✅ | Maks 5000 karakter |
+| `content` | string | ✅ | Maks 300 karakter |
 
 **Response:** `200 OK` → ArgumentResponse
 

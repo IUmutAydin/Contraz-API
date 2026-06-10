@@ -90,7 +90,7 @@ Tartışma CRUD (7) + Session (3) + Tags (1) = 11 endpoint.
 
 | Alan | Tür | Zorunlu | Varsayılan | Açıklama |
 |------|-----|---------|-----------|----------|
-| `title` | string | ✅ | — | Max 500 karakter |
+| `title` | string | ✅ | — | Max 100 karakter |
 | `description` | string? | ❌ | — | Açıklama |
 | `format` | DebateFormat | ✅ | — | Tartışma formatı |
 | `visibility` | DebateVisibility? | ❌ | `PUBLIC` | Görünürlük |
