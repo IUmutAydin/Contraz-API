@@ -6,6 +6,9 @@ kafka:
     replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
 
 spring:
+  threads:
+    virtual:
+      enabled: true
   kafka:
     bootstrap-servers: kafka:9092
     producer:
