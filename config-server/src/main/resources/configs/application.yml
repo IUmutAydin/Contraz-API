@@ -35,7 +35,8 @@ eureka:
     initial-instance-info-replication-interval-seconds: 5
     registry-fetch-interval-seconds: 10
   instance:
-    prefer-ip-address: true
+    prefer-ip-address: false
+    hostname: ${spring.application.name}
     lease-renewal-interval-in-seconds: 10
     lease-expiration-duration-in-seconds: 30
 
