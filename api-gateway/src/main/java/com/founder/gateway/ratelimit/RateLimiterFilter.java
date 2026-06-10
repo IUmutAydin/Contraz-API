@@ -77,13 +77,13 @@ public class RateLimiterFilter implements WebFilter {
     }
 
     private String resolveIp(ServerWebExchange exchange) {
-        String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
         String cfIp = exchange.getRequest().getHeaders().getFirst("CF-Connecting-IP");
         if (cfIp != null && !cfIp.isBlank()) {
             return cfIp.trim();
+        }
+        String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
         }
         var address = exchange.getRequest().getRemoteAddress();
         if (address == null) return "unknown";
