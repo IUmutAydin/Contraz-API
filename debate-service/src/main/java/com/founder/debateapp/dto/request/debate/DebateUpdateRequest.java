@@ -4,8 +4,13 @@ import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateVisibility;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
@@ -16,14 +21,14 @@ public record DebateUpdateRequest(
 ) {
     public record Settings(
         @NotBlank @Size(max = 500) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 500) String title,
-        @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education") String description,
+        @Size(max = 5000) @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education") String description,
         @NotNull @Schema(description = "Debate format", example = "OXFORD") DebateFormat format,
         @NotNull @Schema(description = "Visibility level of the debate", example = "PUBLIC") DebateVisibility visibility,
-        @Size(max = 5) @Schema(description = "ISO 639-1 language code", example = "en", maxLength = 5) String language,
-        @Schema(description = "Maximum number of participants allowed", example = "10") Integer maxParticipants,
-        @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2026-07-01T18:00:00Z") Instant scheduledAt,
-        @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
-        @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims") String rules,
-        @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<@NotBlank String> tags
+        @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en", maxLength = 5) String language,
+        @Min(2) @Max(100) @Schema(description = "Maximum number of participants allowed", example = "10") Integer maxParticipants,
+        @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2026-07-01T18:00:00Z") Instant scheduledAt,
+        @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
+        @Size(max = 2000) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims") String rules,
+        @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<@NotBlank String> tags
     ) {}
 }

@@ -1,6 +1,7 @@
 package com.founder.userservice.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -18,5 +19,6 @@ public record UserPatchRequest(
         @Pattern(regexp = "^[a-zA-Z0-9_]+$", message = "Username can only contain letters, numbers and underscores")
         String userName,
         @Schema(description = "Date of birth (nullable — omit to keep current)", example = "1995-06-15", nullable = true)
+        @Past(message = "Birth date must be in the past")
         LocalDate birthDate
 ) {}

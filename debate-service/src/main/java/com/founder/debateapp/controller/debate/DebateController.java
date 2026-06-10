@@ -45,7 +45,8 @@ public class DebateController {
             @ApiResponse(responseCode = "201", description = "Debate created successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid request body"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Forbidden")
+            @ApiResponse(responseCode = "403", description = "Forbidden"),
+            @ApiResponse(responseCode = "404", description = "One or more tags not found")
     })
     @PostMapping
     public ResponseEntity<DebateDetailResponse> create(
@@ -60,7 +61,7 @@ public class DebateController {
             @ApiResponse(responseCode = "400", description = "Invalid request body"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
-            @ApiResponse(responseCode = "404", description = "Debate not found")
+            @ApiResponse(responseCode = "404", description = "Debate not found or one or more tags not found")
     })
     @PutMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> update(
@@ -76,7 +77,7 @@ public class DebateController {
             @ApiResponse(responseCode = "400", description = "Invalid request body"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
-            @ApiResponse(responseCode = "404", description = "Debate not found")
+            @ApiResponse(responseCode = "404", description = "Debate not found or one or more tags not found")
     })
     @PatchMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> patch(

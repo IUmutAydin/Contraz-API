@@ -211,7 +211,13 @@ public class DebateService {
 
     private Set<Tag> resolveTags(List<String> tagNames) {
         if (tagNames == null || tagNames.isEmpty()) return new HashSet<>();
-        return new HashSet<>(tagRepository.findByNameIgnoreCaseIn(tagNames));
+        List<Tag> resolved = tagRepository.findByNameIgnoreCaseIn(tagNames);
+        if (resolved.size() != tagNames.size()) {
+            Set<String> missing = new HashSet<>(tagNames.stream().map(String::toLowerCase).toList());
+            resolved.forEach(t -> missing.remove(t.getName().toLowerCase()));
+            throw new TagNotFoundException("Tags not found: " + String.join(", ", missing));
+        }
+        return new HashSet<>(resolved);
     }
 
     private void incrementTagUsage(Set<Tag> tags) {

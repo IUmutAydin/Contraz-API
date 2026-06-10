@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 public record PasswordChangeRequest(
         @Schema(description = "Current account password for verification", example = "OldStr0ng!Pass", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank(message = "Current password is required")
+        @Size(max = 128, message = "Current password must be at most 128 characters")
         String currentPassword,
         @Schema(description = "New password — min 8 chars, at least one uppercase, one lowercase, one digit, one special character", example = "NewStr0ng!Pass", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 8, maxLength = 128)
         @NotBlank(message = "New password is required")
