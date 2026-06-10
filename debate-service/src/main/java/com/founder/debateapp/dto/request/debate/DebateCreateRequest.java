@@ -23,17 +23,14 @@ public record DebateCreateRequest(
         @NotBlank @Size(max = 500) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 500) String title,
         @Size(max = 5000) @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education") String description,
         @NotNull @Schema(description = "Debate format", example = "OXFORD") DebateFormat format,
-        @Schema(description = "Visibility level — defaults to PUBLIC if omitted", example = "PUBLIC") DebateVisibility visibility,
-        @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code — defaults to 'en' if omitted", example = "en") String language,
-        @Min(2) @Max(100) @Schema(description = "Maximum number of participants allowed", example = "10") Integer maxParticipants,
+        @NotNull @Schema(description = "Visibility level of the debate", example = "PUBLIC") DebateVisibility visibility,
+        @NotBlank @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en") String language,
+        @NotNull @Min(2) @Max(100) @Schema(description = "Maximum number of participants allowed", example = "10") Integer maxParticipants,
         @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2026-07-01T18:00:00Z") Instant scheduledAt,
         @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
         @Size(max = 2000) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims") String rules,
         @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\",\"AI\"]") List<@NotBlank String> tags
     ) {
-        public Settings {
-            if (visibility == null) visibility = DebateVisibility.PUBLIC;
-            if (language == null) language = "en";
-        }
+        public Settings {}
     }
 }
