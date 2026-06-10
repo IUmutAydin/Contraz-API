@@ -59,6 +59,8 @@ public class DebateService {
                 .build();
         participantRepository.save(creatorParticipant);
 
+        incrementTagUsage(debate.getTags());
+
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CREATED,
                 eventMapper.toDebateCreatedEvent(debate, creatorParticipant.getId()));
 
@@ -106,6 +108,7 @@ public class DebateService {
         if (debate.getStatus() == DebateStatus.LIVE) {
             throw new InvalidDebateStatusException("Cannot delete a LIVE debate. Cancel it first.");
         }
+        decrementTagUsage(debate.getTags());
         debate.setDeleted(true);
         debateRepository.save(debate);
 
@@ -209,5 +212,17 @@ public class DebateService {
     private Set<Tag> resolveTags(List<String> tagNames) {
         if (tagNames == null || tagNames.isEmpty()) return new HashSet<>();
         return new HashSet<>(tagRepository.findByNameIgnoreCaseIn(tagNames));
+    }
+
+    private void incrementTagUsage(Set<Tag> tags) {
+        if (tags == null || tags.isEmpty()) return;
+        tags.forEach(tag -> tag.setUsageCount(tag.getUsageCount() + 1));
+        tagRepository.saveAll(tags);
+    }
+
+    private void decrementTagUsage(Set<Tag> tags) {
+        if (tags == null || tags.isEmpty()) return;
+        tags.forEach(tag -> tag.setUsageCount(Math.max(0, tag.getUsageCount() - 1)));
+        tagRepository.saveAll(tags);
     }
 }

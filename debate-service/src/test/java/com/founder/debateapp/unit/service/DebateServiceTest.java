@@ -29,6 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -516,5 +517,91 @@ class DebateServiceTest {
 
         verify(outcomeRepository, never()).save(any());
         verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DEPLETED), any());
+    }
+
+    @Test
+    void create_withTags_shouldIncrementUsageCount() {
+        var tag = Tag.builder().id(1).name("tag1").usageCount(5).build();
+        var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
+                "Test Debate", "desc", DebateFormat.ONE_VS_ONE,
+                DebateVisibility.PUBLIC, "tr", 2, null, 60, null, List.of("tag1")));
+        var debate = buildDebate(null, null, DebateStatus.DRAFT);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of(tag));
+        setupCreateMocks();
+
+        debateService.create(42, request);
+
+        assertThat(tag.getUsageCount()).isEqualTo(6);
+        verify(tagRepository).saveAll(Set.of(tag));
+    }
+
+    @Test
+    void create_withMultipleTags_shouldIncrementEachUsageCount() {
+        var tag1 = Tag.builder().id(1).name("tech").usageCount(3).build();
+        var tag2 = Tag.builder().id(2).name("ai").usageCount(7).build();
+        var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
+                "Test Debate", "desc", DebateFormat.ONE_VS_ONE,
+                DebateVisibility.PUBLIC, "tr", 2, null, 60, null, List.of("tech", "ai")));
+        var debate = buildDebate(null, null, DebateStatus.DRAFT);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tech", "ai"))).thenReturn(List.of(tag1, tag2));
+        setupCreateMocks();
+
+        debateService.create(42, request);
+
+        assertThat(tag1.getUsageCount()).isEqualTo(4);
+        assertThat(tag2.getUsageCount()).isEqualTo(8);
+        verify(tagRepository).saveAll(Set.of(tag1, tag2));
+    }
+
+    @Test
+    void create_withoutTags_shouldNotIncrementUsageCount() {
+        var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
+                "Test Debate", "desc", DebateFormat.ONE_VS_ONE,
+                DebateVisibility.PUBLIC, "tr", 2, null, 60, null, List.of()));
+        var debate = buildDebate(null, null, DebateStatus.DRAFT);
+        when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
+        setupCreateMocks();
+
+        debateService.create(42, request);
+
+        verify(tagRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void delete_withTags_shouldDecrementUsageCount() {
+        var tag = Tag.builder().id(1).name("tag1").usageCount(5).build();
+        var debate = buildDebate(1, 42, DebateStatus.DRAFT);
+        debate.setTags(Set.of(tag));
+        when(helper.findActiveById(1)).thenReturn(debate);
+
+        debateService.delete(1, 42);
+
+        assertThat(tag.getUsageCount()).isEqualTo(4);
+        verify(tagRepository).saveAll(Set.of(tag));
+    }
+
+    @Test
+    void delete_withZeroUsageCount_shouldNotGoBelowZero() {
+        var tag = Tag.builder().id(1).name("tag1").usageCount(0).build();
+        var debate = buildDebate(1, 42, DebateStatus.DRAFT);
+        debate.setTags(Set.of(tag));
+        when(helper.findActiveById(1)).thenReturn(debate);
+
+        debateService.delete(1, 42);
+
+        assertThat(tag.getUsageCount()).isEqualTo(0);
+        verify(tagRepository).saveAll(Set.of(tag));
+    }
+
+    @Test
+    void delete_withoutTags_shouldNotDecrementUsageCount() {
+        var debate = buildDebate(1, 42, DebateStatus.DRAFT);
+        when(helper.findActiveById(1)).thenReturn(debate);
+
+        debateService.delete(1, 42);
+
+        verify(tagRepository, never()).saveAll(any());
     }
 }

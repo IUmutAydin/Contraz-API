@@ -1,6 +1,10 @@
 package com.founder.debateapp.service.redis;
 
 import com.founder.debateapp.document.redis.CachedPresenceDocument;
+import com.founder.debateapp.document.redis.LiveDebateDocument;
+import com.founder.debateapp.dto.response.presence.PresenceUserResponse;
+import com.founder.debateapp.mapper.PresenceMapper;
+import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import com.founder.debateapp.repository.redis.PresenceRedisRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +12,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -16,6 +24,9 @@ public class PresenceService {
 
     private final PresenceRedisRepository presenceRedisRepository;
     private final DebateParticipantCacheService participantCacheService;
+    private final UserProfileCacheService userProfileCacheService;
+    private final LiveDebateRedisRepository liveDebateRedisRepository;
+    private final PresenceMapper presenceMapper;
 
     public void heartbeat(Integer userId, Integer debateId) {
         var doc = CachedPresenceDocument.builder()
@@ -74,9 +85,30 @@ public class PresenceService {
         log.info("Cleared all presence data");
     }
 
-    public List<Integer> getOnlineUserIds() {
-        return presenceRedisRepository.findByStatus("ONLINE").stream()
+    public List<PresenceUserResponse> getOnlineUsers() {
+        var onlineDocs = presenceRedisRepository.findByStatus("ONLINE");
+        if (onlineDocs.isEmpty()) return List.of();
+
+        var userIds = onlineDocs.stream()
                 .map(CachedPresenceDocument::getUserId)
+                .collect(Collectors.toSet());
+
+        var debateIds = onlineDocs.stream()
+                .map(CachedPresenceDocument::getCurrentDebate)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        var profiles = userProfileCacheService.getOrLoadBatch(userIds);
+        var debateTitles = loadDebateTitles(debateIds);
+
+        return onlineDocs.stream()
+                .map(doc -> presenceMapper.toResponse(doc, profiles.get(doc.getUserId()), debateTitles))
                 .toList();
+    }
+
+    private Map<Integer, String> loadDebateTitles(Set<Integer> debateIds) {
+        if (debateIds.isEmpty()) return Map.of();
+        return liveDebateRedisRepository.findAllById(debateIds).stream()
+                .collect(Collectors.toMap(LiveDebateDocument::getId, LiveDebateDocument::getTitle, (a, b) -> a));
     }
 }

@@ -5,12 +5,14 @@ import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
+import com.founder.debateapp.dto.response.debate.TagResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.query.DebateQueryService;
+import com.founder.debateapp.service.query.TagQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -36,6 +38,7 @@ public class DebateController {
 
     private final DebateService debateService;
     private final DebateQueryService debateQueryService;
+    private final TagQueryService tagQueryService;
 
     @Operation(summary = "Create a new debate", description = "Creates a new debate with the provided details. The authenticated user becomes the creator.")
     @ApiResponses({
@@ -137,5 +140,15 @@ public class DebateController {
             @Parameter(description = "Filter by tags") @RequestParam(required = false) List<String> tags,
             @Parameter(description = "Search term for title/description") @RequestParam(required = false) String search) {
         return ResponseEntity.ok(debateQueryService.liveDebates(format, visibility, tags, search));
+    }
+
+    @Operation(summary = "List all tags with usage counts", description = "Returns all tags ordered by name, each with the number of debates using that tag.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Tag list returned"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized")
+    })
+    @GetMapping("/tags")
+    public ResponseEntity<List<TagResponse>> listTags() {
+        return ResponseEntity.ok(tagQueryService.listTags());
     }
 }

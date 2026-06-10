@@ -378,6 +378,54 @@ class DebateControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.businessErrorCode").value(412));
     }
 
+    @Test
+    void listTags_withSeedData_returns200WithTags() throws Exception {
+        mockMvc.perform(get("/debates/tags")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(24))
+                .andExpect(jsonPath("$[0].name").value("AI"))
+                .andExpect(jsonPath("$[0].debateCount").value(0))
+                .andExpect(jsonPath("$[1].name").value("Cinema"))
+                .andExpect(jsonPath("$[23].name").value("Technology"));
+    }
+
+    @Test
+    void listTags_withUsage_returnsCorrectCounts() throws Exception {
+        jdbcTemplate.execute("INSERT INTO tags (name, usage_count, created_at) VALUES ('custom', 5, NOW())");
+
+        mockMvc.perform(get("/debates/tags")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name=='custom')].debateCount").value(5));
+    }
+
+    @Test
+    void listTags_withoutAuth_returns401() throws Exception {
+        mockMvc.perform(get("/debates/tags"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listTags_emptyTable_returnsEmptyList() throws Exception {
+        jdbcTemplate.execute("DELETE FROM debate_tags");
+        jdbcTemplate.execute("DELETE FROM tags");
+
+        mockMvc.perform(get("/debates/tags")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId)

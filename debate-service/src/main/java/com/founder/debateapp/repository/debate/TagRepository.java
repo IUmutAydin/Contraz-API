@@ -11,4 +11,5 @@ import java.util.Optional;
 public interface TagRepository extends JpaRepository<Tag, Integer> {
     Optional<Tag> findByNameIgnoreCase(String name);
     List<Tag> findByNameIgnoreCaseIn(List<String> names);
+    List<Tag> findAllByOrderByNameAsc();
 }

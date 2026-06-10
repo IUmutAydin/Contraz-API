@@ -1,18 +1,27 @@
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.redis.CachedPresenceDocument;
+import com.founder.debateapp.document.redis.CachedUserProfileDocument;
+import com.founder.debateapp.document.redis.LiveDebateDocument;
+import com.founder.debateapp.dto.response.presence.PresenceUserResponse;
+import com.founder.debateapp.mapper.PresenceMapper;
+import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import com.founder.debateapp.repository.redis.PresenceRedisRepository;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.PresenceService;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -28,6 +37,15 @@ class PresenceServiceTest {
 
     @Mock
     private DebateParticipantCacheService participantCacheService;
+
+    @Mock
+    private UserProfileCacheService userProfileCacheService;
+
+    @Mock
+    private LiveDebateRedisRepository liveDebateRedisRepository;
+
+    @Spy
+    private PresenceMapper presenceMapper = new PresenceMapper() {};
 
     @InjectMocks
     private PresenceService service;
@@ -58,24 +76,69 @@ class PresenceServiceTest {
     }
 
     @Test
-    void getOnlineUserIds_withUsers_shouldReturnIds() {
-        var doc1 = CachedPresenceDocument.builder().userId(1).status("ONLINE").build();
-        var doc2 = CachedPresenceDocument.builder().userId(2).status("ONLINE").build();
-        var doc3 = CachedPresenceDocument.builder().userId(3).status("ONLINE").build();
-        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of(doc1, doc2, doc3));
+    void getOnlineUsers_withUsers_shouldReturnEnrichedResponse() {
+        var doc1 = CachedPresenceDocument.builder().userId(1).status("ONLINE").currentDebate(10).build();
+        var doc2 = CachedPresenceDocument.builder().userId(2).status("ONLINE").currentDebate(null).build();
+        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of(doc1, doc2));
 
-        var result = service.getOnlineUserIds();
+        var profile1 = CachedUserProfileDocument.builder().userId(1).firstName("Alice").lastName("Smith").username("alice").profilePictureId("p1").build();
+        var profile2 = CachedUserProfileDocument.builder().userId(2).firstName("Bob").lastName("Jones").username("bob").profilePictureId(null).build();
+        when(userProfileCacheService.getOrLoadBatch(Set.of(1, 2))).thenReturn(Map.of(1, profile1, 2, profile2));
 
-        assertThat(result).containsExactly(1, 2, 3);
+        var debate = LiveDebateDocument.builder().id(10).title("Test Debate").build();
+        when(liveDebateRedisRepository.findAllById(Set.of(10))).thenReturn(List.of(debate));
+
+        var result = service.getOnlineUsers();
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).userId()).isEqualTo(1);
+        assertThat(result.get(0).firstName()).isEqualTo("Alice");
+        assertThat(result.get(0).debateId()).isEqualTo(10);
+        assertThat(result.get(0).debateTitle()).isEqualTo("Test Debate");
+        assertThat(result.get(1).userId()).isEqualTo(2);
+        assertThat(result.get(1).firstName()).isEqualTo("Bob");
+        assertThat(result.get(1).debateId()).isNull();
+        assertThat(result.get(1).debateTitle()).isNull();
     }
 
     @Test
-    void getOnlineUserIds_empty_shouldReturnEmptyList() {
+    void getOnlineUsers_empty_shouldReturnEmptyList() {
         when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of());
 
-        var result = service.getOnlineUserIds();
+        var result = service.getOnlineUsers();
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getOnlineUsers_noProfile_shouldReturnNullFields() {
+        var doc = CachedPresenceDocument.builder().userId(99).status("ONLINE").currentDebate(null).build();
+        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of(doc));
+        when(userProfileCacheService.getOrLoadBatch(Set.of(99))).thenReturn(Map.of());
+
+        var result = service.getOnlineUsers();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).userId()).isEqualTo(99);
+        assertThat(result.get(0).firstName()).isNull();
+        assertThat(result.get(0).lastName()).isNull();
+        assertThat(result.get(0).userName()).isNull();
+    }
+
+    @Test
+    void getOnlineUsers_noCurrentDebate_shouldHaveNullDebateFields() {
+        var doc = CachedPresenceDocument.builder().userId(5).status("ONLINE").currentDebate(null).build();
+        when(presenceRedisRepository.findByStatus("ONLINE")).thenReturn(List.of(doc));
+        var profile = CachedUserProfileDocument.builder().userId(5).firstName("Charlie").lastName("Brown").username("charlie").build();
+        when(userProfileCacheService.getOrLoadBatch(Set.of(5))).thenReturn(Map.of(5, profile));
+
+        var result = service.getOnlineUsers();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).userId()).isEqualTo(5);
+        assertThat(result.get(0).firstName()).isEqualTo("Charlie");
+        assertThat(result.get(0).debateId()).isNull();
+        assertThat(result.get(0).debateTitle()).isNull();
     }
 
     @Test
