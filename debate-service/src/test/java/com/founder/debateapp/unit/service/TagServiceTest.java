@@ -3,7 +3,7 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.dto.response.debate.TagResponse;
 import com.founder.debateapp.entity.debate.Tag;
 import com.founder.debateapp.repository.debate.TagRepository;
-import com.founder.debateapp.service.query.TagQueryService;
+import com.founder.debateapp.service.core.tag.TagService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,13 +17,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class TagQueryServiceTest {
+class TagServiceTest {
 
     @Mock
     private TagRepository tagRepository;
 
     @InjectMocks
-    private TagQueryService tagQueryService;
+    private TagService tagService;
 
     @Test
     void listTags_tagsExist_shouldReturnTagsOrderedByName() {
@@ -32,7 +32,7 @@ class TagQueryServiceTest {
         var tagC = Tag.builder().id(3).name("Gamma").usageCount(1).build();
         when(tagRepository.findAllByOrderByNameAsc()).thenReturn(List.of(tagA, tagB, tagC));
 
-        var result = tagQueryService.listTags();
+        var result = tagService.listTags();
 
         assertThat(result).hasSize(3);
         assertThat(result.get(0).name()).isEqualTo("Alpha");
@@ -48,7 +48,7 @@ class TagQueryServiceTest {
     void listTags_noTags_shouldReturnEmptyList() {
         when(tagRepository.findAllByOrderByNameAsc()).thenReturn(List.of());
 
-        var result = tagQueryService.listTags();
+        var result = tagService.listTags();
 
         assertThat(result).isEmpty();
         verify(tagRepository).findAllByOrderByNameAsc();
@@ -59,7 +59,7 @@ class TagQueryServiceTest {
         var tag = Tag.builder().id(1).name("Technology").usageCount(10).build();
         when(tagRepository.findAllByOrderByNameAsc()).thenReturn(List.of(tag));
 
-        var result = tagQueryService.listTags();
+        var result = tagService.listTags();
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).name()).isEqualTo("Technology");
@@ -71,7 +71,7 @@ class TagQueryServiceTest {
         var tag = Tag.builder().id(1).name("NewTag").usageCount(0).build();
         when(tagRepository.findAllByOrderByNameAsc()).thenReturn(List.of(tag));
 
-        var result = tagQueryService.listTags();
+        var result = tagService.listTags();
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).debateCount()).isEqualTo(0);

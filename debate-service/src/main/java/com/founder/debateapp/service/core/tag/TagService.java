@@ -1,4 +1,4 @@
-package com.founder.debateapp.service.query;
+package com.founder.debateapp.service.core.tag;
 
 import com.founder.debateapp.dto.response.debate.TagResponse;
 import com.founder.debateapp.repository.debate.TagRepository;
@@ -9,7 +9,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class TagQueryService {
+public class TagService {
 
     private final TagRepository tagRepository;
 

@@ -1,0 +1,113 @@
+package com.founder.debateapp.integration.service;
+
+import com.founder.debateapp.config.BaseIT;
+import com.founder.debateapp.document.redis.CachedPresenceDocument;
+import com.founder.debateapp.document.redis.CachedUserProfileDocument;
+import com.founder.debateapp.document.redis.LiveDebateDocument;
+import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
+import com.founder.debateapp.repository.redis.PresenceRedisRepository;
+import com.founder.debateapp.repository.redis.UserProfileRedisRepository;
+import com.founder.debateapp.service.redis.PresenceService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PresenceServiceRedisIT extends BaseIT {
+
+    @Autowired
+    private PresenceService presenceService;
+
+    @Autowired
+    private PresenceRedisRepository presenceRedisRepository;
+
+    @Autowired
+    private LiveDebateRedisRepository liveDebateRedisRepository;
+
+    @Autowired
+    private UserProfileRedisRepository userProfileRedisRepository;
+
+    @BeforeEach
+    void cleanRedis() {
+        presenceRedisRepository.deleteAll();
+        liveDebateRedisRepository.deleteAll();
+        userProfileRedisRepository.deleteAll();
+    }
+
+    @Test
+    void getOnlineUsers_ReturnsEnrichedData_WhenUsersOnline() {
+        presenceRedisRepository.save(CachedPresenceDocument.builder()
+                .userId(1).status("ONLINE").lastSeen(Instant.now()).currentDebate(100).build());
+        presenceRedisRepository.save(CachedPresenceDocument.builder()
+                .userId(2).status("ONLINE").lastSeen(Instant.now()).currentDebate(101).build());
+
+        userProfileRedisRepository.save(CachedUserProfileDocument.builder()
+                .userId(1).firstName("John").lastName("Doe").username("johndoe").build());
+        userProfileRedisRepository.save(CachedUserProfileDocument.builder()
+                .userId(2).firstName("Jane").lastName("Smith").username("janesmith").build());
+
+        liveDebateRedisRepository.save(LiveDebateDocument.builder()
+                .id(100).title("Debate One").status("LIVE").build());
+        liveDebateRedisRepository.save(LiveDebateDocument.builder()
+                .id(101).title("Debate Two").status("LIVE").build());
+
+        var result = presenceService.getOnlineUsers();
+
+        assertThat(result).hasSize(2);
+        var user1 = result.stream().filter(u -> u.userId().equals(1)).findFirst().orElseThrow();
+        assertThat(user1.firstName()).isEqualTo("John");
+        assertThat(user1.lastName()).isEqualTo("Doe");
+        assertThat(user1.userName()).isEqualTo("johndoe");
+        assertThat(user1.debateId()).isEqualTo(100);
+        assertThat(user1.debateTitle()).isEqualTo("Debate One");
+
+        var user2 = result.stream().filter(u -> u.userId().equals(2)).findFirst().orElseThrow();
+        assertThat(user2.firstName()).isEqualTo("Jane");
+        assertThat(user2.lastName()).isEqualTo("Smith");
+        assertThat(user2.userName()).isEqualTo("janesmith");
+        assertThat(user2.debateId()).isEqualTo(101);
+        assertThat(user2.debateTitle()).isEqualTo("Debate Two");
+    }
+
+    @Test
+    void getOnlineUsers_ReturnsEmpty_WhenNoOnlineUsers() {
+        var result = presenceService.getOnlineUsers();
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getOnlineUsers_ProfileNotFound_FieldsAreNull() {
+        presenceRedisRepository.save(CachedPresenceDocument.builder()
+                .userId(1).status("ONLINE").lastSeen(Instant.now()).currentDebate(100).build());
+
+        var result = presenceService.getOnlineUsers();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).userId()).isEqualTo(1);
+        assertThat(result.get(0).firstName()).isNull();
+        assertThat(result.get(0).lastName()).isNull();
+        assertThat(result.get(0).userName()).isNull();
+        assertThat(result.get(0).profilePictureId()).isNull();
+    }
+
+    @Test
+    void getOnlineUsers_NoCurrentDebate_DebateFieldsNull() {
+        presenceRedisRepository.save(CachedPresenceDocument.builder()
+                .userId(1).status("ONLINE").lastSeen(Instant.now()).currentDebate(null).build());
+        userProfileRedisRepository.save(CachedUserProfileDocument.builder()
+                .userId(1).firstName("John").lastName("Doe").username("johndoe").build());
+
+        var result = presenceService.getOnlineUsers();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).userId()).isEqualTo(1);
+        assertThat(result.get(0).firstName()).isEqualTo("John");
+        assertThat(result.get(0).lastName()).isEqualTo("Doe");
+        assertThat(result.get(0).debateId()).isNull();
+        assertThat(result.get(0).debateTitle()).isNull();
+    }
+}

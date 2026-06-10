@@ -12,7 +12,7 @@ import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.query.DebateQueryService;
-import com.founder.debateapp.service.query.TagQueryService;
+import com.founder.debateapp.service.core.tag.TagService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -38,7 +38,7 @@ public class DebateController {
 
     private final DebateService debateService;
     private final DebateQueryService debateQueryService;
-    private final TagQueryService tagQueryService;
+    private final TagService tagService;
 
     @Operation(summary = "Create a new debate", description = "Creates a new debate with the provided details. The authenticated user becomes the creator.")
     @ApiResponses({
@@ -149,6 +149,6 @@ public class DebateController {
     })
     @GetMapping("/tags")
     public ResponseEntity<List<TagResponse>> listTags() {
-        return ResponseEntity.ok(tagQueryService.listTags());
+        return ResponseEntity.ok(tagService.listTags());
     }
 }
