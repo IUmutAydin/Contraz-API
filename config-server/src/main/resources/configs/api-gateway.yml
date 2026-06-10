@@ -47,7 +47,7 @@ gateway:
         refill-seconds: 60
         key-strategy: USER
       websocket:
-        path-pattern: /api/v1/ws/**
+        path-pattern: /ws/**
         capacity: 30
         refill-seconds: 60
         key-strategy: IP
@@ -56,3 +56,18 @@ gateway:
         capacity: 30
         refill-seconds: 60
         key-strategy: USER
+      swagger:
+        path-pattern: /swagger-ui/**
+        capacity: 30
+        refill-seconds: 60
+        key-strategy: IP
+      api-docs:
+        path-pattern: /v3/api-docs/**
+        capacity: 30
+        refill-seconds: 60
+        key-strategy: IP
+      catch-all:
+        path-pattern: /**
+        capacity: 30
+        refill-seconds: 60
+        key-strategy: IP
