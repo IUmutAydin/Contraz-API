@@ -106,7 +106,7 @@ PENDING ──confirm──▶ COMPLETED
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
 | `debateId` | int | ✅ | Tartışma ID |
-| `fileName` | string | ✅ | Dosya adı (uzantı dahil) |
+| `fileName` | string | ✅ | Dosya adı (uzantı dahil), maks 30 karakter |
 | `contentType` | string | ✅ | MIME türü |
 | `sizeBytes` | long | ✅ | Pozitif tam sayı, maks 52 428 800 |
 
@@ -260,7 +260,7 @@ curl -s -w "\n%{http_code}" -X DELETE https://api.contraz.app/api/v1/files/debat
 
 | Alan | Tür | Zorunlu | Kurallar |
 |------|-----|---------|----------|
-| `fileName` | string | ✅ | Dosya adı (uzantı dahil) |
+| `fileName` | string | ✅ | Dosya adı (uzantı dahil), maks 30 karakter |
 | `contentType` | string | ✅ | Sadece image/* (PNG, JPEG, GIF, WebP) |
 | `sizeBytes` | long | ✅ | Pozitif tam sayı, maks 52 428 800 |
 
