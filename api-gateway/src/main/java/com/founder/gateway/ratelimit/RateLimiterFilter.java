@@ -73,15 +73,22 @@ public class RateLimiterFilter implements WebFilter {
                 return userId;
             }
         }
-        return extractIp(exchange);
+        return resolveIp(exchange);
     }
 
-    private String extractIp(ServerWebExchange exchange) {
+    private String resolveIp(ServerWebExchange exchange) {
         String forwarded = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
             return forwarded.split(",")[0].trim();
         }
+        String cfIp = exchange.getRequest().getHeaders().getFirst("CF-Connecting-IP");
+        if (cfIp != null && !cfIp.isBlank()) {
+            return cfIp.trim();
+        }
         var address = exchange.getRequest().getRemoteAddress();
-        return address != null ? address.getAddress().getHostAddress() : "unknown";
+        if (address == null) return "unknown";
+        var addr = address.getAddress();
+        if (addr != null) return addr.getHostAddress();
+        return address.getHostString();
     }
 }
