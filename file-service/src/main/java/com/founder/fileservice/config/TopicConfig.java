@@ -19,4 +19,12 @@ public class TopicConfig {
                 .replicas(replicationFactor)
                 .build();
     }
+
+    @Bean
+    public NewTopic fileEventsDlt() {
+        return TopicBuilder.name("file.events.DLT")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
 }

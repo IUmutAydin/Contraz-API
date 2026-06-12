@@ -83,16 +83,17 @@ Consumer'lar `__TypeId__` header'ından deserialization yapar — mevcut `spring
 
 ## 4. Connector Konfigürasyonu
 
-| Parametre | user-outbox | debate-outbox |
-|-----------|-------------|---------------|
-| `database.hostname` | postgres-user | postgres-debate |
-| `database.dbname` | user_db | debate_db |
-| `slot.name` | debezium_user | debezium_debate |
-| `publication.name` | dbz_user_outbox_pub | dbz_debate_outbox_pub |
-| `route.by.field` | user_id | debate_id |
-| `route.topic.replacement` | user.events | debate.events |
-| `plugin.name` | pgoutput | pgoutput |
-| `snapshot.mode` | never | never |
+| Parametre | user-outbox | debate-outbox | file-outbox |
+|-----------|-------------|---------------|-------------|
+| `database.hostname` | postgres-user | postgres-debate | postgres-file |
+| `database.dbname` | user_db | debate_db | file_db |
+| `database.user` | debezium | debezium | debezium |
+| `slot.name` | debezium_user | debezium_debate | debezium_file |
+| `publication.name` | dbz_user_outbox_pub | dbz_debate_outbox_pub | dbz_file_outbox_pub |
+| `publication.autocreate.mode` | disabled | disabled | disabled |
+| `route.topic.replacement` | user.events | debate.events | file.events |
+| `plugin.name` | pgoutput | pgoutput | pgoutput |
+| `snapshot.mode` | never | never | never |
 
 ---
 
@@ -190,15 +191,35 @@ wal_keep_size = 1GB
 max_slot_wal_keep_size = 2GB
 ```
 
-### Replication User
+### Publication Oluşturma (Admin)
+
+Publication'lar admin tarafından önceden oluşturulmalı ve Debezium'a devredilmelidir. Connector konfigürasyonunda `publication.autocreate.mode: disabled` olarak ayarlandığı için, Debezium publication'ı kendisi oluşturmaz — mevcut publication'ı kullanır.
 
 ```sql
-CREATE ROLE debezium_user REPLICATION LOGIN PASSWORD 'secure_password';
-GRANT CONNECT ON DATABASE user_db TO debezium_user;
-GRANT USAGE ON SCHEMA public TO debezium_user;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO debezium_user;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO debezium_user;
+-- user_db
+CREATE PUBLICATION dbz_user_outbox_pub FOR TABLE outbox_events;
+
+-- debate_db
+CREATE PUBLICATION dbz_debate_outbox_pub FOR TABLE outbox_events;
+
+-- file_db
+CREATE PUBLICATION dbz_file_outbox_pub FOR TABLE outbox_events;
 ```
+
+### Debezium Replication User
+
+Admin password yerine dedicated `debezium` kullanıcısı kullanılır. Bu kullanıcıya sadece gereken minimum yetkiler verilir.
+
+```sql
+-- Her veritabanında (user_db, debate_db, file_db) çalıştır
+CREATE ROLE debezium REPLICATION LOGIN PASSWORD 'secure_password';
+GRANT CONNECT ON DATABASE <db_name> TO debezium;
+GRANT USAGE ON SCHEMA public TO debezium;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO debezium;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO debezium;
+```
+
+> **Not:** Connector JSON dosyalarında `database.user` hardcoded olarak `debezium` ayarlanmıştır. Password ise `${DEBEZIUM_DB_PASSWORD}` environment variable ile Kafka Connect container'ına iletilir.
 
 ### Kafka Connect
 
@@ -228,8 +249,9 @@ Connector internal topic'ler (`connect_configs`, `connect_offsets`, `connect_sta
 
 ```json
 {
-  "database.user": "debezium_user",
-  "database.password": "***",
+  "database.user": "debezium",
+  "database.password": "${DEBEZIUM_DB_PASSWORD}",
+  "publication.autocreate.mode": "disabled",
   "snapshot.mode": "schema_only",
   "tasks.max": "1"
 }
