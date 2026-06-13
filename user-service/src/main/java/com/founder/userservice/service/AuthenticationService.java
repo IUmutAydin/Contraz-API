@@ -21,7 +21,6 @@ import com.founder.userservice.repository.user.TokenRepository;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.security.JwtService;
-import jakarta.mail.MessagingException;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -56,8 +55,8 @@ public class AuthenticationService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    @Transactional(rollbackFor = MessagingException.class)
-    public void register(RegistrationRequest request) throws MessagingException {
+    @Transactional
+    public void register(RegistrationRequest request) {
         if (userRepository.existsByEmail(request.email())) {
             throw new UserAlreadyExistsException("Email is already registered");
         }
@@ -131,8 +130,8 @@ public class AuthenticationService {
         outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
     }
 
-    @Transactional(rollbackFor = MessagingException.class)
-    public void resendActivation(String email) throws MessagingException {
+    @Transactional
+    public void resendActivation(String email) {
         var user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
@@ -143,7 +142,7 @@ public class AuthenticationService {
         generateAndSendToken(user, ACTIVATION);
     }
 
-    private String generateAndSendToken(User user, TokenType type) throws MessagingException {
+    private String generateAndSendToken(User user, TokenType type) {
         tokenRepository.findByUserIdAndTypeAndStatus(user.getId(), type, TokenStatus.PENDING)
                 .forEach(t -> {
                     t.setStatus(TokenStatus.REVOKED);
@@ -194,8 +193,8 @@ public class AuthenticationService {
         throw new IllegalStateException("Failed to generate unique token after 10 attempts");
     }
 
-    @Transactional(rollbackFor = MessagingException.class)
-    public void forgotPassword(String email) throws MessagingException {
+    @Transactional
+    public void forgotPassword(String email) {
         var userOpt = userRepository.findByEmail(email);
         if (userOpt.isEmpty()) {
             return;

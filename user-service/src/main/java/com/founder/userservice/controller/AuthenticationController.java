@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.mail.MessagingException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -37,7 +36,7 @@ public class AuthenticationController {
     })
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public ResponseEntity<Void> register(@Valid @RequestBody RegistrationRequest request) throws MessagingException {
+    public ResponseEntity<Void> register(@Valid @RequestBody RegistrationRequest request) {
         authenticationService.register(request);
         return ResponseEntity.accepted().build();
     }
@@ -112,7 +111,7 @@ public class AuthenticationController {
     @PostMapping("/resend-activation")
     public ResponseEntity<Void> resendActivation(
             @Parameter(name = "email", description = "Email address to resend activation to", required = true)
-            @RequestParam String email) throws MessagingException {
+            @RequestParam String email) {
         authenticationService.resendActivation(email);
         return ResponseEntity.accepted().build();
     }
@@ -122,7 +121,7 @@ public class AuthenticationController {
             @ApiResponse(responseCode = "202", description = "If email exists, reset code sent; if not, silently accepted")
     })
     @PostMapping("/forgot-password")
-    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) throws MessagingException {
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authenticationService.forgotPassword(request.email());
         return ResponseEntity.accepted().build();
     }

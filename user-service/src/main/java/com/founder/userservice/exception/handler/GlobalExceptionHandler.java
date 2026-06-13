@@ -1,5 +1,6 @@
 package com.founder.userservice.exception.handler;
 
+import com.founder.userservice.exception.error.EmailSendException;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -24,6 +25,17 @@ public class GlobalExceptionHandler {
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())
                         .validationErrors(errors)
+                        .build()
+        );
+    }
+
+    @ExceptionHandler(EmailSendException.class)
+    public ResponseEntity<ExceptionResponse> handleException(EmailSendException exp) {
+        return ResponseEntity.status(INTERNAL_SERVER_ERROR).body(
+                ExceptionResponse.builder()
+                        .timestamp(Instant.now())
+                        .businessErrorDescription("Failed to send email, please try again")
+                        .error(exp.getMessage())
                         .build()
         );
     }

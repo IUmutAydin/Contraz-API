@@ -1,5 +1,6 @@
 package com.founder.userservice.service;
 
+import com.founder.userservice.exception.error.EmailSendException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -31,7 +32,6 @@ public class EmailService {
             Context context = new Context();
             context.setVariable("token", token);
             String html = templateEngine.process("activate_account", context);
-
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(to);
@@ -40,7 +40,7 @@ public class EmailService {
             helper.setText(html, true);
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Failed to send activation email", e);
+            throw new EmailSendException("Failed to send activation email: " + e.getMessage());
         }
     }
 
@@ -49,7 +49,6 @@ public class EmailService {
             Context context = new Context();
             context.setVariable("token", token);
             String html = templateEngine.process("email_change", context);
-
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(to);
@@ -58,7 +57,7 @@ public class EmailService {
             helper.setText(html, true);
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Failed to send email change email", e);
+            throw new EmailSendException("Failed to send email change email: " + e.getMessage());
         }
     }
 
@@ -67,7 +66,6 @@ public class EmailService {
             Context context = new Context();
             context.setVariable("token", token);
             String html = templateEngine.process("password_change", context);
-
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(to);
@@ -76,7 +74,7 @@ public class EmailService {
             helper.setText(html, true);
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Failed to send password change email", e);
+            throw new EmailSendException("Failed to send password change email: " + e.getMessage());
         }
     }
 
@@ -85,7 +83,6 @@ public class EmailService {
             Context context = new Context();
             context.setVariable("token", token);
             String html = templateEngine.process("password_reset", context);
-
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(to);
@@ -94,7 +91,7 @@ public class EmailService {
             helper.setText(html, true);
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Failed to send password reset email", e);
+            throw new EmailSendException("Failed to send password reset email: " + e.getMessage());
         }
     }
 }
