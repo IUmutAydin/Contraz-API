@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
-import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
 @Service
@@ -39,7 +38,7 @@ public class EmailService {
             helper.setSubject("Account Activation");
             helper.setText(html, true);
             mailSender.send(message);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             throw new EmailSendException("Failed to send activation email: " + e.getMessage());
         }
     }
@@ -56,7 +55,7 @@ public class EmailService {
             helper.setSubject("Email Change Confirmation");
             helper.setText(html, true);
             mailSender.send(message);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             throw new EmailSendException("Failed to send email change email: " + e.getMessage());
         }
     }
@@ -73,7 +72,7 @@ public class EmailService {
             helper.setSubject("Password Change Confirmation");
             helper.setText(html, true);
             mailSender.send(message);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             throw new EmailSendException("Failed to send password change email: " + e.getMessage());
         }
     }
@@ -90,7 +89,7 @@ public class EmailService {
             helper.setSubject("Password Reset");
             helper.setText(html, true);
             mailSender.send(message);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             throw new EmailSendException("Failed to send password reset email: " + e.getMessage());
         }
     }
