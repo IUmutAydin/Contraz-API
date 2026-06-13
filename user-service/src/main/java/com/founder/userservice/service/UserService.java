@@ -39,6 +39,8 @@ public class UserService {
     private final EventMapper eventMapper;
     private final EmailService emailService;
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     public UserResponse getUserInfo(Integer userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
@@ -222,11 +224,10 @@ public class UserService {
     }
 
     private String generateUniqueCode(TokenType type) {
-        var sr = new SecureRandom();
         for (int attempt = 0; attempt < 10; attempt++) {
             var code = new StringBuilder();
             for (int i = 0; i < 6; i++) {
-                code.append(sr.nextInt(0, 10));
+                code.append(SECURE_RANDOM.nextInt(0, 10));
             }
             if (!tokenRepository.existsByTokenAndTypeAndStatus(code.toString(), type, TokenStatus.PENDING)) {
                 return code.toString();

@@ -54,6 +54,8 @@ public class AuthenticationService {
     private final OutboxHelper outboxHelper;
     private final EventMapper eventMapper;
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     @Transactional(rollbackFor = MessagingException.class)
     public void register(RegistrationRequest request) throws MessagingException {
         if (userRepository.existsByEmail(request.email())) {
@@ -180,11 +182,10 @@ public class AuthenticationService {
     }
 
     private String generateUniqueCode(TokenType type) {
-        var sr = new SecureRandom();
         for (int attempt = 0; attempt < 10; attempt++) {
             var code = new StringBuilder();
             for (int i = 0; i < 6; i++) {
-                code.append(sr.nextInt(0, 10));
+                code.append(SECURE_RANDOM.nextInt(0, 10));
             }
             if (!tokenRepository.existsByTokenAndTypeAndStatus(code.toString(), type, TokenStatus.PENDING)) {
                 return code.toString();
@@ -238,5 +239,6 @@ public class AuthenticationService {
         token.setStatus(TokenStatus.USED);
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
+        refreshTokenService.revokeAll(user.getId());
     }
 }
