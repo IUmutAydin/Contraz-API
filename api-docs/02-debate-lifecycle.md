@@ -1,5 +1,7 @@
 # Debate Yaşam Döngüsü
 
+## State Machine
+
 SCHEDULED ──start──▶ ACTIVE ──end──▶ COMPLETED
      │                          
      └──cancel──▶ CANCELLED    
@@ -12,9 +14,58 @@ ACTIVE ──(son creator/mod, 300sn)──▶ DEPLETED
 | Güncelle/Sil | CREATOR |
 | start | CREATOR |
 | end/cancel | CREATOR, MODERATOR |
-| DEPLETED | Otomatik (300sn) |
+| DEPLETED | Otomatik (300sn grace period) |
 
-Oluşturma: format, visibility, maxParticipants (max 20, observer hariç), tags (mevcut)
-Listeleme: GET /debates, /live, /tags
+DEPLETED mekanizması için → Detay: 09-presence.md
+
+## Oluşturma
+
+format, visibility, maxParticipants (max 20, observer hariç), tags (sadece mevcut tag'lerden)
+
+## WS Event'leri
+
+Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile. Detay: 08-websocket.md
+
+| Event | Tetikleyici REST |
+|-------|-----------------|
+| DEBATE_STARTED | POST /debates/{id}/start |
+| DEBATE_COMPLETED | POST /debates/{id}/end |
+| DEBATE_CANCELLED | POST /debates/{id}/cancel |
+| DEBATE_UPDATED | PUT/PATCH /debates/{id} |
+| DEBATE_DELETED | DELETE /debates/{id} |
+| DEBATE_DEPLETED | Otomatik (300sn timer) |
+
+**WsSessionPayload:** debateId, title, status, format, visibility, tags (List\<String\>), startedAt (Instant), endedAt (Instant)
+
+## Listeleme
+
+| Endpoint | Pagination | Kaynak |
+|----------|-----------|--------|
+| GET /debates | Page-based (Spring Pageable) | MongoDB |
+| GET /debates/live | YOK | Redis cache |
+| GET /debates/tags | YOK (liste) | PostgreSQL |
+
+**GET /debates** — Spring Pageable (`page`, `size`, `sort` parametreleri)
+- Default sort: `createdAt,DESC`
+- Sort alanları: createdAt, scheduledAt, startedAt, title, debateId
+- Filtreler: status, visibility, format, tags (List\<String\>), search (title/description)
+- Response: `Page<DebateListResponse>` (content, totalPages, totalElements, ...)
+
+**GET /debates/live** — Filtreli liste (pagination yok)
+- Filtreler: format, visibility, tags, search
+
+**GET /debates/tags** — Tüm tag'ler, kullanım sayısı ile
+
+## Error Codes
+
+Açıklamalar → Detay: 07-error-codes.md
+
+| Endpoint | Error Codes |
+|----------|-------------|
+| POST /debates | 414 (TAG_NOT_FOUND) |
+| PUT/PATCH/DELETE /debates/{id} | 400 (DEBATE_NOT_FOUND), 412 (NOT_CREATOR) |
+| POST /debates/{id}/start | 400, 411 (INVALID_DEBATE_STATUS), 412 |
+| POST /debates/{id}/end | 400, 411, 412 |
+| POST /debates/{id}/cancel | 400, 411, 412 |
 
 Detay: Swagger → Debate, Debate Session

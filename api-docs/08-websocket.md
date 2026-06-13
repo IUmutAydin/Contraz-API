@@ -1,0 +1,167 @@
+# WebSocket (STOMP)
+
+## Bağlantı
+
+| Özellik | Değer |
+|---------|-------|
+| Endpoint | `/ws` (SockJS fallback) |
+| Allowed origins | Configurable (default `localhost:3000`, `localhost:5173`) |
+| Heartbeat | 30s/30s (SimpleBroker) |
+
+Detay: `WebSocketConfig.java`
+
+## Auth
+
+Token **HTTP handshake** sırasında işlenir. STOMP CONNECT frame'inde ek bir şey göndermeye gerek yok.
+
+```
+Client ──HTTP upgrade──▶ Gateway ──/ws──▶ debate-service
+                            │
+                 1. JWT validate
+                 2. Header ekle: X-Gateway-Secret, X-User-Id, X-User-Email, X-User-Roles
+                            │
+                            ▼
+          WebSocketHandshakeInterceptor (beforeHandshake)
+                 3. Gateway secret doğrula
+                 4. User header'ları → session attribute (userId, email, authorities)
+                            │
+                            ▼
+          Client STOMP CONNECT frame gönderir
+                            │
+                            ▼
+          AuthChannelInterceptor (preSend, CONNECT)
+                 5. Session attribute → UserPrincipal
+                 6. SecurityContext'e setle
+                            │
+                            ▼
+          Tüm mesajlarda principal üzerinden kimlik bilinir
+```
+
+⚠️ Gateway secret eksikse veya user header'ları yoksa handshake **reddedilir**.
+
+---
+
+# SERVER-PUSH-ONLY MİMARİSİ (Önemli)
+
+> **`@MessageMapping` YOKTUR.** Client STOMP üzerinden sunucuya HİÇBİR application message göndermez.
+> `/app` prefix tanımlı ama **kullanılmıyor**.
+
+- **Tüm yazma işlemleri REST ile yapılır** (chat send, vote, reaction, debate start vb.)
+- Sunucu sonucu **WS ile broadcast eder** (server-push)
+- Client sadece **SUBSCRIBE** yapar, mesaj alır
+- Bu bir **tasarım kararıdır**, eksiklik değil
+
+| İşlem | Client → Sunucu | Sunucu → Client (WS) |
+|-------|----------------|---------------------|
+| Chat mesajı | POST /debates/{id}/chat (REST) | CHAT_MESSAGE_SENT |
+| Chat düzenle | PUT /debates/{id}/chat/{msgId} (REST) | CHAT_MESSAGE_EDITED |
+| Chat sil | DELETE /debates/{id}/chat/{msgId} (REST) | CHAT_MESSAGE_DELETED |
+| Argüman oluştur | POST /debates/{id}/argument (REST) | ARGUMENT_ADDED |
+| Argüman düzenle | PUT /debates/{id}/argument/{argId} (REST) | ARGUMENT_UPDATED |
+| Argüman sil | DELETE /debates/{id}/argument/{argId} (REST) | ARGUMENT_DELETED |
+| Reaction ekle | POST /debates/{id}/argument/{argId}/react (REST) | REACTION_UPDATED |
+| Reaction değiştir | PUT .../react (REST) | REACTION_UPDATED |
+| Reaction sil | DELETE .../react (REST) | REACTION_UPDATED |
+| Oy ver | POST /debates/{id}/vote (REST) | VOTE_CAST |
+| Oylama aç | POST /debates/{id}/vote/open (REST) | VOTE_OPENED |
+| Oylama kapat | POST /debates/{id}/vote/close (REST) | VOTE_CLOSED |
+| Debate başlat | POST /debates/{id}/start (REST) | DEBATE_STARTED |
+| Debate bitir | POST /debates/{id}/end (REST) | DEBATE_COMPLETED |
+| Debate iptal | POST /debates/{id}/cancel (REST) | DEBATE_CANCELLED |
+| Debate güncelle | PUT/PATCH /debates/{id} (REST) | DEBATE_UPDATED |
+| Debate sil | DELETE /debates/{id} (REST) | DEBATE_DELETED |
+| Debate deplete | (otomatik timer) | DEBATE_DEPLETED |
+| Katıl | POST /debates/{id}/join (REST) | PARTICIPANT_JOINED |
+| Davet | POST /debates/{id}/invite (REST) | PARTICIPANT_INVITED (user-specific) |
+| Kabul | POST /debates/{id}/accept (REST) | PARTICIPANT_ACCEPTED |
+| Onayla | POST /debates/{id}/approve/{userId} (REST) | PARTICIPANT_ACCEPTED |
+| Reddet | POST /debates/{id}/decline (REST) | PARTICIPANT_DECLINED (user-specific) |
+| Ayrıl | POST /debates/{id}/leave (REST) | PARTICIPANT_LEFT |
+| At | DELETE /debates/{id}/kick/{userId} (REST) | PARTICIPANT_KICKED |
+| Mod ata | POST /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_ASSIGNED |
+| Mod kaldır | DELETE /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_REMOVED |
+| Taraf değiştir | PATCH /debates/{id}/side/{userId} (REST) | PARTICIPANT_SIDE_CHANGED |
+| Dosya yükle (confirm) | POST /files/debates/{id}/confirm (REST) | FILE_UPLOADED |
+| Dosya sil | DELETE /files/debates/{id} (REST) | FILE_DELETED |
+
+## WsEnvelope Formatı
+
+Her WS mesajı bu zarfa sarılır:
+
+```
+record WsEnvelope<T>(String event, Integer debateId, Instant timestamp, T data)
+```
+
+```json
+{
+  "event": "VOTE_CAST",
+  "debateId": 42,
+  "timestamp": "2026-06-13T10:15:30Z",
+  "data": { ... }
+}
+```
+
+## Subscription Kanalları
+
+| Kanal | Tip | Amaç |
+|-------|-----|------|
+| `/topic/debate/{debateId}` | Broadcast | Debate'e abone olan herkese |
+| `/user/{userId}/queue/notifications` | User-specific | Sadece belirli kullanıcıya |
+
+| Prefix | Anlamı |
+|--------|--------|
+| `/topic` | Broadcast (tüm aboneler) |
+| `/user` | User-specific (tek kullanıcı) |
+| `/app` | Kullanılmıyor (server-push mimarisi) |
+
+## Event → Data Tipi Referansı
+
+| Event | Kanal | data Tipi | Detay |
+|-------|-------|-----------|-------|
+| DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED/UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
+| PARTICIPANT_* | /topic/debate/{id} veya /user/{id}/queue | ParticipantResponse / WsNotification | 03-participant-flow.md |
+| CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 04-interactions.md |
+| ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 04-interactions.md |
+| REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 04-interactions.md |
+| VOTE_OPENED/CAST/CLOSED | /topic/debate/{id} | Map / VoteCountResponse | 04-interactions.md |
+| FILE_UPLOADED/DELETED | /topic/debate/{id} | Event record | 05-file-upload.md |
+
+## WS Payload Şemaları
+
+### WsSessionPayload
+
+| Alan | Tip |
+|------|-----|
+| `debateId` | Integer |
+| `title` | String |
+| `status` | String |
+| `format` | String |
+| `visibility` | String |
+| `tags` | List\<String\ |
+| `startedAt` | Instant |
+| `endedAt` | Instant |
+
+### WsNotification
+
+| Alan | Tip |
+|------|-----|
+| `participantId` | Integer |
+| `userId` | Integer |
+| `firstName` | String |
+| `lastName` | String |
+| `userName` | String |
+| `side` | String |
+| `role` | String |
+| `status` | String |
+
+### ReactionSnapshot
+
+| Alan | Tip |
+|------|-----|
+| `argumentId` | String |
+| `reactionCounts` | Map\<String,Integer\ |
+| `userReaction` | String |
+
+## Presence
+
+Presence (online/offline) WS **SUBSCRIBE/UNSUBSCRIBE** ile tetiklenir. Detay: `09-presence.md`.

@@ -12,4 +12,30 @@ Register → Activate → Login → Token → Refresh → Logout
 Token: Access JWT 15dk, Refresh UUID 7gün
 Diğer: GET /auth/check-username, POST /auth/resend-activation
 
-Detay: Swagger → Auth
+Detay: Swagger → Authentication
+Kullanıcı/Profil: Swagger → User / Profile
+
+## Token Refresh Rotation
+Refresh token kullanıldığında rotate edilir: eski refresh token revoke edilir, yeni token çifti (access + refresh) verilir. Access token blacklist yok — doğal expire olur (15dk).
+
+## WS Token Kullanımı
+Login'den alınan JWT access token, WebSocket bağlantısı için de kullanılır. Detay: 08-websocket.md
+
+## Error Code'lar
+Endpoint başına dönebilecek error code numaraları (sadece numara, açıklama 07-error-codes.md'de):
+
+| Endpoint | Error Codes |
+|----------|-------------|
+| POST /auth/register | 309 (USER_ALREADY_EXISTS) |
+| GET /auth/activate-account | 305 (ACTIVATION_TOKEN_INVALID), 310 (ACCOUNT_ALREADY_ACTIVATED) |
+| POST /auth/authenticate | 304 (BAD_CREDENTIALS), 314 (ACCOUNT_DISABLED), 315 (ACCOUNT_LOCKED) |
+| POST /auth/refresh | 313 (REFRESH_TOKEN_INVALID) |
+| POST /auth/resend-activation | 307 (USER_NOT_FOUND), 310 |
+| PUT /user/me | 307 (USER_NOT_FOUND), 312 (INCORRECT_PASSWORD) |
+| PATCH /user/me | 307, 312 |
+| DELETE /user/me | 307, 312 |
+| PUT /user/me/profile | 307 |
+| POST /user/me/change-email | 307, 312 |
+| POST /user/me/confirm-email | 305, 312 |
+| POST /user/me/change-password | 307, 312 |
+| POST /user/me/confirm-password | 305, 312 |

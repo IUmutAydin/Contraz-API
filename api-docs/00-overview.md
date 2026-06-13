@@ -13,19 +13,46 @@ api.contraz.app/swagger-ui.html (dev)
 | Servis | Sorumluluk |
 |--------|------------|
 | user-service | Auth, kullanıcı, profil |
-| debate-service | Debate, katılımcı, oy, chat, argüman, presence |
+| debate-service | Debate, katılımcı, oy, chat, argüman, reaction, presence |
 | file-service | Dosya (presigned S3) |
 
 ## Endpoint Kategorileri
-| Kategori | Prefix | Servis |
-|----------|--------|--------|
-| Auth | /auth/* | user-service |
-| Kullanıcı | /user/me/* | user-service |
-| Debate | /debates/* | debate-service |
-| Dosya | /files/* | file-service |
-| Presence | /presence/* | debate-service |
-| WebSocket | /ws | debate-service |
+| Kategori | Swagger Tag | Prefix | Servis | api-docs |
+|----------|-------------|--------|--------|----------|
+| Auth | Authentication | /auth/* | user-service | 01-authentication.md |
+| Kullanıcı | User | /user/me/* | user-service | 01-authentication.md |
+| Profil | Profile | /user/me/profile/* | user-service | 01-authentication.md |
+| Debate | Debate | /debates/* (CRUD, list) | debate-service | 02-debate-lifecycle.md |
+| Debate Session | Debate Session | /debates/{id}/start\|end\|cancel | debate-service | 02-debate-lifecycle.md |
+| Katılımcı | Debate Participant | /debates/{id}/join\|invite\|... | debate-service | 03-participant-flow.md |
+| Chat | Debate Chat | /debates/{id}/chat* | debate-service | 04-interactions.md |
+| Argüman & Reaction | Debate Action | /debates/{id}/argument* | debate-service | 04-interactions.md |
+| Oylama | Debate Vote | /debates/{id}/vote* | debate-service | 04-interactions.md |
+| Presence | Presence | /presence/* | debate-service | 09-presence.md |
+| Dosya | Files | /files/* | file-service | 05-file-upload.md |
+| WebSocket | — (Swagger'da yok) | /ws | debate-service | 08-websocket.md |
 
 ## Auth
 Client → JWT Bearer → Gateway → Header enrichment → Downstream
 WebSocket: STOMP CONNECT frame'inde aynı token
+Detay: 08-websocket.md — Server-push-only mimarisi, client STOMP üzerinden mesaj göndermez.
+
+## Hangi Dosyayı Ne Zaman Okumalı?
+| Senaryo | Okunacak Dosyalar |
+|---------|-------------------|
+| Auth/login ekranı | 01-authentication.md |
+| Debate oluşturma/listeleme | 02-debate-lifecycle.md |
+| Debate canlı oturum | 02 + 03 + 04 + 08 (bir kez) |
+| Katılımcı yönetimi | 03-participant-flow.md |
+| Chat/argüman/reaction | 04-interactions.md |
+| Oylama akışı | 04-interactions.md |
+| Dosya yükleme | 05-file-upload.md |
+| Online/offline göstergesi | 09-presence.md |
+| WS bağlantı kurma | 08-websocket.md (bir kez) |
+| Error handling | 07-error-codes.md (lookup) |
+| Genel kural kontrolü | 06-business-rules.md (checklist) |
+
+## Ek Dokümanlar
+- 07-error-codes.md — Tüm business error code'lar + ExceptionResponse formatı
+- 08-websocket.md — WS bağlantı protokolü, server-push-only mimarisi
+- 09-presence.md — Presence (online/offline) + depletion timer
