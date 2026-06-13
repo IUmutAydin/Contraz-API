@@ -3,7 +3,6 @@ package com.founder.userservice.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
@@ -27,7 +26,6 @@ public class EmailService {
         this.mailFrom = mailFrom;
     }
 
-    @Async
     public void sendActivationEmail(String to, String token) {
         try {
             Context context = new Context();
@@ -46,7 +44,6 @@ public class EmailService {
         }
     }
 
-    @Async
     public void sendEmailChangeEmail(String to, String token) {
         try {
             Context context = new Context();
@@ -65,7 +62,6 @@ public class EmailService {
         }
     }
 
-    @Async
     public void sendPasswordChangeEmail(String to, String token) {
         try {
             Context context = new Context();
@@ -84,7 +80,6 @@ public class EmailService {
         }
     }
 
-    @Async
     public void sendPasswordResetEmail(String to, String token) {
         try {
             Context context = new Context();
