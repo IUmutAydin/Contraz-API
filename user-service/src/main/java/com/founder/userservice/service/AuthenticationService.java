@@ -142,7 +142,11 @@ public class AuthenticationService {
     }
 
     private String generateAndSendToken(User user, TokenType type) throws MessagingException {
-        revokeExistingToken(user.getId());
+        tokenRepository.findByUserIdAndTypeAndStatus(user.getId(), type, TokenStatus.PENDING)
+                .forEach(t -> {
+                    t.setStatus(TokenStatus.REVOKED);
+                    tokenRepository.save(t);
+                });
         String code = generateUniqueCode(type);
 
         var token = Token.builder()
@@ -175,14 +179,6 @@ public class AuthenticationService {
         return token;
     }
 
-    private void revokeExistingToken(Integer userId) {
-        tokenRepository.findByUserIdAndStatus(userId, TokenStatus.PENDING)
-                .ifPresent(t -> {
-                    t.setStatus(TokenStatus.REVOKED);
-                    tokenRepository.save(t);
-                });
-    }
-
     private String generateUniqueCode(TokenType type) {
         var sr = new SecureRandom();
         for (int attempt = 0; attempt < 10; attempt++) {
@@ -195,5 +191,52 @@ public class AuthenticationService {
             }
         }
         throw new IllegalStateException("Failed to generate unique token after 10 attempts");
+    }
+
+    @Transactional(rollbackFor = MessagingException.class)
+    public void forgotPassword(String email) throws MessagingException {
+        var userOpt = userRepository.findByEmail(email);
+        if (userOpt.isEmpty()) {
+            return;
+        }
+
+        var user = userOpt.get();
+        tokenRepository.findByUserIdAndTypeAndStatus(user.getId(), TokenType.PASSWORD_RESET, TokenStatus.PENDING)
+                .forEach(t -> {
+                    t.setStatus(TokenStatus.REVOKED);
+                    tokenRepository.save(t);
+                });
+
+        String code = generateUniqueCode(TokenType.PASSWORD_RESET);
+        var token = Token.builder()
+                .token(code)
+                .type(TokenType.PASSWORD_RESET)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+
+        tokenRepository.save(token);
+        emailService.sendPasswordResetEmail(user.getEmail(), code);
+    }
+
+    @Transactional
+    public void resetPassword(String tokenCode, String newPassword) {
+        var token = tokenRepository.findByTokenAndTypeAndStatus(tokenCode, TokenType.PASSWORD_RESET, TokenStatus.PENDING)
+                .orElseThrow(() -> new ActivationTokenException("Invalid password reset token"));
+
+        if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
+            token.setStatus(TokenStatus.EXPIRED);
+            tokenRepository.save(token);
+            throw new ActivationTokenException("Password reset token has expired");
+        }
+
+        var user = token.getUser();
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+
+        token.setStatus(TokenStatus.USED);
+        token.setValidatedAt(LocalDateTime.now());
+        tokenRepository.save(token);
     }
 }

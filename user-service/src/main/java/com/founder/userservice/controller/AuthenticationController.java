@@ -1,6 +1,8 @@
 package com.founder.userservice.controller;
 
 import com.founder.userservice.dto.request.AuthenticationRequest;
+import com.founder.userservice.dto.request.ForgotPasswordRequest;
+import com.founder.userservice.dto.request.PasswordResetRequest;
 import com.founder.userservice.dto.request.RefreshTokenRequest;
 import com.founder.userservice.dto.request.RegistrationRequest;
 import com.founder.userservice.dto.response.AuthenticationResponse;
@@ -113,5 +115,26 @@ public class AuthenticationController {
             @RequestParam String email) throws MessagingException {
         authenticationService.resendActivation(email);
         return ResponseEntity.accepted().build();
+    }
+
+    @Operation(summary = "Request password reset", description = "Sends a password reset code to the specified email address if an account exists with that email. Always returns 202 to prevent email enumeration.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "If email exists, reset code sent; if not, silently accepted")
+    })
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) throws MessagingException {
+        authenticationService.forgotPassword(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    @Operation(summary = "Reset password", description = "Resets the user's password using the token received via email.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Password reset successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid or expired reset token")
+    })
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody PasswordResetRequest request) {
+        authenticationService.resetPassword(request.token(), request.newPassword());
+        return ResponseEntity.ok().build();
     }
 }

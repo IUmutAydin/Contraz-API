@@ -122,6 +122,12 @@ public class UserService {
             throw new UserAlreadyExistsException("Email already registered: " + request.newEmail());
         }
 
+        tokenRepository.findByUserIdAndTypeAndStatus(userId, TokenType.EMAIL_CHANGE, TokenStatus.PENDING)
+                .forEach(t -> {
+                    t.setStatus(TokenStatus.REVOKED);
+                    tokenRepository.save(t);
+                });
+
         String code = generateUniqueCode(TokenType.EMAIL_CHANGE);
         Token token = Token.builder()
                 .token(code)
@@ -173,6 +179,12 @@ public class UserService {
             throw new PasswordMismatchException("New password and confirmation do not match");
         }
 
+        tokenRepository.findByUserIdAndTypeAndStatus(userId, TokenType.PASSWORD_RESET, TokenStatus.PENDING)
+                .forEach(t -> {
+                    t.setStatus(TokenStatus.REVOKED);
+                    tokenRepository.save(t);
+                });
+
         String code = generateUniqueCode(TokenType.PASSWORD_RESET);
         Token token = Token.builder()
                 .token(code)
@@ -207,8 +219,6 @@ public class UserService {
         token.setStatus(TokenStatus.USED);
         token.setValidatedAt(LocalDateTime.now());
         tokenRepository.save(token);
-
-        outboxHelper.saveOutbox(user.getId(), EventType.USER_UPDATED, eventMapper.toUserUpdatedEvent(user));
     }
 
     private String generateUniqueCode(TokenType type) {

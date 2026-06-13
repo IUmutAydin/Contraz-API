@@ -5,7 +5,10 @@ import com.founder.userservice.config.BaseIT;
 import com.founder.userservice.dto.request.AuthenticationRequest;
 import com.founder.userservice.dto.request.RefreshTokenRequest;
 import com.founder.userservice.dto.request.RegistrationRequest;
+import com.founder.userservice.dto.request.ForgotPasswordRequest;
+import com.founder.userservice.dto.request.PasswordResetRequest;
 import com.founder.userservice.entity.user.TokenStatus;
+import com.founder.userservice.entity.user.TokenType;
 import com.founder.userservice.repository.user.RefreshTokenRepository;
 import com.founder.userservice.repository.user.TokenRepository;
 import org.junit.jupiter.api.Test;
@@ -205,6 +208,69 @@ class AuthenticationControllerIT extends BaseIT {
         mockMvc.perform(get("/auth/activate-account")
                         .param("token", "999999")
                         .param("email", "john@example.com"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void forgotPassword_validEmail_returns202() throws Exception {
+        saveUser("john@example.com", "John", "Doe");
+        var request = new ForgotPasswordRequest("john@example.com");
+
+        mockMvc.perform(post("/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isAccepted());
+
+        var user = userRepository.findByEmail("john@example.com").orElseThrow();
+        var token = tokenRepository.findByUserIdAndStatus(user.getId(), TokenStatus.PENDING);
+        assertThat(token).isPresent();
+        assertThat(token.get().getType()).isEqualTo(TokenType.PASSWORD_RESET);
+    }
+
+    @Test
+    void forgotPassword_nonExistentEmail_returns202() throws Exception {
+        var request = new ForgotPasswordRequest("nobody@example.com");
+
+        mockMvc.perform(post("/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
+    void resetPassword_validToken_returns200() throws Exception {
+        saveUser("john@example.com", "John", "Doe");
+        var forgotRequest = new ForgotPasswordRequest("john@example.com");
+
+        mockMvc.perform(post("/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(forgotRequest)))
+                .andExpect(status().isAccepted());
+
+        var user = userRepository.findByEmail("john@example.com").orElseThrow();
+        var token = tokenRepository.findByUserIdAndStatus(user.getId(), TokenStatus.PENDING).orElseThrow();
+
+        var resetRequest = new PasswordResetRequest(token.getToken(), "NewStr0ng!Pass");
+
+        mockMvc.perform(post("/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(resetRequest)))
+                .andExpect(status().isOk());
+
+        var updatedUser = userRepository.findByEmail("john@example.com").orElseThrow();
+        assertThat(passwordEncoder.matches("NewStr0ng!Pass", updatedUser.getPassword())).isTrue();
+
+        var usedToken = tokenRepository.findById(token.getId()).orElseThrow();
+        assertThat(usedToken.getStatus()).isEqualTo(TokenStatus.USED);
+    }
+
+    @Test
+    void resetPassword_invalidToken_returns400() throws Exception {
+        var resetRequest = new PasswordResetRequest("999999", "NewStr0ng!Pass");
+
+        mockMvc.perform(post("/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(resetRequest)))
                 .andExpect(status().isBadRequest());
     }
 

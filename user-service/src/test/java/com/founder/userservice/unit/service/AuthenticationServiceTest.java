@@ -275,9 +275,8 @@ class AuthenticationServiceTest {
         var user = User.builder().id(1).email("john@example.com").enabled(false).build();
 
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
-        when(tokenRepository.findByUserIdAndStatus(eq(1), eq(TokenStatus.PENDING)))
-                .thenReturn(Optional.empty());
-        when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tokenRepository.findByUserIdAndTypeAndStatus(eq(1), eq(TokenType.ACTIVATION), eq(TokenStatus.PENDING)))
+                .thenReturn(List.of());
 
         authenticationService.resendActivation("john@example.com");
 
@@ -302,5 +301,144 @@ class AuthenticationServiceTest {
 
         assertThatThrownBy(() -> authenticationService.resendActivation("nobody@example.com"))
                 .isInstanceOf(org.springframework.security.core.userdetails.UsernameNotFoundException.class);
+    }
+
+    @Test
+    void forgotPassword_success() throws Exception {
+        var user = User.builder().id(1).email("john@example.com").build();
+
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findByUserIdAndTypeAndStatus(eq(1), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))
+                .thenReturn(List.of());
+        when(tokenRepository.existsByTokenAndTypeAndStatus(anyString(), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))
+                .thenReturn(false);
+        when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authenticationService.forgotPassword("john@example.com");
+
+        verify(tokenRepository).save(any(Token.class));
+        verify(emailService).sendPasswordResetEmail(eq("john@example.com"), anyString());
+    }
+
+    @Test
+    void forgotPassword_revokesExistingToken() throws Exception {
+        var user = User.builder().id(1).email("john@example.com").build();
+        var existingToken = Token.builder()
+                .id(99)
+                .token("111111")
+                .type(TokenType.PASSWORD_RESET)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findByUserIdAndTypeAndStatus(eq(1), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))
+                .thenReturn(List.of(existingToken));
+        when(tokenRepository.existsByTokenAndTypeAndStatus(anyString(), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))
+                .thenReturn(false);
+        when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authenticationService.forgotPassword("john@example.com");
+
+        assertThat(existingToken.getStatus()).isEqualTo(TokenStatus.REVOKED);
+        verify(tokenRepository, atLeast(2)).save(any(Token.class));
+        verify(emailService).sendPasswordResetEmail(eq("john@example.com"), anyString());
+    }
+
+    @Test
+    void forgotPassword_emailNotFound_silentlyReturns() throws Exception {
+        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+
+        authenticationService.forgotPassword("nobody@example.com");
+
+        verify(tokenRepository, never()).save(any(Token.class));
+        verify(emailService, never()).sendPasswordResetEmail(anyString(), anyString());
+    }
+
+    @Test
+    void forgotPassword_sendsUniqueCode() throws Exception {
+        var user = User.builder().id(1).email("john@example.com").build();
+
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.findByUserIdAndTypeAndStatus(eq(1), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))
+                .thenReturn(List.of());
+        when(tokenRepository.existsByTokenAndTypeAndStatus(anyString(), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))
+                .thenReturn(true, false);
+        when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authenticationService.forgotPassword("john@example.com");
+
+        verify(emailService).sendPasswordResetEmail(eq("john@example.com"), anyString());
+    }
+
+    @Test
+    void resetPassword_success() {
+        var user = User.builder().id(1).email("john@example.com").password("oldHash").build();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.PASSWORD_RESET)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+        when(passwordEncoder.encode("NewStr0ng!Pass")).thenReturn("encodedNewPassword");
+        when(userRepository.save(any(User.class))).thenReturn(user);
+
+        authenticationService.resetPassword("123456", "NewStr0ng!Pass");
+
+        assertThat(user.getPassword()).isEqualTo("encodedNewPassword");
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
+        assertThat(token.getValidatedAt()).isNotNull();
+    }
+
+    @Test
+    void resetPassword_invalidToken_throwsException() {
+        when(tokenRepository.findByTokenAndTypeAndStatus("999999", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authenticationService.resetPassword("999999", "NewStr0ng!Pass"))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Invalid password reset token");
+    }
+
+    @Test
+    void resetPassword_expiredToken_throwsException() {
+        var user = User.builder().id(1).email("john@example.com").build();
+        var token = Token.builder()
+                .id(1)
+                .token("123456")
+                .type(TokenType.PASSWORD_RESET)
+                .status(TokenStatus.PENDING)
+                .createdAt(LocalDateTime.now().minusMinutes(20))
+                .expiresAt(LocalDateTime.now().minusMinutes(10))
+                .user(user)
+                .build();
+
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+
+        assertThatThrownBy(() -> authenticationService.resetPassword("123456", "NewStr0ng!Pass"))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Password reset token has expired");
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
+        verify(tokenRepository).save(token);
+    }
+
+    @Test
+    void resetPassword_tokenAlreadyUsed_throwsException() {
+        when(tokenRepository.findByTokenAndTypeAndStatus("123456", TokenType.PASSWORD_RESET, TokenStatus.PENDING))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authenticationService.resetPassword("123456", "NewStr0ng!Pass"))
+                .isInstanceOf(ActivationTokenException.class)
+                .hasMessage("Invalid password reset token");
     }
 }

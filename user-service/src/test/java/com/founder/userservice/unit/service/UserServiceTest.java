@@ -395,13 +395,10 @@ class UserServiceTest {
                 .thenReturn(Optional.of(token));
         when(passwordEncoder.encode("NewPassword456")).thenReturn("encodedNewPass");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, null, true));
-
         userService.confirmPasswordChange(1, new PasswordChangeConfirmRequest("123456", "NewPassword456"));
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.USED);
         assertThat(user.getPassword()).isEqualTo("encodedNewPass");
-        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
     }
 
     @Test

@@ -83,4 +83,23 @@ public class EmailService {
             throw new RuntimeException("Failed to send password change email", e);
         }
     }
+
+    @Async
+    public void sendPasswordResetEmail(String to, String token) {
+        try {
+            Context context = new Context();
+            context.setVariable("token", token);
+            String html = templateEngine.process("password_reset", context);
+
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setTo(to);
+            helper.setFrom(mailFrom);
+            helper.setSubject("Password Reset");
+            helper.setText(html, true);
+            mailSender.send(message);
+        } catch (MessagingException e) {
+            throw new RuntimeException("Failed to send password reset email", e);
+        }
+    }
 }
