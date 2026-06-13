@@ -48,7 +48,7 @@ class UserControllerIT extends BaseIT {
     @Test
     void updateUser_returns200() throws Exception {
         var user = saveUser();
-        var request = new UserUpdateRequest("Updated", "Name", "updated_user", LocalDate.of(1990, 5, 15), null);
+        var request = new UserUpdateRequest("Updated", "Name", "updated_user", LocalDate.of(1990, 5, 15), "updated@example.com");
 
         mockMvc.perform(put("/user/me")
                         .header("X-Gateway-Secret", "test-gateway-secret")
@@ -110,7 +110,7 @@ class UserControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
-                .andExpect(status().isOk());
+                .andExpect(status().isAccepted());
 
         var token = tokenRepository.findByUserIdAndStatus(user.getId(), TokenStatus.PENDING);
         assertThat(token).isPresent();
