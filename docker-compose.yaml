@@ -335,11 +335,9 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
-      MAIL_HOST: ${MAIL_HOST:-smtp.resend.com}
-      MAIL_PORT: ${MAIL_PORT:-465}
-      MAIL_USERNAME: ${MAIL_USERNAME:-resend}
-      MAIL_PASSWORD: ${MAIL_PASSWORD}
-      MAIL_FROM: ${MAIL_FROM:-noreply@mail.contraz.app}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      RESEND_API_URL: ${RESEND_API_URL}
+      MAIL_FROM: ${MAIL_FROM}
     depends_on:
       config-server:
         condition: service_healthy

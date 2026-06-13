@@ -32,6 +32,7 @@ com.founder.userservice/
 ├── config/
 │   ├── BeanConfig.java                    ← Bean tanımları
 │   ├── KafkaConfig.java                   ← user.events topic (compact)
+│   ├── ResendConfig.java                  ← RestClient bean (Resend HTTP API)
 │   └── TopicConfig.java                   ← user.events topic (DLT)
 ├── controller/
 │   ├── AuthenticationController.java      ← /auth/** (public)
@@ -49,7 +50,8 @@ com.founder.userservice/
 │   │   ├── PasswordChangeConfirmRequest.java ← Şifre onayı
 │   │   ├── ProfileUpdateRequest.java      ← Profil güncelleme (bio, education, location, profilePictureId)
 │   │   ├── UserUpdateRequest.java         ← Full update
-│   │   └── UserPatchRequest.java          ← Partial update
+│   │   ├── UserPatchRequest.java          ← Partial update
+│   │   └── ResendEmailRequest.java        ← Resend API request body
 │   └── response/
 │       ├── AuthenticationResponse.java    ← JWT token
 │       ├── ProfileResponse.java           ← @Builder, profil bilgisi
@@ -110,7 +112,7 @@ com.founder.userservice/
     ├── RefreshTokenService.java           ← create, validateAndRotate, revoke, revokeAll
     ├── UserService.java                   ← CRUD, email/password change, soft/hard delete
     ├── ProfileService.java                ← getProfile, updateProfile (outbox: PROFILE_UPDATED)
-    ├── EmailService.java                  ← Async email (Thymeleaf)
+    ├── EmailService.java                  ← Email via Resend HTTP API (Thymeleaf)
     └── TokenCleanupScheduler.java         ← @Scheduled(1h) expired/old token cleanup
 ```
 
@@ -127,7 +129,7 @@ com.founder.userservice/
 | Kafka 7.6.1 | Event producer (user.events) |
 | jjwt 0.12.6 | JWT generation |
 | Thymeleaf | Email template'leri |
-| JavaMailSender | Email gönderimi (MailDev) |
+| RestClient (Spring) | Resend HTTP API ile email gönderimi |
 | Actuator | Health + info endpoints |
 
 ---
@@ -240,7 +242,7 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 | `application-test.yml` | Test profile: Testcontainers PG, ayrı JWT secret |
 | `PostgresTestContainer` | Singleton PG container |
 | `BaseIT` | Base integration test class |
-| `TestMailConfig` | NoOp JavaMailSender |
+| `TestResendConfig` | Mock RestClient |
 | `TestKafkaConfig` | NoOp KafkaTemplate |
 
 ---

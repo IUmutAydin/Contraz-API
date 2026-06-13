@@ -1,96 +1,59 @@
 package com.founder.userservice.service;
 
+import com.founder.userservice.dto.request.ResendEmailRequest;
 import com.founder.userservice.exception.error.EmailSendException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
-import jakarta.mail.internet.MimeMessage;
+import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private final RestClient resendRestClient;
     private final TemplateEngine templateEngine;
-    private final String mailFrom;
 
-    public EmailService(
-            JavaMailSender mailSender,
-            TemplateEngine templateEngine,
-            @Value("${app.mail.from:noreply@mail.contraz.app}") String mailFrom) {
-        this.mailSender = mailSender;
-        this.templateEngine = templateEngine;
-        this.mailFrom = mailFrom;
-    }
+    @Value("${app.mail.from:noreply@mail.contraz.app}")
+    private String mailFrom;
 
     public void sendActivationEmail(String to, String token) {
-        try {
-            Context context = new Context();
-            context.setVariable("token", token);
-            String html = templateEngine.process("activate_account", context);
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setTo(to);
-            helper.setFrom(mailFrom);
-            helper.setSubject("Account Activation");
-            helper.setText(html, true);
-            mailSender.send(message);
-        } catch (Exception e) {
-            throw new EmailSendException("Failed to send activation email: " + e.getMessage());
-        }
+        sendEmail(to, "Account Activation", "activate_account", token);
     }
 
     public void sendEmailChangeEmail(String to, String token) {
-        try {
-            Context context = new Context();
-            context.setVariable("token", token);
-            String html = templateEngine.process("email_change", context);
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setTo(to);
-            helper.setFrom(mailFrom);
-            helper.setSubject("Email Change Confirmation");
-            helper.setText(html, true);
-            mailSender.send(message);
-        } catch (Exception e) {
-            throw new EmailSendException("Failed to send email change email: " + e.getMessage());
-        }
+        sendEmail(to, "Email Change Confirmation", "email_change", token);
     }
 
     public void sendPasswordChangeEmail(String to, String token) {
-        try {
-            Context context = new Context();
-            context.setVariable("token", token);
-            String html = templateEngine.process("password_change", context);
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setTo(to);
-            helper.setFrom(mailFrom);
-            helper.setSubject("Password Change Confirmation");
-            helper.setText(html, true);
-            mailSender.send(message);
-        } catch (Exception e) {
-            throw new EmailSendException("Failed to send password change email: " + e.getMessage());
-        }
+        sendEmail(to, "Password Change Confirmation", "password_change", token);
     }
 
     public void sendPasswordResetEmail(String to, String token) {
+        sendEmail(to, "Password Reset", "password_reset", token);
+    }
+
+    private void sendEmail(String to, String subject, String template, String token) {
         try {
             Context context = new Context();
             context.setVariable("token", token);
-            String html = templateEngine.process("password_reset", context);
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setTo(to);
-            helper.setFrom(mailFrom);
-            helper.setSubject("Password Reset");
-            helper.setText(html, true);
-            mailSender.send(message);
-        } catch (Exception e) {
-            throw new EmailSendException("Failed to send password reset email: " + e.getMessage());
+            String html = templateEngine.process(template, context);
+
+            ResendEmailRequest request = new ResendEmailRequest(
+                    mailFrom, List.of(to), subject, html);
+
+            resendRestClient.post()
+                    .uri("/emails")
+                    .body(request)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException e) {
+            throw new EmailSendException("Failed to send email: " + e.getMessage());
         }
     }
 }

@@ -57,9 +57,6 @@ spring:
       pool:
         size: 2
       thread-name-prefix: scheduler-
-  mail:
-    host: ${MAIL_HOST:mail-dev}
-    port: ${MAIL_PORT:1025}
 
 redis:
   debate-ttl-seconds: 43200

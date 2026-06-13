@@ -24,7 +24,7 @@ import java.util.List;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestMailConfig.class, TestKafkaConfig.class})
+@Import({TestResendConfig.class, TestKafkaConfig.class})
 public abstract class BaseIT {
 
     static {

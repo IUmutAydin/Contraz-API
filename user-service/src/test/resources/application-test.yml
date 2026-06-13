@@ -24,9 +24,6 @@ spring:
     locations: classpath:db/migration
   kafka:
     bootstrap-servers: localhost:9092
-  mail:
-    host: localhost
-    port: 1025
 
 server:
   servlet:
@@ -43,3 +40,12 @@ gateway:
 eureka:
   client:
     enabled: false
+
+app:
+  resend:
+    api-url: https://api.resend.com
+    api-key: test-key
+    connect-timeout: 5s
+    read-timeout: 10s
+  mail:
+    from: noreply@mail.contraz.app

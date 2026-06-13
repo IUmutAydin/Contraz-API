@@ -26,19 +26,20 @@ spring:
     producer:
       properties:
         spring.json.add.type.headers: true
-  mail:
-    host: ${MAIL_HOST:mail-dev}
-    port: ${MAIL_PORT:1025}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    properties:
-      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
-      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:false}
   task:
     scheduling:
       pool:
         size: 2
       thread-name-prefix: scheduler-
+
+app:
+  resend:
+    api-url: ${RESEND_API_URL}
+    api-key: ${RESEND_API_KEY}
+    connect-timeout: 5s
+    read-timeout: 10s
+  mail:
+    from: ${MAIL_FROM}
 
 user:
   scheduler:
