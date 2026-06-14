@@ -103,7 +103,8 @@ Consumer'lar `__TypeId__` header'ından deserialization yapar — mevcut `spring
 
 ```bash
 # Build + Infrastructure + Services + Connector deploy
-./scripts/dev.sh up
+# NOT: dev.sh henüz oluşturulmadı. Bunun yerine:
+#   docker compose up -d    (container'ları başlatır, connector'lar otomatik deploy edilir)
 ```
 
 ### Script Komutları
@@ -424,6 +425,8 @@ docker logs debate-app-kafka-connect -f --since 5m
 
 # Connector sil ve yeniden oluştur
 curl -X DELETE http://localhost:8083/connectors/user-outbox-connector
+
+# Connector'lar artık docker compose up ile otomatik deploy edilir. Manuel deploy için:
 bash scripts/deploy-connectors.sh
 
 # PG replication slot durumu

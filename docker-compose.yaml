@@ -170,6 +170,8 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_RETENTION_HOURS: 168
       CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
     networks:
       - debate-network
     healthcheck:
@@ -190,6 +192,7 @@ services:
     container_name: kafka-connect
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       GROUP_ID: kafka-connect-cluster
       CONFIG_STORAGE_TOPIC: connect_configs
       OFFSET_STORAGE_TOPIC: connect_offsets
@@ -201,6 +204,8 @@ services:
       VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
       KEY_CONVERTER_SCHEMAS_ENABLE: "false"
       VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+    volumes:
+      - ./debezium:/connectors:ro
     networks:
       - debate-network
     depends_on:
@@ -217,6 +222,23 @@ services:
         reservations:
           memory: 384M
     restart: unless-stopped
+
+  debezium-connector-init:
+    image: curlimages/curl:8.12.1
+    container_name: connector-init
+    depends_on:
+      kafka-connect:
+        condition: service_healthy
+    volumes:
+      - ./debezium:/connectors:ro
+      - ./scripts/deploy-connectors.sh:/deploy-connectors.sh:ro
+    entrypoint: ["/bin/sh", "/deploy-connectors.sh"]
+    environment:
+      KAFKA_CONNECT_URL: http://kafka-connect:8083
+      CONNECTORS_DIR: /connectors
+    networks:
+      - debate-network
+    restart: "no"
 
   # ──────────────────── Platform Services ────────────────────
 
@@ -606,6 +628,7 @@ volumes:
   mongo_data:
   prometheus_data:
   grafana_data:
+  kafka_data:
   loki_data:
   tempo_data:
 

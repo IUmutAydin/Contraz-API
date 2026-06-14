@@ -1,53 +1,53 @@
 #!/bin/bash
-set -euo pipefail
+set -e
 
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-NC='\033[0m'
+KAFKA_CONNECT="${KAFKA_CONNECT_URL:-http://localhost:8083}"
+MAX_RETRIES=30
+RETRY_INTERVAL=3
 
-log() { echo -e "${GREEN}[INFO]${NC} $*"; }
-err() { echo -e "${RED}[ERROR]${NC} $*" >&2; }
-
-CONNECT_URL="http://localhost:8083"
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-DEBEZIUM_DIR="$(dirname "$SCRIPT_DIR")/debezium"
-
-deploy_connector() {
-    local name=$1
-    local file="$DEBEZIUM_DIR/$2"
-
-    if curl -sf --max-time 5 "$CONNECT_URL/connectors/$name" > /dev/null 2>&1; then
-        local state=$(curl -sf --max-time 5 "$CONNECT_URL/connectors/$name/status" 2>/dev/null | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
-        if [ "$state" = "RUNNING" ]; then
-            log "Connector '$name' already RUNNING — skipping"
-            return 0
-        fi
-        log "Connector '$name' exists ($state) — recreating..."
-        curl -s --max-time 10 -X DELETE "$CONNECT_URL/connectors/$name" > /dev/null 2>&1
-        sleep 2
-    fi
-
-    log "Creating connector '$name'..."
-    envsubst < "$file" | curl -s --max-time 15 -X POST "$CONNECT_URL/connectors" \
-        -H "Content-Type: application/json" -d @- 2>/dev/null && echo "" || { err "Failed to create '$name'"; return 1; }
-}
-
-log "Waiting for Kafka Connect..."
-i=0
-while ! curl -sf "$CONNECT_URL/" > /dev/null 2>&1; do
-    i=$((i + 1)); [ $i -ge 60 ] && { err "Kafka Connect timeout"; exit 1; }; sleep 2
+echo "Waiting for Kafka Connect to be ready..."
+for i in $(seq 1 $MAX_RETRIES); do
+  if curl -sf "$KAFKA_CONNECT/" > /dev/null 2>&1; then
+    echo "Kafka Connect is ready."
+    break
+  fi
+  echo "Attempt $i/$MAX_RETRIES: Kafka Connect not ready, waiting ${RETRY_INTERVAL}s..."
+  sleep $RETRY_INTERVAL
 done
-log "Kafka Connect ready"
 
-export DB_USER=${DEBEZIUM_DB_USER:-admin}
-export DB_PASSWORD=${DEBEZIUM_DB_PASSWORD:-1234}
+if ! curl -sf "$KAFKA_CONNECT/" > /dev/null 2>&1; then
+  echo "ERROR: Kafka Connect did not become ready after $MAX_RETRIES attempts."
+  exit 1
+fi
 
-deploy_connector "user-outbox-connector"   "register-user-outbox-connector.json"
-deploy_connector "debate-outbox-connector" "register-debate-outbox-connector.json"
-deploy_connector "file-outbox-connector"   "register-file-outbox-connector.json"
+CONNECTORS_DIR="${CONNECTORS_DIR:-/connectors}"
 
-log "Connector statuses:"
-for conn in user-outbox-connector debate-outbox-connector file-outbox-connector; do
-    state=$(curl -sf "$CONNECT_URL/connectors/$conn/status" 2>/dev/null | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
-    log "  $conn: ${state:-UNKNOWN}"
+for connector_file in "$CONNECTORS_DIR"/register-*-outbox-connector.json; do
+  if [ ! -f "$connector_file" ]; then
+    echo "WARNING: No connector files found in $CONNECTORS_DIR"
+    break
+  fi
+
+  connector_name=$(basename "$connector_file" .json | sed 's/^register-//')
+
+  echo "Deploying connector: $connector_name"
+  HTTP_CODE=$(curl -s -o /tmp/connector_response.txt -w "%{http_code}" \
+    -X PUT "$KAFKA_CONNECT/connectors/$connector_name/config" \
+    -H "Content-Type: application/json" \
+    -d "@$connector_file")
+
+  if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "201" ]; then
+    echo "  ✓ $connector_name deployed successfully (HTTP $HTTP_CODE)"
+  else
+    echo "  ✗ $connector_name deployment failed (HTTP $HTTP_CODE)"
+    cat /tmp/connector_response.txt
+    exit 1
+  fi
+done
+
+echo ""
+echo "Connector status:"
+for connector_name in user-outbox debate-outbox file-outbox; do
+  STATE=$(curl -sf "$KAFKA_CONNECT/connectors/$connector_name/status" | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
+  echo "  $connector_name: ${STATE:-UNKNOWN}"
 done
