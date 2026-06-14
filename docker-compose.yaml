@@ -227,6 +227,12 @@ services:
     depends_on:
       kafka-connect:
         condition: service_started
+      user-service:
+        condition: service_healthy
+      debate-service:
+        condition: service_healthy
+      file-service:
+        condition: service_healthy
     configs:
       - source: deploy_script
         target: /deploy-connectors.sh
@@ -894,6 +900,9 @@ configs:
         echo "ERROR: Kafka Connect did not become ready after $$MAX_RETRIES attempts."
         exit 1
       fi
+
+      echo "Waiting 60s for Flyway to finish migrations..."
+      sleep 60
 
       CONNECTORS_DIR="$${CONNECTORS_DIR:-/connectors}"
 

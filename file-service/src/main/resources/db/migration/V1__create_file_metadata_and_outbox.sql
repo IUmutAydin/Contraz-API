@@ -47,4 +47,4 @@ CREATE TABLE profile_picture_metadata (
 CREATE INDEX idx_pp_metadata_user ON profile_picture_metadata(user_id, deleted, created_at DESC);
 CREATE INDEX idx_pp_metadata_pending_cleanup ON profile_picture_metadata(status, expires_at) WHERE status = 'PENDING';
 
-CREATE PUBLICATION IF NOT EXISTS dbz_file_outbox_pub FOR TABLE outbox_events;
+CREATE PUBLICATION dbz_file_outbox_pub FOR TABLE outbox_events;
