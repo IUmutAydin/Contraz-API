@@ -877,7 +877,7 @@ configs:
       set -e
 
       KAFKA_CONNECT="$${KAFKA_CONNECT_URL:-http://localhost:8083}"
-      MAX_RETRIES=30
+      MAX_RETRIES=60
       RETRY_INTERVAL=3
 
       echo "Waiting for Kafka Connect to be ready..."
