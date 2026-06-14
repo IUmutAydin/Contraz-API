@@ -299,6 +299,7 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
     depends_on:
       config-server:
         condition: service_healthy
