@@ -9,4 +9,4 @@ CREATE TABLE outbox_events (
 
 CREATE INDEX idx_outbox_created ON outbox_events (created_at);
 
-CREATE PUBLICATION IF NOT EXISTS dbz_user_outbox_pub FOR TABLE outbox_events;
+CREATE PUBLICATION dbz_user_outbox_pub FOR TABLE outbox_events;
