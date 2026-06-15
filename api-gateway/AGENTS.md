@@ -44,6 +44,7 @@ src/main/resources/
 |-------|--------|------|
 | `/api/v1/auth/**` | `lb://user-service` | Public |
 | `/api/v1/user/**` | `lb://user-service` | JWT required |
+| `/api/v1/users/**` | `lb://user-service` | JWT required |
 | `/api/v1/debates/**` | `lb://debate-service` | JWT required |
 | `/api/v1/presence/**` | `lb://debate-service` | JWT required |
 | `/api/v1/files/**` | `lb://file-service` | JWT required |

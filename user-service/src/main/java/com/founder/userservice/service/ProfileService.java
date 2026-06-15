@@ -25,10 +25,22 @@ public class ProfileService {
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
 
+    @Transactional(readOnly = true)
     public ProfileResponse getProfile(Integer userId) {
-        return userProfileRepository.findByUser_Id(userId)
-                .map(profileMapper::toResponse)
-                .orElseGet(() -> ProfileResponse.builder().userId(userId).build());
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+        UserProfile profile = userProfileRepository.findByUser_Id(userId)
+                .orElseGet(() -> UserProfile.builder().user(user).build());
+        return profileMapper.toResponse(profile);
+    }
+
+    @Transactional(readOnly = true)
+    public ProfileResponse getPublicProfile(Integer userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+        UserProfile profile = userProfileRepository.findByUser_Id(userId)
+                .orElseGet(() -> UserProfile.builder().user(user).build());
+        return profileMapper.toResponse(profile);
     }
 
     @Transactional

@@ -36,6 +36,11 @@ gateway:
         capacity: 120
         refill-seconds: 60
         key-strategy: USER
+      users:
+        path-pattern: /api/v1/users/**
+        capacity: 120
+        refill-seconds: 60
+        key-strategy: USER
       debate:
         path-pattern: /api/v1/debates/**
         capacity: 60

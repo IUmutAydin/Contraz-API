@@ -7,6 +7,12 @@ import lombok.Builder;
 public record ProfileResponse(
         @Schema(description = "Owner user identifier", example = "1")
         Integer userId,
+        @Schema(description = "Unique public username", example = "johndoe")
+        String userName,
+        @Schema(description = "User's first name", example = "John")
+        String firstName,
+        @Schema(description = "User's last name", example = "Doe")
+        String lastName,
         @Schema(description = "User biography", example = "Full-stack developer passionate about microservices")
         String bio,
         @Schema(description = "Education information", example = "BSc Computer Science — MIT")

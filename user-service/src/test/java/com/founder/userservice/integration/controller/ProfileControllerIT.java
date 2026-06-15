@@ -2,6 +2,7 @@ package com.founder.userservice.integration.controller;
 
 import com.founder.userservice.config.BaseIT;
 import com.founder.userservice.dto.request.ProfileUpdateRequest;
+import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -128,5 +129,94 @@ class ProfileControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // --- GET /api/v1/users/{id}/profile (UserProfileController) ---
+
+    @Test
+    void getPublicProfile_existingUserWithProfile_returns200() throws Exception {
+        var user = saveUser();
+        var profile = UserProfile.builder()
+                .user(user)
+                .bio("Hello world")
+                .education("MIT")
+                .location("Istanbul")
+                .profilePictureId("pic-123")
+                .build();
+        userProfileRepository.save(profile);
+
+        mockMvc.perform(get("/users/{id}/profile", user.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", user.getId().toString())
+                        .header("X-User-Email", user.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(user.getId()))
+                .andExpect(jsonPath("$.userName").value("test"))
+                .andExpect(jsonPath("$.firstName").value("Test"))
+                .andExpect(jsonPath("$.lastName").value("User"))
+                .andExpect(jsonPath("$.bio").value("Hello world"))
+                .andExpect(jsonPath("$.education").value("MIT"))
+                .andExpect(jsonPath("$.location").value("Istanbul"))
+                .andExpect(jsonPath("$.profilePictureId").value("pic-123"))
+                .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void getPublicProfile_nonExistentUser_returns404() throws Exception {
+        mockMvc.perform(get("/users/{id}/profile", 9999)
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.businessErrorCode").value(307))
+                .andExpect(jsonPath("$.businessErrorDescription").value("User not found"))
+                .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void getPublicProfile_userWithoutProfile_returns200() throws Exception {
+        var user = saveUser("noprofile@test.com", "No", "Profile");
+
+        mockMvc.perform(get("/users/{id}/profile", user.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", user.getId().toString())
+                        .header("X-User-Email", user.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(user.getId()))
+                .andExpect(jsonPath("$.userName").value("noprofile"))
+                .andExpect(jsonPath("$.firstName").value("No"))
+                .andExpect(jsonPath("$.lastName").value("Profile"))
+                .andExpect(jsonPath("$.bio").isEmpty())
+                .andExpect(jsonPath("$.education").isEmpty())
+                .andExpect(jsonPath("$.location").isEmpty())
+                .andExpect(jsonPath("$.profilePictureId").isEmpty())
+                .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void getPublicProfile_withoutAuth_returns401() throws Exception {
+        mockMvc.perform(get("/users/{id}/profile", 1))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void getProfile_shouldNotExposeEmail() throws Exception {
+        var user = saveUser();
+        var profile = UserProfile.builder()
+                .user(user)
+                .bio("Hello")
+                .build();
+        userProfileRepository.save(profile);
+
+        mockMvc.perform(get("/user/me/profile")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", user.getId().toString())
+                        .header("X-User-Email", user.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").doesNotExist());
     }
 }

@@ -15,6 +15,9 @@ import org.mapstruct.ReportingPolicy;
 public interface ProfileMapper {
 
     @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.userNameField", target = "userName")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
     ProfileResponse toResponse(UserProfile profile);
 
     void updateFromRequest(ProfileUpdateRequest request, @MappingTarget UserProfile profile);

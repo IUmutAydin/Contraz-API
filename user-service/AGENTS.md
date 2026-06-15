@@ -37,6 +37,7 @@ com.founder.userservice/
 ├── controller/
 │   ├── AuthenticationController.java      ← /auth/** (public)
 │   ├── ProfileController.java             ← /user/me/profile/** (authenticated)
+│   ├── UserProfileController.java           ← /users/{id}/profile (authenticated, public lookup by id)
 │   └── UserController.java                ← /user/me/** (authenticated)
 ├── dto/
 │   ├── request/
@@ -154,6 +155,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | PATCH | `/user/me` | Header | Kısmi güncelleme |
 | DELETE | `/user/me` | Header | Soft/hard delete (?permanent=true) |
 | GET | `/user/me/profile` | Header | Profil bilgisi |
+| GET | `/users/{id}/profile` | Header | Public profile lookup by user id (email excluded) |
 | PUT | `/user/me/profile` | Header | Profil güncelleme (bio, education, location, profilePictureId) |
 | POST | `/user/me/change-email` | Header | Email değişiklik talebi |
 | POST | `/user/me/confirm-email` | Header | Email değişiklik onayı |
@@ -222,7 +224,7 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ## 6. Test Özeti
 
-**79 test** — 0 failure
+**84 test** — 0 failure
 
 | Kategori | Sınıf | Test Sayısı | Kapsam |
 |----------|-------|-------------|--------|
@@ -233,7 +235,7 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 | Unit | UserMapperTest | 4 | toUser, toResponse, update, patch |
 | Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints |
 | Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me |
-| Integration | ProfileControllerIT | 9 | GET/PUT /me/profile |
+| Integration | ProfileControllerIT | 14 | GET/PUT /me/profile, GET /users/{id}/profile |
 
 ### Test Altyapısı
 
