@@ -131,18 +131,6 @@ public class DebateController {
         return ResponseEntity.ok(debateQueryService.listParticipated(userId, pageable));
     }
 
-    @Operation(summary = "Get debate detail by ID", description = "Returns full debate details including participants, votes, and session info.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Debate detail returned"),
-            @ApiResponse(responseCode = "404", description = "Debate not found")
-    })
-    @GetMapping("/{id}")
-    public ResponseEntity<DebateDetailResponse> detail(
-            @AuthenticationPrincipal UserPrincipal currentUser,
-            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
-        return ResponseEntity.ok(debateQueryService.detail(id, currentUser.id()));
-    }
-
     @Operation(summary = "Get ongoing live debates", description = "Returns debates that are currently in LIVE status from Redis cache.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Live debate list returned")
@@ -164,5 +152,17 @@ public class DebateController {
     @GetMapping("/tags")
     public ResponseEntity<List<TagResponse>> listTags() {
         return ResponseEntity.ok(tagService.listTags());
+    }
+
+    @Operation(summary = "Get debate detail by ID", description = "Returns full debate details including participants, votes, and session info.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Debate detail returned"),
+            @ApiResponse(responseCode = "404", description = "Debate not found")
+    })
+    @GetMapping("/{id}")
+    public ResponseEntity<DebateDetailResponse> detail(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        return ResponseEntity.ok(debateQueryService.detail(id, currentUser.id()));
     }
 }
