@@ -484,6 +484,34 @@ services:
 
   # ──────────────────── Monitoring ────────────────────
 
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=contraz
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092
+      - KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME=debezium-connect
+      - KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS=http://kafka-connect:8083
+      - AUTH_TYPE=LOGIN_FORM
+      - SPRING_SECURITY_USER_NAME=admin
+      - SPRING_SECURITY_USER_PASSWORD=${KAFKA_UI_PASSWORD}
+      - DYNAMIC_CONFIG_ENABLED=true
+    networks:
+      - debate-network
+      - coolify
+    depends_on:
+      kafka:
+        condition: service_started
+      kafka-connect:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+        reservations:
+          memory: 192M
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.3.1
     container_name: prometheus
