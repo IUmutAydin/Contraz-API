@@ -113,9 +113,22 @@ public class DebateController {
             @Parameter(description = "Filter by debate format") @RequestParam(required = false) DebateFormat format,
             @Parameter(description = "Filter by tags") @RequestParam(required = false) List<String> tags,
             @Parameter(description = "Search term for title/description") @RequestParam(required = false) String search,
+            @Parameter(description = "Filter by creator user ID") @RequestParam(required = false) Integer creatorId,
             @Parameter(description = "Sort fields: createdAt, scheduledAt, startedAt, title, debateId. Format: field,direction")
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(debateQueryService.list(status, visibility, format, tags, search, pageable));
+        return ResponseEntity.ok(debateQueryService.list(status, visibility, format, tags, search, creatorId, pageable));
+    }
+
+    @Operation(summary = "List debates a user participated in", description = "Returns a paginated list of debates where the specified user is a participant (excluding PENDING and DECLINED).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Paginated participated debate list returned")
+    })
+    @GetMapping("/participated")
+    public ResponseEntity<Page<DebateListResponse>> listParticipated(
+            @Parameter(description = "User ID to filter participated debates by", required = true) @RequestParam Integer userId,
+            @Parameter(description = "Sort fields: createdAt, scheduledAt, startedAt, title, debateId")
+            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(debateQueryService.listParticipated(userId, pageable));
     }
 
     @Operation(summary = "Get debate detail by ID", description = "Returns full debate details including participants, votes, and session info.")

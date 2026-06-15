@@ -145,6 +145,8 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 |--------|------|----------|
 | POST/PUT/PATCH/DELETE | `/debate{s}/{id}` | CRUD |
 | GET | `/debates` | Liste (sayfalanmış, filtrelenmiş) |
+| GET | `/debates?creatorId={id}` | Liste (sayfalanmış, creator'a göre filtreli) |
+| GET | `/debates/participated?userId={id}` | User'ın katılımcı olduğu debate'ler (PENDING ve DECLINED hariç) |
 | GET | `/debates/live` | Canlı tartışmalar (Redis) |
 | POST | `/debates/{id}/start\|end\|cancel` | Lifecycle |
 | POST | `/debates/{id}/join\|invite\|accept\|decline\|leave` | Participant |
@@ -241,8 +243,9 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 | Phase 6 — Performance | Event enrichment, LAZY fetch, PG indexes, Lua atomic, Redis pipeline | ✅ |
 | Phase 7 — Redis OM | Redis OM migration, reaction bulk sync | ✅ |
 | Phase 8 — WebSocket | STOMP real-time, depletion timer, presence via subscribe | ✅ |
+| Phase 10 | User debate lookup: creator filter, participated endpoint | ✅ |
 
-**588 test** — 0 failure, 0 error
+**637 test** — 0 failure, 0 error
 
 ---
 

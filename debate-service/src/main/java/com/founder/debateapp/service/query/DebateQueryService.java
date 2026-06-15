@@ -1,5 +1,6 @@
 package com.founder.debateapp.service.query;
 
+import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
@@ -25,10 +26,10 @@ import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -50,10 +51,25 @@ public class DebateQueryService {
     private final DebateMapper debateMapper;
 
     public Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                          List<String> tags, String search, Pageable pageable) {
-        var page = sessionService.search(status, visibility, format, tags, search, true, pageable);
+                                          List<String> tags, String search, Integer creatorId, Pageable pageable) {
+        var page = sessionService.search(creatorId, status, visibility, format, tags, search, true, pageable);
         var debateIds = page.getContent().stream().map(d -> d.getDebateId()).toList();
         var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(debateIds);
+        return page.map(doc -> {
+            int debateId = doc.getDebateId();
+            int count = resolveParticipantCount(debateId, doc.getStatus(), participantCounts);
+            return documentMapper.toListResponse(doc, count);
+        });
+    }
+
+    public Page<DebateListResponse> listParticipated(Integer userId, Pageable pageable) {
+        var debateIds = participantDocumentService.findDebateIdsByParticipantUserId(userId);
+        if (debateIds.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        var page = sessionService.findByIds(debateIds, true, pageable);
+        var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(
+                page.getContent().stream().map(DebateSessionDocument::getDebateId).toList());
         return page.map(doc -> {
             int debateId = doc.getDebateId();
             int count = resolveParticipantCount(debateId, doc.getStatus(), participantCounts);

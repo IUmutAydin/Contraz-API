@@ -7,6 +7,7 @@ import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.util.PageUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -31,10 +32,11 @@ public class DebateSessionMongoRepository {
         return Optional.ofNullable(mongoTemplate.findOne(query, DebateSessionDocument.class));
     }
 
-    public Page<DebateSessionDocument> search(DebateStatus status, DebateVisibility visibility, DebateFormat format,
+    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                                  List<String> tags, String search,
                                                  boolean excludeDeleted, Pageable pageable) {
         Criteria criteria = new Criteria();
+        if (creatorId != null) criteria.and("creator.userId").is(creatorId);
         if (status != null) criteria.and("status").is(status.name());
         if (visibility != null) criteria.and("visibility").is(visibility.name());
         if (format != null) criteria.and("format").is(format.name());
@@ -51,6 +53,17 @@ public class DebateSessionMongoRepository {
             query = new Query(criteria);
         }
 
+        return PageUtils.queryPage(mongoTemplate, query, DebateSessionDocument.class, pageable);
+    }
+
+    public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted, Pageable pageable) {
+        if (debateIds == null || debateIds.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        Criteria criteria = new Criteria();
+        criteria.and("debateId").in(debateIds);
+        if (excludeDeleted) criteria.and("deleted").ne(true);
+        Query query = new Query(criteria);
         return PageUtils.queryPage(mongoTemplate, query, DebateSessionDocument.class, pageable);
     }
 }

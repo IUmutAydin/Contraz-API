@@ -29,9 +29,13 @@ public class SessionService {
                 .orElseThrow(DebateNotFoundException::new);
     }
 
-    public Page<DebateSessionDocument> search(DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                                List<String> tags, String search,
-                                                boolean excludeDeleted, Pageable pageable) {
-        return repository.search(status, visibility, format, tags, search, excludeDeleted, pageable);
+    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
+                                                 List<String> tags, String search,
+                                                 boolean excludeDeleted, Pageable pageable) {
+        return repository.search(creatorId, status, visibility, format, tags, search, excludeDeleted, pageable);
+    }
+
+    public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted, Pageable pageable) {
+        return repository.findByIds(debateIds, excludeDeleted, pageable);
     }
 }

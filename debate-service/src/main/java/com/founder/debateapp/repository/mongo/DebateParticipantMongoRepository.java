@@ -140,6 +140,23 @@ public class DebateParticipantMongoRepository {
         return map;
     }
 
+    public List<Integer> findDebateIdsByParticipantUserId(Integer userId) {
+        var agg = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("participants.user.userId").is(userId)),
+                Aggregation.unwind("participants"),
+                Aggregation.match(new Criteria().andOperator(
+                        Criteria.where("participants.user.userId").is(userId),
+                        Criteria.where("participants.status").ne("PENDING"),
+                        Criteria.where("participants.status").ne("DECLINED")
+                )),
+                Aggregation.group("session.debateId")
+        );
+        var result = mongoTemplate.aggregate(agg, DebateParticipantDocument.class, Document.class);
+        return result.getMappedResults().stream()
+                .map(doc -> doc.getInteger("_id"))
+                .toList();
+    }
+
     public boolean isParticipant(Integer debateId, Integer userId) {
         var query = new Query(Criteria.where("session.debateId").is(debateId));
         query.addCriteria(Criteria.where("participants").elemMatch(
