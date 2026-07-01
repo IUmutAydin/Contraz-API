@@ -15,6 +15,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -104,9 +105,10 @@ class DebateVoteCacheServiceTest {
 
     @Test
     void cacheVoteStatus_validParams_shouldPutStatusAndExpire() {
-        service.cacheVoteStatus(1, "OPEN");
+        service.cacheVoteStatus(1, "OPEN", null);
 
         verify(hashOps).put("debate:votes:1", "VOTE_STATUS", "OPEN");
+        verify(hashOps).delete("debate:votes:1", "VOTE_ENDS_AT");
         verify(redisTemplate).expire(eq("debate:votes:1"), eq(Duration.ofSeconds(7200L)));
     }
 
@@ -135,5 +137,44 @@ class DebateVoteCacheServiceTest {
 
         assertThat(result).isNotNull();
         assertThat(result.voteStatus()).isNull();
+    }
+
+    @Test
+    void cacheVoteStatus_withVoteEndsAt_shouldPutBoth() {
+        var endsAt = Instant.parse("2026-07-01T12:00:00Z");
+        service.cacheVoteStatus(1, "OPEN", endsAt);
+
+        verify(hashOps).put("debate:votes:1", "VOTE_STATUS", "OPEN");
+        verify(hashOps).put("debate:votes:1", "VOTE_ENDS_AT", endsAt.toString());
+        verify(redisTemplate).expire(eq("debate:votes:1"), eq(Duration.ofSeconds(7200L)));
+    }
+
+    @Test
+    void getCachedVoteCounts_parsesVoteEndsAt() {
+        var raw = new HashMap<>();
+        raw.put("FOR", 5L);
+        raw.put("AGAINST", 3L);
+        raw.put("VOTE_STATUS", "OPEN");
+        raw.put("VOTE_ENDS_AT", "2026-07-01T12:00:00Z");
+        when(hashOps.entries("debate:votes:1")).thenReturn(raw);
+
+        var result = service.getCachedVoteCounts(1);
+
+        assertThat(result).isNotNull();
+        assertThat(result.voteEndsAt()).isEqualTo(Instant.parse("2026-07-01T12:00:00Z"));
+    }
+
+    @Test
+    void getCachedVoteCounts_withoutVoteEndsAt_returnsNull() {
+        var raw = new HashMap<>();
+        raw.put("FOR", 5L);
+        raw.put("AGAINST", 3L);
+        raw.put("VOTE_STATUS", "OPEN");
+        when(hashOps.entries("debate:votes:1")).thenReturn(raw);
+
+        var result = service.getCachedVoteCounts(1);
+
+        assertThat(result).isNotNull();
+        assertThat(result.voteEndsAt()).isNull();
     }
 }

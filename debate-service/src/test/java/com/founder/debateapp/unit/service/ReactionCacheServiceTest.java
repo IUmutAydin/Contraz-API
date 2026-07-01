@@ -136,7 +136,7 @@ class ReactionCacheServiceTest {
         when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"UPDATE\"}");
         when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
         when(redisTemplate.execute(eq(updateReactionScript), anyList(),
-                anyString(), anyString())).thenReturn(1L);
+                anyString(), anyString(), anyString())).thenReturn(1L);
 
         var request = new ReactionRequest(ReactionType.FIRE);
         var result = service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, request);
@@ -145,7 +145,7 @@ class ReactionCacheServiceTest {
         assertThat(result.type()).isEqualTo("FIRE");
         assertThat(result.user().userId()).isEqualTo(USER_ID);
 
-        verify(redisTemplate).execute(eq(updateReactionScript), anyList(), eq(ARG_ID), eq("FIRE"));
+        verify(redisTemplate).execute(eq(updateReactionScript), anyList(), eq(ARG_ID), eq("FIRE"), anyString());
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"UPDATE\"}"));
         verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
     }
@@ -155,7 +155,7 @@ class ReactionCacheServiceTest {
         when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"UPDATE\"}");
         when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
         when(redisTemplate.execute(eq(updateReactionScript), anyList(),
-                anyString(), anyString())).thenReturn(0L);
+                anyString(), anyString(), anyString())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(ReactionNotFoundException.class);
@@ -166,11 +166,11 @@ class ReactionCacheServiceTest {
         when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"DELETE\"}");
         when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
         when(redisTemplate.execute(eq(deleteReactionScript), anyList(),
-                anyString(), anyString())).thenReturn(1L);
+                anyString(), anyString(), anyString())).thenReturn(1L);
 
         service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
 
-        verify(redisTemplate).execute(eq(deleteReactionScript), anyList(), eq(ARG_ID), eq("42"));
+        verify(redisTemplate).execute(eq(deleteReactionScript), anyList(), eq(ARG_ID), eq("42"), anyString());
         verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"DELETE\"}"));
         verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
     }
@@ -180,7 +180,7 @@ class ReactionCacheServiceTest {
         when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"DELETE\"}");
         when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
         when(redisTemplate.execute(eq(deleteReactionScript), anyList(),
-                anyString(), anyString())).thenReturn(0L);
+                anyString(), anyString(), anyString())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID))
                 .isInstanceOf(ReactionNotFoundException.class);

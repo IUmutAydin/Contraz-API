@@ -10,6 +10,7 @@ import com.founder.debateapp.repository.redis.PresenceRedisRepository;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.PresenceService;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -44,6 +45,8 @@ class PresenceServiceTest {
     @Mock
     private LiveDebateRedisRepository liveDebateRedisRepository;
 
+    @Mock
+    private RedisTemplate<String, Object> redisTemplate;
     @Spy
     private PresenceMapper presenceMapper = new PresenceMapper() {};
 

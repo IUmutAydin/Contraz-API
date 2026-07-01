@@ -315,6 +315,52 @@ class DebateVoteControllerIT extends BaseIT {
     }
 
     @Test
+    void openVote_withDuration_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (350, 'Open With Duration', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        seedMongoSession(350, "Open With Duration", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/350/vote/open")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"durationSeconds\": 60}"))
+                .andExpect(status().isOk());
+
+        var voteStatus = jdbcTemplate.queryForObject(
+                "SELECT vote_status FROM debates WHERE debate_id = 350", String.class);
+        assertThat(voteStatus).isEqualTo("OPEN");
+
+        var voteEndsAt = jdbcTemplate.queryForObject(
+                "SELECT vote_ends_at FROM debates WHERE debate_id = 350", java.sql.Timestamp.class);
+        assertThat(voteEndsAt).isNotNull();
+    }
+
+    @Test
+    void openVote_withZeroDuration_returns400() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (351, 'Zero Duration', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
+                """);
+        seedMongoSession(351, "Zero Duration", "LIVE", "PUBLIC");
+
+        mockMvc.perform(post("/debates/351/vote/open")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"durationSeconds\": 0}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void openVote_nonLiveDebate_returnsError() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)

@@ -219,11 +219,11 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleVoteOpened_shouldCacheVoteStatus() {
-        var event = new VoteOpenedEvent(1, "OPEN");
+        var event = new VoteOpenedEvent(1, "OPEN", null);
 
         consumer.handleVoteOpened(event);
 
-        verify(voteCacheService).cacheVoteStatus(1, "OPEN");
+        verify(voteCacheService).cacheVoteStatus(1, "OPEN", null);
     }
 
     @Test
@@ -234,7 +234,7 @@ class DebateCacheConsumerTest {
 
         consumer.handleVoteClosed(event);
 
-        verify(voteCacheService).cacheVoteStatus(1, "COMPLETED");
+        verify(voteCacheService).cacheVoteStatus(1, "COMPLETED", null);
         verify(wsPublisher).publishToDebate(eq(1), eq("VOTE_CLOSED"), any(VoteCountResponse.class));
     }
 
@@ -264,8 +264,26 @@ class DebateCacheConsumerTest {
 
         consumer.handleVoteClosed(event);
 
-        verify(voteCacheService).cacheVoteStatus(1, "COMPLETED");
+        verify(voteCacheService).cacheVoteStatus(1, "COMPLETED", null);
         verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
     }
 
+    @Test
+    void handleVoteOpened_cachesVoteEndsAt() {
+        var endsAt = Instant.parse("2026-07-01T12:00:00Z");
+        var event = new VoteOpenedEvent(1, "OPEN", endsAt);
+
+        consumer.handleVoteOpened(event);
+
+        verify(voteCacheService).cacheVoteStatus(1, "OPEN", endsAt);
+    }
+
+    @Test
+    void handleVoteClosed_passesNullVoteEndsAt() {
+        var event = new VoteClosedEvent(1, "COMPLETED");
+
+        consumer.handleVoteClosed(event);
+
+        verify(voteCacheService).cacheVoteStatus(1, "COMPLETED", null);
+    }
 }

@@ -88,6 +88,8 @@ class DebateServiceTest {
         var request = buildCreateRequest();
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of(
+                Tag.builder().id(1).name("tag1").usageCount(5).build()));
         setupCreateMocks();
 
         var result = debateService.create(42, request);
@@ -117,6 +119,8 @@ class DebateServiceTest {
                 DebateVisibility.PUBLIC, "tr", 10, null, 60, null, List.of("tag1")));
         var debate = Debate.builder().format(DebateFormat.ONE_VS_ONE).maxParticipants(10).build();
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of(
+                Tag.builder().id(1).name("tag1").usageCount(5).build()));
         setupCreateMocks();
 
         debateService.create(42, request);
@@ -455,16 +459,14 @@ class DebateServiceTest {
     }
 
     @Test
-    void create_withUnknownTag_shouldSkipTag() {
+    void create_withUnknownTag_shouldThrowTagNotFound() {
         var request = buildCreateRequest();
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
-        setupCreateMocks();
         when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of());
 
-        debateService.create(42, request);
-
-        verify(tagRepository, never()).save(any(Tag.class));
+        assertThatThrownBy(() -> debateService.create(42, request))
+                .isInstanceOf(TagNotFoundException.class);
     }
 
     @Test
@@ -527,8 +529,8 @@ class DebateServiceTest {
                 DebateVisibility.PUBLIC, "tr", 2, null, 60, null, List.of("tag1")));
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
-        when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of(tag));
         setupCreateMocks();
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of(tag));
 
         debateService.create(42, request);
 
@@ -545,8 +547,8 @@ class DebateServiceTest {
                 DebateVisibility.PUBLIC, "tr", 2, null, 60, null, List.of("tech", "ai")));
         var debate = buildDebate(null, null, DebateStatus.DRAFT);
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
-        when(tagRepository.findByNameIgnoreCaseIn(List.of("tech", "ai"))).thenReturn(List.of(tag1, tag2));
         setupCreateMocks();
+        when(tagRepository.findByNameIgnoreCaseIn(List.of("tech", "ai"))).thenReturn(List.of(tag1, tag2));
 
         debateService.create(42, request);
 

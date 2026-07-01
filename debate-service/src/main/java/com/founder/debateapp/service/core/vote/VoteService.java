@@ -17,6 +17,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 @Service
 @RequiredArgsConstructor
 public class VoteService {
@@ -58,17 +60,18 @@ public class VoteService {
     }
 
     @Transactional
-    public void openVote(Integer debateId, Integer userId) {
+    public void openVote(Integer debateId, Integer userId, Integer durationSeconds) {
         var debate = helper.findActiveById(debateId);
         helper.checkLiveStatus(debate);
         helper.checkCreatorOrModerator(debate, userId);
-        int updated = debateRepository.openVoteIfValid(debateId);
+        Instant voteEndsAt = durationSeconds != null ? Instant.now().plusSeconds(durationSeconds) : null;
+        int updated = debateRepository.openVoteIfValid(debateId, voteEndsAt);
         if (updated == 0) {
             throw new InvalidDebateStatusException("Voting is already open or debate is not live");
         }
 
         outboxHelper.saveOutbox(debateId, EventType.VOTE_OPENED,
-                new VoteOpenedEvent(debateId, "OPEN"));
+                new VoteOpenedEvent(debateId, "OPEN", voteEndsAt));
     }
 
     @Transactional
@@ -107,7 +110,7 @@ public class VoteService {
                 .totalVotesCast((int) totalVotes)
                 .forVotes((int) forVotes)
                 .againstVotes((int) againstVotes)
-                .decidedAt(java.time.Instant.now())
+                .decidedAt(Instant.now())
                 .build();
         outcomeRepository.save(outcome);
 
@@ -118,10 +121,15 @@ public class VoteService {
     public VoteCountResponse getVoteCounts(Integer debateId) {
         var forVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.FOR);
         var againstVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.AGAINST);
+        var debate = debateRepository.findByIdAndDeletedFalse(debateId).orElse(null);
+        String voteStatus = debate != null ? debate.getVoteStatus().name() : null;
+        Instant voteEndsAt = debate != null ? debate.getVoteEndsAt() : null;
         return VoteCountResponse.builder()
                 .forVotes(forVotes)
                 .againstVotes(againstVotes)
                 .totalVotes(forVotes + againstVotes)
+                .voteStatus(voteStatus)
+                .voteEndsAt(voteEndsAt)
                 .build();
     }
 }

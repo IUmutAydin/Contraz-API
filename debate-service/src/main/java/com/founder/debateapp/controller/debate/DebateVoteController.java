@@ -1,5 +1,6 @@
 package com.founder.debateapp.controller.debate;
 
+import com.founder.debateapp.dto.request.debate.OpenVoteRequest;
 import com.founder.debateapp.dto.request.debate.VoteRequest;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.security.UserPrincipal;
@@ -43,7 +44,7 @@ public class DebateVoteController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Open voting period", description = "Opens the voting period for a debate. Only the debate creator or a moderator can open voting.")
+    @Operation(summary = "Open voting period", description = "Opens the voting period for a debate. Only the debate creator or a moderator can open voting. Optional durationSeconds sets a countdown; omit for no countdown.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Voting period opened successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
@@ -54,8 +55,9 @@ public class DebateVoteController {
     @PostMapping("/{id}/vote/open")
     public ResponseEntity<Void> openVote(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
-        voteService.openVote(id, currentUser.id());
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @RequestBody(required = false) @Valid OpenVoteRequest request) {
+        voteService.openVote(id, currentUser.id(), request != null ? request.durationSeconds() : null);
         return ResponseEntity.ok().build();
     }
 

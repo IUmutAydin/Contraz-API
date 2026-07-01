@@ -4,6 +4,7 @@ import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.websocket.dto.WsNotification;
 import com.founder.debateapp.websocket.dto.WsSessionPayload;
+import com.founder.debateapp.websocket.dto.WsVotePayload;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -40,6 +41,11 @@ public interface WsMapper {
     @Mapping(source = "status", target = "status")
     @Mapping(source = "endedAt", target = "endedAt")
     WsSessionPayload toSessionPayload(DebateDepletedEvent event);
+
+    @Mapping(source = "debateId", target = "debateId")
+    @Mapping(source = "voteStatus", target = "voteStatus")
+    @Mapping(source = "voteEndsAt", target = "voteEndsAt")
+    WsVotePayload toWsVotePayload(VoteOpenedEvent event);
 
     default ParticipantResponse toParticipantResponse(ParticipantJoinedEvent event, String profilePictureId) {
         return new ParticipantResponse(

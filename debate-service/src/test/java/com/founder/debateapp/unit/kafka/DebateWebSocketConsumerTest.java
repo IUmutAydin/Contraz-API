@@ -7,6 +7,7 @@ import com.founder.debateapp.mapper.WsMapper;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.websocket.dto.WsNotification;
 import com.founder.debateapp.websocket.dto.WsSessionPayload;
+import com.founder.debateapp.websocket.dto.WsVotePayload;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -326,20 +326,42 @@ class DebateWebSocketConsumerTest {
         assertThat(response.status()).isNull();
     }
 
-    @SuppressWarnings("unchecked")
     @Test
-    void handleVoteOpened_shouldPublishMap() {
-        var event = new VoteOpenedEvent(10, "OPEN");
+    void handleVoteOpened_shouldPublishPayload() {
+        var event = new VoteOpenedEvent(10, "OPEN", null);
+        var payload = new WsVotePayload(10, "OPEN", null);
+        when(wsMapper.toWsVotePayload(event)).thenReturn(payload);
 
         consumer.handleVoteOpened(event);
 
-        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(wsPublisher).publishToDebate(eq(10), eq("VOTE_OPENED"), captor.capture());
-        verifyNoInteractions(wsMapper);
+        verify(wsMapper).toWsVotePayload(event);
+        verify(wsPublisher).publishToDebate(10, "VOTE_OPENED", payload);
+    }
 
-        var map = captor.getValue();
-        assertThat(map).containsEntry("debateId", 10);
-        assertThat(map).containsEntry("voteStatus", "OPEN");
+    @Test
+    void handleVoteOpened_withVoteEndsAt_includesInPayload() {
+        var event = new VoteOpenedEvent(10, "OPEN", Instant.parse("2026-07-01T12:00:00Z"));
+        var payload = new WsVotePayload(10, "OPEN", Instant.parse("2026-07-01T12:00:00Z"));
+        when(wsMapper.toWsVotePayload(event)).thenReturn(payload);
+
+        consumer.handleVoteOpened(event);
+
+        verify(wsMapper).toWsVotePayload(event);
+        verify(wsPublisher).publishToDebate(10, "VOTE_OPENED", payload);
+        assertThat(payload.voteEndsAt()).isEqualTo(Instant.parse("2026-07-01T12:00:00Z"));
+    }
+
+    @Test
+    void handleVoteOpened_withoutVoteEndsAt_hasNullVoteEndsAt() {
+        var event = new VoteOpenedEvent(10, "OPEN", null);
+        var payload = new WsVotePayload(10, "OPEN", null);
+        when(wsMapper.toWsVotePayload(event)).thenReturn(payload);
+
+        consumer.handleVoteOpened(event);
+
+        verify(wsMapper).toWsVotePayload(event);
+        verify(wsPublisher).publishToDebate(10, "VOTE_OPENED", payload);
+        assertThat(payload.voteEndsAt()).isNull();
     }
 
     @Test

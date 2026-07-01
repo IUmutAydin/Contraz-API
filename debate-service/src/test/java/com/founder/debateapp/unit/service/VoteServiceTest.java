@@ -19,6 +19,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -151,6 +152,7 @@ class VoteServiceTest {
     void getVoteCounts_shouldReturnCounts() {
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(7L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.empty());
 
         var result = voteService.getVoteCounts(1);
 
@@ -158,25 +160,28 @@ class VoteServiceTest {
         assertThat(result.againstVotes()).isEqualTo(3);
         assertThat(result.totalVotes()).isEqualTo(10);
         assertThat(result.voteStatus()).isNull();
+        assertThat(result.voteEndsAt()).isNull();
     }
 
     @Test
     void getVoteCounts_noVotes_shouldReturnZero() {
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(0L);
         when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(0L);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.empty());
 
         var result = voteService.getVoteCounts(1);
 
         assertThat(result.totalVotes()).isEqualTo(0);
+        assertThat(result.voteEndsAt()).isNull();
     }
 
     @Test
     void openVote_liveDebate_shouldOpenVoting() {
         var debate = buildLiveDebateVoteClosed(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(debateRepository.openVoteIfValid(1)).thenReturn(1);
+        when(debateRepository.openVoteIfValid(anyInt(), any())).thenReturn(1);
 
-        voteService.openVote(1, 1);
+        voteService.openVote(1, 1, null);
 
         verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), any());
     }
@@ -185,9 +190,9 @@ class VoteServiceTest {
     void openVote_alreadyOpen_shouldThrowInvalidStatus() {
         var debate = buildLiveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(debateRepository.openVoteIfValid(1)).thenReturn(0);
+        when(debateRepository.openVoteIfValid(anyInt(), any())).thenReturn(0);
 
-        assertThatThrownBy(() -> voteService.openVote(1, 1))
+        assertThatThrownBy(() -> voteService.openVote(1, 1, null))
                 .isInstanceOf(InvalidDebateStatusException.class);
     }
 
@@ -197,9 +202,9 @@ class VoteServiceTest {
                 .status(DebateStatus.LIVE).voteStatus(VoteStatus.COMPLETED)
                 .visibility(DebateVisibility.PUBLIC).build();
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(debateRepository.openVoteIfValid(1)).thenReturn(0);
+        when(debateRepository.openVoteIfValid(anyInt(), any())).thenReturn(0);
 
-        assertThatThrownBy(() -> voteService.openVote(1, 1))
+        assertThatThrownBy(() -> voteService.openVote(1, 1, null))
                 .isInstanceOf(InvalidDebateStatusException.class);
     }
 
@@ -210,7 +215,7 @@ class VoteServiceTest {
         when(helper.findActiveById(1)).thenReturn(debate);
         doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
 
-        assertThatThrownBy(() -> voteService.openVote(1, 1))
+        assertThatThrownBy(() -> voteService.openVote(1, 1, null))
                 .isInstanceOf(DebateNotLiveException.class);
     }
 
@@ -288,5 +293,50 @@ class VoteServiceTest {
 
         assertThatThrownBy(() -> voteService.closeVote(1, 1))
                 .isInstanceOf(DebateNotLiveException.class);
+    }
+
+    @Test
+    void openVote_withDuration_setsVoteEndsAt() {
+        var debate = buildLiveDebateVoteClosed(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.openVoteIfValid(eq(1), argThat(endsAt -> endsAt != null))).thenReturn(1);
+
+        voteService.openVote(1, 1, 60);
+
+        verify(debateRepository).openVoteIfValid(eq(1), argThat(endsAt -> endsAt != null));
+        var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.VoteOpenedEvent.class);
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
+        assertThat(captor.getValue().voteEndsAt()).isNotNull();
+    }
+
+    @Test
+    void openVote_withoutDuration_setsNullVoteEndsAt() {
+        var debate = buildLiveDebateVoteClosed(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.openVoteIfValid(eq(1), isNull())).thenReturn(1);
+
+        voteService.openVote(1, 1, null);
+
+        verify(debateRepository).openVoteIfValid(eq(1), isNull());
+        var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.VoteOpenedEvent.class);
+        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
+        assertThat(captor.getValue().voteEndsAt()).isNull();
+    }
+
+    @Test
+    void getVoteCounts_populatesVoteEndsAtFromEntity() {
+        var endsAt = Instant.now().plusSeconds(120);
+        var debate = Debate.builder().id(1).creatorId(1).title("Debate")
+                .status(DebateStatus.LIVE).voteStatus(VoteStatus.OPEN)
+                .voteEndsAt(endsAt)
+                .visibility(DebateVisibility.PUBLIC).build();
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(5L);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(debate));
+
+        var result = voteService.getVoteCounts(1);
+
+        assertThat(result.voteStatus()).isEqualTo("OPEN");
+        assertThat(result.voteEndsAt()).isEqualTo(endsAt);
     }
 }

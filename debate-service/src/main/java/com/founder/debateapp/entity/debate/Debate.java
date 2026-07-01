@@ -55,6 +55,9 @@ public class Debate extends BaseEntity {
     @Column(name = "vote_status", nullable = false, columnDefinition = "vote_status")
     private VoteStatus voteStatus = VoteStatus.CLOSED;
 
+    @Column(name = "vote_ends_at")
+    private Instant voteEndsAt;
+
     @Builder.Default
     @Column(nullable = false, length = 5)
     private String language = "tr";

@@ -210,7 +210,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
         redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1000", "FOR", 3);
         redisTemplate.opsForHash().increment(VOTES_KEY_PREFIX + "1000", "AGAINST", 1);
 
-        var event = new VoteOpenedEvent(1000, "OPEN");
+        var event = new VoteOpenedEvent(1000, "OPEN", null);
         kafkaTemplate.send(TOPIC, "1000", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

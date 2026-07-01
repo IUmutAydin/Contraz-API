@@ -78,13 +78,13 @@ public class DebateCacheConsumer {
 
     @KafkaHandler
     public void handleVoteOpened(VoteOpenedEvent event) {
-        voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus());
-        log.info("Cached voteStatus=OPEN for debate id={}", event.debateId());
+        voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus(), event.voteEndsAt());
+        log.info("Cached voteStatus=OPEN, voteEndsAt={} for debate id={}", event.voteEndsAt(), event.debateId());
     }
 
     @KafkaHandler
     public void handleVoteClosed(VoteClosedEvent event) {
-        voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus());
+        voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus(), null);
         publishVoteSnapshot(event.debateId(), "VOTE_CLOSED");
         log.info("Cached voteStatus=COMPLETED for debate id={}", event.debateId());
     }

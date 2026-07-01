@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -37,10 +38,15 @@ public class DebateVoteCacheService {
         log.debug("Decremented vote for debateId={}, side={}", debateId, side);
     }
 
-    public void cacheVoteStatus(Integer debateId, String voteStatus) {
+    public void cacheVoteStatus(Integer debateId, String voteStatus, Instant voteEndsAt) {
         redisTemplate.opsForHash().put(VOTES_KEY_PREFIX + debateId, "VOTE_STATUS", voteStatus);
+        if (voteEndsAt != null) {
+            redisTemplate.opsForHash().put(VOTES_KEY_PREFIX + debateId, "VOTE_ENDS_AT", voteEndsAt.toString());
+        } else {
+            redisTemplate.opsForHash().delete(VOTES_KEY_PREFIX + debateId, "VOTE_ENDS_AT");
+        }
         redisTemplate.expire(VOTES_KEY_PREFIX + debateId, Duration.ofSeconds(redisProperties.getDebateTtlSeconds()));
-        log.debug("Cached voteStatus={} for debateId={}", voteStatus, debateId);
+        log.debug("Cached voteStatus={}, voteEndsAt={} for debateId={}", voteStatus, voteEndsAt, debateId);
     }
 
     public VoteCountResponse getCachedVoteCounts(Integer debateId) {
@@ -49,11 +55,16 @@ public class DebateVoteCacheService {
         long forVotes = parseCount(raw.get("FOR"));
         long againstVotes = parseCount(raw.get("AGAINST"));
         String voteStatus = raw.get("VOTE_STATUS") != null ? raw.get("VOTE_STATUS").toString() : null;
+        Instant voteEndsAt = null;
+        if (raw.get("VOTE_ENDS_AT") != null) {
+            voteEndsAt = Instant.parse(raw.get("VOTE_ENDS_AT").toString());
+        }
         return VoteCountResponse.builder()
                 .forVotes(forVotes)
                 .againstVotes(againstVotes)
                 .totalVotes(forVotes + againstVotes)
                 .voteStatus(voteStatus)
+                .voteEndsAt(voteEndsAt)
                 .build();
     }
 

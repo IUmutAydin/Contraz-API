@@ -11,8 +11,6 @@ import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
-
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -157,9 +155,7 @@ public class DebateWebSocketConsumer {
     @KafkaHandler
     public void handleVoteOpened(VoteOpenedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "VOTE_OPENED", Map.of(
-                        "debateId", event.debateId(),
-                        "voteStatus", event.voteStatus()));
+                "VOTE_OPENED", wsMapper.toWsVotePayload(event));
     }
 
     @KafkaHandler(isDefault = true)
