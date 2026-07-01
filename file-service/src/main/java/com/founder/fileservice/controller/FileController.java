@@ -30,6 +30,7 @@ public class FileController {
     private final DebateFileService debateFileService;
     private final ProfilePictureService profilePictureService;
 
+    /*
     @Operation(summary = "Generate debate file upload URL", description = "Creates a pending file metadata entry and returns a presigned S3 upload URL. The user must be an accepted participant of the debate.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Presigned upload URL generated successfully"),
@@ -45,6 +46,7 @@ public class FileController {
                 request.fileName(), request.contentType(), request.sizeBytes());
         return ResponseEntity.created(URI.create("/files/" + response.id())).body(response);
     }
+    */
 
     @Operation(summary = "Generate profile picture upload URL", description = "Creates a pending profile picture metadata entry and returns a presigned S3 upload URL.")
     @ApiResponses({
@@ -91,6 +93,7 @@ public class FileController {
         return ResponseEntity.noContent().build();
     }
 
+    /*
     @Operation(summary = "Delete debate file", description = "Soft-deletes a debate file. Only the file owner can delete. Publishes a file deletion event via outbox.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Debate file deleted successfully"),
@@ -106,7 +109,9 @@ public class FileController {
         debateFileService.delete(fileId, currentUser.id());
         return ResponseEntity.noContent().build();
     }
+    */
 
+    /*
     @Operation(summary = "List debate files", description = "Returns all completed files for a specific debate. The user must be an accepted participant.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "List of debate files returned successfully")
@@ -118,7 +123,9 @@ public class FileController {
             @PathVariable Integer debateId) {
         return ResponseEntity.ok(debateFileService.listDebateFiles(debateId, currentUser.id()));
     }
+    */
 
+    /*
     @Operation(summary = "Confirm debate file upload", description = "Confirms that the debate file has been uploaded to S3. Verifies file existence via S3 HEAD request and publishes a file uploaded event via outbox.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate file confirmed successfully"),
@@ -132,4 +139,5 @@ public class FileController {
             @PathVariable Integer fileId) {
         return ResponseEntity.ok(debateFileService.confirmDebateFile(fileId, currentUser.id()));
     }
+    */
 }
