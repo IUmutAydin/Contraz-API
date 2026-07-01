@@ -28,4 +28,8 @@ public interface DebateParticipantRepository extends JpaRepository<DebatePartici
     long countAcceptedByDebateIdAndSideNot(
             @Param("debateId") Integer debateId,
             @Param("excludeSide") ParticipantSide excludeSide);
+
+    List<DebateParticipant> findByDebateIdAndSide(Integer debateId, ParticipantSide side);
+
+    List<DebateParticipant> findByDebateId(Integer debateId);
 }

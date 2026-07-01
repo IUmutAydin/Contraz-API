@@ -28,6 +28,9 @@ public enum BusinessErrorCodes {
     DUPLICATE_REACTION(416, BAD_REQUEST, "You have already reacted to this argument"),
     REACTION_NOT_FOUND(417, NOT_FOUND, "Reaction not found"),
     VOTING_NOT_OPEN(418, FORBIDDEN, "Voting is not open for this debate"),
+
+    LIVEKIT_API_ERROR(419, SERVICE_UNAVAILABLE, "LiveKit API call failed"),
+    VOICE_NOT_AVAILABLE(420, SERVICE_UNAVAILABLE, "Voice chat is not available for this debate"),
     ;
 
     @Getter

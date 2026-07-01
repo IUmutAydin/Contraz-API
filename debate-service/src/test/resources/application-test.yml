@@ -45,3 +45,13 @@ redis:
 eureka:
   client:
     enabled: false
+
+livekit:
+  url: wss://localhost:7880
+  api-url: http://localhost:7880
+  api-key: devkey
+  api-secret: secret
+  room-prefix: "debate:"
+  token-ttl-hours: 4
+  webhook:
+    enabled: false

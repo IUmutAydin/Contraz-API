@@ -1,0 +1,74 @@
+package com.founder.debateapp.unit.kafka;
+
+import com.founder.debateapp.event.DebateCancelledEvent;
+import com.founder.debateapp.event.DebateCompletedEvent;
+import com.founder.debateapp.event.DebateDepletedEvent;
+import com.founder.debateapp.event.DebateStartedEvent;
+import com.founder.debateapp.kafka.consumer.DebateVoiceConsumer;
+import com.founder.debateapp.service.livekit.LiveKitRoomService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.List;
+
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class DebateVoiceConsumerTest {
+
+    @Mock
+    private LiveKitRoomService roomService;
+
+    @InjectMocks
+    private DebateVoiceConsumer consumer;
+
+    @Test
+    void handleDebateStarted_callsCreateRoom() {
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC",
+                List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now());
+
+        consumer.handleDebateStarted(event);
+
+        verify(roomService).createRoom(1);
+    }
+
+    @Test
+    void handleDebateCompleted_callsCloseRoom() {
+        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now());
+
+        consumer.handleDebateCompleted(event);
+
+        verify(roomService).closeRoom(1);
+    }
+
+    @Test
+    void handleDebateCancelled_callsCloseRoom() {
+        var event = new DebateCancelledEvent(1, "CANCELLED");
+
+        consumer.handleDebateCancelled(event);
+
+        verify(roomService).closeRoom(1);
+    }
+
+    @Test
+    void handleDebateDepleted_callsCloseRoom() {
+        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
+
+        consumer.handleDebateDepleted(event);
+
+        verify(roomService).closeRoom(1);
+    }
+
+    @Test
+    void handleUnknownEvent_doesNotCallRoomService() {
+        var event = new Object();
+
+        consumer.unknown(event);
+
+        verifyNoInteractions(roomService);
+    }
+}

@@ -17,4 +17,9 @@ public class DebateException extends RuntimeException {
         super(message);
         this.errorCode = errorCode;
     }
+
+    public DebateException(BusinessErrorCodes errorCode, String message, Throwable cause) {
+        super(message, cause);
+        this.errorCode = errorCode;
+    }
 }

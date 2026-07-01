@@ -96,6 +96,18 @@ public class DebateParticipantCacheService {
                 .toList();
     }
 
+    public List<Integer> getParticipantIdsBySide(Integer debateId, ParticipantSide side) {
+        return participantQueryRepository.findByFilters(debateId, null, null, side).stream()
+                .map(LiveParticipantDocument::getUserId)
+                .toList();
+    }
+
+    public List<Integer> getAllParticipantIds(Integer debateId) {
+        return participantQueryRepository.findByFilters(debateId, null, null, null).stream()
+                .map(LiveParticipantDocument::getUserId)
+                .toList();
+    }
+
     public void invalidateParticipants(Integer debateId) {
         var userIds = redisTemplate.opsForZSet()
                 .range(PARTICIPANT_IDS_KEY_PREFIX + debateId, 0, -1);

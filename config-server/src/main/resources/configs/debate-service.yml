@@ -75,3 +75,13 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs/debate
+
+livekit:
+  url: ${LIVEKIT_URL:wss://localhost:7880}
+  api-url: ${LIVEKIT_API_URL:http://localhost:7880}
+  api-key: ${LIVEKIT_API_KEY:devkey}
+  api-secret: ${LIVEKIT_API_SECRET:secret}
+  room-prefix: "debate:"
+  token-ttl-hours: 4
+  webhook:
+    enabled: true

@@ -21,7 +21,7 @@ import java.util.Set;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestKafkaConfig.class})
+@Import({TestKafkaConfig.class, TestLiveKitConfig.class})
 @TestPropertySource(properties = "spring.config.import=optional:configserver:")
 public abstract class BaseIT {
 

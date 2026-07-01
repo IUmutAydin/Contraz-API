@@ -45,7 +45,8 @@ public class SecurityConfig {
                                         "/swagger-ui.html",
                                         "/ws/**",
                                         "/ws/info/**",
-                                        "/actuator/**"
+                                        "/actuator/**",
+                                        "/voice/webhook"
                                 )
                                 .permitAll()
                                 .anyRequest()
