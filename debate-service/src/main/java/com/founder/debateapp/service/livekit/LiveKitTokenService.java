@@ -26,7 +26,7 @@ public class LiveKitTokenService {
         String roomName = properties.getRoomPrefix() + debateId;
         boolean canPublish = "CREATOR".equals(participantRole) || "MODERATOR".equals(participantRole);
         boolean roomAdmin = "CREATOR".equals(participantRole);
-        boolean canSubscribe = "ACCEPTED".equals(participantStatus) || "CREATOR".equals(participantRole);
+        boolean canSubscribe = true;
 
         AccessToken token = new AccessToken(properties.getApiKey(), properties.getApiSecret());
         token.setIdentity(String.valueOf(userId));

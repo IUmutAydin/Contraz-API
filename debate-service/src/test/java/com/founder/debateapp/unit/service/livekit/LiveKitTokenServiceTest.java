@@ -66,10 +66,14 @@ class LiveKitTokenServiceTest {
     }
 
     @Test
-    void generateToken_nonAcceptedStatus_returnsCanSubscribeFalse() {
-        VoiceTokenResponse result = tokenService.generateToken(1, 100, "PARTICIPANT", "INVITED");
+    void generateToken_alwaysReturnsCanSubscribeTrue() {
+        VoiceTokenResponse accepted = tokenService.generateToken(1, 100, "PARTICIPANT", "ACCEPTED");
+        VoiceTokenResponse invited = tokenService.generateToken(1, 100, "PARTICIPANT", "INVITED");
+        VoiceTokenResponse moderator = tokenService.generateToken(1, 100, "MODERATOR", "INVITED");
 
-        assertThat(result.canSubscribe()).isFalse();
+        assertThat(accepted.canSubscribe()).isTrue();
+        assertThat(invited.canSubscribe()).isTrue();
+        assertThat(moderator.canSubscribe()).isTrue();
     }
 
     @Test

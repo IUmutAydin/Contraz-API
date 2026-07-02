@@ -2,9 +2,8 @@ package com.founder.debateapp.unit.service.livekit;
 
 import com.founder.debateapp.document.redis.LiveParticipantDocument;
 import com.founder.debateapp.dto.response.debate.VoiceTokenResponse;
-import com.founder.debateapp.entity.debate.*;
+import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.document.MicAuditDocumentService;
 import com.founder.debateapp.service.livekit.LiveKitRoomService;
 import com.founder.debateapp.service.livekit.LiveKitTokenService;
@@ -31,9 +30,6 @@ class VoiceServiceTest {
     private LiveKitTokenService tokenService;
 
     @Mock
-    private DebateServiceHelper helper;
-
-    @Mock
     private DebateParticipantCacheService participantCacheService;
 
     @Mock
@@ -44,15 +40,6 @@ class VoiceServiceTest {
 
     @InjectMocks
     private VoiceService voiceService;
-
-    private Debate buildLiveDebate(Integer id) {
-        return Debate.builder()
-                .id(id).creatorId(1).title("Test Debate")
-                .status(DebateStatus.LIVE)
-                .format(DebateFormat.ONE_VS_ONE)
-                .visibility(DebateVisibility.PUBLIC)
-                .build();
-    }
 
     private LiveParticipantDocument buildParticipantDoc(Integer debateId, Integer userId,
                                                         String side, String role, String status) {
@@ -68,8 +55,6 @@ class VoiceServiceTest {
 
     @Test
     void generateToken_acceptedParticipant_returnsToken() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
         var expectedToken = VoiceTokenResponse.builder()
@@ -86,8 +71,6 @@ class VoiceServiceTest {
 
     @Test
     void generateToken_notParticipant_throwsNotParticipant() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
         when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
 
         assertThatThrownBy(() -> voiceService.generateToken(1, 99))
@@ -96,8 +79,6 @@ class VoiceServiceTest {
 
     @Test
     void generateToken_nonAcceptedParticipant_throwsNotParticipant() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
@@ -107,9 +88,6 @@ class VoiceServiceTest {
 
     @Test
     void grantMic_byModerator_grantsMicToTarget() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
@@ -123,9 +101,6 @@ class VoiceServiceTest {
 
     @Test
     void grantMic_notModerator_throwsNotCreatorOrModerator() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
 
         assertThatThrownBy(() -> voiceService.grantMic(1, 2, 42))
@@ -134,9 +109,6 @@ class VoiceServiceTest {
 
     @Test
     void grantMic_observerTarget_throwsInvalidDebateStatus() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
@@ -147,9 +119,6 @@ class VoiceServiceTest {
 
     @Test
     void grantMic_nonAcceptedTarget_throwsInvalidDebateStatus() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
@@ -160,9 +129,6 @@ class VoiceServiceTest {
 
     @Test
     void grantMic_writesAudit() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
@@ -174,9 +140,6 @@ class VoiceServiceTest {
 
     @Test
     void grantMic_callsLiveKitGrantMic() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
@@ -189,9 +152,6 @@ class VoiceServiceTest {
 
     @Test
     void revokeMic_creatorTarget_throwsInvalidDebateStatus() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 1, "FOR", "CREATOR", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 1)).thenReturn(target);
@@ -202,9 +162,6 @@ class VoiceServiceTest {
 
     @Test
     void revokeMic_moderatorTarget_throwsInvalidDebateStatus() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 2, "FOR", "MODERATOR", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 2)).thenReturn(target);
@@ -215,9 +172,6 @@ class VoiceServiceTest {
 
     @Test
     void revokeMic_participantTarget_revokesMic() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
@@ -231,9 +185,6 @@ class VoiceServiceTest {
 
     @Test
     void requestMic_acceptedParticipant_requestsMic() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
@@ -245,9 +196,6 @@ class VoiceServiceTest {
 
     @Test
     void requestMic_observer_throwsInvalidDebateStatus() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         var participant = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
@@ -257,9 +205,6 @@ class VoiceServiceTest {
 
     @Test
     void requestMic_nonAccepted_throwsInvalidDebateStatus() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
@@ -269,9 +214,6 @@ class VoiceServiceTest {
 
     @Test
     void teamMic_forSide_grantsToAllAccepted() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
         var p2 = buildParticipantDoc(1, 20, "FOR", "PARTICIPANT", "ACCEPTED");
@@ -292,9 +234,6 @@ class VoiceServiceTest {
 
     @Test
     void teamMic_observerSide_throwsInvalidDebateStatus() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
 
         assertThatThrownBy(() -> voiceService.teamMic(1, 1, ParticipantSide.OBSERVER))
@@ -303,9 +242,6 @@ class VoiceServiceTest {
 
     @Test
     void muteAll_skipsCreatorAndModerator() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1, 2));
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         var invited = buildParticipantDoc(1, 99, "FOR", "PARTICIPANT", "INVITED");
@@ -321,9 +257,6 @@ class VoiceServiceTest {
 
     @Test
     void muteAll_writesAuditForMuted() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(helper).checkLiveStatus(debate);
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
         var p2 = buildParticipantDoc(1, 20, "AGAINST", "PARTICIPANT", "ACCEPTED");

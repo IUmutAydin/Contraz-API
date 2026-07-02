@@ -6,7 +6,6 @@ import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
 import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
 import com.founder.debateapp.exception.error.debate.NotParticipantException;
-import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.document.MicAuditDocumentService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import lombok.RequiredArgsConstructor;
@@ -21,14 +20,12 @@ import java.util.List;
 public class VoiceService {
 
     private final LiveKitTokenService tokenService;
-    private final DebateServiceHelper helper;
     private final DebateParticipantCacheService participantCacheService;
     private final LiveKitRoomService roomService;
     private final MicAuditDocumentService micAuditService;
 
     @Transactional(readOnly = true)
     public VoiceTokenResponse generateToken(Integer debateId, Integer userId) {
-        var debate = helper.findActiveById(debateId);
         var participant = requireCachedParticipant(debateId, userId);
         if (!"ACCEPTED".equals(participant.getStatus()) && !"CREATOR".equals(participant.getRole())) {
             throw new NotParticipantException("Only accepted participants can join voice chat");
@@ -39,8 +36,6 @@ public class VoiceService {
 
     @Transactional
     public void grantMic(Integer debateId, Integer moderatorId, Integer targetUserId) {
-        var debate = helper.findActiveById(debateId);
-        helper.checkLiveStatus(debate);
         requireCreatorOrModerator(debateId, moderatorId);
 
         var target = requireCachedParticipant(debateId, targetUserId);
@@ -58,8 +53,6 @@ public class VoiceService {
 
     @Transactional
     public void revokeMic(Integer debateId, Integer moderatorId, Integer targetUserId) {
-        var debate = helper.findActiveById(debateId);
-        helper.checkLiveStatus(debate);
         requireCreatorOrModerator(debateId, moderatorId);
 
         var target = requireCachedParticipant(debateId, targetUserId);
@@ -74,8 +67,6 @@ public class VoiceService {
 
     @Transactional
     public void requestMic(Integer debateId, Integer userId) {
-        var debate = helper.findActiveById(debateId);
-        helper.checkLiveStatus(debate);
         var participant = requireCachedParticipant(debateId, userId);
         if (!"ACCEPTED".equals(participant.getStatus())) {
             throw new InvalidDebateStatusException("Only accepted participants can request mic");
@@ -90,8 +81,6 @@ public class VoiceService {
 
     @Transactional
     public void teamMic(Integer debateId, Integer moderatorId, ParticipantSide side) {
-        var debate = helper.findActiveById(debateId);
-        helper.checkLiveStatus(debate);
         requireCreatorOrModerator(debateId, moderatorId);
         if (side == ParticipantSide.OBSERVER) {
             throw new InvalidDebateStatusException("Cannot grant mic to OBSERVER side");
@@ -111,8 +100,6 @@ public class VoiceService {
 
     @Transactional
     public void muteAll(Integer debateId, Integer moderatorId) {
-        var debate = helper.findActiveById(debateId);
-        helper.checkLiveStatus(debate);
         requireCreatorOrModerator(debateId, moderatorId);
 
         var modIds = participantCacheService.getCreatorAndModeratorIds(debateId);

@@ -88,9 +88,32 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 
 ### Development Commands
 
+> **ZORUNLU:** Build/test komutları için her zaman `scripts/dev.sh` kullan. Subagent'lar başka Maven komutu çalıştırmaz.
+
 ```bash
-# Build
-cd debate-service && .\mvnw.cmd clean package -DskipTests -B
+# Build (clean compile, skip tests)
+scripts/dev.sh compile debate-service
+scripts/dev.sh compile all
+
+# Test (clean test, all tests)
+scripts/dev.sh test debate-service
+scripts/dev.sh test all
+
+# Sadece unit testler (*Test.java)
+scripts/dev.sh test-unit debate-service
+
+# Sadece integration testler (*IT.java)
+scripts/dev.sh test-it debate-service
+
+# Pattern matching testler
+scripts/dev.sh test-pattern "*Voice*" --service debate-service
+scripts/dev.sh test-pattern "*Vote*,*Participant*" --service debate-service
+
+# Test compile (testleri derle, çalıştırma)
+scripts/dev.sh test-compile debate-service
+
+# Package (jar üret, skip tests)
+scripts/dev.sh package debate-service
 
 # Docker (from monorepo root)
 docker compose up -d postgres-user postgres-debate postgres-file redis mongodb kafka zookeeper mail-dev minio
@@ -100,6 +123,8 @@ docker compose up -d api-gateway user-service debate-service file-service
 # Database reset (dev only)
 cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
 ```
+
+Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 
 ---
 
