@@ -24,7 +24,7 @@ public class LiveKitProperties {
 
     private String roomPrefix = "debate:";
 
-    private int tokenTtlHours = 4;
+    private int tokenTtlHours = 1;
 
     private Webhook webhook = new Webhook();
 

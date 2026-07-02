@@ -233,4 +233,26 @@ class LiveKitRoomServiceTest {
 
         verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
     }
+
+    @Test
+    void removeParticipant_callsClientWithCorrectArgs() throws Exception {
+        Call<Void> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(Response.success(200, null));
+        when(roomServiceClient.removeParticipant(eq("debate:1"), eq("5"))).thenReturn(mockCall);
+
+        roomService.removeParticipant(1, 5);
+
+        verify(roomServiceClient).removeParticipant("debate:1", "5");
+    }
+
+    @Test
+    void removeParticipant_failure_doesNotThrow() throws Exception {
+        Call<Void> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenThrow(new RuntimeException("Participant not found"));
+        when(roomServiceClient.removeParticipant(eq("debate:1"), eq("5"))).thenReturn(mockCall);
+
+        roomService.removeParticipant(1, 5);
+
+        verify(roomServiceClient).removeParticipant("debate:1", "5");
+    }
 }

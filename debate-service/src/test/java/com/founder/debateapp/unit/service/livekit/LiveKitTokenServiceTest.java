@@ -25,7 +25,7 @@ class LiveKitTokenServiceTest {
         properties.setApiKey("test-api-key");
         properties.setApiSecret("test-api-secret");
         properties.setRoomPrefix("debate:");
-        properties.setTokenTtlHours(4);
+        properties.setTokenTtlHours(1);
         tokenService = new LiveKitTokenService(properties);
     }
 

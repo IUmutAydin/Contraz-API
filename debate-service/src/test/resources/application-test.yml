@@ -52,6 +52,6 @@ livekit:
   api-key: devkey
   api-secret: secret
   room-prefix: "debate:"
-  token-ttl-hours: 4
+  token-ttl-hours: 1
   webhook:
     enabled: false

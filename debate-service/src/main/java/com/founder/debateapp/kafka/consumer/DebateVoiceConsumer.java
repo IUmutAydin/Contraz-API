@@ -4,6 +4,8 @@ import com.founder.debateapp.event.DebateCancelledEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.event.DebateStartedEvent;
+import com.founder.debateapp.event.ParticipantKickedEvent;
+import com.founder.debateapp.event.ParticipantLeftEvent;
 import com.founder.debateapp.service.livekit.LiveKitRoomService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +43,18 @@ public class DebateVoiceConsumer {
     public void handleDebateDepleted(DebateDepletedEvent event) {
         roomService.closeRoom(event.debateId());
         log.info("Voice room closed for depleted debate id={}", event.debateId());
+    }
+
+    @KafkaHandler
+    public void handleParticipantLeft(ParticipantLeftEvent event) {
+        roomService.removeParticipant(event.debateId(), event.userId());
+        log.info("Voice participant removed on leave: debateId={}, userId={}", event.debateId(), event.userId());
+    }
+
+    @KafkaHandler
+    public void handleParticipantKicked(ParticipantKickedEvent event) {
+        roomService.removeParticipant(event.debateId(), event.userId());
+        log.info("Voice participant removed on kick: debateId={}, userId={}", event.debateId(), event.userId());
     }
 
     @KafkaHandler(isDefault = true)

@@ -4,6 +4,8 @@ import com.founder.debateapp.event.DebateCancelledEvent;
 import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.event.DebateStartedEvent;
+import com.founder.debateapp.event.ParticipantKickedEvent;
+import com.founder.debateapp.event.ParticipantLeftEvent;
 import com.founder.debateapp.kafka.consumer.DebateVoiceConsumer;
 import com.founder.debateapp.service.livekit.LiveKitRoomService;
 import org.junit.jupiter.api.Test;
@@ -61,6 +63,25 @@ class DebateVoiceConsumerTest {
         consumer.handleDebateDepleted(event);
 
         verify(roomService).closeRoom(1);
+    }
+
+    @Test
+    void handleParticipantLeft_callsRemoveParticipant() {
+        var event = new ParticipantLeftEvent(5, 1, 42, "LEFT");
+
+        consumer.handleParticipantLeft(event);
+
+        verify(roomService).removeParticipant(1, 42);
+    }
+
+    @Test
+    void handleParticipantKicked_callsRemoveParticipant() {
+        var event = new ParticipantKickedEvent(5, 1, 42, "John", "Doe", "johndoe",
+                "FOR", "PARTICIPANT", "KICKED");
+
+        consumer.handleParticipantKicked(event);
+
+        verify(roomService).removeParticipant(1, 42);
     }
 
     @Test

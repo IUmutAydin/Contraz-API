@@ -86,6 +86,18 @@ public class LiveKitRoomService {
         }
     }
 
+    public void removeParticipant(Integer debateId, Integer userId) {
+        String roomName = roomName(debateId);
+        String identity = String.valueOf(userId);
+        try {
+            execute("removeParticipant", roomName,
+                    () -> roomServiceClient.removeParticipant(roomName, identity).execute());
+            log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
+        } catch (LiveKitApiException e) {
+            log.warn("Failed to remove LiveKit participant (may have already left): room={}, user={}", roomName, identity, e);
+        }
+    }
+
     private void muteParticipantTracks(String roomName, String identity) {
         LivekitModels.ParticipantInfo participant = execute("getParticipant", roomName,
                 () -> roomServiceClient.getParticipant(roomName, identity).execute());
