@@ -25,11 +25,4 @@ public class LiveKitProperties {
     private String roomPrefix = "debate:";
 
     private int tokenTtlHours = 1;
-
-    private Webhook webhook = new Webhook();
-
-    @Data
-    public static class Webhook {
-        private boolean enabled = true;
-    }
 }

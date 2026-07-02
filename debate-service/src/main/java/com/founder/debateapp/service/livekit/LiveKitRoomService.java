@@ -29,12 +29,8 @@ public class LiveKitRoomService {
 
     public void closeRoom(Integer debateId) {
         String roomName = roomName(debateId);
-        try {
-            execute("deleteRoom", roomName, () -> roomServiceClient.deleteRoom(roomName).execute());
-            log.info("LiveKit room deleted: {}", roomName);
-        } catch (LiveKitApiException e) {
-            log.warn("Failed to delete LiveKit room (may be closed): {}", roomName, e);
-        }
+        executeSwallow("deleteRoom", roomName, () -> roomServiceClient.deleteRoom(roomName).execute());
+        log.info("LiveKit room deleted: {}", roomName);
     }
 
     public void grantMic(Integer debateId, Integer userId) {
@@ -89,13 +85,9 @@ public class LiveKitRoomService {
     public void removeParticipant(Integer debateId, Integer userId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        try {
-            execute("removeParticipant", roomName,
-                    () -> roomServiceClient.removeParticipant(roomName, identity).execute());
-            log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
-        } catch (LiveKitApiException e) {
-            log.warn("Failed to remove LiveKit participant (may have already left): room={}, user={}", roomName, identity, e);
-        }
+        executeSwallow("removeParticipant", roomName,
+                () -> roomServiceClient.removeParticipant(roomName, identity).execute());
+        log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
     }
 
     private void muteParticipantTracks(String roomName, String identity) {
@@ -124,6 +116,15 @@ public class LiveKitRoomService {
         } catch (Exception e) {
             log.error("LiveKit {} failed: room={}", operation, roomName, e);
             throw new LiveKitApiException(operation + " failed", e);
+        }
+    }
+
+    private <T> T executeSwallow(String operation, String roomName, Callable<Response<T>> call) {
+        try {
+            return execute(operation, roomName, call);
+        } catch (LiveKitApiException e) {
+            log.warn("LiveKit {} skipped (may already be in target state): room={}", operation, roomName, e);
+            return null;
         }
     }
 
