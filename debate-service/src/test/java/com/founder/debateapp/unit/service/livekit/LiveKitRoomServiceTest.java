@@ -149,55 +149,28 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void muteAll_mutesUserTracks() throws Exception {
-        LivekitModels.ParticipantInfo participantInfo = LivekitModels.ParticipantInfo.newBuilder()
-                .setIdentity("10")
-                .addTracks(LivekitModels.TrackInfo.newBuilder().setSid("track-10").setType(LivekitModels.TrackType.AUDIO))
-                .build();
-
-        Call<LivekitModels.ParticipantInfo> participantCall = mock(Call.class);
-        when(participantCall.execute()).thenReturn(Response.success(participantInfo));
-
-        Call<LivekitModels.TrackInfo> muteCall = mock(Call.class);
-        when(muteCall.execute()).thenReturn(Response.success(LivekitModels.TrackInfo.getDefaultInstance()));
-
-        when(roomServiceClient.getParticipant("debate:1", "10")).thenReturn(participantCall);
-        when(roomServiceClient.mutePublishedTrack(eq("debate:1"), eq("10"), anyString(), eq(true)))
-                .thenReturn(muteCall);
+    void muteAll_revokesEachUserMic() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
+                .thenReturn(mockCall);
 
         roomService.muteAll(1, List.of(10));
 
-        verify(roomServiceClient).mutePublishedTrack("debate:1", "10", "track-10", true);
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("10"), isNull(), isNull(), any());
     }
 
     @Test
-    void muteAll_multipleUsers_mutesEach() throws Exception {
-        LivekitModels.ParticipantInfo p10 = LivekitModels.ParticipantInfo.newBuilder()
-                .setIdentity("10")
-                .addTracks(LivekitModels.TrackInfo.newBuilder().setSid("t-10"))
-                .build();
-        LivekitModels.ParticipantInfo p20 = LivekitModels.ParticipantInfo.newBuilder()
-                .setIdentity("20")
-                .addTracks(LivekitModels.TrackInfo.newBuilder().setSid("t-20"))
-                .build();
-
-        Call<LivekitModels.ParticipantInfo> call10 = mock(Call.class);
-        when(call10.execute()).thenReturn(Response.success(p10));
-        Call<LivekitModels.ParticipantInfo> call20 = mock(Call.class);
-        when(call20.execute()).thenReturn(Response.success(p20));
-
-        Call<LivekitModels.TrackInfo> muteCall = mock(Call.class);
-        when(muteCall.execute()).thenReturn(Response.success(LivekitModels.TrackInfo.getDefaultInstance()));
-
-        when(roomServiceClient.getParticipant("debate:1", "10")).thenReturn(call10);
-        when(roomServiceClient.getParticipant("debate:1", "20")).thenReturn(call20);
-        when(roomServiceClient.mutePublishedTrack(eq("debate:1"), anyString(), anyString(), eq(true)))
-                .thenReturn(muteCall);
+    void muteAll_multipleUsers_revokesEach() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
+                .thenReturn(mockCall);
 
         roomService.muteAll(1, List.of(10, 20));
 
-        verify(roomServiceClient).mutePublishedTrack("debate:1", "10", "t-10", true);
-        verify(roomServiceClient).mutePublishedTrack("debate:1", "20", "t-20", true);
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("10"), isNull(), isNull(), any());
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("20"), isNull(), isNull(), any());
     }
 
     @Test
@@ -205,33 +178,6 @@ class LiveKitRoomServiceTest {
         roomService.muteAll(1, List.of());
 
         verifyNoInteractions(roomServiceClient);
-    }
-
-    @Test
-    void muteAll_participantNotFound_skipsUser() throws Exception {
-        Call<LivekitModels.ParticipantInfo> participantCall = mock(Call.class);
-        when(participantCall.execute()).thenReturn(Response.success(null));
-        when(roomServiceClient.getParticipant("debate:1", "42")).thenReturn(participantCall);
-
-        roomService.muteAll(1, List.of(42));
-
-        verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
-    }
-
-    @Test
-    void muteAll_noTracks_doesNotMute() throws Exception {
-        LivekitModels.ParticipantInfo participantInfo = LivekitModels.ParticipantInfo.newBuilder()
-                .setIdentity("42")
-                .build();
-
-        Call<LivekitModels.ParticipantInfo> participantCall = mock(Call.class);
-        when(participantCall.execute()).thenReturn(Response.success(participantInfo));
-
-        when(roomServiceClient.getParticipant("debate:1", "42")).thenReturn(participantCall);
-
-        roomService.muteAll(1, List.of(42));
-
-        verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
     }
 
     @Test

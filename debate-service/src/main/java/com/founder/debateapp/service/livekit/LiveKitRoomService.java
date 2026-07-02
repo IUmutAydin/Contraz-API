@@ -29,8 +29,12 @@ public class LiveKitRoomService {
 
     public void closeRoom(Integer debateId) {
         String roomName = roomName(debateId);
-        executeSwallow("deleteRoom", roomName, () -> roomServiceClient.deleteRoom(roomName).execute());
-        log.info("LiveKit room deleted: {}", roomName);
+        try {
+            execute("deleteRoom", roomName, () -> roomServiceClient.deleteRoom(roomName).execute());
+            log.info("LiveKit room deleted: {}", roomName);
+        } catch (LiveKitApiException e) {
+            log.warn("Failed to delete LiveKit room (may be closed): {}", roomName, e);
+        }
     }
 
     public void grantMic(Integer debateId, Integer userId) {
@@ -76,32 +80,21 @@ public class LiveKitRoomService {
     }
 
     public void muteAll(Integer debateId, List<Integer> userIds) {
-        String roomName = roomName(debateId);
         for (Integer userId : userIds) {
-            muteParticipantTracks(roomName, String.valueOf(userId));
+            revokeMic(debateId, userId);
         }
     }
 
     public void removeParticipant(Integer debateId, Integer userId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        executeSwallow("removeParticipant", roomName,
-                () -> roomServiceClient.removeParticipant(roomName, identity).execute());
-        log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
-    }
-
-    private void muteParticipantTracks(String roomName, String identity) {
-        LivekitModels.ParticipantInfo participant = execute("getParticipant", roomName,
-                () -> roomServiceClient.getParticipant(roomName, identity).execute());
-        if (participant == null) {
-            log.warn("LiveKit participant not found: room={}, user={}", roomName, identity);
-            return;
+        try {
+            execute("removeParticipant", roomName,
+                    () -> roomServiceClient.removeParticipant(roomName, identity).execute());
+            log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
+        } catch (LiveKitApiException e) {
+            log.warn("Failed to remove LiveKit participant (may have left): room={}, user={}", roomName, identity, e);
         }
-        for (LivekitModels.TrackInfo track : participant.getTracksList()) {
-            execute("mutePublishedTrack", roomName,
-                    () -> roomServiceClient.mutePublishedTrack(roomName, identity, track.getSid(), true).execute());
-        }
-        log.info("LiveKit tracks muted: room={}, user={}", roomName, identity);
     }
 
     private <T> T execute(String operation, String roomName, Callable<Response<T>> call) {
@@ -116,15 +109,6 @@ public class LiveKitRoomService {
         } catch (Exception e) {
             log.error("LiveKit {} failed: room={}", operation, roomName, e);
             throw new LiveKitApiException(operation + " failed", e);
-        }
-    }
-
-    private <T> T executeSwallow(String operation, String roomName, Callable<Response<T>> call) {
-        try {
-            return execute(operation, roomName, call);
-        } catch (LiveKitApiException e) {
-            log.warn("LiveKit {} skipped (may already be in target state): room={}", operation, roomName, e);
-            return null;
         }
     }
 
