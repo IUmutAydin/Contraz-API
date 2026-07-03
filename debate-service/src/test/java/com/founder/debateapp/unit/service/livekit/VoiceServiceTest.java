@@ -4,7 +4,6 @@ import com.founder.debateapp.document.redis.LiveParticipantDocument;
 import com.founder.debateapp.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.service.document.MicAuditDocumentService;
 import com.founder.debateapp.service.livekit.LiveKitRoomService;
 import com.founder.debateapp.service.livekit.LiveKitTokenService;
 import com.founder.debateapp.service.livekit.VoiceService;
@@ -20,7 +19,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,9 +32,6 @@ class VoiceServiceTest {
 
     @Mock
     private LiveKitRoomService roomService;
-
-    @Mock
-    private MicAuditDocumentService micAuditService;
 
     @InjectMocks
     private VoiceService voiceService;
@@ -94,7 +89,6 @@ class VoiceServiceTest {
 
         voiceService.grantMic(1, 1, 42);
 
-        verify(micAuditService).saveAudit(1, 42, "GRANTED", 1, "FOR");
         verify(roomService).grantMic(1, 42);
         verify(roomService).updateMicMetadata(1, 42, "granted", 1);
     }
@@ -125,17 +119,6 @@ class VoiceServiceTest {
 
         assertThatThrownBy(() -> voiceService.grantMic(1, 1, 42))
                 .isInstanceOf(InvalidDebateStatusException.class);
-    }
-
-    @Test
-    void grantMic_writesAudit() {
-        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
-        var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
-        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
-
-        voiceService.grantMic(1, 1, 42);
-
-        verify(micAuditService).saveAudit(1, 42, "GRANTED", 1, "FOR");
     }
 
     @Test
@@ -178,7 +161,6 @@ class VoiceServiceTest {
 
         voiceService.revokeMic(1, 1, 42);
 
-        verify(micAuditService).saveAudit(1, 42, "REVOKED", 1, null);
         verify(roomService).revokeMic(1, 42);
         verify(roomService).updateMicMetadata(1, 42, "revoked", 1);
     }
@@ -190,7 +172,6 @@ class VoiceServiceTest {
 
         voiceService.requestMic(1, 42);
 
-        verify(micAuditService).saveAudit(1, 42, "REQUESTED", null, null);
         verify(roomService).updateRaiseHandMetadata(1, 42, true);
     }
 
@@ -226,7 +207,6 @@ class VoiceServiceTest {
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
-        verify(micAuditService, times(2)).saveAudit(anyInt(), anyInt(), eq("GRANTED"), eq(1), eq("FOR"));
         verify(roomService).grantMic(1, 10);
         verify(roomService).grantMic(1, 20);
         verify(roomService, never()).grantMic(1, 30);
@@ -251,12 +231,11 @@ class VoiceServiceTest {
 
         voiceService.muteAll(1, 1);
 
-        verify(micAuditService, times(1)).saveAudit(1, 42, "REVOKED", 1, null);
         verify(roomService).muteAll(1, List.of(42));
     }
 
     @Test
-    void muteAll_writesAuditForMuted() {
+    void muteAll_mutesAllAcceptedParticipants() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
         var p2 = buildParticipantDoc(1, 20, "AGAINST", "PARTICIPANT", "ACCEPTED");
@@ -266,7 +245,6 @@ class VoiceServiceTest {
 
         voiceService.muteAll(1, 1);
 
-        verify(micAuditService, times(2)).saveAudit(anyInt(), anyInt(), eq("REVOKED"), eq(1), isNull());
         verify(roomService).muteAll(1, List.of(10, 20));
     }
 }

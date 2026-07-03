@@ -6,7 +6,6 @@ import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
 import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
 import com.founder.debateapp.exception.error.debate.NotParticipantException;
-import com.founder.debateapp.service.document.MicAuditDocumentService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,7 +21,6 @@ public class VoiceService {
     private final LiveKitTokenService tokenService;
     private final DebateParticipantCacheService participantCacheService;
     private final LiveKitRoomService roomService;
-    private final MicAuditDocumentService micAuditService;
 
     @Transactional(readOnly = true)
     public VoiceTokenResponse generateToken(Integer debateId, Integer userId) {
@@ -48,7 +46,6 @@ public class VoiceService {
 
         roomService.grantMic(debateId, targetUserId);
         roomService.updateMicMetadata(debateId, targetUserId, "granted", moderatorId);
-        micAuditService.saveAudit(debateId, targetUserId, "GRANTED", moderatorId, target.getSide());
     }
 
     @Transactional
@@ -62,7 +59,6 @@ public class VoiceService {
 
         roomService.revokeMic(debateId, targetUserId);
         roomService.updateMicMetadata(debateId, targetUserId, "revoked", moderatorId);
-        micAuditService.saveAudit(debateId, targetUserId, "REVOKED", moderatorId, null);
     }
 
     @Transactional
@@ -76,7 +72,6 @@ public class VoiceService {
         }
 
         roomService.updateRaiseHandMetadata(debateId, userId, true);
-        micAuditService.saveAudit(debateId, userId, "REQUESTED", null, null);
     }
 
     @Transactional
@@ -94,7 +89,6 @@ public class VoiceService {
 
             roomService.grantMic(debateId, uid);
             roomService.updateMicMetadata(debateId, uid, "granted", moderatorId);
-            micAuditService.saveAudit(debateId, uid, "GRANTED", moderatorId, side.name());
         }
     }
 
@@ -111,7 +105,6 @@ public class VoiceService {
             if (!"ACCEPTED".equals(p.getStatus())) continue;
 
             mutedUserIds.add(uid);
-            micAuditService.saveAudit(debateId, uid, "REVOKED", moderatorId, null);
         }
 
         roomService.muteAll(debateId, mutedUserIds);
