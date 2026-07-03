@@ -84,7 +84,7 @@ public class VoiceService {
         var userIds = participantCacheService.getParticipantIdsBySide(debateId, side);
         for (Integer uid : userIds) {
             var p = participantCacheService.findCachedParticipant(debateId, uid);
-            if (p == null || !"ACCEPTED".equals(p.getStatus())) continue;
+            if (p == null) continue;
             if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
 
             roomService.grantMic(debateId, uid);
@@ -96,7 +96,6 @@ public class VoiceService {
         for (Integer uid : oppositeIds) {
             var p = participantCacheService.findCachedParticipant(debateId, uid);
             if (p == null) continue;
-            if (!"ACCEPTED".equals(p.getStatus())) continue;
             if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
 
             roomService.revokeMic(debateId, uid);

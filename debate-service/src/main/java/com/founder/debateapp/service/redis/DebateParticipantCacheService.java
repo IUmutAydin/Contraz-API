@@ -97,7 +97,7 @@ public class DebateParticipantCacheService {
     }
 
     public List<Integer> getParticipantIdsBySide(Integer debateId, ParticipantSide side) {
-        return participantQueryRepository.findByFilters(debateId, null, null, side).stream()
+        return participantQueryRepository.findByFilters(debateId, ParticipantStatus.ACCEPTED, null, side).stream()
                 .map(LiveParticipantDocument::getUserId)
                 .toList();
     }
