@@ -194,7 +194,7 @@ class VoiceServiceTest {
     }
 
     @Test
-    void teamMic_forSide_grantsToAllAccepted() {
+    void teamMic_forSide_grantsToAllAcceptedAndRevokesOppositeSide() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
         var p2 = buildParticipantDoc(1, 20, "FOR", "PARTICIPANT", "ACCEPTED");
@@ -204,12 +204,92 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(p1);
         when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(p2);
         when(participantCacheService.findCachedParticipant(1, 30)).thenReturn(p3);
+        var opposite = buildParticipantDoc(1, 40, "AGAINST", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.AGAINST))
+                .thenReturn(List.of(40));
+        when(participantCacheService.findCachedParticipant(1, 40)).thenReturn(opposite);
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
         verify(roomService).grantMic(1, 10);
         verify(roomService).grantMic(1, 20);
         verify(roomService, never()).grantMic(1, 30);
+        verify(roomService).revokeMic(1, 40);
+        verify(roomService).updateMicMetadata(1, 40, "revoked", 1);
+    }
+
+    @Test
+    void teamMic_againstSide_revokesOppositeForSide() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var forParticipant = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
+        var againstParticipant = buildParticipantDoc(1, 20, "AGAINST", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.AGAINST))
+                .thenReturn(List.of(20));
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
+                .thenReturn(List.of(10));
+        when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(againstParticipant);
+        when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(forParticipant);
+
+        voiceService.teamMic(1, 1, ParticipantSide.AGAINST);
+
+        verify(roomService).grantMic(1, 20);
+        verify(roomService).revokeMic(1, 10);
+        verify(roomService).updateMicMetadata(1, 10, "revoked", 1);
+    }
+
+    @Test
+    void teamMic_revokesOppositeSide_skipsCacheMissWithoutException() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var forParticipant = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
+                .thenReturn(List.of(10));
+        when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(forParticipant);
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.AGAINST))
+                .thenReturn(List.of(99));
+        when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
+
+        voiceService.teamMic(1, 1, ParticipantSide.FOR);
+
+        verify(roomService).grantMic(1, 10);
+        verify(roomService, never()).revokeMic(1, 99);
+    }
+
+    @Test
+    void teamMic_grantsSide_skipsCacheMissWithoutException() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
+                .thenReturn(List.of(99));
+        when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
+        var opposite = buildParticipantDoc(1, 20, "AGAINST", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.AGAINST))
+                .thenReturn(List.of(20));
+        when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(opposite);
+
+        voiceService.teamMic(1, 1, ParticipantSide.FOR);
+
+        verify(roomService, never()).grantMic(1, 99);
+        verify(roomService).revokeMic(1, 20);
+    }
+
+    @Test
+    void teamMic_revokesOppositeSide_skipsCreatorAndModerator() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var forParticipant = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
+        var oppositeCreator = buildParticipantDoc(1, 2, "AGAINST", "CREATOR", "ACCEPTED");
+        var oppositeModerator = buildParticipantDoc(1, 3, "AGAINST", "MODERATOR", "ACCEPTED");
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
+                .thenReturn(List.of(10));
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.AGAINST))
+                .thenReturn(List.of(2, 3));
+        when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(forParticipant);
+        when(participantCacheService.findCachedParticipant(1, 2)).thenReturn(oppositeCreator);
+        when(participantCacheService.findCachedParticipant(1, 3)).thenReturn(oppositeModerator);
+
+        voiceService.teamMic(1, 1, ParticipantSide.FOR);
+
+        verify(roomService).grantMic(1, 10);
+        verify(roomService, never()).revokeMic(1, 2);
+        verify(roomService, never()).revokeMic(1, 3);
     }
 
     @Test

@@ -83,12 +83,24 @@ public class VoiceService {
 
         var userIds = participantCacheService.getParticipantIdsBySide(debateId, side);
         for (Integer uid : userIds) {
-            var p = requireCachedParticipant(debateId, uid);
-            if (!"ACCEPTED".equals(p.getStatus())) continue;
+            var p = participantCacheService.findCachedParticipant(debateId, uid);
+            if (p == null || !"ACCEPTED".equals(p.getStatus())) continue;
             if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
 
             roomService.grantMic(debateId, uid);
             roomService.updateMicMetadata(debateId, uid, "granted", moderatorId);
+        }
+
+        var oppositeSide = side == ParticipantSide.FOR ? ParticipantSide.AGAINST : ParticipantSide.FOR;
+        var oppositeIds = participantCacheService.getParticipantIdsBySide(debateId, oppositeSide);
+        for (Integer uid : oppositeIds) {
+            var p = participantCacheService.findCachedParticipant(debateId, uid);
+            if (p == null) continue;
+            if (!"ACCEPTED".equals(p.getStatus())) continue;
+            if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
+
+            roomService.revokeMic(debateId, uid);
+            roomService.updateMicMetadata(debateId, uid, "revoked", moderatorId);
         }
     }
 
