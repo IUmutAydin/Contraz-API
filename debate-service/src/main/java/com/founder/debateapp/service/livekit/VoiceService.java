@@ -101,9 +101,6 @@ public class VoiceService {
         List<Integer> mutedUserIds = new ArrayList<>();
         for (Integer uid : userIds) {
             if (modIds.contains(uid)) continue;
-            var p = requireCachedParticipant(debateId, uid);
-            if (!"ACCEPTED".equals(p.getStatus())) continue;
-
             mutedUserIds.add(uid);
         }
 

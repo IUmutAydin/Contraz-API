@@ -223,11 +223,7 @@ class VoiceServiceTest {
     @Test
     void muteAll_skipsCreatorAndModerator() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1, 2));
-        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
-        var invited = buildParticipantDoc(1, 99, "FOR", "PARTICIPANT", "INVITED");
-        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42, 99));
-        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
-        when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(invited);
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42));
 
         voiceService.muteAll(1, 1);
 
@@ -237,11 +233,7 @@ class VoiceServiceTest {
     @Test
     void muteAll_mutesAllAcceptedParticipants() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
-        var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
-        var p2 = buildParticipantDoc(1, 20, "AGAINST", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(10, 20));
-        when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(p1);
-        when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(p2);
 
         voiceService.muteAll(1, 1);
 

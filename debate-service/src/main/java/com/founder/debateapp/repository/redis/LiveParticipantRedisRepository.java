@@ -8,9 +8,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface LiveParticipantRedisRepository extends RedisDocumentRepository<LiveParticipantDocument, String> {
-
-    void deleteByDebateId(Integer debateId);
-
+    
     @Query("@debateId:[$debateId $debateId] (@role:{CREATOR|MODERATOR})")
     List<LiveParticipantDocument> findCreatorOrModeratorByDebateId(@Param("debateId") Integer debateId);
 }

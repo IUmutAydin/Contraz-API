@@ -103,8 +103,12 @@ public class DebateParticipantCacheService {
     }
 
     public List<Integer> getAllParticipantIds(Integer debateId) {
-        return participantQueryRepository.findByFilters(debateId, null, null, null).stream()
-                .map(LiveParticipantDocument::getUserId)
+        var ids = redisTemplate.opsForZSet().range(PARTICIPANT_IDS_KEY_PREFIX + debateId, 0, -1);
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return ids.stream()
+                .map(o -> Integer.parseInt(o.toString()))
                 .toList();
     }
 
