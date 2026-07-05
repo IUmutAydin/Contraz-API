@@ -149,7 +149,7 @@ public class DebateMongoConsumer {
     }
 
     private void withSession(Integer debateId, Consumer<DebateSessionDocument> updater) {
-        var doc = sessionRepository.findByDebateId(debateId).orElse(null);
+        var doc = sessionRepository.findByDebateIdIncludingDeleted(debateId).orElse(null);
         if (doc == null) {
             log.warn("DebateSessionDocument not found for debateId={}", debateId);
             return;

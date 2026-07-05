@@ -59,6 +59,9 @@ public class ArgumentService {
 
         var arg = argumentRepository.findByArgumentId(debateId, argumentId)
                 .orElseThrow(ArgumentNotFoundException::new);
+        if (arg.isDeleted()) {
+            throw new ArgumentNotFoundException();
+        }
         if (!arg.getUser().getUserId().equals(userId)) {
             throw new NotOwnerException();
         }

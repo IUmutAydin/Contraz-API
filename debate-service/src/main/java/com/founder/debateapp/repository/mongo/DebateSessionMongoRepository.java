@@ -28,6 +28,12 @@ public class DebateSessionMongoRepository {
     }
 
     public Optional<DebateSessionDocument> findByDebateId(Integer debateId) {
+        var query = new Query(Criteria.where("debateId").is(debateId)
+                .and("deleted").ne(true));
+        return Optional.ofNullable(mongoTemplate.findOne(query, DebateSessionDocument.class));
+    }
+
+    public Optional<DebateSessionDocument> findByDebateIdIncludingDeleted(Integer debateId) {
         var query = new Query(Criteria.where("debateId").is(debateId));
         return Optional.ofNullable(mongoTemplate.findOne(query, DebateSessionDocument.class));
     }

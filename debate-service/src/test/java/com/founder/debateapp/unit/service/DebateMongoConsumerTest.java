@@ -64,7 +64,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleDebateUpdated_shouldUpdateSession() {
         var sessionDoc = buildSessionDoc(1);
-        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var event = new DebateUpdatedEvent(1, "Updated", "desc", 100, Instant.now(), "DRAFT", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, List.of("tag1"), false);
@@ -76,7 +76,7 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleDebateUpdated_sessionNotFound_shouldDoNothing() {
-        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.empty());
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.empty());
         var event = new DebateUpdatedEvent(1, "Updated", "desc", 100, Instant.now(), "DRAFT", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, List.of(), false);
 
@@ -86,9 +86,23 @@ class DebateMongoConsumerTest {
     }
 
     @Test
+    void handleDebateUpdated_whenSessionAlreadyDeleted_shouldStillUpdate() {
+        var sessionDoc = buildSessionDoc(1);
+        sessionDoc.setDeleted(true);
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.save(any())).thenReturn(sessionDoc);
+        var event = new DebateUpdatedEvent(1, "Updated", "desc", 100, Instant.now(), "DRAFT", "ONE_VS_ONE", "PUBLIC",
+                "en", 2, null, 60, null, List.of("tag1"), false);
+
+        consumer.handleDebateUpdated(event);
+
+        verify(sessionRepository).save(sessionDoc);
+    }
+
+    @Test
     void handleDebateStarted_shouldUpdateStatusAndStartedAt() {
         var sessionDoc = buildSessionDoc(1);
-        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var startedAt = Instant.now();
         var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, Instant.now(), "LIVE", startedAt);
@@ -101,7 +115,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleDebateCompleted_shouldUpdateStatusAndEndedAt() {
         var sessionDoc = buildSessionDoc(1);
-        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var endedAt = Instant.now();
         var event = new DebateCompletedEvent(1, "COMPLETED", endedAt);
@@ -114,7 +128,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleDebateCancelled_shouldUpdateStatus() {
         var sessionDoc = buildSessionDoc(1);
-        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var event = new DebateCancelledEvent(1, "CANCELLED");
 
@@ -126,7 +140,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleDebateDeleted_shouldSetDeletedTrue() {
         var sessionDoc = buildSessionDoc(1);
-        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var event = new DebateDeletedEvent(1);
 
@@ -207,7 +221,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleDebateDepleted_shouldUpdateStatusAndEndedAt() {
         var sessionDoc = buildSessionDoc(1);
-        when(sessionRepository.findByDebateId(1)).thenReturn(Optional.of(sessionDoc));
+        when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var endedAt = Instant.now();
         var event = new DebateDepletedEvent(1, "DEPLETED", endedAt);
