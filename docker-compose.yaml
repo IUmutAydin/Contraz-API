@@ -499,6 +499,12 @@ services:
     networks:
       - debate-network
       - coolify
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
       kafka:
         condition: service_started
@@ -959,7 +965,7 @@ configs:
 
       echo ""
       echo "Connector status:"
-      for connector_name in user-outbox debate-outbox file-outbox; do
+      for connector_name in user-outbox-connector debate-outbox-connector file-outbox-connector; do
         STATE=$$(curl -sf "$$KAFKA_CONNECT/connectors/$$connector_name/status" | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
         echo "  $$connector_name: $${STATE:-UNKNOWN}"
       done
