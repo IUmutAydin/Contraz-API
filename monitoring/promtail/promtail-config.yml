@@ -15,7 +15,7 @@ scrape_configs:
         refresh_interval: 10s
         filters:
           - name: network
-            values: [".*debate-network$"]
+            values: [".*debate-network.*"]
     relabel_configs:
       - source_labels: ['__meta_docker_container_name']
         target_label: 'container'
