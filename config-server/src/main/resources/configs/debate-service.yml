@@ -77,9 +77,9 @@ springdoc:
     path: /v3/api-docs/debate
 
 livekit:
-  url: ${LIVEKIT_URL:wss://localhost:7880}
-  api-url: ${LIVEKIT_API_URL:http://localhost:7880}
-  api-key: ${LIVEKIT_API_KEY:devkey}
-  api-secret: ${LIVEKIT_API_SECRET:secret}
+  url: ${LIVEKIT_URL}
+  api-url: ${LIVEKIT_API_URL}
+  api-key: ${LIVEKIT_API_KEY}
+  api-secret: ${LIVEKIT_API_SECRET}
   room-prefix: "debate:"
-  token-ttl-hours: 1
+  token-ttl-hours: ${LIVEKIT_TOKEN_TTL_HOURS}
