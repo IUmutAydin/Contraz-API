@@ -31,13 +31,6 @@ class FileValidatorTest {
     }
 
     @Test
-    void preValidate_validPdf_returnsPdf() {
-        mockMaxSize(52428800L);
-        String result = fileValidator.preValidate("report.pdf", "application/pdf", 1000);
-        assertThat(result).isEqualTo("pdf");
-    }
-
-    @Test
     void preValidate_validPng_returnsPng() {
         mockMaxSize(52428800L);
         String result = fileValidator.preValidate("image.png", "image/png", 1000);
@@ -73,43 +66,14 @@ class FileValidatorTest {
     }
 
     @Test
-    void preValidate_validCsv_returnsCsv() {
-        mockMaxSize(52428800L);
-        String result = fileValidator.preValidate("data.csv", "text/csv", 1000);
-        assertThat(result).isEqualTo("csv");
-    }
-
-    @Test
-    void preValidate_validDocx_returnsDocx() {
-        mockMaxSize(52428800L);
-        String result = fileValidator.preValidate(
-                "doc.docx",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                1000
-        );
-        assertThat(result).isEqualTo("docx");
-    }
-
-    @Test
-    void preValidate_validPptx_returnsPptx() {
-        mockMaxSize(52428800L);
-        String result = fileValidator.preValidate(
-                "slides.pptx",
-                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                1000
-        );
-        assertThat(result).isEqualTo("pptx");
-    }
-
-    @Test
     void preValidate_invalidExtension_throwsUnsupportedFileType() {
-        assertThatThrownBy(() -> fileValidator.preValidate("malware.exe", "application/pdf", 1000))
+        assertThatThrownBy(() -> fileValidator.preValidate("malware.exe", "image/png", 1000))
                 .isInstanceOf(UnsupportedFileTypeException.class);
     }
 
     @Test
     void preValidate_invalidMimeType_throwsUnsupportedFileType() {
-        assertThatThrownBy(() -> fileValidator.preValidate("file.pdf", "application/x-msdownload", 1000))
+        assertThatThrownBy(() -> fileValidator.preValidate("file.png", "application/x-msdownload", 1000))
                 .isInstanceOf(UnsupportedFileTypeException.class);
     }
 
@@ -121,20 +85,20 @@ class FileValidatorTest {
 
     @Test
     void preValidate_nullFileName_throwsUnsupportedFileType() {
-        assertThatThrownBy(() -> fileValidator.preValidate(null, "application/pdf", 1000))
+        assertThatThrownBy(() -> fileValidator.preValidate(null, "image/png", 1000))
                 .isInstanceOf(UnsupportedFileTypeException.class);
     }
 
     @Test
     void preValidate_nullContentType_throwsUnsupportedFileType() {
-        assertThatThrownBy(() -> fileValidator.preValidate("file.pdf", null, 1000))
+        assertThatThrownBy(() -> fileValidator.preValidate("file.png", null, 1000))
                 .isInstanceOf(UnsupportedFileTypeException.class);
     }
 
     @Test
     void preValidate_exceedsMaxSize_throwsFileTooLarge() {
         mockMaxSize(52428800L);
-        assertThatThrownBy(() -> fileValidator.preValidate("big.pdf", "application/pdf", 52428801L))
+        assertThatThrownBy(() -> fileValidator.preValidate("big.png", "image/png", 52428801L))
                 .isInstanceOf(FileTooLargeException.class);
     }
 

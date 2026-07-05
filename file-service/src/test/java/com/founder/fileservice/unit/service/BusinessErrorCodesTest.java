@@ -44,13 +44,6 @@ class BusinessErrorCodesTest {
     }
 
     @Test
-    void participantCheckFailed_hasCorrectValues() {
-        assertThat(BusinessErrorCodes.PARTICIPANT_CHECK_FAILED.getCode()).isEqualTo(505);
-        assertThat(BusinessErrorCodes.PARTICIPANT_CHECK_FAILED.getHttpStatus()).isEqualTo(FORBIDDEN);
-        assertThat(BusinessErrorCodes.PARTICIPANT_CHECK_FAILED.getDescription()).isEqualTo("Participant verification failed");
-    }
-
-    @Test
     void validationError_hasCorrectValues() {
         assertThat(BusinessErrorCodes.VALIDATION_ERROR.getCode()).isEqualTo(510);
         assertThat(BusinessErrorCodes.VALIDATION_ERROR.getHttpStatus()).isEqualTo(BAD_REQUEST);

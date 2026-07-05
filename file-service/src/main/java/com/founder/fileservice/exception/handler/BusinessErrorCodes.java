@@ -13,7 +13,6 @@ public enum BusinessErrorCodes {
     FILE_TOO_LARGE(501, CONTENT_TOO_LARGE, "File exceeds maximum allowed size"),
     UNSUPPORTED_FILE_TYPE(502, UNSUPPORTED_MEDIA_TYPE, "File type is not supported"),
     FILE_OWNERSHIP_ERROR(504, FORBIDDEN, "You do not have permission to access this file"),
-    PARTICIPANT_CHECK_FAILED(505, FORBIDDEN, "Participant verification failed"),
     VALIDATION_ERROR(510, BAD_REQUEST, "Validation error"),
     INTERNAL_ERROR(599, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
     ;

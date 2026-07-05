@@ -39,12 +39,6 @@ public class FileExceptionHandler {
         return buildResponse(FILE_OWNERSHIP_ERROR, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(ParticipantCheckException.class)
-    public ResponseEntity<ExceptionResponse> handleException(
-            ParticipantCheckException ex, HttpServletRequest request) {
-        return buildResponse(PARTICIPANT_CHECK_FAILED, ex.getMessage(), request);
-    }
-
     private ResponseEntity<ExceptionResponse> buildResponse(
             BusinessErrorCodes errorCode, String message, HttpServletRequest request) {
         return ResponseEntity.status(errorCode.getHttpStatus()).body(

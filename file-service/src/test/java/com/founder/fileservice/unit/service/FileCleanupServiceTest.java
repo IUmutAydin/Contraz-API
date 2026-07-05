@@ -1,10 +1,8 @@
 package com.founder.fileservice.unit.service;
 
-import com.founder.fileservice.entity.DebateFileMetadata;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.ProfilePictureMetadata;
 import com.founder.fileservice.properties.S3Properties;
-import com.founder.fileservice.repository.DebateFileMetadataRepository;
 import com.founder.fileservice.repository.ProfilePictureRepository;
 import com.founder.fileservice.service.FileCleanupService;
 import com.founder.fileservice.service.FilePersistenceHelper;
@@ -24,13 +22,11 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class FileCleanupServiceTest {
 
-    @Mock private DebateFileMetadataRepository debateFileRepository;
     @Mock private ProfilePictureRepository profilePictureRepository;
     @Mock private FilePersistenceHelper persistenceHelper;
     @Mock private S3Service s3Service;
@@ -39,33 +35,6 @@ class FileCleanupServiceTest {
     @InjectMocks private FileCleanupService fileCleanupService;
 
     private static final int BATCH_SIZE = 100;
-
-    private DebateFileMetadata buildExpiredDebateFile() {
-        return DebateFileMetadata.builder()
-                .id(1)
-                .debateId(10)
-                .userId(100)
-                .originalName("test.pdf")
-                .objectKey("debates/10/files/uuid.pdf")
-                .contentType("application/pdf")
-                .sizeBytes(1024L)
-                .status(FileStatus.PENDING)
-                .expiresAt(Instant.now().minusSeconds(600))
-                .build();
-    }
-
-    private DebateFileMetadata buildFailedDebateFile() {
-        return DebateFileMetadata.builder()
-                .id(3)
-                .debateId(10)
-                .userId(100)
-                .originalName("failed.pdf")
-                .objectKey("debates/10/files/failed-uuid.pdf")
-                .contentType("application/pdf")
-                .sizeBytes(512L)
-                .status(FileStatus.FAILED)
-                .build();
-    }
 
     private ProfilePictureMetadata buildExpiredProfilePicture() {
         return ProfilePictureMetadata.builder()
@@ -99,34 +68,8 @@ class FileCleanupServiceTest {
     }
 
     @Test
-    void cleanupExpiredPendingFiles_withExpiredDebateFiles_deletesFromS3AndMarksDeleted() {
-        var file1 = buildExpiredDebateFile();
-        var file2 = DebateFileMetadata.builder()
-                .id(5).debateId(11).userId(101)
-                .originalName("doc.pdf")
-                .objectKey("debates/11/files/uuid2.pdf")
-                .contentType("application/pdf").sizeBytes(2048L)
-                .status(FileStatus.PENDING)
-                .expiresAt(Instant.now().minusSeconds(300))
-                .build();
-        when(debateFileRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
-                .thenReturn(List.of(file1, file2));
-        when(profilePictureRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
-
-        fileCleanupService.cleanupExpiredPendingFiles();
-
-        verify(s3Service).deleteFile("debates/10/files/uuid.pdf");
-        verify(s3Service).deleteFile("debates/11/files/uuid2.pdf");
-        verify(persistenceHelper).markDebateFileAsFailed(1);
-        verify(persistenceHelper).markDebateFileAsFailed(5);
-    }
-
-    @Test
-    void cleanupExpiredPendingFiles_withExpiredProfilePictures_deletesFromS3AndMarksDeleted() {
+    void cleanupExpiredPendingFiles_withExpiredProfilePictures_deletesFromS3AndMarksFailed() {
         var picture = buildExpiredProfilePicture();
-        when(debateFileRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
         when(profilePictureRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(picture));
 
@@ -138,66 +81,42 @@ class FileCleanupServiceTest {
 
     @Test
     void cleanupExpiredPendingFiles_withNoExpiredFiles_doesNothing() {
-        when(debateFileRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
         when(profilePictureRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
-        verify(s3Service, never()).deleteFile(anyString());
         verify(s3Service, never()).deleteProfilesFile(anyString());
-        verify(persistenceHelper, never()).markDebateFileAsFailed(anyInt());
         verify(persistenceHelper, never()).markProfilePictureAsFailed(anyInt());
     }
 
     @Test
-    void cleanupExpiredPendingFiles_s3DeleteFails_stillMarksMetadataDeleted() {
-        var file = buildExpiredDebateFile();
-        when(debateFileRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
-                .thenReturn(List.of(file));
+    void cleanupExpiredPendingFiles_s3DeleteFails_stillMarksMetadataFailed() {
+        var picture = buildExpiredProfilePicture();
         when(profilePictureRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
-        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteFile(anyString());
+                .thenReturn(List.of(picture));
+        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteProfilesFile(anyString());
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
-        verify(persistenceHelper).markDebateFileAsFailed(1);
+        verify(persistenceHelper).markProfilePictureAsFailed(2);
     }
 
     @Test
     void cleanupExpiredPendingFiles_usesBatchSizeFromConfig() {
-        when(debateFileRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
         when(profilePictureRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(debateFileRepository).findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), pageableCaptor.capture());
+        verify(profilePictureRepository).findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), pageableCaptor.capture());
         assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(BATCH_SIZE);
     }
 
     @Test
-    void cleanupFailedFiles_withFailedDebateFiles_deletesFromS3AndMarksDeleted() {
-        var failedFile = buildFailedDebateFile();
-        when(debateFileRepository.findAllFailed(any(Pageable.class)))
-                .thenReturn(List.of(failedFile));
-        when(profilePictureRepository.findAllFailed(any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
-
-        fileCleanupService.cleanupFailedFiles();
-
-        verify(s3Service).deleteFile("debates/10/files/failed-uuid.pdf");
-        verify(persistenceHelper).softDeleteDebateFileById(3);
-    }
-
-    @Test
-    void cleanupFailedFiles_withFailedProfilePictures_deletesFromS3AndMarksDeleted() {
+    void cleanupFailedFiles_withFailedProfilePictures_deletesFromS3AndSoftDeletes() {
         var failedPicture = buildFailedProfilePicture();
-        when(debateFileRepository.findAllFailed(any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
         when(profilePictureRepository.findAllFailed(any(Pageable.class)))
                 .thenReturn(List.of(failedPicture));
 
@@ -209,31 +128,25 @@ class FileCleanupServiceTest {
 
     @Test
     void cleanupFailedFiles_withNoFailedFiles_doesNothing() {
-        when(debateFileRepository.findAllFailed(any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
         when(profilePictureRepository.findAllFailed(any(Pageable.class)))
                 .thenReturn(Collections.emptyList());
 
         fileCleanupService.cleanupFailedFiles();
 
-        verify(s3Service, never()).deleteFile(anyString());
         verify(s3Service, never()).deleteProfilesFile(anyString());
-        verify(persistenceHelper, never()).softDeleteDebateFileById(anyInt());
         verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
     }
 
     @Test
-    void cleanupFailedFiles_s3DeleteFails_stillMarksMetadataDeleted() {
-        var failedFile = buildFailedDebateFile();
-        when(debateFileRepository.findAllFailed(any(Pageable.class)))
-                .thenReturn(List.of(failedFile));
+    void cleanupFailedFiles_s3DeleteFails_stillSoftDeletes() {
+        var failedPicture = buildFailedProfilePicture();
         when(profilePictureRepository.findAllFailed(any(Pageable.class)))
-                .thenReturn(Collections.emptyList());
-        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteFile(anyString());
+                .thenReturn(List.of(failedPicture));
+        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteProfilesFile(anyString());
 
         fileCleanupService.cleanupFailedFiles();
 
-        verify(persistenceHelper).softDeleteDebateFileById(3);
+        verify(persistenceHelper).softDeleteProfilePictureById(4);
     }
 
     @Test

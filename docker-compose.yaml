@@ -231,8 +231,6 @@ services:
         condition: service_healthy
       debate-service:
         condition: service_healthy
-      file-service:
-        condition: service_healthy
     configs:
       - source: deploy_script
         target: /deploy-connectors.sh
@@ -241,8 +239,6 @@ services:
         target: /connectors/register-user-outbox-connector.json
       - source: debate_connector_config
         target: /connectors/register-debate-outbox-connector.json
-      - source: file_connector_config
-        target: /connectors/register-file-outbox-connector.json
     entrypoint: ["/bin/sh", "/deploy-connectors.sh"]
     environment:
       KAFKA_CONNECT_URL: http://kafka-connect:8083
@@ -892,7 +888,7 @@ configs:
 
       echo ""
       echo "Connector status:"
-      for connector_name in user-outbox-connector debate-outbox-connector file-outbox-connector; do
+      for connector_name in user-outbox-connector debate-outbox-connector; do
         STATE=$$(curl -sf "$$KAFKA_CONNECT/connectors/$$connector_name/status" | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
         echo "  $$connector_name: $${STATE:-UNKNOWN}"
       done
@@ -948,29 +944,4 @@ configs:
         "key.converter": "org.apache.kafka.connect.storage.StringConverter",
         "value.converter": "org.apache.kafka.connect.storage.StringConverter"
       }
-  file_connector_config:
-    content: |
-      {
-        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-        "database.hostname": "postgres-file",
-        "database.port": "5432",
-        "database.user": "debezium",
-        "database.password": "${DEBEZIUM_DB_PASSWORD}",
-        "database.dbname": "file_db",
-        "topic.prefix": "file_server",
-        "plugin.name": "pgoutput",
-        "slot.name": "debezium_file",
-        "publication.name": "dbz_file_outbox_pub",
-        "publication.autocreate.mode": "disabled",
-        "table.include.list": "public.outbox_events",
-        "snapshot.mode": "never",
-        "tasks.max": "1",
-        "tombstones.on.delete": "false",
-        "transforms": "outbox",
-        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-        "transforms.outbox.route.topic.replacement": "file.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__",
-        "transforms.outbox.field.event.key": "aggregateid",
-        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-        "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-      }
+

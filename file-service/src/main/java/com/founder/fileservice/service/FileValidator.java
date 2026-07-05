@@ -15,15 +15,11 @@ public class FileValidator {
 
     private final S3Properties s3Properties;
 
-    private static final Map<String, String> CONTENT_TYPE_TO_EXTENSION = Map.ofEntries(
-            Map.entry("application/pdf", "pdf"),
-            Map.entry("image/png", "png"),
-            Map.entry("image/jpeg", "jpg"),
-            Map.entry("image/gif", "gif"),
-            Map.entry("image/webp", "webp"),
-            Map.entry("text/csv", "csv"),
-            Map.entry("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
-            Map.entry("application/vnd.openxmlformats-officedocument.presentationml.presentation", "pptx")
+    private static final Map<String, String> CONTENT_TYPE_TO_EXTENSION = Map.of(
+            "image/png", "png",
+            "image/jpeg", "jpg",
+            "image/gif", "gif",
+            "image/webp", "webp"
     );
 
     private static final Set<String> IMAGE_CONTENT_TYPES = Set.of(
@@ -31,19 +27,15 @@ public class FileValidator {
     );
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            "pdf", "png", "jpg", "jpeg", "gif", "webp", "csv", "docx", "pptx"
+            "png", "jpg", "jpeg", "gif", "webp"
     );
 
     private static final Map<String, String> EXTENSION_TO_MIME = Map.of(
-            "pdf", "application/pdf",
             "png", "image/png",
             "jpg", "image/jpeg",
             "jpeg", "image/jpeg",
             "gif", "image/gif",
-            "webp", "image/webp",
-            "csv", "text/csv",
-            "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            "webp", "image/webp"
     );
 
     

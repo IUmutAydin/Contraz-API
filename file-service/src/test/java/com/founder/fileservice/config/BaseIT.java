@@ -49,7 +49,7 @@ public abstract class BaseIT {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE outbox_events, file_metadata, profile_picture_metadata RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE profile_picture_metadata RESTART IDENTITY CASCADE");
     }
 
     protected String toJson(Object obj) throws JsonProcessingException {
