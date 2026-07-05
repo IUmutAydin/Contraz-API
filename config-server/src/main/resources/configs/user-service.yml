@@ -26,6 +26,10 @@ spring:
     producer:
       properties:
         spring.json.add.type.headers: true
+    consumer:
+      properties:
+        spring.json.type.mapping: >
+          com.founder.fileservice.event.ProfilePictureUploadedEvent:com.founder.userservice.kafka.inbound.ProfilePictureUploadedEvent
   task:
     scheduling:
       pool:

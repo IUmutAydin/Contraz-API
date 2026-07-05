@@ -142,7 +142,7 @@ public class DebateParticipantController {
 
     @Operation(summary = "Kick a participant from a debate", description = "Removes a participant from the debate. Only the creator or moderators can kick.")
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Participant kicked successfully"),
+            @ApiResponse(responseCode = "200", description = "Participant kicked successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden — not creator or moderator"),
             @ApiResponse(responseCode = "404", description = "Debate or participant not found")
@@ -174,7 +174,7 @@ public class DebateParticipantController {
 
     @Operation(summary = "Remove moderator role", description = "Demotes a moderator back to regular participant. Only the creator can remove moderators.")
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Moderator removed successfully"),
+            @ApiResponse(responseCode = "200", description = "Moderator removed successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
             @ApiResponse(responseCode = "404", description = "Debate or participant not found")

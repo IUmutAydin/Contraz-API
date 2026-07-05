@@ -46,7 +46,7 @@
   "error": "Not Found",
   "code": "FILE_NOT_FOUND",
   "message": "File not found",
-  "path": "/files/debates/99"
+  "path": "/files/profile-pictures/99"
 }
 ```
 
@@ -105,6 +105,5 @@
 | 501 | 413 CONTENT_TOO_LARGE | FILE_TOO_LARGE | File exceeds maximum allowed size |
 | 502 | 415 UNSUPPORTED_MEDIA_TYPE | UNSUPPORTED_FILE_TYPE | File type is not supported |
 | 504 | 403 FORBIDDEN | FILE_OWNERSHIP_ERROR | You do not have permission to access this file |
-| 505 | 403 FORBIDDEN | PARTICIPANT_CHECK_FAILED | Participant verification failed |
 | 510 | 400 BAD_REQUEST | VALIDATION_ERROR | Validation error |
 | 599 | 500 INTERNAL_SERVER_ERROR | INTERNAL_ERROR | An unexpected error occurred |

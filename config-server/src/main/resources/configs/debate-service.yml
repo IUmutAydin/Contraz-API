@@ -47,9 +47,7 @@ spring:
           com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.debateapp.kafka.inbound.UserUpdatedEvent,
           com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.debateapp.kafka.inbound.ProfileUpdatedEvent,
           com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.debateapp.kafka.inbound.UserSoftDeletedEvent,
-          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.kafka.inbound.UserDeletedEvent,
-          com.founder.fileservice.event.FileUploadedEvent:com.founder.debateapp.kafka.inbound.FileUploadedEvent,
-          com.founder.fileservice.event.FileDeletedEvent:com.founder.debateapp.kafka.inbound.FileDeletedEvent
+          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.kafka.inbound.UserDeletedEvent
     listener:
       ack-mode: record
   task:

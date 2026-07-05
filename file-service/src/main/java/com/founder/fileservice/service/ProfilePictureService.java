@@ -3,6 +3,7 @@ package com.founder.fileservice.service;
 import com.founder.fileservice.dto.response.ProfilePictureResponse;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.ProfilePictureMetadata;
+import com.founder.fileservice.event.ProfilePictureUploadedEvent;
 import com.founder.fileservice.exception.error.FileNotFoundException;
 import com.founder.fileservice.exception.error.FileOwnershipException;
 import com.founder.fileservice.mapper.ProfilePictureMapper;
@@ -84,8 +85,11 @@ public class ProfilePictureService {
             throw new FileNotFoundException(metadata.getId());
         }
 
-        persistenceHelper.confirmProfilePictureStatus(metadata);
+        String profilePictureUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
+        ProfilePictureUploadedEvent event = new ProfilePictureUploadedEvent(
+                metadata.getUserId(), profilePictureUrl, metadata.getObjectKey());
+        persistenceHelper.confirmProfilePictureAndPublish(metadata, event);
 
-        log.info("Profile picture confirmed: fileId={}", metadata.getId());
+        log.info("Profile picture confirmed: fileId={}, userId={}", metadata.getId(), metadata.getUserId());
     }
 }

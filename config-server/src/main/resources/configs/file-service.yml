@@ -23,6 +23,9 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
   kafka:
+    producer:
+      properties:
+        spring.json.add.type.headers: true
     consumer:
       properties:
         spring.json.type.mapping: >
@@ -55,6 +58,9 @@ file:
     batch-size: 100
     pending-interval-ms: 300000
     failed-interval-ms: 600000
+  scheduler:
+    outbox-cleanup-interval-ms: 86400000
+    outbox-retention-hours: 7
 
 logging:
   level:

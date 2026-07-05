@@ -2,7 +2,10 @@ package com.founder.fileservice.service;
 
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.ProfilePictureMetadata;
+import com.founder.fileservice.entity.outbox.EventType;
+import com.founder.fileservice.event.ProfilePictureUploadedEvent;
 import com.founder.fileservice.exception.error.FileNotFoundException;
+import com.founder.fileservice.kafka.outbox.OutboxHelper;
 import com.founder.fileservice.repository.ProfilePictureRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -18,6 +21,7 @@ public class FilePersistenceHelper {
     private static final int UPLOAD_URL_EXPIRY_MINUTES = 5;
 
     private final ProfilePictureRepository profilePictureRepository;
+    private final OutboxHelper outboxHelper;
 
     @Transactional
     public ProfilePictureMetadata saveNewProfilePictureMetadata(Integer userId, String fileName,
@@ -47,9 +51,10 @@ public class FilePersistenceHelper {
     }
 
     @Transactional
-    public void confirmProfilePictureStatus(ProfilePictureMetadata metadata) {
+    public void confirmProfilePictureAndPublish(ProfilePictureMetadata metadata, ProfilePictureUploadedEvent event) {
         metadata.setStatus(FileStatus.COMPLETED);
         profilePictureRepository.save(metadata);
+        outboxHelper.saveOutbox(metadata.getUserId(), EventType.PROFILE_PICTURE_UPLOADED, event);
     }
 
     @Transactional

@@ -13,8 +13,8 @@ api.contraz.app/swagger-ui.html (dev)
 | Servis | Sorumluluk |
 |--------|------------|
 | user-service | Auth, kullanıcı, profil |
-| debate-service | Debate, katılımcı, oy, chat, argüman, reaction, presence |
-| file-service | Dosya (presigned S3) |
+| debate-service | Debate, katılımcı, oy, chat, argüman, reaction, presence, voice |
+| file-service | Profil resmi (presigned S3) |
 
 ## Endpoint Kategorileri
 | Kategori | Swagger Tag | Prefix | Servis | api-docs |
@@ -28,8 +28,9 @@ api.contraz.app/swagger-ui.html (dev)
 | Chat | Debate Chat | /debates/{id}/chat* | debate-service | 04-interactions.md |
 | Argüman & Reaction | Debate Action | /debates/{id}/argument* | debate-service | 04-interactions.md |
 | Oylama | Debate Vote | /debates/{id}/vote* | debate-service | 04-interactions.md |
+| Voice | Voice Chat | /debates/{id}/voice/*, /debates/{id}/mic/* | debate-service | 02-debate-lifecycle.md |
 | Presence | Presence | /presence/* | debate-service | 09-presence.md |
-| Dosya | Files | /files/* | file-service | 05-file-upload.md |
+| Profil Resmi | Profile Pictures | /files/profile-pictures/* | file-service | 05-file-upload.md |
 | WebSocket | — (Swagger'da yok) | /ws | debate-service | 08-websocket.md |
 
 ## Auth
@@ -46,7 +47,8 @@ Detay: 08-websocket.md — Server-push-only mimarisi, client STOMP üzerinden me
 | Katılımcı yönetimi | 03-participant-flow.md |
 | Chat/argüman/reaction | 04-interactions.md |
 | Oylama akışı | 04-interactions.md |
-| Dosya yükleme | 05-file-upload.md |
+| Profil resmi yükleme | 05-file-upload.md |
+| Voice chat | 02-debate-lifecycle.md |
 | Online/offline göstergesi | 09-presence.md |
 | WS bağlantı kurma | 08-websocket.md (bir kez) |
 | Error handling | 07-error-codes.md (lookup) |

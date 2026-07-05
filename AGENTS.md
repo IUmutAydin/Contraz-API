@@ -20,7 +20,7 @@
 | 8 | Response DTO + Cache DTO → `@Builder` |
 | 9 | **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline |
 | 10 | **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil |
-| 11 | **Kafka:** Outbox + Debezium CDC. user-service producer, debate-service hem producer hem consumer. JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
+| 11 | **Kafka:** Outbox + Debezium CDC. user-service producer + consumer, debate-service hem producer hem consumer, file-service producer. JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
 | 12 | **Downstream auth:** X-Gateway-Secret doğrula, X-User-* header'larını oku, JWT yok |
 | 13 | Her servis kendi PostgreSQL instance'ına sahip |
 | 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
@@ -36,6 +36,8 @@
 | 24 | **Cache bağımsızlığı:** Cache servisleri asla MongoDB'ye doğrudan erişmez. İstisna: `UserProfileCacheService` |
 | 25 | **EAGER fetch yasağı:** `@OneToOne` her zaman `fetch = FetchType.LAZY` |
 | 26 | **WebSocket STOMP:** Gateway proxy, downstream SecurityContext yok — AuthChannelInterceptor ile session attribute'tan SecurityContext'e set |
+| 27 | **Inter-service REST YASAK:** Servisler arası sync REST çağrısı YOK — tüm iletişim Kafka event'leri ile. file-service debate file chain kaldırıldı, profil resmi `profile-picture.events` ile user-service'e bridge |
+| 28 | **Voice chat (LiveKit):** Token + mic management REST üzerinden, gerçek ses LiveKit SFU üzerinden. OBSERVER mic alamaz/publish edemez |
 
 ---
 
@@ -46,9 +48,9 @@
 | config-server | 8888 | Merkezi konfigürasyon (native profile) | Yok |
 | eureka-server | 8761 | Service discovery | Yok |
 | api-gateway | 8080 | JWT validation, header enrichment, routing | Yok |
-| user-service | 8081 | Auth, user CRUD, profile, email, Kafka producer | PostgreSQL |
-| debate-service | 8088 | Debate, participant, vote, chat, argument, reaction, presence | PG + MongoDB + Redis |
-| file-service | 8082 | File upload/download via S3 presigned URLs, profile pictures | PostgreSQL + S3-compatible storage |
+| user-service | 8081 | Auth, user CRUD, profile, email, Kafka producer + consumer | PostgreSQL |
+| debate-service | 8088 | Debate, participant, vote, chat, argument, reaction, presence, voice | PG + MongoDB + Redis |
+| file-service | 8082 | Profile picture management via S3 presigned URLs | PostgreSQL + S3-compatible storage |
 
 ---
 
@@ -82,9 +84,9 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 
 | Topic | Producer | Consumer | Error Handling |
 |-------|----------|----------|----------------|
-| `user.events` | user-service | debate-service | 3 retry (2s) → DLT |
+| `user.events` | user-service | debate-service, file-service | 3 retry (2s) → DLT |
 | `debate.events` | debate-service | debate-service (3 consumer groups) | 3 retry (2s) → DLT |
-| `file.events` | file-service | debate-service (debate-file-sync) | 3 retry (2s) → DLT |
+| `profile-picture.events` | file-service | user-service (user-service-pp-sync) | 3 retry (2s) → DLT |
 
 ### Development Commands
 
@@ -142,14 +144,17 @@ Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 | Phase 7 | Performance: Redis OM migration, Reaction bulk sync | ✅ |
 | Phase 8 | WebSocket: STOMP tabanlı real-time iletişim, depletion timer | ✅ |
 | Phase 9 | File Service: S3 presigned URLs, profile pictures, dual bucket | ✅ |
+| Phase 10 | User debate lookup: creator filter, participated endpoint | ✅ |
+| Phase 11 | LiveKit voice chat: token, mic management REST endpoints | ✅ |
+| Phase 12 | file-service cleanup: debate file chain removed, profile-picture event bridge to user-service | ✅ |
 
 ---
 
 ## 5. Test Özeti
 
-- **user-service:** 79 test
-- **debate-service:** 588 test
-- **file-service:** 111 test
+- **user-service:** 99 test
+- **debate-service:** 697 test
+- **file-service:** 73 test
 
 ---
 

@@ -91,7 +91,7 @@ Consumer'lar `__TypeId__` header'ından deserialization yapar — mevcut `spring
 | `slot.name` | debezium_user | debezium_debate | debezium_file |
 | `publication.name` | dbz_user_outbox_pub | dbz_debate_outbox_pub | dbz_file_outbox_pub |
 | `publication.autocreate.mode` | disabled | disabled | disabled |
-| `route.topic.replacement` | user.events | debate.events | file.events |
+| `route.topic.replacement` | user.events | debate.events | profile-picture.events |
 | `plugin.name` | pgoutput | pgoutput | pgoutput |
 | `snapshot.mode` | never | never | never |
 

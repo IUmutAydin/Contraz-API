@@ -27,10 +27,9 @@
 ```
 com.founder.debateapp/
 ├── DebateAppApplication.java
-├── config/                         ← BeanConfig, DebateStartupRunner, KafkaConfig, MongoConfig, RedisConfig, RedisProperties, LuaScriptConfig, TopicConfig, WebSocketConfig
+├── config/                         ← BeanConfig, DebateStartupRunner, KafkaConfig, LiveKitConfig, MongoConfig, RedisConfig, RedisProperties, LuaScriptConfig, TopicConfig, WebSocketConfig
 ├── controller/
-│   ├── debate/                     ← Debate, Participant, Vote, Action, Chat, Session controllers
-│   ├── inter/                      ← InterParticipantController (internal REST endpoint)
+│   ├── debate/                     ← Debate, Participant, Vote, Action, Chat, Session, Voice controllers
 │   └── presence/                   ← PresenceController (heartbeat + online)
 ├── document/
 │   ├── debate/                     ← Session, Participant, Message, Argument, Reaction documents
@@ -59,14 +58,16 @@ com.founder.debateapp/
 │   │   ├── DebateMongoConsumer     ← debate.events (debate-mongo-sync) → MongoDB
 │   │   ├── DebateCacheConsumer     ← debate.events (debate-redis-sync) → Redis
 │   │   ├── DebateWebSocketConsumer ← debate.events (debate-ws-sync) → WebSocket broadcast
-│   │   ├── FileWebSocketConsumer   ← file.events (debate-file-sync) → WebSocket broadcast
 │   │   └── ReactionFlushConsumer   ← debate.events (debate-reaction-sync) → reaction final flush
-│   └── inbound/                    ← 7 Kafka inbound event (5 user + 2 file)
+│   └── inbound/                    ← 5 Kafka inbound event (user only)
 │       ├── UserCreatedEvent, UserUpdatedEvent, ProfileUpdatedEvent, UserSoftDeletedEvent, UserDeletedEvent
-│       └── FileUploadedEvent, FileDeletedEvent
 ├── listener/
 │   └── DebateDepletionListener.java ← Redis key expire listener → debate depletion
 ├── mapper/                         ← DebateMapper, CacheMapper, DocumentMapper, EventMapper, WsMapper
+├── properties/
+│   ├── DebateProperties.java       ← Debate business config
+│   ├── RedisProperties.java        ← Redis-specific config
+│   └── LiveKitProperties.java      ← LiveKit server/token config
 ├── repository/
 │   ├── debate/                     ← 5 JPA repository
 │   ├── mongo/                      ← 6 MongoTemplate repository
@@ -76,6 +77,7 @@ com.founder.debateapp/
 ├── service/
 │   ├── core/                       ← DebateService (debate/ alt paket), ParticipantService, VoteService, DebateServiceHelper
 │   ├── document/                   ← ArgumentService, ChatService, DebateDocumentHelper, ParticipantDocumentService, ReactionService, SessionService
+│   ├── livekit/                    ← VoiceService (mic management), LiveKitRoomService (room create), LiveKitTokenService (JWT token)
 │   ├── query/                      ← DebateQueryService (Redis → MongoDB)
 │   ├── redis/
 │   │   ├── RedisHelper             ← toStringMap, toLong, toMapEntry, toBoolean
@@ -161,6 +163,12 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 | GET | `/debates/{id}/participants{/live}` | Participant listesi |
 | GET | `/debates/{id}/votes` | Oy sayıları |
 | PATCH | `/debates/{id}/side/{userId}` | Taraf değiştir |
+| POST | `/debates/{id}/voice/token` | LiveKit voice token al |
+| POST | `/debates/{id}/mic/grant` | Belirli katılımcıya mic ver (CREATOR/MODERATOR) |
+| POST | `/debates/{id}/mic/revoke` | Mic geri al (CREATOR/MODERATOR) |
+| POST | `/debates/{id}/mic/request` | Mic talep et (accepted non-observer) |
+| POST | `/debates/{id}/mic/team` | Tüm tarafa mic ver (FOR/AGAINST) |
+| POST | `/debates/{id}/mic/mute-all` | Moderator dışındakilerin hepsini sustur |
 | POST/GET | `/presence/heartbeat` `/presence/online` | Presence |
 | WS | `/ws` | STOMP endpoint (SockJS fallback) |
 | SUBSCRIBE | `/topic/debate/{id}` | Debate event broadcast |
@@ -216,7 +224,6 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 CoreService.save() + OutboxHelper.saveOutbox() — same @Transactional
     → Debezium CDC → Kafka "debate.events" (3 partitions)
     → 4 consumer groups: debate-mongo-sync, debate-redis-sync, debate-ws-sync, debate-reaction-sync
-    + file.events consumer: debate-file-sync
 ```
 
 ### Kafka Error Handling
@@ -243,9 +250,12 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 | Phase 6 — Performance | Event enrichment, LAZY fetch, PG indexes, Lua atomic, Redis pipeline | ✅ |
 | Phase 7 — Redis OM | Redis OM migration, reaction bulk sync | ✅ |
 | Phase 8 — WebSocket | STOMP real-time, depletion timer, presence via subscribe | ✅ |
-| Phase 10 | User debate lookup: creator filter, participated endpoint | ✅ |
+| Phase 9 — File Service | S3 presigned URLs, profile pictures, dual bucket | ✅ |
+| Phase 10 — User Debate Lookup | Creator filter, participated endpoint | ✅ |
+| Phase 11 — LiveKit Voice | Voice chat: token, mic grant/revoke/request/team/mute-all | ✅ |
+| Phase 12 — File Cleanup | Debate file chain removed, profile-picture event bridge to user-service | ✅ |
 
-**637 test** — 0 failure, 0 error
+**697 test** — 0 failure, 0 error
 
 ---
 

@@ -41,7 +41,7 @@ public class DebateChatController {
 
     @Operation(summary = "Send a chat message", description = "Sends a new chat message in a debate. The user must be an accepted participant.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Message sent successfully"),
+            @ApiResponse(responseCode = "200", description = "Message sent successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid request body"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden — not an accepted participant"),

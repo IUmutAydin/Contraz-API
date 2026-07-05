@@ -15,6 +15,12 @@ Diğer: GET /auth/check-username, POST /auth/resend-activation
 Detay: Swagger → Authentication
 Kullanıcı/Profil: Swagger → User / Profile
 
+## Profil Güncelleme
+
+`PUT /user/me/profile` ile güncellenebilen alanlar: **bio, education, location**.
+
+`profilePictureId` artık bu endpoint'te **YOK** — profil resmi sadece file-service event bridge üzerinden otomatik set edilir (Detay: 05-file-upload.md). `ProfileResponse.profilePictureId` read-only'dir ve değeri public CDN URL'sidir (eski metadata ID değil).
+
 ## Token Refresh Rotation
 Refresh token kullanıldığında rotate edilir: eski refresh token revoke edilir, yeni token çifti (access + refresh) verilir. Access token blacklist yok — doğal expire olur (15dk).
 

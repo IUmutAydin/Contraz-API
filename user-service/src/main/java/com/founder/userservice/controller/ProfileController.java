@@ -32,7 +32,7 @@ public class ProfileController {
         return ResponseEntity.ok(profileService.getProfile(currentUser.id()));
     }
 
-    @Operation(summary = "Update profile", description = "Updates the authenticated user's profile fields: bio, education, profile picture ID, and location.")
+    @Operation(summary = "Update profile", description = "Updates the authenticated user's profile fields: bio, education, and location. Profile picture is managed automatically via file-service upload flow.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Profile updated successfully"),
             @ApiResponse(responseCode = "400", description = "Validation error in request body"),

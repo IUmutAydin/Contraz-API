@@ -69,3 +69,27 @@ Açıklamalar → Detay: 07-error-codes.md
 | POST /debates/{id}/cancel | 400, 411, 412 |
 
 Detay: Swagger → Debate, Debate Session
+
+---
+
+## Voice Chat (LiveKit)
+
+Debate canlı oturumunda sesli iletişim LiveKit SFU üzerinden gerçekleşir. Token + mic management REST uçlarından, gerçek ses trafiği LiveKit üzerinden akar.
+
+### Token
+
+`POST /debates/{id}/voice/token` → LiveKit JWT döner. canPublish izni role göre:
+- CREATOR / MODERATOR → her zaman publish edebilir
+- OBSERVER → publish edemez (sadece dinleyici)
+
+### Mic Management
+
+| Endpoint | Yetki | Açıklama |
+|----------|-------|----------|
+| POST /debates/{id}/mic/grant | CREATOR, MODERATOR | Belirli katılımcıya mic ver (OBSERVER hariç) |
+| POST /debates/{id}/mic/revoke | CREATOR, MODERATOR | Mic geri al (CREATOR/MODERATOR geri alınamaz) |
+| POST /debates/{id}/mic/request | ACCEPTED (OBSERVER hariç) | Mic talep et |
+| POST /debates/{id}/mic/team | CREATOR, MODERATOR | Tüm FOR/AGAINST tarafına mic ver |
+| POST /debates/{id}/mic/mute-all | CREATOR, MODERATOR | Moderator dışındakilerin hepsini sustur |
+
+Detay: Swagger → Voice Chat

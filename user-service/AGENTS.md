@@ -1,7 +1,7 @@
 # AGENTS.md — user-service
 
 > Port: 8081 | Package: `com.founder.userservice` | DB: PostgreSQL (`user_db`)
-> Kafka: **Producer** — Outbox pattern + Debezium CDC → `user.events` topic
+> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `user.events` topic | Consumer: `profile-picture.events` (user-service-pp-sync)
 
 ---
 
@@ -49,7 +49,7 @@ com.founder.userservice/
 │   │   ├── EmailChangeConfirmRequest.java ← Email onayı
 │   │   ├── PasswordChangeRequest.java     ← Şifre değişiklik talebi
 │   │   ├── PasswordChangeConfirmRequest.java ← Şifre onayı
-│   │   ├── ProfileUpdateRequest.java      ← Profil güncelleme (bio, education, location, profilePictureId)
+│   │   ├── ProfileUpdateRequest.java      ← Profil güncelleme (bio, education, location) — profilePictureId YOK
 │   │   ├── UserUpdateRequest.java         ← Full update
 │   │   ├── UserPatchRequest.java          ← Partial update
 │   │   └── ResendEmailRequest.java        ← Resend API request body
@@ -79,9 +79,13 @@ com.founder.userservice/
 │       ├── UserExceptionHandler.java      ← User domain handler @Order(1)
 │       └── ExceptionResponse.java
 ├── kafka/
+│   ├── consumer/
+│   │   └── ProfilePictureEventConsumer.java ← @KafkaListener(profile-picture.events, groupId=user-service-pp-sync) → UserProfile auto-update
 │   ├── outbox/
 │   │   ├── OutboxCleanupScheduler.java   ← @Scheduled(1h) outbox cleanup
 │   │   └── OutboxHelper.java             ← Outbox DB kayıt (saveOutbox only)
+│   ├── inbound/
+│   │   └── ProfilePictureUploadedEvent.java ← record(userId, profilePictureUrl, objectKey) — inbound from file-service
 │   └── event/                            ← 5 event record
 │       ├── UserCreatedEvent.java
 │       ├── UserUpdatedEvent.java
@@ -112,7 +116,7 @@ com.founder.userservice/
     ├── AuthenticationService.java         ← register, authenticate, activate, resendActivation, refreshToken, logout
     ├── RefreshTokenService.java           ← create, validateAndRotate, revoke, revokeAll
     ├── UserService.java                   ← CRUD, email/password change, soft/hard delete
-    ├── ProfileService.java                ← getProfile, updateProfile (outbox: PROFILE_UPDATED)
+    ├── ProfileService.java                ← getProfile, updateProfile (outbox: PROFILE_UPDATED), updateProfilePicture (event bridge)
     ├── EmailService.java                  ← Email via Resend HTTP API (Thymeleaf)
     └── TokenCleanupScheduler.java         ← @Scheduled(1h) expired/old token cleanup
 ```
@@ -137,7 +141,7 @@ com.founder.userservice/
 
 ## 4. Servis İçeriği Hakkında Özet
 
-User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, email/password değişikliği ve hesap silme işlemlerini yönetir. Kafka üzerinden user event'leri publish eder. Email gönderimi Thymeleaf template'leri ile asenkron yapılır.
+User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, email/password değişikliği ve hesap silme işlemlerini yönetir. Kafka üzerinden user event'leri publish eder. Email gönderimi Thymeleaf template'leri ile asenkron yapılır. file-service'ten gelen `profile-picture.events` topic'ini consume ederek UserProfile profilePictureId alanını otomatik günceller (event bridge).
 
 ### API Endpoints
 
@@ -156,7 +160,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | DELETE | `/user/me` | Header | Soft/hard delete (?permanent=true) |
 | GET | `/user/me/profile` | Header | Profil bilgisi |
 | GET | `/users/{id}/profile` | Header | Public profile lookup by user id (email excluded) |
-| PUT | `/user/me/profile` | Header | Profil güncelleme (bio, education, location, profilePictureId) |
+| PUT | `/user/me/profile` | Header | Profil güncelleme (bio, education, location) — profilePictureId YOK |
 | POST | `/user/me/change-email` | Header | Email değişiklik talebi |
 | POST | `/user/me/confirm-email` | Header | Email değişiklik onayı |
 | POST | `/user/me/change-password` | Header | Şifre değişiklik talebi |
@@ -178,11 +182,15 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 |-------|---------|
 | UserCreatedEvent | register() |
 | UserUpdatedEvent | updateUser(), activate() |
-| ProfileUpdatedEvent | Profil güncelleme |
+| ProfileUpdatedEvent | Profil güncelleme, profile-picture event bridge |
 | UserSoftDeletedEvent | delete() (soft, default) |
 | UserDeletedEvent | deletePermanently() (hard, ?permanent=true) |
 
 > Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
+
+### Profile Picture Event Bridge
+
+file-service `profile-picture.events` topic'ine `ProfilePictureUploadedEvent(userId, profilePictureUrl, objectKey)` publish eder → user-service consume eder → `ProfileService.updateProfilePicture()` → UserProfile.profilePictureId = profilePictureUrl (artık URL) → mevcut `ProfileUpdatedEvent` outbox flow'u → debate-service'e yayılır.
 
 ### Outbox Pattern
 ```
@@ -224,18 +232,20 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ## 6. Test Özeti
 
-**84 test** — 0 failure
+**99 test** (63 unit + 36 IT) — 0 failure
 
 | Kategori | Sınıf | Test Sayısı | Kapsam |
 |----------|-------|-------------|--------|
-| Unit | AuthenticationServiceTest | 13 | register (email+userName uniqueness), authenticate, activate, resend, refreshToken, logout |
-| Unit | RefreshTokenServiceTest | 7 | create, rotate, validate, revoke, revokeAll |
-| Unit | UserServiceTest | 23 | CRUD, delete, email/password change, userName uniqueness |
-| Unit | JwtServiceTest | 2 | token generation |
-| Unit | UserMapperTest | 4 | toUser, toResponse, update, patch |
-| Integration | AuthenticationControllerIT | 13 | register/authenticate/activate/refresh/logout endpoints |
-| Integration | UserControllerIT | 8 | GET/PUT/PATCH/DELETE /me |
-| Integration | ProfileControllerIT | 14 | GET/PUT /me/profile, GET /users/{id}/profile |
+| Unit | AuthenticationServiceTest | register (email+userName uniqueness), authenticate, activate, resend, refreshToken, logout |
+| Unit | RefreshTokenServiceTest | create, rotate, validate, revoke, revokeAll |
+| Unit | UserServiceTest | CRUD, delete, email/password change, userName uniqueness |
+| Unit | ProfileServiceTest | getProfile, updateProfile, updateProfilePicture (event bridge) |
+| Unit | JwtServiceTest | token generation |
+| Unit | UserMapperTest | toUser, toResponse, update, patch |
+| Unit | ProfilePictureEventConsumerTest | ProfilePictureUploadedEvent handling, UserProfile auto-update |
+| Integration | AuthenticationControllerIT | register/authenticate/activate/refresh/logout endpoints |
+| Integration | UserControllerIT | GET/PUT/PATCH/DELETE /me |
+| Integration | ProfileControllerIT | GET/PUT /me/profile, GET /users/{id}/profile |
 
 ### Test Altyapısı
 

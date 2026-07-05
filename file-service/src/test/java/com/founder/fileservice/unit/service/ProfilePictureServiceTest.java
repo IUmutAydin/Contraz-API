@@ -3,6 +3,7 @@ package com.founder.fileservice.unit.service;
 import com.founder.fileservice.dto.response.ProfilePictureResponse;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.ProfilePictureMetadata;
+import com.founder.fileservice.event.ProfilePictureUploadedEvent;
 import com.founder.fileservice.exception.error.FileNotFoundException;
 import com.founder.fileservice.exception.error.FileOwnershipException;
 import com.founder.fileservice.mapper.ProfilePictureMapper;
@@ -13,6 +14,7 @@ import com.founder.fileservice.service.ProfilePictureService;
 import com.founder.fileservice.service.S3Service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -131,7 +133,14 @@ class ProfilePictureServiceTest {
 
         assertThat(result.status()).isEqualTo("COMPLETED");
         assertThat(result.downloadUrl()).isEqualTo("http://profiles-download-url");
-        verify(persistenceHelper).confirmProfilePictureStatus(metadata);
+
+        var captor = ArgumentCaptor.forClass(ProfilePictureUploadedEvent.class);
+        verify(persistenceHelper).confirmProfilePictureAndPublish(eq(metadata), captor.capture());
+        var event = captor.getValue();
+        assertThat(event.userId()).isEqualTo(USER_ID);
+        assertThat(event.profilePictureUrl()).isEqualTo("http://profiles-download-url");
+        assertThat(event.objectKey()).isEqualTo(metadata.getObjectKey());
+
         verify(fileCleanupService).cleanupOtherProfilePictures(USER_ID, FILE_ID);
     }
 
@@ -147,7 +156,7 @@ class ProfilePictureServiceTest {
 
         assertThat(result.downloadUrl()).isEqualTo("http://profiles-download-url");
         verify(s3Service, never()).headProfilesObject(anyString());
-        verify(persistenceHelper, never()).confirmProfilePictureStatus(any(ProfilePictureMetadata.class));
+        verify(persistenceHelper, never()).confirmProfilePictureAndPublish(any(ProfilePictureMetadata.class), any(ProfilePictureUploadedEvent.class));
         verify(fileCleanupService, never()).cleanupOtherProfilePictures(anyInt(), anyInt());
     }
 
@@ -160,7 +169,7 @@ class ProfilePictureServiceTest {
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, USER_ID))
                 .isInstanceOf(FileNotFoundException.class);
 
-        verify(persistenceHelper, never()).confirmProfilePictureStatus(any(ProfilePictureMetadata.class));
+        verify(persistenceHelper, never()).confirmProfilePictureAndPublish(any(ProfilePictureMetadata.class), any(ProfilePictureUploadedEvent.class));
     }
 
     @Test
@@ -226,7 +235,7 @@ class ProfilePictureServiceTest {
 
         profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 
-        verify(persistenceHelper).confirmProfilePictureStatus(metadata);
+        verify(persistenceHelper).confirmProfilePictureAndPublish(eq(metadata), any(ProfilePictureUploadedEvent.class));
         verify(fileCleanupService).cleanupOtherProfilePictures(USER_ID, FILE_ID);
     }
 

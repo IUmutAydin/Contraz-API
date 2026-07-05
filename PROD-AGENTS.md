@@ -49,11 +49,10 @@
 - Debezium connector credentials: `${DB_USER}/${DB_PASSWORD}` + envsubst
 - CORS: CorsConfig.java silindi, SecurityConfig config-driven
 - WebSocket: config-driven origin patterns
-- file.events.DLT topic eklendi (debate-service TopicConfig)
+- file.events.DLT topic kaldırıldı (file-service debate file chain removed); profile-picture.events topic file-service'te (TopicConfig.java)
 - Swagger: JWT Bearer Auth SecurityScheme + SWAGGER_ENABLED toggle
-- Observability: Prometheus + Grafana + Loki + Promtail + Tempo (5 container, her zaman açık, ~2.1 GB RAM)
-- Observability Faz 2: JSON logging, Loki + Promtail (Docker SD, network filter, JSON pipeline)
-- Observability Faz 3: Distributed tracing (Brave bridge, Tempo, tracesToLogs/tracesToMetrics)
+- Observability: Prometheus + Grafana + Loki + Promtail (4 container, Tempo/tracing stack KALDIRILDI)
+- Observability Faz 2: JSON logging, Loki + Promtail (Docker SD, network filter, JSON pipeline) — Tempo/tracing kaldırıldı
 
 ---
 
@@ -89,23 +88,17 @@ Otomatik gelen metric'ler: JVM (heap, GC, threads), System (CPU, disk, uptime), 
 
 Container: Loki (256M) + Promtail (128M) = +384 MB RAM, +510 MB disk
 
-#### Faz 3.3: Tracing (Tempo) ✅
+#### Faz 3.3: Tracing (Tempo) ❌ REMOVED
 
 | # | İşlem | Durum |
 |---|-------|-------|
-| 1 | `micrometer-tracing-bridge-brave` + `zipkin-reporter-brave` (4 servis) | ✅ |
-| 2 | Tracing config (env-driven sampling + Tempo endpoint) | ✅ |
-| 3 | `monitoring/tempo/tempo-config.yml` (Zipkin receiver, local storage, metrics generator) | ✅ |
-| 4 | Tempo container (her zaman açık, 256M limit) | ✅ |
-| 5 | Tempo datasource (tracesToLogs + tracesToMetrics) | ✅ |
+| 1 | `micrometer-tracing-bridge-brave` + `zipkin-reporter-brave` (4 servis) | ❌ Removed |
+| 2 | Tracing config (env-driven sampling + Tempo endpoint) | ❌ Removed |
+| 3 | `monitoring/tempo/tempo-config.yml` (Zipkin receiver, local storage, metrics generator) | ❌ Removed |
+| 4 | Tempo container (her zaman açık, 256M limit) | ❌ Removed |
+| 5 | Tempo datasource (tracesToLogs + tracesToMetrics) | ❌ Removed |
 
-Commit: `f36608a` — `feat: add Tempo distributed tracing with Brave bridge (Phase 3 observability)`
-
-Otomatik gelen trace verileri: HTTP request span'ları, servisler arası latency, service graph, span-metrics.
-Trace→Log bağlantısı: Loki derivedFields ile log'dan trace'e atlama.
-Trace→Metric bağlantısı: Tempo metrics_generator → Prometheus remote_write.
-
-Container: Tempo (256M) = +256 MB RAM, +300 MB disk
+> **Tempo + tracing stack KALDIRILDI.** Brave/Zipkin dependency'leri silindi, Promtail'e network filter eklendi, log pattern'den traceId/spanId kaldırıldı. Distributed tracing şu an yok.
 
 #### Monitoring Stack Toplam
 
@@ -115,8 +108,8 @@ Container: Tempo (256M) = +256 MB RAM, +300 MB disk
 | Grafana | 384M | Dashboard | ✅ |
 | Loki | 512M | Log deposu | ✅ |
 | Promtail | 192M | Log toplayıcı | ✅ |
-| Tempo | 512M | Trace deposu | ✅ |
-| **Toplam** | **~2.1 GB** | | **Tamamlandı** |
+| ~~Tempo~~ | ~~512M~~ | ~~Trace deposu~~ | ❌ Removed |
+| **Toplam** | **~1.6 GB** | | **Tamamlandı (Tempo hariç)** |
 
 Kullanım:
 ```bash

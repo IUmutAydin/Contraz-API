@@ -26,12 +26,13 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 
 ## Dosya
 - Max 50 MB
-- Desteklenen: PDF, PNG, JPEG, GIF, WebP, CSV, DOCX, PPTX
 - Profil resmi: sadece PNG, JPEG, GIF, WebP
 - Dosya adı max 30 karakter
 - Upload URL 5dk, Download URL 15dk geçerli
 - Confirm 5dk içinde yapılmazsa cleanup
 - Profil resmi eski foto otomatik temizler
+- Profil resmi **otomatik** güncellenir (file-service event bridge)
+- Client `PUT /user/me/profile` ile pp set edemez (alan artık request'te yok)
 - Profil resmi WS event publish ETMEZ
 
 ## Tag
@@ -53,6 +54,13 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 - Offline = UNSUBSCRIBE veya disconnect
 - Heartbeat REST endpoint yok — WS-driven
 
+## Voice Chat (LiveKit)
+- Token REST üzerinden alınır, gerçek ses LiveKit SFU üzerinden akar
+- canPublish: CREATOR/MODERATOR her zaman, OBSERVER asla
+- mic/grant/revoke/team/mute-all: SADECE CREATOR + MODERATOR
+- mic/request: ACCEPTED katılımcı (OBSERVER hariç)
+- OBSERVER mic alamaz, mic talep edemez
+
 ## Yetki Özeti
 | İşlem | Yetki |
 |-------|-------|
@@ -64,6 +72,9 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 | side change | CREATOR + MODERATOR |
 | leave | Kendisi (CREATOR hariç) |
 | vote open/close | CREATOR + MODERATOR |
+| voice token | ACCEPTED (herkes bağlanabilir) |
+| mic grant/revoke/team/mute-all | CREATOR + MODERATOR |
+| mic request | ACCEPTED (OBSERVER hariç) |
 
 ## Referanslar
 - Auth/kullanıcı: 01-authentication.md

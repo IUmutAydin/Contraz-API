@@ -41,7 +41,7 @@ class ProfileControllerIT extends BaseIT {
     @Test
     void updateProfile_setsBioAndLocation_returns200() throws Exception {
         var user = saveUser();
-        var request = new ProfileUpdateRequest("Hello world", "MIT", null, "Istanbul");
+        var request = new ProfileUpdateRequest("Hello world", "MIT", "Istanbul");
 
         mockMvc.perform(put("/user/me/profile")
                         .header("X-Gateway-Secret", "test-gateway-secret")
@@ -64,7 +64,7 @@ class ProfileControllerIT extends BaseIT {
     @Test
     void updateProfile_partialUpdate_onlyBio_returns200() throws Exception {
         var user = saveUser();
-        var first = new ProfileUpdateRequest("First bio", null, null, null);
+        var first = new ProfileUpdateRequest("First bio", null, null);
 
         mockMvc.perform(put("/user/me/profile")
                         .header("X-Gateway-Secret", "test-gateway-secret")
@@ -76,7 +76,7 @@ class ProfileControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bio").value("First bio"));
 
-        var second = new ProfileUpdateRequest("Second bio", null, null, null);
+        var second = new ProfileUpdateRequest("Second bio", null, null);
 
         mockMvc.perform(put("/user/me/profile")
                         .header("X-Gateway-Secret", "test-gateway-secret")
@@ -90,26 +90,10 @@ class ProfileControllerIT extends BaseIT {
     }
 
     @Test
-    void updateProfile_setsProfilePictureId_returns200() throws Exception {
-        var user = saveUser();
-        var request = new ProfileUpdateRequest(null, null, "pic-12345", null);
-
-        mockMvc.perform(put("/user/me/profile")
-                        .header("X-Gateway-Secret", "test-gateway-secret")
-                        .header("X-User-Id", user.getId().toString())
-                        .header("X-User-Email", user.getEmail())
-                        .header("X-User-Roles", "USER")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(request)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.profilePictureId").value("pic-12345"));
-    }
-
-    @Test
     void updateProfile_bioTooLong_returns400() throws Exception {
         var user = saveUser();
         var longBio = "a".repeat(501);
-        var request = new ProfileUpdateRequest(longBio, null, null, null);
+        var request = new ProfileUpdateRequest(longBio, null, null);
 
         mockMvc.perform(put("/user/me/profile")
                         .header("X-Gateway-Secret", "test-gateway-secret")
@@ -123,7 +107,7 @@ class ProfileControllerIT extends BaseIT {
 
     @Test
     void updateProfile_withoutAuth_returns401() throws Exception {
-        var request = new ProfileUpdateRequest("bio", null, null, null);
+        var request = new ProfileUpdateRequest("bio", null, null);
 
         mockMvc.perform(put("/user/me/profile")
                         .contentType(MediaType.APPLICATION_JSON)

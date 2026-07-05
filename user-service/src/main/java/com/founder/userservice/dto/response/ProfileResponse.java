@@ -17,7 +17,7 @@ public record ProfileResponse(
         String bio,
         @Schema(description = "Education information", example = "BSc Computer Science — MIT")
         String education,
-        @Schema(description = "Profile picture file identifier", example = "42")
+        @Schema(description = "Profile picture URL (set automatically via file-service upload flow, read-only)", example = "42")
         String profilePictureId,
         @Schema(description = "Geographic location", example = "Istanbul, Turkey")
         String location

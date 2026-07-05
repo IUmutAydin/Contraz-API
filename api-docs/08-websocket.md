@@ -81,8 +81,6 @@ Client ──HTTP upgrade──▶ Gateway ──/ws──▶ debate-service
 | Mod ata | POST /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_ASSIGNED |
 | Mod kaldır | DELETE /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_REMOVED |
 | Taraf değiştir | PATCH /debates/{id}/side/{userId} (REST) | PARTICIPANT_SIDE_CHANGED |
-| Dosya yükle (confirm) | POST /files/debates/{id}/confirm (REST) | FILE_UPLOADED |
-| Dosya sil | DELETE /files/debates/{id} (REST) | FILE_DELETED |
 
 ## WsEnvelope Formatı
 
@@ -124,7 +122,6 @@ record WsEnvelope<T>(String event, Integer debateId, Instant timestamp, T data)
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 04-interactions.md |
 | REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 04-interactions.md |
 | VOTE_OPENED/CAST/CLOSED | /topic/debate/{id} | Map / VoteCountResponse | 04-interactions.md |
-| FILE_UPLOADED/DELETED | /topic/debate/{id} | Event record | 05-file-upload.md |
 
 ## WS Payload Şemaları
 

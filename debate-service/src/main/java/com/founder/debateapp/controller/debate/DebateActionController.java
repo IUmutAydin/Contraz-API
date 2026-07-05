@@ -51,7 +51,7 @@ public class DebateActionController {
 
     @Operation(summary = "Create an argument", description = "Creates a new argument in a debate. The user must be an accepted participant.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Argument created successfully"),
+            @ApiResponse(responseCode = "200", description = "Argument created successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid request body"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden — not an accepted participant"),
@@ -112,7 +112,7 @@ public class DebateActionController {
 
     @Operation(summary = "Add a reaction to an argument", description = "Adds a reaction (e.g. LIKE, DISAGREE) to a specific argument. Redis-first write with scheduled MongoDB flush.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Reaction added successfully"),
+            @ApiResponse(responseCode = "200", description = "Reaction added successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid reaction type or request body"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "404", description = "Debate or argument not found"),

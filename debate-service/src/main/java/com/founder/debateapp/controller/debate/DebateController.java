@@ -42,7 +42,7 @@ public class DebateController {
 
     @Operation(summary = "Create a new debate", description = "Creates a new debate with the provided details. The authenticated user becomes the creator.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Debate created successfully"),
+            @ApiResponse(responseCode = "200", description = "Debate created successfully"),
             @ApiResponse(responseCode = "400", description = "Invalid request body"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden"),

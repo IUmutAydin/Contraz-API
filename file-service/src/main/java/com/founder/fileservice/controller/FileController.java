@@ -20,7 +20,7 @@ import java.net.URI;
 @RestController
 @RequestMapping("/files")
 @RequiredArgsConstructor
-@Tag(name = "Files")
+@Tag(name = "Profile Pictures", description = "Profile picture upload, confirmation, and deletion via S3 presigned URLs")
 public class FileController {
 
     private final ProfilePictureService profilePictureService;

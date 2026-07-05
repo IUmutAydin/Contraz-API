@@ -1,59 +1,59 @@
-# Dosya Yükleme
+# Profil Resmi Yükleme
+
+> file-service **sadece profil resmi** yönetir. Debate dosya işlevselliği kaldırıldı.
 
 ## Akış
-1. POST /files/... → presigned upload URL al
-2. PUT <uploadUrl> → S3'e direkt yükle (client tarafı)
-3. POST /files/.../{fileId}/confirm → onayla + download URL al
+
+1. `POST /files/profile-pictures` → presigned upload URL al
+2. `PUT <uploadUrl>` → S3'e direkt yükle (client tarafı)
+3. `POST /files/profile-pictures/{fileId}/confirm` → onayla + download URL al
 
 5 dk içinde confirm yapılmazsa dosya cleanup ile FAILED olur.
 
+Confirm başarılı olunca file-service `ProfilePictureUploadedEvent` Kafka'ya publish eder → user-service consume eder → `UserProfile.profilePictureId` (artık URL) otomatik güncellenir → mevcut `ProfileUpdatedEvent` flow'u → debate-service'e yayılır. **Client'ın ayrıca `PUT /user/me/profile` çağırmasına gerek yoktur.**
+
+```
+client → POST /files/profile-pictures/{id}/confirm
+        → file-service publishes ProfilePictureUploadedEvent
+        → user-service consume → UserProfile.profilePictureId = URL
+        → ProfileUpdatedEvent → debate-service (cache + MongoDB sync)
+```
+
 ## Domain
+
 | Domain | Kullanım |
 |--------|----------|
 | api.contraz.app | REST API |
 | media.contraz.app | Upload/Download (S3 presigned) |
 
 ## Kısıtlar
+
 | Kural | Değer |
 |-------|-------|
 | Max boyut | 50 MB |
-| Türler (debate) | PDF, PNG, JPEG, GIF, WebP, CSV, DOCX, PPTX |
 | Türler (profil) | PNG, JPEG, GIF, WebP |
 | Dosya adı | Max 30 karakter |
 | Upload URL | 5 dk |
 | Download URL | 15 dk |
 | Confirm penceresi | 5 dk |
 
-## Profil Resmi
-Aynı 3-adımlı akış. Client WebP'ye çevirmeli. Confirm'de eski profil resmi otomatik temizlenir.
+## Profil Resmi Otomatik Senkronizasyon
 
-## Upload İzni
+Confirm başarılı olduğunda, eski profil resmi otomatik temizlenir ve yeni URL `UserProfile.profilePictureId` alanına yazılır. Bu işlem **event-driven**'dır:
 
-| Role/Side | Upload | Erişim (list/confirm) |
-|-----------|--------|----------------------|
-| CREATOR | ✅ | ✅ |
-| MODERATOR | ✅ | ✅ |
-| ACCEPTED + not OBSERVER | ✅ | ✅ |
-| ACCEPTED + OBSERVER | ❌ | ✅ |
-| Diğer | ❌ | ❌ |
+- Client `PUT /user/me/profile` ile `profilePictureId` set edemez (alan artık request'te yok)
+- Profil resmi sadece file-service → Kafka → user-service bridge ile güncellenir
+- `ProfileResponse.profilePictureId` read-only'dir ve public CDN URL'si içerir
 
-Profil resmi: Herkes kendi yükleyebilir. Delete: dosya sahibi.
+## Event Bridge Detayı
 
-## WS Event'leri
+| Event | Producer | Consumer | Payload |
+|-------|----------|----------|---------|
+| `ProfilePictureUploadedEvent` | file-service (outbox + Debezium CDC) | user-service (`user-service-pp-sync`) | `userId`, `profilePictureUrl`, `objectKey` |
 
-**Sadece debate dosyaları WS event yayınlar. Profil resmi işlemleri by design WS publish ETMEZ.**
+Hata durumunda 3 retry (2s) → DLT.
 
-Akış: file-service confirm/delete → outbox + Kafka (`file.events`) → debate-service consumer → `/topic/debate/{debateId}`.
-
-| Event | Tetikleyici REST | data |
-|-------|-----------------|------|
-| `FILE_UPLOADED` | POST /files/debates/{fileId}/confirm | FileUploadedEvent |
-| `FILE_DELETED` | DELETE /files/debates/{fileId} | FileDeletedEvent |
-
-FileUploadedEvent: `fileId`, `debateId`, `userId`, `originalName`, `objectKey`, `contentType`, `sizeBytes`
-FileDeletedEvent: `fileId`, `debateId`, `userId`, `objectKey`
-
-WS protokol detayı: `08-websocket.md`
+> Profil resmi işlemleri WebSocket event publish ETMEZ — debate-service'e profil güncellemesi mevcut `ProfileUpdatedEvent` (user.events topic) üzerinden yayılır.
 
 ## Error Code Numaraları
 
@@ -61,12 +61,8 @@ Açıklamalar: `07-error-codes.md`. Burada sadece numaralar + isim:
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /files/debates | 501 FILE_TOO_LARGE, 502 UNSUPPORTED_FILE_TYPE, 505 PARTICIPANT_CHECK_FAILED |
-| POST /files/debates/{fileId}/confirm | 500 FILE_NOT_FOUND, 504 FILE_OWNERSHIP_ERROR |
-| GET /files/debates/debate/{debateId} | 500, 504, 505 |
-| DELETE /files/debates/{fileId} | 500, 504 |
-| POST /files/profile-pictures | 501, 502 |
-| POST /files/profile-pictures/{fileId}/confirm | 500, 504 |
+| POST /files/profile-pictures | 501 FILE_TOO_LARGE, 502 UNSUPPORTED_FILE_TYPE |
+| POST /files/profile-pictures/{fileId}/confirm | 500 FILE_NOT_FOUND, 504 FILE_OWNERSHIP_ERROR |
 | DELETE /files/profile-pictures/{fileId} | 500, 504 |
 
-Detay: Swagger → Files
+Detay: Swagger → Profile Pictures

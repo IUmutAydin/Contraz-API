@@ -60,4 +60,18 @@ public class ProfileService {
         outboxHelper.saveOutbox(userId, EventType.PROFILE_UPDATED, eventMapper.toProfileUpdatedEvent(profile));
         return profileMapper.toResponse(profile);
     }
+
+    @Transactional
+    public void updateProfilePicture(Integer userId, String profilePictureUrl) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+        UserProfile profile = userProfileRepository.findByUser_Id(userId)
+                .orElseGet(() -> {
+                    UserProfile newProfile = UserProfile.builder().user(user).build();
+                    return userProfileRepository.save(newProfile);
+                });
+        profile.setProfilePictureId(profilePictureUrl);
+        profile = userProfileRepository.save(profile);
+        outboxHelper.saveOutbox(userId, EventType.PROFILE_UPDATED, eventMapper.toProfileUpdatedEvent(profile));
+    }
 }
