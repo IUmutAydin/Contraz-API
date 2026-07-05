@@ -13,31 +13,3 @@ datasources:
     access: proxy
     url: http://loki:3100
     editable: true
-    jsonData:
-      derivedFields:
-        - datasourceUid: tempo
-          matcherRegex: '"traceId":"(\w+)"'
-          name: TraceID
-          url: '$${__value.raw}'
-
-  - name: Tempo
-    type: tempo
-    access: proxy
-    url: http://tempo:3200
-    uid: tempo
-    editable: true
-    jsonData:
-      tracesToMetrics:
-        datasourceUid: prometheus
-        tags:
-          - key: service
-            value: label
-      tracesToLogs:
-        datasourceUid: loki
-        tags: ['service', 'level']
-        mappedTags: [{ key: 'service', value: 'service' }]
-        mapTagNamesEnabled: false
-        spanStartTimeShift: '-1h'
-        spanEndTimeShift: '1h'
-        filterByTraceID: true
-        filterBySpanID: false

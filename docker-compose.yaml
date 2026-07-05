@@ -637,33 +637,6 @@ services:
       retries: 3
     restart: unless-stopped
 
-  tempo:
-    image: grafana/tempo:2.7.2
-    container_name: tempo
-    command: ["-config.file=/etc/tempo/tempo-config.yml"]
-    volumes:
-      - tempo_data:/var/tempo
-    configs:
-      - source: tempo_config
-        target: /etc/tempo/tempo-config.yml
-    networks:
-      - debate-network
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
-    healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:3200/ready || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 30s
-    depends_on:
-      - prometheus
-    restart: unless-stopped
-
 networks:
   debate-network:
   coolify:
@@ -680,7 +653,6 @@ volumes:
   grafana_data:
   kafka_data:
   loki_data:
-  tempo_data:
 
 configs:
   pg_user_init:
@@ -765,34 +737,6 @@ configs:
           access: proxy
           url: http://loki:3100
           editable: true
-          jsonData:
-            derivedFields:
-              - datasourceUid: tempo
-                matcherRegex: '"traceId":"(\w+)"'
-                name: TraceID
-                url: '$${__value.raw}'
-
-        - name: Tempo
-          type: tempo
-          access: proxy
-          url: http://tempo:3200
-          uid: tempo
-          editable: true
-          jsonData:
-            tracesToMetrics:
-              datasourceUid: prometheus
-              tags:
-                - key: service
-                  value: label
-            tracesToLogs:
-              datasourceUid: loki
-              tags: ['service', 'level']
-              mappedTags: [{ key: 'service', value: 'service' }]
-              mapTagNamesEnabled: false
-              spanStartTimeShift: '-1h'
-              spanEndTimeShift: '1h'
-              filterByTraceID: true
-              filterBySpanID: false
   grafana_dashboard_provider:
     content: |
       apiVersion: 1
@@ -871,6 +815,9 @@ configs:
           docker_sd_configs:
             - host: unix:///var/run/docker.sock
               refresh_interval: 10s
+              filters:
+                - name: network
+                  values: [".*debate-network$"]
           relabel_configs:
             - source_labels: ['__meta_docker_container_name']
               target_label: 'container'
@@ -883,39 +830,14 @@ configs:
                   level: level
                   service: service
                   timestamp: timestamp
-                  traceId: traceId
-                  spanId: spanId
             - labels:
                 level:
                 service:
-                traceId:
-                spanId:
             - timestamp:
                 source: timestamp
                 format: RFC3339Nano
             - output:
                 source: message
-  tempo_config:
-    content: |
-      server:
-        http_listen_port: 3200
-        log_level: warn
-
-      distributor:
-        receivers:
-          otlp:
-            protocols:
-              http:
-                endpoint: 0.0.0.0:4318
-          zipkin:
-
-      storage:
-        trace:
-          backend: local
-          local:
-            path: /var/tempo/traces
-          wal:
-            path: /var/tempo/wal
   deploy_script:
     content: |
       #!/bin/bash

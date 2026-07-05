@@ -27,13 +27,9 @@ scrape_configs:
           expressions:
             level: level
             service: service
-            traceId: traceId
-            spanId: spanId
       - labels:
           level:
           service:
-          traceId:
-          spanId:
       - timestamp:
           source: timestamp
           format: RFC3339Nano
