@@ -202,7 +202,7 @@ class ProfilePictureControllerIT extends BaseIT {
 
     @Test
     void uploadProfilePicture_exceedsMaxSize_returns413() throws Exception {
-        var request = new ProfilePictureUploadRequest("avatar.png", "image/png", 52428801L);
+        var request = new ProfilePictureUploadRequest("avatar.png", "image/png", 5242881L);
 
         mockMvc.perform(post("/files/profile-pictures")
                         .headers(authHeaders(1))

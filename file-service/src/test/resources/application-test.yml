@@ -37,7 +37,7 @@ file:
     path-style-access: true
     auto-create-buckets: true
   upload:
-    max-file-size-bytes: 52428800
+    max-file-size-bytes: 5242880
     allowed-mime-types: application/pdf,image/png,image/jpeg,image/gif,image/webp,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation
     presign:
       upload-expiry-seconds: 300

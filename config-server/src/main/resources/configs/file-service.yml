@@ -48,7 +48,7 @@ file:
     auto-create-buckets: ${STORAGE_AUTO_CREATE:true}
     profiles-public-url: ${STORAGE_PROFILES_PUBLIC_URL:}
   upload:
-    max-file-size-bytes: 52428800
+    max-file-size-bytes: 5242880
     allowed-mime-types: image/png,image/jpeg,image/gif,image/webp
     presign:
       upload-expiry-seconds: 300

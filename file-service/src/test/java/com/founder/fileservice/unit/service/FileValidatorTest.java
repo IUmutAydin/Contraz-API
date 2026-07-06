@@ -32,35 +32,35 @@ class FileValidatorTest {
 
     @Test
     void preValidate_validPng_returnsPng() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidate("image.png", "image/png", 1000);
         assertThat(result).isEqualTo("png");
     }
 
     @Test
     void preValidate_validJpg_returnsJpg() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidate("photo.jpg", "image/jpeg", 1000);
         assertThat(result).isEqualTo("jpg");
     }
 
     @Test
     void preValidate_validJpeg_returnsJpg() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidate("photo.jpeg", "image/jpeg", 1000);
         assertThat(result).isEqualTo("jpg");
     }
 
     @Test
     void preValidate_validGif_returnsGifExtension() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidate("anim.gif", "image/gif", 1000);
         assertThat(result).isEqualTo("gif");
     }
 
     @Test
     void preValidate_validWebp_returnsWebp() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidate("image.webp", "image/webp", 1000);
         assertThat(result).isEqualTo("webp");
     }
@@ -97,35 +97,35 @@ class FileValidatorTest {
 
     @Test
     void preValidate_exceedsMaxSize_throwsFileTooLarge() {
-        mockMaxSize(52428800L);
-        assertThatThrownBy(() -> fileValidator.preValidate("big.png", "image/png", 52428801L))
+        mockMaxSize(5242880L);
+        assertThatThrownBy(() -> fileValidator.preValidate("big.png", "image/png", 5242881L))
                 .isInstanceOf(FileTooLargeException.class);
     }
 
     @Test
     void preValidateProfilePicture_validPng_returnsPng() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidateProfilePicture("pp.png", "image/png", 1000);
         assertThat(result).isEqualTo("png");
     }
 
     @Test
     void preValidateProfilePicture_validJpeg_returnsJpg() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidateProfilePicture("pp.jpg", "image/jpeg", 1000);
         assertThat(result).isEqualTo("jpg");
     }
 
     @Test
     void preValidateProfilePicture_validGif_returnsGif() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidateProfilePicture("pp.gif", "image/gif", 1000);
         assertThat(result).isEqualTo("gif");
     }
 
     @Test
     void preValidateProfilePicture_validWebp_returnsWebp() {
-        mockMaxSize(52428800L);
+        mockMaxSize(5242880L);
         String result = fileValidator.preValidateProfilePicture("pp.webp", "image/webp", 1000);
         assertThat(result).isEqualTo("webp");
     }
