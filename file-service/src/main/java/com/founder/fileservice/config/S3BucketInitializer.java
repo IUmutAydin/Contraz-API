@@ -25,11 +25,10 @@ public class S3BucketInitializer {
     public ApplicationRunner initializeS3Buckets() {
         return args -> {
             if (!s3Properties.storage().autoCreateBuckets()) {
-                log.info("Auto bucket creation disabled — buckets must exist: '{}', '{}'",
-                        s3Properties.storage().debateBucket(), s3Properties.storage().profilesBucket());
+                log.info("Auto bucket creation disabled — bucket must exist: '{}'",
+                        s3Properties.storage().profilesBucket());
                 return;
             }
-            ensureBucketExists(s3Properties.storage().debateBucket());
             ensureBucketExists(s3Properties.storage().profilesBucket());
         };
     }

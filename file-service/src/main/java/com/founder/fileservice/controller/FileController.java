@@ -1,7 +1,8 @@
 package com.founder.fileservice.controller;
 
 import com.founder.fileservice.dto.request.ProfilePictureUploadRequest;
-import com.founder.fileservice.dto.response.ProfilePictureResponse;
+import com.founder.fileservice.dto.response.ProfilePictureConfirmResponse;
+import com.founder.fileservice.dto.response.ProfilePictureUploadResponse;
 import com.founder.fileservice.security.UserPrincipal;
 import com.founder.fileservice.service.ProfilePictureService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,7 +21,7 @@ import java.net.URI;
 @RestController
 @RequestMapping("/files")
 @RequiredArgsConstructor
-@Tag(name = "Profile Pictures", description = "Profile picture upload, confirmation, and deletion via S3 presigned URLs")
+@Tag(name = "Profile Pictures", description = "Profile picture upload and confirmation via S3 presigned URLs")
 public class FileController {
 
     private final ProfilePictureService profilePictureService;
@@ -32,10 +33,10 @@ public class FileController {
             @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid gateway headers")
     })
     @PostMapping("/profile-pictures")
-    public ResponseEntity<ProfilePictureResponse> uploadProfilePicture(
+    public ResponseEntity<ProfilePictureUploadResponse> uploadProfilePicture(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @RequestBody @Valid ProfilePictureUploadRequest request) {
-        ProfilePictureResponse response = profilePictureService.requestUploadUrl(
+        ProfilePictureUploadResponse response = profilePictureService.requestUploadUrl(
                 currentUser.id(), request.fileName(), request.contentType(), request.sizeBytes());
         return ResponseEntity.created(URI.create("/files/" + response.id())).body(response);
     }
@@ -47,26 +48,10 @@ public class FileController {
             @ApiResponse(responseCode = "404", description = "File not found or not owned by the user")
     })
     @PostMapping("/profile-pictures/{fileId}/confirm")
-    public ResponseEntity<ProfilePictureResponse> confirmProfilePicture(
+    public ResponseEntity<ProfilePictureConfirmResponse> confirmProfilePicture(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(name = "fileId", description = "ID of the profile picture file to confirm", required = true)
             @PathVariable Integer fileId) {
         return ResponseEntity.ok(profilePictureService.confirmProfilePicture(fileId, currentUser.id()));
-    }
-
-    @Operation(summary = "Delete profile picture", description = "Soft-deletes the authenticated user's profile picture. Only the owner can delete their own profile picture.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Profile picture deleted successfully"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid gateway headers"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — user does not own this file"),
-            @ApiResponse(responseCode = "404", description = "File not found")
-    })
-    @DeleteMapping("/profile-pictures/{fileId}")
-    public ResponseEntity<Void> deleteProfilePicture(
-            @AuthenticationPrincipal UserPrincipal currentUser,
-            @Parameter(name = "fileId", description = "ID of the profile picture to delete", required = true)
-            @PathVariable Integer fileId) {
-        profilePictureService.delete(fileId, currentUser.id());
-        return ResponseEntity.noContent().build();
     }
 }

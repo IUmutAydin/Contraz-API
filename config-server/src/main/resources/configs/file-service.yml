@@ -42,7 +42,6 @@ file:
     presign-endpoint: ${STORAGE_PRESIGN_ENDPOINT:}
     access-key: ${STORAGE_ACCESS_KEY:minioadmin}
     secret-key: ${STORAGE_SECRET_KEY:minioadmin123}
-    debate-bucket: ${STORAGE_DEBATE_BUCKET:debate-app-files}
     profiles-bucket: ${STORAGE_PROFILES_BUCKET:debate-app-profiles}
     region: ${STORAGE_REGION:auto}
     path-style-access: ${STORAGE_PATH_STYLE:true}

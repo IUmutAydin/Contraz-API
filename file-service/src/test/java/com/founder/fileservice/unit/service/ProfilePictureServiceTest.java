@@ -1,12 +1,12 @@
 package com.founder.fileservice.unit.service;
 
-import com.founder.fileservice.dto.response.ProfilePictureResponse;
+import com.founder.fileservice.dto.response.ProfilePictureConfirmResponse;
+import com.founder.fileservice.dto.response.ProfilePictureUploadResponse;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.ProfilePictureMetadata;
 import com.founder.fileservice.event.ProfilePictureUploadedEvent;
 import com.founder.fileservice.exception.error.FileNotFoundException;
 import com.founder.fileservice.exception.error.FileOwnershipException;
-import com.founder.fileservice.mapper.ProfilePictureMapper;
 import com.founder.fileservice.service.FileCleanupService;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.FileValidator;
@@ -34,7 +34,6 @@ class ProfilePictureServiceTest {
     @Mock private FilePersistenceHelper persistenceHelper;
     @Mock private S3Service s3Service;
     @Mock private FileValidator fileValidator;
-    @Mock private ProfilePictureMapper profilePictureMapper;
     @Mock private FileCleanupService fileCleanupService;
 
     @InjectMocks private ProfilePictureService profilePictureService;
@@ -78,10 +77,6 @@ class ProfilePictureServiceTest {
                 .thenReturn(buildPendingMetadata());
         when(s3Service.generateProfilesPresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES)))
                 .thenReturn("http://profiles-upload-url");
-        when(profilePictureMapper.toResponseWithUploadUrl(any(ProfilePictureMetadata.class), eq("http://profiles-upload-url")))
-                .thenReturn(ProfilePictureResponse.builder()
-                        .id(FILE_ID).userId(USER_ID)
-                        .uploadUrl("http://profiles-upload-url").status("PENDING").build());
 
         var result = profilePictureService.requestUploadUrl(USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
 
@@ -96,8 +91,6 @@ class ProfilePictureServiceTest {
                 .thenReturn(buildPendingMetadata());
         when(s3Service.generateProfilesPresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES)))
                 .thenReturn("http://profiles-upload-url");
-        when(profilePictureMapper.toResponseWithUploadUrl(any(ProfilePictureMetadata.class), anyString()))
-                .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).build());
 
         profilePictureService.requestUploadUrl(USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
 
@@ -111,13 +104,10 @@ class ProfilePictureServiceTest {
                 .thenReturn(buildPendingMetadata());
         when(s3Service.generateProfilesPresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES)))
                 .thenReturn("http://profiles-upload-url");
-        when(profilePictureMapper.toResponseWithUploadUrl(any(ProfilePictureMetadata.class), anyString()))
-                .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).build());
 
         profilePictureService.requestUploadUrl(USER_ID, FILE_NAME, CONTENT_TYPE, SIZE_BYTES);
 
         verify(s3Service).generateProfilesPresignedUploadUrl(anyString(), eq(CONTENT_TYPE), eq(SIZE_BYTES));
-        verify(s3Service, never()).generatePresignedUploadUrl(anyString(), anyString(), anyLong());
     }
 
     @Test
@@ -126,13 +116,10 @@ class ProfilePictureServiceTest {
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.headProfilesObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
         when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://profiles-download-url");
-        when(profilePictureMapper.toResponseWithDownloadUrl(any(ProfilePictureMetadata.class), eq("http://profiles-download-url")))
-                .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://profiles-download-url").status("COMPLETED").build());
 
         var result = profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 
-        assertThat(result.status()).isEqualTo("COMPLETED");
-        assertThat(result.downloadUrl()).isEqualTo("http://profiles-download-url");
+        assertThat(result.profilePictureUrl()).isEqualTo("http://profiles-download-url");
 
         var captor = ArgumentCaptor.forClass(ProfilePictureUploadedEvent.class);
         verify(persistenceHelper).confirmProfilePictureAndPublish(eq(metadata), captor.capture());
@@ -145,16 +132,14 @@ class ProfilePictureServiceTest {
     }
 
     @Test
-    void confirmProfilePicture_alreadyCompleted_returnsDownloadUrl() {
+    void confirmProfilePicture_alreadyCompleted_returnsProfilePictureUrl() {
         var metadata = buildCompletedMetadata();
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://profiles-download-url");
-        when(profilePictureMapper.toResponseWithDownloadUrl(metadata, "http://profiles-download-url"))
-                .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://profiles-download-url").status("COMPLETED").build());
 
         var result = profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 
-        assertThat(result.downloadUrl()).isEqualTo("http://profiles-download-url");
+        assertThat(result.profilePictureUrl()).isEqualTo("http://profiles-download-url");
         verify(s3Service, never()).headProfilesObject(anyString());
         verify(persistenceHelper, never()).confirmProfilePictureAndPublish(any(ProfilePictureMetadata.class), any(ProfilePictureUploadedEvent.class));
         verify(fileCleanupService, never()).cleanupOtherProfilePictures(anyInt(), anyInt());
@@ -193,45 +178,11 @@ class ProfilePictureServiceTest {
     }
 
     @Test
-    void delete_owner_succeeds() {
-        var metadata = buildCompletedMetadata();
-        when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
-
-        profilePictureService.delete(FILE_ID, USER_ID);
-
-        verify(persistenceHelper).softDeleteProfilePicture(metadata);
-        verify(s3Service).deleteProfilesFile(metadata.getObjectKey());
-    }
-
-    @Test
-    void delete_notOwner_throwsFileOwnership() {
-        var metadata = buildCompletedMetadata();
-        when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
-
-        assertThatThrownBy(() -> profilePictureService.delete(FILE_ID, 999))
-                .isInstanceOf(FileOwnershipException.class);
-
-        verify(persistenceHelper, never()).softDeleteProfilePicture(any(ProfilePictureMetadata.class));
-        verify(s3Service, never()).deleteProfilesFile(anyString());
-    }
-
-    @Test
-    void delete_notFound_throwsFileNotFoundException() {
-        when(persistenceHelper.findProfilePictureForUpdate(FILE_ID))
-                .thenThrow(new FileNotFoundException(FILE_ID));
-
-        assertThatThrownBy(() -> profilePictureService.delete(FILE_ID, USER_ID))
-                .isInstanceOf(FileNotFoundException.class);
-    }
-
-    @Test
     void confirmProfilePicture_pendingFile_cleansUpOtherProfilePictures() {
         var metadata = buildPendingMetadata();
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.headProfilesObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
         when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
-        when(profilePictureMapper.toResponseWithDownloadUrl(any(ProfilePictureMetadata.class), eq("http://download-url")))
-                .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
 
         profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 
@@ -244,8 +195,6 @@ class ProfilePictureServiceTest {
         var metadata = buildCompletedMetadata();
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
-        when(profilePictureMapper.toResponseWithDownloadUrl(metadata, "http://download-url"))
-                .thenReturn(ProfilePictureResponse.builder().id(FILE_ID).downloadUrl("http://download-url").status("COMPLETED").build());
 
         profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 

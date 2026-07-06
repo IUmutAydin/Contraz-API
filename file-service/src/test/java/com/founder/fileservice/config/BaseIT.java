@@ -45,6 +45,7 @@ public abstract class BaseIT {
         registry.add("file.storage.endpoint", MinioTestContainer::getEndpoint);
         registry.add("file.storage.access-key", MinioTestContainer::getAccessKey);
         registry.add("file.storage.secret-key", MinioTestContainer::getSecretKey);
+        registry.add("file.storage.profiles-public-url", () -> MinioTestContainer.getEndpoint() + "/debate-app-profiles");
     }
 
     @BeforeEach

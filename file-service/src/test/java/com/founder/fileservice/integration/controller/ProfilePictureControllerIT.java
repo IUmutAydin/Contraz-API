@@ -1,11 +1,13 @@
 package com.founder.fileservice.integration.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.founder.fileservice.config.BaseIT;
 import com.founder.fileservice.dto.request.ProfilePictureUploadRequest;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -18,7 +20,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProfilePictureControllerIT extends BaseIT {
 
     private static final String PG_STATUS_COMPLETED = "COMPLETED";
-    private static final String PG_STATUS_DELETED = "DELETED";
+
+    @Autowired
+    private S3Client s3Client;
 
     private HttpHeaders authHeaders(Integer userId) {
         var headers = new HttpHeaders();
@@ -40,12 +44,12 @@ class ProfilePictureControllerIT extends BaseIT {
         assertThat(conn.getResponseCode()).isEqualTo(200);
     }
 
-    private byte[] downloadFromMinio(String presignedUrl) throws Exception {
-        var url = URI.create(presignedUrl).toURL();
-        var conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("GET");
-        assertThat(conn.getResponseCode()).isEqualTo(200);
-        return conn.getInputStream().readAllBytes();
+    private byte[] downloadFromMinioWithCredentials(String bucket, String objectKey) throws Exception {
+        var response = s3Client.getObject(GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(objectKey)
+                .build());
+        return response.readAllBytes();
     }
 
     private int requestProfileUploadAndConfirm(String fileName, String contentType, int sizeBytes) throws Exception {
@@ -84,11 +88,10 @@ class ProfilePictureControllerIT extends BaseIT {
         var json = objectMapper.readTree(result.getResponse().getContentAsString());
         assertThat(json.get("id").asInt()).isPositive();
         assertThat(json.get("uploadUrl").asText()).isNotBlank();
-        assertThat(json.get("status").asText()).isEqualTo("PENDING");
     }
 
     @Test
-    void uploadProfilePicture_confirmAfterUpload_returnsDownloadUrl() throws Exception {
+    void uploadProfilePicture_confirmAfterUpload_returnsProfilePictureUrl() throws Exception {
         var request = new ProfilePictureUploadRequest("avatar.png", "image/png", 5000L);
 
         var uploadResult = mockMvc.perform(post("/files/profile-pictures")
@@ -110,9 +113,7 @@ class ProfilePictureControllerIT extends BaseIT {
                 .andReturn();
 
         var confirmJson = objectMapper.readTree(confirmResult.getResponse().getContentAsString());
-        assertThat(confirmJson.get("status").asText()).isEqualTo("COMPLETED");
-        assertThat(confirmJson.get("downloadUrl").asText()).isNotBlank();
-        assertThat(confirmJson.get("id").asInt()).isEqualTo(fileId);
+        assertThat(confirmJson.get("profilePictureUrl").asText()).isNotBlank();
 
         String dbStatus = jdbcTemplate.queryForObject(
                 "SELECT status FROM profile_picture_metadata WHERE id = ?", String.class, fileId);
@@ -140,32 +141,6 @@ class ProfilePictureControllerIT extends BaseIT {
         String dbStatus = jdbcTemplate.queryForObject(
                 "SELECT status FROM profile_picture_metadata WHERE id = ?", String.class, fileId);
         assertThat(dbStatus).isEqualTo("PENDING");
-    }
-
-    @Test
-    void uploadProfilePicture_delete_succeeds() throws Exception {
-        int fileId = requestProfileUploadAndConfirm("avatar.png", "image/png", 5000);
-
-        mockMvc.perform(delete("/files/profile-pictures/{fileId}", fileId)
-                        .headers(authHeaders(1)))
-                .andExpect(status().isNoContent());
-
-        Boolean deleted = jdbcTemplate.queryForObject(
-                "SELECT deleted FROM profile_picture_metadata WHERE id = ?", Boolean.class, fileId);
-        assertThat(deleted).isTrue();
-
-        String dbStatus = jdbcTemplate.queryForObject(
-                "SELECT status FROM profile_picture_metadata WHERE id = ?", String.class, fileId);
-        assertThat(dbStatus).isEqualTo(PG_STATUS_DELETED);
-    }
-
-    @Test
-    void uploadProfilePicture_deleteNotOwner_returns403() throws Exception {
-        int fileId = requestProfileUploadAndConfirm("avatar.png", "image/png", 5000);
-
-        mockMvc.perform(delete("/files/profile-pictures/{fileId}", fileId)
-                        .headers(authHeaders(2)))
-                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -237,13 +212,6 @@ class ProfilePictureControllerIT extends BaseIT {
     }
 
     @Test
-    void uploadProfilePicture_deleteNotFound_returns404() throws Exception {
-        mockMvc.perform(delete("/files/profile-pictures/999")
-                        .headers(authHeaders(1)))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
     void uploadProfilePicture_fullRoundTrip_uploadConfirmDownloadVerify() throws Exception {
         var content = new byte[512];
         for (int i = 0; i < content.length; i++) {
@@ -270,9 +238,11 @@ class ProfilePictureControllerIT extends BaseIT {
                 .andReturn();
 
         var confirmJson = objectMapper.readTree(confirmResult.getResponse().getContentAsString());
-        String downloadUrl = confirmJson.get("downloadUrl").asText();
+        assertThat(confirmJson.get("profilePictureUrl").asText()).isNotBlank();
 
-        byte[] downloaded = downloadFromMinio(downloadUrl);
+        String objectKey = jdbcTemplate.queryForObject(
+                "SELECT object_key FROM profile_picture_metadata WHERE id = ?", String.class, fileId);
+        byte[] downloaded = downloadFromMinioWithCredentials("debate-app-profiles", objectKey);
         assertThat(downloaded).containsExactly(content);
 
         String dbStatus = jdbcTemplate.queryForObject(

@@ -20,7 +20,6 @@ public record S3Properties(
             String presignEndpoint,
             String accessKey,
             String secretKey,
-            String debateBucket,
             String profilesBucket,
             String region,
             boolean pathStyleAccess,

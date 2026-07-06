@@ -32,7 +32,6 @@ eureka:
 
 file:
   storage:
-    debate-bucket: debate-app-files
     profiles-bucket: debate-app-profiles
     region: auto
     path-style-access: true

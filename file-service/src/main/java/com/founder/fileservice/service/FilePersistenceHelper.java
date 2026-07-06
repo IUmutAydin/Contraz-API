@@ -44,13 +44,6 @@ public class FilePersistenceHelper {
     }
 
     @Transactional
-    public void softDeleteProfilePicture(ProfilePictureMetadata metadata) {
-        metadata.setDeleted(true);
-        metadata.setStatus(FileStatus.DELETED);
-        profilePictureRepository.save(metadata);
-    }
-
-    @Transactional
     public void confirmProfilePictureAndPublish(ProfilePictureMetadata metadata, ProfilePictureUploadedEvent event) {
         metadata.setStatus(FileStatus.COMPLETED);
         profilePictureRepository.save(metadata);

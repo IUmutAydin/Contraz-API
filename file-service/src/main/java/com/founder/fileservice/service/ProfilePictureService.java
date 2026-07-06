@@ -1,12 +1,12 @@
 package com.founder.fileservice.service;
 
-import com.founder.fileservice.dto.response.ProfilePictureResponse;
+import com.founder.fileservice.dto.response.ProfilePictureConfirmResponse;
+import com.founder.fileservice.dto.response.ProfilePictureUploadResponse;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.ProfilePictureMetadata;
 import com.founder.fileservice.event.ProfilePictureUploadedEvent;
 import com.founder.fileservice.exception.error.FileNotFoundException;
 import com.founder.fileservice.exception.error.FileOwnershipException;
-import com.founder.fileservice.mapper.ProfilePictureMapper;
 import com.founder.fileservice.repository.ProfilePictureRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,10 +24,9 @@ public class ProfilePictureService {
     private final FilePersistenceHelper persistenceHelper;
     private final S3Service s3Service;
     private final FileValidator fileValidator;
-    private final ProfilePictureMapper profilePictureMapper;
     private final FileCleanupService fileCleanupService;
 
-    public ProfilePictureResponse requestUploadUrl(Integer userId, String fileName, String contentType, long sizeBytes) {
+    public ProfilePictureUploadResponse requestUploadUrl(Integer userId, String fileName, String contentType, long sizeBytes) {
         String extension = fileValidator.preValidateProfilePicture(fileName, contentType, sizeBytes);
         String objectKey = userId + "/" + UUID.randomUUID() + "." + extension;
 
@@ -37,25 +36,13 @@ public class ProfilePictureService {
 
         log.info("Presigned profile picture upload URL generated: fileId={}, userId={}", metadata.getId(), userId);
 
-        return profilePictureMapper.toResponseWithUploadUrl(metadata, uploadUrl);
+        return ProfilePictureUploadResponse.builder()
+                .id(metadata.getId())
+                .uploadUrl(uploadUrl)
+                .build();
     }
 
-    public void delete(Integer fileId, Integer userId) {
-        ProfilePictureMetadata metadata = persistenceHelper.findProfilePictureForUpdate(fileId);
-
-        if (!metadata.getUserId().equals(userId)) {
-            throw new FileOwnershipException(fileId, userId);
-        }
-
-        String objectKey = metadata.getObjectKey();
-        persistenceHelper.softDeleteProfilePicture(metadata);
-
-        s3Service.deleteProfilesFile(objectKey);
-
-        log.info("Profile picture deleted: fileId={}, userId={}", fileId, userId);
-    }
-
-    public ProfilePictureResponse confirmProfilePicture(Integer fileId, Integer userId) {
+    public ProfilePictureConfirmResponse confirmProfilePicture(Integer fileId, Integer userId) {
         ProfilePictureMetadata metadata = persistenceHelper.findProfilePictureForUpdate(fileId);
 
         if (!metadata.getUserId().equals(userId)) {
@@ -63,15 +50,19 @@ public class ProfilePictureService {
         }
 
         if (metadata.getStatus() == FileStatus.COMPLETED) {
-            String downloadUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
-            return profilePictureMapper.toResponseWithDownloadUrl(metadata, downloadUrl);
+            String profilePictureUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
+            return ProfilePictureConfirmResponse.builder()
+                    .profilePictureUrl(profilePictureUrl)
+                    .build();
         }
 
         if (metadata.getStatus() == FileStatus.PENDING) {
             confirmPending(metadata);
             fileCleanupService.cleanupOtherProfilePictures(userId, fileId);
-            String downloadUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
-            return profilePictureMapper.toResponseWithDownloadUrl(metadata, downloadUrl);
+            String profilePictureUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
+            return ProfilePictureConfirmResponse.builder()
+                    .profilePictureUrl(profilePictureUrl)
+                    .build();
         }
 
         throw new FileNotFoundException(metadata.getId());
