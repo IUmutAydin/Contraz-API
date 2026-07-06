@@ -23,6 +23,6 @@ public record ArgumentResponse(
         @Schema(description = "First name of the user", example = "Jane") String firstName,
         @Schema(description = "Last name of the user", example = "Smith") String lastName,
         @Schema(description = "Username of the user", example = "jane_smith") String userName,
-        @Schema(description = "Profile picture file identifier", example = "42") String profilePictureId
+        @Schema(description = "Profile picture URL", example = "https://media.contraz.app/3/abc.jpg") String profilePictureId
     ) {}
 }

@@ -27,6 +27,6 @@ public record DebateListResponse(
         @Schema(description = "First name of the creator", example = "John") String firstName,
         @Schema(description = "Last name of the creator", example = "Doe") String lastName,
         @Schema(description = "Username of the creator", example = "john_doe42") String userName,
-        @Schema(description = "Profile picture file identifier", example = "42") String profilePictureId
+        @Schema(description = "Profile picture URL", example = "https://media.contraz.app/3/abc.jpg") String profilePictureId
     ) {}
 }

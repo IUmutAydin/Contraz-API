@@ -7,7 +7,6 @@ import com.founder.fileservice.entity.ProfilePictureMetadata;
 import com.founder.fileservice.event.ProfilePictureUploadedEvent;
 import com.founder.fileservice.exception.error.FileNotFoundException;
 import com.founder.fileservice.exception.error.FileOwnershipException;
-import com.founder.fileservice.repository.ProfilePictureRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +19,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ProfilePictureService {
 
-    private final ProfilePictureRepository repository;
     private final FilePersistenceHelper persistenceHelper;
     private final S3Service s3Service;
     private final FileValidator fileValidator;
@@ -79,8 +77,12 @@ public class ProfilePictureService {
         String profilePictureUrl = s3Service.generateProfilesDownloadUrl(metadata.getObjectKey());
         ProfilePictureUploadedEvent event = new ProfilePictureUploadedEvent(
                 metadata.getUserId(), profilePictureUrl, metadata.getObjectKey());
-        persistenceHelper.confirmProfilePictureAndPublish(metadata, event);
+        boolean published = persistenceHelper.confirmProfilePictureAndPublish(metadata.getId(), event);
 
-        log.info("Profile picture confirmed: fileId={}, userId={}", metadata.getId(), metadata.getUserId());
+        if (published) {
+            log.info("Profile picture confirmed: fileId={}, userId={}", metadata.getId(), metadata.getUserId());
+        } else {
+            log.info("Profile picture already confirmed by concurrent request: fileId={}", metadata.getId());
+        }
     }
 }

@@ -116,13 +116,14 @@ class ProfilePictureServiceTest {
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.headProfilesObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
         when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://profiles-download-url");
+        when(persistenceHelper.confirmProfilePictureAndPublish(eq(FILE_ID), any(ProfilePictureUploadedEvent.class))).thenReturn(true);
 
         var result = profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 
         assertThat(result.profilePictureUrl()).isEqualTo("http://profiles-download-url");
 
         var captor = ArgumentCaptor.forClass(ProfilePictureUploadedEvent.class);
-        verify(persistenceHelper).confirmProfilePictureAndPublish(eq(metadata), captor.capture());
+        verify(persistenceHelper).confirmProfilePictureAndPublish(eq(FILE_ID), captor.capture());
         var event = captor.getValue();
         assertThat(event.userId()).isEqualTo(USER_ID);
         assertThat(event.profilePictureUrl()).isEqualTo("http://profiles-download-url");
@@ -141,7 +142,7 @@ class ProfilePictureServiceTest {
 
         assertThat(result.profilePictureUrl()).isEqualTo("http://profiles-download-url");
         verify(s3Service, never()).headProfilesObject(anyString());
-        verify(persistenceHelper, never()).confirmProfilePictureAndPublish(any(ProfilePictureMetadata.class), any(ProfilePictureUploadedEvent.class));
+        verify(persistenceHelper, never()).confirmProfilePictureAndPublish(anyInt(), any(ProfilePictureUploadedEvent.class));
         verify(fileCleanupService, never()).cleanupOtherProfilePictures(anyInt(), anyInt());
     }
 
@@ -154,7 +155,7 @@ class ProfilePictureServiceTest {
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, USER_ID))
                 .isInstanceOf(FileNotFoundException.class);
 
-        verify(persistenceHelper, never()).confirmProfilePictureAndPublish(any(ProfilePictureMetadata.class), any(ProfilePictureUploadedEvent.class));
+        verify(persistenceHelper, never()).confirmProfilePictureAndPublish(anyInt(), any(ProfilePictureUploadedEvent.class));
     }
 
     @Test
@@ -183,10 +184,11 @@ class ProfilePictureServiceTest {
         when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
         when(s3Service.headProfilesObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
         when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
+        when(persistenceHelper.confirmProfilePictureAndPublish(eq(FILE_ID), any(ProfilePictureUploadedEvent.class))).thenReturn(true);
 
         profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 
-        verify(persistenceHelper).confirmProfilePictureAndPublish(eq(metadata), any(ProfilePictureUploadedEvent.class));
+        verify(persistenceHelper).confirmProfilePictureAndPublish(eq(FILE_ID), any(ProfilePictureUploadedEvent.class));
         verify(fileCleanupService).cleanupOtherProfilePictures(USER_ID, FILE_ID);
     }
 
@@ -199,5 +201,20 @@ class ProfilePictureServiceTest {
         profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
 
         verify(fileCleanupService, never()).cleanupOtherProfilePictures(anyInt(), anyInt());
+    }
+
+    @Test
+    void confirmProfilePicture_pendingFile_alreadyConfirmedByConcurrentRequest_doesNotFail() {
+        var metadata = buildPendingMetadata();
+        when(persistenceHelper.findProfilePictureForUpdate(FILE_ID)).thenReturn(metadata);
+        when(s3Service.headProfilesObject(metadata.getObjectKey())).thenReturn(mock(HeadObjectResponse.class));
+        when(s3Service.generateProfilesDownloadUrl(metadata.getObjectKey())).thenReturn("http://download-url");
+        when(persistenceHelper.confirmProfilePictureAndPublish(eq(FILE_ID), any(ProfilePictureUploadedEvent.class))).thenReturn(false);
+
+        var result = profilePictureService.confirmProfilePicture(FILE_ID, USER_ID);
+
+        assertThat(result.profilePictureUrl()).isEqualTo("http://download-url");
+        verify(persistenceHelper).confirmProfilePictureAndPublish(eq(FILE_ID), any(ProfilePictureUploadedEvent.class));
+        verify(fileCleanupService).cleanupOtherProfilePictures(USER_ID, FILE_ID);
     }
 }

@@ -44,10 +44,13 @@ public class FilePersistenceHelper {
     }
 
     @Transactional
-    public void confirmProfilePictureAndPublish(ProfilePictureMetadata metadata, ProfilePictureUploadedEvent event) {
-        metadata.setStatus(FileStatus.COMPLETED);
-        profilePictureRepository.save(metadata);
-        outboxHelper.saveOutbox(metadata.getUserId(), EventType.PROFILE_PICTURE_UPLOADED, event);
+    public boolean confirmProfilePictureAndPublish(Integer fileId, ProfilePictureUploadedEvent event) {
+        int updated = profilePictureRepository.updateStatusToCompletedIfPending(fileId);
+        if (updated == 0) {
+            return false;
+        }
+        outboxHelper.saveOutbox(event.userId(), EventType.PROFILE_PICTURE_UPLOADED, event);
+        return true;
     }
 
     @Transactional
