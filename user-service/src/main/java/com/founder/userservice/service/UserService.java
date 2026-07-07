@@ -47,6 +47,10 @@ public class UserService {
         return userMapper.toResponse(user);
     }
 
+    public boolean isUsernameAvailable(String username) {
+        return !userRepository.existsByUserName(username);
+    }
+
     @Transactional
     public UserResponse updateUser(Integer userId, UserUpdateRequest request) {
         User user = userRepository.findById(userId)

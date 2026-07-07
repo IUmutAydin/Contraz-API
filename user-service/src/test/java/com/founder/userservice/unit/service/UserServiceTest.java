@@ -433,4 +433,18 @@ class UserServiceTest {
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
     }
+
+    @Test
+    void isUsernameAvailable_available() {
+        when(userRepository.existsByUserName("newname")).thenReturn(false);
+
+        assertThat(userService.isUsernameAvailable("newname")).isTrue();
+    }
+
+    @Test
+    void isUsernameAvailable_taken() {
+        when(userRepository.existsByUserName("taken")).thenReturn(true);
+
+        assertThat(userService.isUsernameAvailable("taken")).isFalse();
+    }
 }
