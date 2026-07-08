@@ -56,10 +56,11 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 
 ## Voice Chat (LiveKit)
 - Token REST üzerinden alınır, gerçek ses LiveKit SFU üzerinden akar
-- canPublish: CREATOR/MODERATOR her zaman, OBSERVER asla
-- mic/grant/revoke/team/mute-all: SADECE CREATOR + MODERATOR
-- mic/request: ACCEPTED katılımcı (OBSERVER hariç)
-- OBSERVER mic alamaz, mic talep edemez
+- canPublish: CREATOR/MODERATOR her zaman, OBSERVER moderator izniyle
+- mic/grant/revoke/team/grant-all/mute-all: SADECE CREATOR + MODERATOR
+- mic/request: ACCEPTED katılımcı
+- OBSERVER moderator izniyle mic alabilir, el kaldırabilir
+- teamMic (FOR/AGAINST): seçili tarafa mic verilince diğer tüm accepted katılımcılar (OBSERVER dahil) mute edilir
 
 ## Yetki Özeti
 | İşlem | Yetki |
@@ -73,8 +74,8 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 | leave | Kendisi (CREATOR hariç) |
 | vote open/close | CREATOR + MODERATOR |
 | voice token | ACCEPTED (herkes bağlanabilir) |
-| mic grant/revoke/team/mute-all | CREATOR + MODERATOR |
-| mic request | ACCEPTED (OBSERVER hariç) |
+| mic grant/revoke/team/grant-all/mute-all | CREATOR + MODERATOR |
+| mic request | ACCEPTED |
 
 ## Referanslar
 - Auth/kullanıcı: 01-authentication.md

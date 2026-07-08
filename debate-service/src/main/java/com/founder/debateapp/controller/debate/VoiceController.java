@@ -32,7 +32,7 @@ public class VoiceController {
 
     private final VoiceService voiceService;
 
-    @Operation(summary = "Generate LiveKit voice token", description = "Generates a JWT access token for connecting to the LiveKit voice room. Permission (canPublish) is determined by role: CREATOR/MODERATOR always can publish, OBSERVER cannot publish.")
+    @Operation(summary = "Generate LiveKit voice token", description = "Generates a JWT access token for connecting to the LiveKit voice room. Permission (canPublish) is determined by role: CREATOR/MODERATOR always can publish, OBSERVER starts without publish but can be granted mic by a moderator.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Token generated successfully"),
             @ApiResponse(
@@ -114,7 +114,7 @@ public class VoiceController {
         return ResponseEntity.ok(voiceService.generateToken(id, currentUser.id()));
     }
 
-    @Operation(summary = "Grant mic to participant", description = "Moderator grants mic access to a specific participant. Observers cannot receive mic access.")
+    @Operation(summary = "Grant mic to participant", description = "Moderator grants mic access to a specific participant.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Mic granted successfully"),
             @ApiResponse(
@@ -222,7 +222,7 @@ public class VoiceController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Raise hand (request mic)", description = "Accepted non-observer participants can request mic. Observers cannot request mic.")
+    @Operation(summary = "Raise hand (request mic)", description = "Accepted participants can request mic.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Mic request sent"),
             @ApiResponse(
@@ -373,6 +373,53 @@ public class VoiceController {
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
         voiceService.muteAll(id, currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Grant mic to all non-moderators", description = "Grants mic to all accepted participants except creator and moderator.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "All granted"),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Only creator or moderator can perform this action",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "NOT_CREATOR_OR_MODERATOR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
+    })
+    @PostMapping("/{id}/mic/grant-all")
+    public ResponseEntity<Void> grantAll(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        voiceService.grantAll(id, currentUser.id());
         return ResponseEntity.noContent().build();
     }
 }

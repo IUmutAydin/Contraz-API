@@ -80,16 +80,17 @@ Debate canlı oturumunda sesli iletişim LiveKit SFU üzerinden gerçekleşir. T
 
 `POST /debates/{id}/voice/token` → LiveKit JWT döner. canPublish izni role göre:
 - CREATOR / MODERATOR → her zaman publish edebilir
-- OBSERVER → publish edemez (sadece dinleyici)
+- OBSERVER → başlangıçta publish edemez, moderator izniyle mic alır
 
 ### Mic Management
 
 | Endpoint | Yetki | Açıklama |
 |----------|-------|----------|
-| POST /debates/{id}/mic/grant | CREATOR, MODERATOR | Belirli katılımcıya mic ver (OBSERVER hariç) |
+| POST /debates/{id}/mic/grant | CREATOR, MODERATOR | Belirli katılımcıya mic ver (tüm accepted katılımcılar) |
 | POST /debates/{id}/mic/revoke | CREATOR, MODERATOR | Mic geri al (CREATOR/MODERATOR geri alınamaz) |
-| POST /debates/{id}/mic/request | ACCEPTED (OBSERVER hariç) | Mic talep et |
-| POST /debates/{id}/mic/team | CREATOR, MODERATOR | Tüm FOR/AGAINST tarafına mic ver |
+| POST /debates/{id}/mic/request | ACCEPTED | Mic talep et |
+| POST /debates/{id}/mic/team | CREATOR, MODERATOR | Tüm FOR/AGAINST tarafına mic ver (OBSERVER dahil diğer taraf mute) |
 | POST /debates/{id}/mic/mute-all | CREATOR, MODERATOR | Moderator dışındakilerin hepsini sustur |
+| POST /debates/{id}/mic/grant-all | CREATOR, MODERATOR | Tüm katılımcılara mic ver (moderator dışı) |
 
 Detay: Swagger → Voice Chat

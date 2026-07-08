@@ -85,6 +85,12 @@ public class LiveKitRoomService {
         }
     }
 
+    public void grantAll(Integer debateId, List<Integer> userIds) {
+        for (Integer userId : userIds) {
+            grantMic(debateId, userId);
+        }
+    }
+
     public void removeParticipant(Integer debateId, Integer userId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);

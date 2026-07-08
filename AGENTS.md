@@ -37,7 +37,7 @@
 | 25 | **EAGER fetch yasağı:** `@OneToOne` her zaman `fetch = FetchType.LAZY` |
 | 26 | **WebSocket STOMP:** Gateway proxy, downstream SecurityContext yok — AuthChannelInterceptor ile session attribute'tan SecurityContext'e set |
 | 27 | **Inter-service REST YASAK:** Servisler arası sync REST çağrısı YOK — tüm iletişim Kafka event'leri ile. file-service debate file chain kaldırıldı, profil resmi `profile-picture.events` ile user-service'e bridge |
-| 28 | **Voice chat (LiveKit):** Token + mic management REST üzerinden, gerçek ses LiveKit SFU üzerinden. OBSERVER mic alamaz/publish edemez |
+| 28 | **Voice chat (LiveKit):** Token + mic management REST üzerinden, gerçek ses LiveKit SFU üzerinden. OBSERVER moderator izniyle mic alabilir/publish edebilir |
 
 ---
 

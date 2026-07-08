@@ -40,9 +40,6 @@ public class VoiceService {
         if (!"ACCEPTED".equals(target.getStatus())) {
             throw new InvalidDebateStatusException("Only accepted participants can receive mic access");
         }
-        if ("OBSERVER".equals(target.getSide())) {
-            throw new InvalidDebateStatusException("Observers cannot receive mic access");
-        }
 
         roomService.grantMic(debateId, targetUserId);
         roomService.updateMicMetadata(debateId, targetUserId, "granted", moderatorId);
@@ -67,9 +64,6 @@ public class VoiceService {
         if (!"ACCEPTED".equals(participant.getStatus())) {
             throw new InvalidDebateStatusException("Only accepted participants can request mic");
         }
-        if ("OBSERVER".equals(participant.getSide())) {
-            throw new InvalidDebateStatusException("Observers cannot request mic");
-        }
 
         roomService.updateRaiseHandMetadata(debateId, userId, true);
     }
@@ -91,15 +85,19 @@ public class VoiceService {
             roomService.updateMicMetadata(debateId, uid, "granted", moderatorId);
         }
 
-        var oppositeSide = side == ParticipantSide.FOR ? ParticipantSide.AGAINST : ParticipantSide.FOR;
-        var oppositeIds = participantCacheService.getParticipantIdsBySide(debateId, oppositeSide);
-        for (Integer uid : oppositeIds) {
-            var p = participantCacheService.findCachedParticipant(debateId, uid);
-            if (p == null) continue;
-            if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
+        var otherSides = side == ParticipantSide.FOR
+                ? List.of(ParticipantSide.AGAINST, ParticipantSide.OBSERVER)
+                : List.of(ParticipantSide.FOR, ParticipantSide.OBSERVER);
+        for (ParticipantSide otherSide : otherSides) {
+            var otherIds = participantCacheService.getParticipantIdsBySide(debateId, otherSide);
+            for (Integer uid : otherIds) {
+                var p = participantCacheService.findCachedParticipant(debateId, uid);
+                if (p == null) continue;
+                if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
 
-            roomService.revokeMic(debateId, uid);
-            roomService.updateMicMetadata(debateId, uid, "revoked", moderatorId);
+                roomService.revokeMic(debateId, uid);
+                roomService.updateMicMetadata(debateId, uid, "revoked", moderatorId);
+            }
         }
     }
 
@@ -116,6 +114,21 @@ public class VoiceService {
         }
 
         roomService.muteAll(debateId, mutedUserIds);
+    }
+
+    @Transactional
+    public void grantAll(Integer debateId, Integer moderatorId) {
+        requireCreatorOrModerator(debateId, moderatorId);
+
+        var modIds = participantCacheService.getCreatorAndModeratorIds(debateId);
+        var userIds = participantCacheService.getAllParticipantIds(debateId);
+        List<Integer> grantedUserIds = new ArrayList<>();
+        for (Integer uid : userIds) {
+            if (modIds.contains(uid)) continue;
+            grantedUserIds.add(uid);
+        }
+
+        roomService.grantAll(debateId, grantedUserIds);
     }
 
     private LiveParticipantDocument requireCachedParticipant(Integer debateId, Integer userId) {
