@@ -9,12 +9,16 @@ import com.founder.debateapp.dto.response.debate.TagResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
+import com.founder.debateapp.exception.handler.ExceptionResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.query.DebateQueryService;
 import com.founder.debateapp.service.core.tag.TagService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,10 +47,53 @@ public class DebateController {
     @Operation(summary = "Create a new debate", description = "Creates a new debate with the provided details. The authenticated user becomes the creator.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate created successfully"),
-            @ApiResponse(responseCode = "400", description = "Invalid request body"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Forbidden"),
-            @ApiResponse(responseCode = "404", description = "One or more tags not found")
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid request body — validation failed",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "VALIDATION_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Title must not be blank\",\"Description must not be blank\"]}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "One or more tags not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "TAG_NOT_FOUND",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":414,\"businessErrorDescription\":\"Tag not found\",\"error\":\"Tag not found: non-existent-tag\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @PostMapping
     public ResponseEntity<DebateDetailResponse> create(
@@ -58,10 +105,71 @@ public class DebateController {
     @Operation(summary = "Full update a debate", description = "Replaces all editable fields of an existing debate. Only the creator can update.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate updated successfully"),
-            @ApiResponse(responseCode = "400", description = "Invalid request body"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
-            @ApiResponse(responseCode = "404", description = "Debate not found or one or more tags not found")
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid request body — validation failed",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "VALIDATION_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Title must not be blank\",\"Description must not be blank\"]}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Only the creator can perform this action",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "NOT_CREATOR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":412,\"businessErrorDescription\":\"Only the creator can perform this action\",\"error\":\"Only the creator can perform this action\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Debate not found or one or more tags not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = {
+                                    @ExampleObject(
+                                            name = "DEBATE_NOT_FOUND",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "TAG_NOT_FOUND",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":414,\"businessErrorDescription\":\"Tag not found\",\"error\":\"Tag not found: non-existent-tag\"}"
+                                    )
+                            }
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @PutMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> update(
@@ -74,10 +182,71 @@ public class DebateController {
     @Operation(summary = "Partial update a debate", description = "Partially updates debate fields such as status and visibility. Only the creator can patch.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate patched successfully"),
-            @ApiResponse(responseCode = "400", description = "Invalid request body"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
-            @ApiResponse(responseCode = "404", description = "Debate not found or one or more tags not found")
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid request body — validation failed",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "VALIDATION_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Title must not be blank\",\"Description must not be blank\"]}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Only the creator can perform this action",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "NOT_CREATOR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":412,\"businessErrorDescription\":\"Only the creator can perform this action\",\"error\":\"Only the creator can perform this action\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Debate not found or one or more tags not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = {
+                                    @ExampleObject(
+                                            name = "DEBATE_NOT_FOUND",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "TAG_NOT_FOUND",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":414,\"businessErrorDescription\":\"Tag not found\",\"error\":\"Tag not found: non-existent-tag\"}"
+                                    )
+                            }
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @PatchMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> patch(
@@ -90,9 +259,53 @@ public class DebateController {
     @Operation(summary = "Delete a debate", description = "Soft-deletes a debate. Only the creator can delete.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Debate deleted successfully"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — not the debate creator"),
-            @ApiResponse(responseCode = "404", description = "Debate not found")
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "Only the creator can perform this action",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "NOT_CREATOR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":412,\"businessErrorDescription\":\"Only the creator can perform this action\",\"error\":\"Only the creator can perform this action\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Debate not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "DEBATE_NOT_FOUND",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
@@ -104,7 +317,30 @@ public class DebateController {
 
     @Operation(summary = "List debates with filters", description = "Returns a paginated list of debates with optional filtering by status, visibility, format, tags, and search term.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Paginated debate list returned")
+            @ApiResponse(responseCode = "200", description = "Paginated debate list returned"),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @GetMapping
     public ResponseEntity<Page<DebateListResponse>> list(
@@ -121,7 +357,30 @@ public class DebateController {
 
     @Operation(summary = "List debates a user participated in", description = "Returns a paginated list of debates where the specified user is a participant (excluding PENDING and DECLINED).")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Paginated participated debate list returned")
+            @ApiResponse(responseCode = "200", description = "Paginated participated debate list returned"),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @GetMapping("/participated")
     public ResponseEntity<Page<DebateListResponse>> listParticipated(
@@ -133,7 +392,30 @@ public class DebateController {
 
     @Operation(summary = "Get ongoing live debates", description = "Returns debates that are currently in LIVE status from Redis cache.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Live debate list returned")
+            @ApiResponse(responseCode = "200", description = "Live debate list returned"),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @GetMapping("/live")
     public ResponseEntity<List<DebateListResponse>> liveDebates(
@@ -147,7 +429,29 @@ public class DebateController {
     @Operation(summary = "List all tags with usage counts", description = "Returns all tags ordered by name, each with the number of debates using that tag.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Tag list returned"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @GetMapping("/tags")
     public ResponseEntity<List<TagResponse>> listTags() {
@@ -157,7 +461,41 @@ public class DebateController {
     @Operation(summary = "Get debate detail by ID", description = "Returns full debate details including participants, votes, and session info.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate detail returned"),
-            @ApiResponse(responseCode = "404", description = "Debate not found")
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Debate not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "DEBATE_NOT_FOUND",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                            )
+                    )
+            )
     })
     @GetMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> detail(

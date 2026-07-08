@@ -1,8 +1,12 @@
 package com.founder.userservice.controller;
 
 import com.founder.userservice.dto.response.ProfileResponse;
+import com.founder.userservice.exception.handler.ExceptionResponse;
 import com.founder.userservice.service.ProfileService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,8 +29,25 @@ public class UserProfileController {
             description = "Returns the public profile of any user by id, including username, name, bio, education, location, and profile picture. Email is never exposed.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Public profile retrieved successfully"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid JWT token"),
-            @ApiResponse(responseCode = "404", description = "User not found")
+            @ApiResponse(responseCode = "400", description = "Validation error in path parameter",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(name = "VALIDATION_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Id must be a positive integer\"]}"))),
+            @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid gateway headers",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(name = "UNAUTHORIZED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"))),
+            @ApiResponse(responseCode = "404", description = "User not found",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(name = "USER_NOT_FOUND",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":307,\"businessErrorDescription\":\"User not found\",\"error\":\"User not found with id: 42\"}"))),
+            @ApiResponse(responseCode = "500", description = "Internal server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(name = "INTERNAL_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}")))
     })
     @GetMapping("/{id}/profile")
     public ResponseEntity<ProfileResponse> getPublicProfile(@PathVariable Integer id) {
