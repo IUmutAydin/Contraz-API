@@ -62,7 +62,7 @@ public interface DocumentMapper {
 
     DebateListResponse.CreatorInfo toCreatorInfo(UserEmbed embed);
 
-    default DebateListResponse toListResponse(DebateSessionDocument doc, int participantCount) {
+    default DebateListResponse toListResponse(DebateSessionDocument doc, int participantCount, int sideCount) {
         return DebateListResponse.builder()
                 .debateId(doc.getDebateId())
                 .title(doc.getTitle())
@@ -73,10 +73,11 @@ public interface DocumentMapper {
                 .creator(toCreatorInfo(doc.getCreator()))
                 .createdAt(doc.getCreatedAt())
                 .participantCount(participantCount)
+                .sideCount(sideCount)
                 .build();
     }
 
-    default DebateDetailResponse toDetailResponse(DebateSessionDocument doc, int participantCount) {
+    default DebateDetailResponse toDetailResponse(DebateSessionDocument doc, int participantCount, int sideCount) {
         return DebateDetailResponse.builder()
                 .id(doc.getDebateId())
                 .title(doc.getTitle())
@@ -102,6 +103,7 @@ public interface DocumentMapper {
                 .createdAt(doc.getCreatedAt())
                 .updatedAt(doc.getUpdatedAt())
                 .participantCount(participantCount)
+                .sideCount(sideCount)
                 .build();
     }
 

@@ -31,6 +31,7 @@ public interface CacheMapper {
     @Mapping(target = "tags", source = "doc.tags")
     @Mapping(target = "createdAt", source = "doc.createdAt")
     @Mapping(target = "participantCount", ignore = true)
+    @Mapping(target = "sideCount", ignore = true)
     DebateListResponse toListResponse(LiveDebateDocument doc, DebateListResponse.CreatorInfo creator);
 
     default Instant parseInstant(String value) {

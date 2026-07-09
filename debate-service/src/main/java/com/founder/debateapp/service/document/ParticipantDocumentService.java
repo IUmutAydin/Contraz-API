@@ -54,6 +54,14 @@ public class ParticipantDocumentService {
         return repository.countAcceptedParticipantsBatch(debateIds);
     }
 
+    public long countAcceptedSideParticipants(Integer debateId) {
+        return repository.countAcceptedSideParticipants(debateId);
+    }
+
+    public Map<Integer, Integer> countAcceptedSideParticipantsBatch(List<Integer> debateIds) {
+        return repository.countAcceptedSideParticipantsBatch(debateIds);
+    }
+
     public List<Integer> findDebateIdsByParticipantUserId(Integer userId) {
         return repository.findDebateIdsByParticipantUserId(userId);
     }

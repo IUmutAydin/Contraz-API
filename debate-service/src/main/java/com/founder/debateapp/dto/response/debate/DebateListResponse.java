@@ -19,7 +19,8 @@ public record DebateListResponse(
     @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<String> tags,
     @Schema(description = "Creator information") CreatorInfo creator,
     @Schema(description = "Timestamp when the debate was created", example = "2026-06-15T10:30:00Z") Instant createdAt,
-    @Schema(description = "Number of participants currently in the debate", example = "7") Integer participantCount
+    @Schema(description = "Number of participants currently in the debate", example = "7") Integer participantCount,
+    @Schema(description = "Number of FOR and AGAINST accepted participants, excluding observers", example = "5") Integer sideCount
 ) {
     @Builder
     public record CreatorInfo(

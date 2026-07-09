@@ -55,10 +55,12 @@ public class DebateQueryService {
         var page = sessionService.search(creatorId, status, visibility, format, tags, search, true, pageable);
         var debateIds = page.getContent().stream().map(d -> d.getDebateId()).toList();
         var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(debateIds);
+        var sideCounts = participantDocumentService.countAcceptedSideParticipantsBatch(debateIds);
         return page.map(doc -> {
             int debateId = doc.getDebateId();
-            int count = resolveParticipantCount(debateId, doc.getStatus(), participantCounts);
-            return documentMapper.toListResponse(doc, count);
+            int pc = participantCounts.getOrDefault(debateId, 0);
+            int sc = sideCounts.getOrDefault(debateId, 0);
+            return documentMapper.toListResponse(doc, pc, sc);
         });
     }
 
@@ -68,24 +70,29 @@ public class DebateQueryService {
             return new PageImpl<>(List.of(), pageable, 0);
         }
         var page = sessionService.findByIds(debateIds, true, pageable);
-        var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(
-                page.getContent().stream().map(DebateSessionDocument::getDebateId).toList());
+        var ids = page.getContent().stream().map(DebateSessionDocument::getDebateId).toList();
+        var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(ids);
+        var sideCounts = participantDocumentService.countAcceptedSideParticipantsBatch(ids);
         return page.map(doc -> {
             int debateId = doc.getDebateId();
-            int count = resolveParticipantCount(debateId, doc.getStatus(), participantCounts);
-            return documentMapper.toListResponse(doc, count);
+            int pc = participantCounts.getOrDefault(debateId, 0);
+            int sc = sideCounts.getOrDefault(debateId, 0);
+            return documentMapper.toListResponse(doc, pc, sc);
         });
     }
 
     public DebateDetailResponse detail(Integer debateId, Integer userId) {
         var doc = helper.findForRead(debateId, userId);
-        int count;
+        int participantCount;
+        int sideCount;
         if ("LIVE".equals(doc.getStatus()) && participantCacheService.isParticipantsCached(debateId)) {
-            count = participantCacheService.getCachedParticipantCount(debateId);
+            participantCount = participantCacheService.getCachedParticipantCount(debateId);
+            sideCount = participantCacheService.getCachedSideCount(debateId);
         } else {
-            count = (int) participantDocumentService.countAcceptedParticipants(debateId);
+            participantCount = (int) participantDocumentService.countAcceptedParticipants(debateId);
+            sideCount = (int) participantDocumentService.countAcceptedSideParticipants(debateId);
         }
-        DebateDetailResponse response = documentMapper.toDetailResponse(doc, count);
+        DebateDetailResponse response = documentMapper.toDetailResponse(doc, participantCount, sideCount);
 
         var outcome = outcomeRepository.findByDebateId(debateId)
                 .map(debateMapper::toOutcome)
@@ -125,11 +132,4 @@ public class DebateQueryService {
         return argumentService.getArguments(debateId, cursor, direction, limit);
     }
 
-    private int resolveParticipantCount(Integer debateId, String status, Map<Integer, Integer> participantCounts) {
-        if ("LIVE".equals(status) && participantCacheService.isParticipantsCached(debateId)) {
-            int count = participantCacheService.getCachedParticipantCount(debateId);
-            if (count > 0) return count;
-        }
-        return participantCounts.getOrDefault(debateId, 0);
-    }
 }

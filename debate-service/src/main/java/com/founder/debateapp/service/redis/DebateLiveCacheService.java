@@ -50,6 +50,7 @@ public class DebateLiveCacheService {
         return cachedDebates.stream()
                 .map(doc -> {
                     int count = participantCacheService.getCachedParticipantCount(doc.getId());
+                    int sideCount = participantCacheService.getCachedSideCount(doc.getId());
                     var profile = profiles.get(doc.getCreatorId());
                     var creator = DebateListResponse.CreatorInfo.builder()
                             .userId(doc.getCreatorId())
@@ -59,7 +60,8 @@ public class DebateLiveCacheService {
                             .profilePictureId(profile != null ? profile.getProfilePictureId() : null)
                             .build();
                     return cacheMapper.toListResponse(doc, creator)
-                            .withParticipantCount(count > 0 ? count : null);
+                            .withParticipantCount(count > 0 ? count : null)
+                            .withSideCount(sideCount > 0 ? sideCount : null);
                 })
                 .toList();
     }

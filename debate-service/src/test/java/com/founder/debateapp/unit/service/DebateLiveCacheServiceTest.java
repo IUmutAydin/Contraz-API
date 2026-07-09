@@ -108,6 +108,8 @@ class DebateLiveCacheServiceTest {
                 .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(5);
         when(participantCacheService.getCachedParticipantCount(2)).thenReturn(0);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(3);
+        when(participantCacheService.getCachedSideCount(2)).thenReturn(0);
         when(cacheMapper.toListResponse(eq(doc1), any())).thenReturn(createListResponse(1, null));
         when(cacheMapper.toListResponse(eq(doc2), any())).thenReturn(createListResponse(2, null));
 
@@ -115,7 +117,9 @@ class DebateLiveCacheServiceTest {
 
         assertThat(result).hasSize(2);
         assertThat(result.get(0).participantCount()).isEqualTo(5);
+        assertThat(result.get(0).sideCount()).isEqualTo(3);
         assertThat(result.get(1).participantCount()).isNull();
+        assertThat(result.get(1).sideCount()).isNull();
     }
 
     @Test
@@ -126,6 +130,7 @@ class DebateLiveCacheServiceTest {
         when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
                 .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(3);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(2);
         when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(DebateFormat.ONE_VS_ONE, null, null, null);
@@ -133,6 +138,7 @@ class DebateLiveCacheServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).debateId()).isEqualTo(1);
         assertThat(result.get(0).participantCount()).isEqualTo(3);
+        assertThat(result.get(0).sideCount()).isEqualTo(2);
     }
 
     @Test
@@ -143,12 +149,14 @@ class DebateLiveCacheServiceTest {
         when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
                 .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(0);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(0);
         when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, DebateVisibility.PUBLIC, null, null);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).participantCount()).isNull();
+        assertThat(result.get(0).sideCount()).isNull();
     }
 
     @Test
@@ -160,12 +168,14 @@ class DebateLiveCacheServiceTest {
         when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
                 .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(10);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(6);
         when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, null, tags, null);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).participantCount()).isEqualTo(10);
+        assertThat(result.get(0).sideCount()).isEqualTo(6);
     }
 
     @Test
@@ -176,6 +186,7 @@ class DebateLiveCacheServiceTest {
         when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
                 .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(2);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(1);
         when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, null, null, "ethics");
@@ -203,12 +214,14 @@ class DebateLiveCacheServiceTest {
         when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
                 .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(7);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(4);
         when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(DebateFormat.ONE_VS_ONE, DebateVisibility.PUBLIC, tags, "ethics");
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).participantCount()).isEqualTo(7);
+        assertThat(result.get(0).sideCount()).isEqualTo(4);
     }
 
     @Test
@@ -219,11 +232,13 @@ class DebateLiveCacheServiceTest {
         when(userProfileCacheService.getOrLoadBatch(any(Set.class)))
                 .thenReturn(Map.of(100, createProfile(100)));
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(0);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(0);
         when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, null, null, null);
 
         assertThat(result.get(0).participantCount()).isNull();
+        assertThat(result.get(0).sideCount()).isNull();
     }
 
     @Test
@@ -233,6 +248,7 @@ class DebateLiveCacheServiceTest {
                 .thenReturn(List.of(doc));
         when(userProfileCacheService.getOrLoadBatch(any(Set.class))).thenReturn(Map.of());
         when(participantCacheService.getCachedParticipantCount(1)).thenReturn(0);
+        when(participantCacheService.getCachedSideCount(1)).thenReturn(0);
         when(cacheMapper.toListResponse(eq(doc), any())).thenReturn(createListResponse(1, null));
 
         var result = service.getLiveDebatesList(null, null, null, null);
