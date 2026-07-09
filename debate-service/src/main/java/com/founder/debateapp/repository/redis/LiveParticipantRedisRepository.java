@@ -11,4 +11,7 @@ public interface LiveParticipantRedisRepository extends RedisDocumentRepository<
     
     @Query("@debateId:[$debateId $debateId] (@role:{CREATOR|MODERATOR})")
     List<LiveParticipantDocument> findCreatorOrModeratorByDebateId(@Param("debateId") Integer debateId);
+
+    @Query("@debateId:[$debateId $debateId] (@side:{FOR|AGAINST}) @status:{ACCEPTED}")
+    List<LiveParticipantDocument> findSideParticipantsByDebateId(@Param("debateId") Integer debateId);
 }

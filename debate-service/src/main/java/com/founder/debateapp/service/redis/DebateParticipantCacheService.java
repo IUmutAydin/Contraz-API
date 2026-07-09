@@ -73,11 +73,7 @@ public class DebateParticipantCacheService {
     }
 
     public int getCachedSideCount(Integer debateId) {
-        var participants = participantQueryRepository.findByFilters(
-                debateId, ParticipantStatus.ACCEPTED, null, null);
-        return (int) participants.stream()
-                .filter(p -> "FOR".equals(p.getSide()) || "AGAINST".equals(p.getSide()))
-                .count();
+        return participantRepository.findSideParticipantsByDebateId(debateId).size();
     }
 
     public Page<ParticipantResponse> getLiveParticipants(Integer debateId, ParticipantStatus status,
