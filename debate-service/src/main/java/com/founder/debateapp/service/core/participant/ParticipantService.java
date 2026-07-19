@@ -1,6 +1,7 @@
 package com.founder.debateapp.service.core.participant;
 
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
+import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
@@ -14,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class ParticipantService {
@@ -23,6 +26,13 @@ public class ParticipantService {
     private final DebateMapper debateMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
+
+    @Transactional(readOnly = true)
+    public Optional<ParticipantContextResponse> findCurrentParticipant(Integer debateId, Integer userId) {
+        helper.findActiveById(debateId);
+        return participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .map(debateMapper::toParticipantContextResponse);
+    }
 
     @Transactional
     public ParticipantResponse join(Integer debateId, Integer userId) {

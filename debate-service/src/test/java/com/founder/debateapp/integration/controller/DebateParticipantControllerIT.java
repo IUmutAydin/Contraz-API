@@ -18,6 +18,78 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DebateParticipantControllerIT extends BaseIT {
 
     @Test
+    void currentParticipant_pgRecordWithoutMongoOrRedisSeed_returns200WithContext() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (120, 'Current Participant', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (220, 120, 2, 'FOR', 'MODERATOR', 'INVITED', NOW())
+                """);
+
+        mockMvc.perform(get("/debates/120/participants/me")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INVITED"))
+                .andExpect(jsonPath("$.role").value("MODERATOR"))
+                .andExpect(jsonPath("$.side").value("FOR"));
+    }
+
+    @Test
+    void currentParticipant_activeDebateWithoutRecord_returns204() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (121, 'No Participant', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+
+        mockMvc.perform(get("/debates/121/participants/me")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+    }
+
+    @Test
+    void currentParticipant_missingDebate_returns404() throws Exception {
+        mockMvc.perform(get("/debates/122/participants/me")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void currentParticipant_deletedDebate_returns404() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, deleted, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (123, 'Deleted Debate', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, true, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (221, 123, 2, 'OBSERVER', 'PARTICIPANT', 'LEFT', NOW())
+                """);
+
+        mockMvc.perform(get("/debates/123/participants/me")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void join_publicDebate_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)

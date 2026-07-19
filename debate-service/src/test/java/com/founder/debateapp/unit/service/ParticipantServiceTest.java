@@ -1,6 +1,7 @@
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
+import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.exception.error.debate.*;
@@ -59,6 +60,45 @@ class ParticipantServiceTest {
             ReflectionTestUtils.setField(p, "id", id);
             return p;
         });
+    }
+
+    @Test
+    void findCurrentParticipant_activeDebateWithParticipant_shouldReturnMappedContext() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        var participant = buildParticipant(2, 1, 20, ParticipantSide.FOR, ParticipantRole.MODERATOR, ParticipantStatus.INVITED);
+        var context = new ParticipantContextResponse(ParticipantStatus.INVITED, ParticipantRole.MODERATOR, ParticipantSide.FOR);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
+        when(debateMapper.toParticipantContextResponse(participant)).thenReturn(context);
+
+        var result = participantService.findCurrentParticipant(1, 20);
+
+        assertThat(result).contains(context);
+        var order = inOrder(helper, participantRepository, debateMapper);
+        order.verify(helper).findActiveById(1);
+        order.verify(participantRepository).findByDebateIdAndUserId(1, 20);
+        order.verify(debateMapper).toParticipantContextResponse(participant);
+    }
+
+    @Test
+    void findCurrentParticipant_activeDebateWithoutParticipant_shouldReturnEmpty() {
+        when(helper.findActiveById(1)).thenReturn(buildDebate(1, 10, DebateVisibility.PUBLIC, 10));
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
+
+        var result = participantService.findCurrentParticipant(1, 20);
+
+        assertThat(result).isEmpty();
+        verifyNoInteractions(debateMapper);
+    }
+
+    @Test
+    void findCurrentParticipant_missingDebate_shouldNotQueryParticipants() {
+        when(helper.findActiveById(1)).thenThrow(new DebateNotFoundException());
+
+        assertThatThrownBy(() -> participantService.findCurrentParticipant(1, 20))
+                .isInstanceOf(DebateNotFoundException.class);
+
+        verifyNoInteractions(participantRepository, debateMapper);
     }
 
     @Test

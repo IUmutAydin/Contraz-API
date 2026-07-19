@@ -4,6 +4,7 @@ import com.founder.debateapp.dto.request.debate.DebateCreateRequest;
 import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
+import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.Debate;
 import com.founder.debateapp.entity.debate.DebateOutcome;
@@ -63,6 +64,8 @@ public interface DebateMapper {
     @Mapping(target = "user.userName", ignore = true)
     @Mapping(target = "user.profilePictureId", ignore = true)
     ParticipantResponse toParticipantResponse(DebateParticipant participant);
+
+    ParticipantContextResponse toParticipantContextResponse(DebateParticipant participant);
 
     DebateDetailResponse.Outcome toOutcome(DebateOutcome outcome);
 }

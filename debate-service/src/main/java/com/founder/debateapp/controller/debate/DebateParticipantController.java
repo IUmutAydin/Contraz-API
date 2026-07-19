@@ -2,6 +2,7 @@ package com.founder.debateapp.controller.debate;
 
 import com.founder.debateapp.dto.request.debate.ChangeSideRequest;
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
+import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
@@ -87,6 +88,47 @@ public class DebateParticipantController {
             @Parameter(description = "Filter by participant side") @RequestParam(required = false) ParticipantSide side,
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok(debateQueryService.participants(id, currentUser.id(), status, role, side, pageable));
+    }
+
+    @Operation(
+            summary = "Get current participant context",
+            description = "Returns the PostgreSQL participant status, role, and side for the authenticated user."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Participant context returned",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ParticipantContextResponse.class)
+                    )
+            ),
+            @ApiResponse(responseCode = "204", description = "Authenticated user has no participant record"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid gateway headers"),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Debate not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "500",
+                    description = "Internal server error",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class)
+                    )
+            )
+    })
+    @GetMapping("/{id}/participants/me")
+    public ResponseEntity<ParticipantContextResponse> currentParticipant(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        return participantService.findCurrentParticipant(id, currentUser.id())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @Operation(summary = "Join a debate", description = "Authenticated user joins the debate as a participant with OBSERVER side.")
