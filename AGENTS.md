@@ -122,11 +122,24 @@ docker compose up -d postgres-user postgres-debate postgres-file redis mongodb k
 docker compose up -d config-server eureka-server
 docker compose up -d api-gateway user-service debate-service file-service
 
-# Database reset (dev only)
+# Database reset (dev only, human-run; agents must not execute)
 cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
 ```
 
 Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
+
+---
+
+### Codex Subagent Workflow
+
+- Büyük, riskli veya çok servisli işlerde ana agent zinciri yönetir: `architect` → `reviewer` plan kontrolü → gerekirse `builder` → (`reviewer` kod kontrolü ↔ gerekirse `builder` düzeltmesi, reviewer kabul edene kadar) → `test-writer`.
+- Ana agent her aşamanın çıktısını inceler; yalnızca kabul ettiği bulguları, ilgili dosyaları ve uygulanacak kuralları sonraki agente aktarır.
+- Gereksiz aşamalar atlanır. Salt bilgi veya küçük ve düşük riskli değişiklikler zorunlu olarak zincire sokulmaz.
+- `architect`, `reviewer` ve `debugger` salt okunur çalışır. `builder` production kodu, config ve migration değiştirir. `test-writer` yalnızca `src/test` altında değişiklik yapar.
+- Yazma yapan agent'lar paralel çalıştırılmaz. Bağımsız salt-okunur incelemeler gerektiğinde paralel çalıştırılabilir.
+- Subagent'lar başka subagent çağırmaz; tüm delegasyon ana agent üzerinden yapılır.
+- Tüm agent'lar ilgili service-level `AGENTS.md` dosyasını ve gereken `.agents/skills` talimatlarını okumalıdır.
+- Build ve test komutları yalnızca `scripts/dev.sh` üzerinden çalıştırılır.
 
 ---
 

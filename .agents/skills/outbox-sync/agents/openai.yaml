@@ -1,0 +1,4 @@
+interface:
+  display_name: "Outbox Sync"
+  short_description: "Transactional outbox and Debezium CDC"
+  default_prompt: "Use $outbox-sync to implement or review a PG-first outbox CDC flow."

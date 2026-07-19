@@ -1,0 +1,4 @@
+interface:
+  display_name: "Document Design"
+  short_description: "MongoDB document design and aggregation rules"
+  default_prompt: "Use $document-design to design or update a debate-service MongoDB document from the real schema and code."

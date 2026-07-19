@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Pattern"
+  short_description: "Project unit and integration testing"
+  default_prompt: "Use $test-pattern to add or update tests and run them through scripts/dev.sh."

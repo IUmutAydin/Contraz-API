@@ -1,0 +1,4 @@
+interface:
+  display_name: "Redis Cache"
+  short_description: "Manual Redis and Redis OM patterns"
+  default_prompt: "Use $redis-cache to implement or review debate-service cache behavior."

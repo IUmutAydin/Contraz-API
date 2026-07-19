@@ -24,7 +24,7 @@
         "repo_overview": "allow",
         "external_directory": "allow"
       },
-      "model": "zai-coding-plan/glm-5.2"
+      "model": "ollama-cloud/glm-5.2"
     },
     "architect": {
       "mode": "subagent",
@@ -51,7 +51,7 @@
     },
     "builder": {
       "mode": "subagent",
-      "model": "zai-coding-plan/glm-5.2",
+      "model": "ollama-cloud/glm-5.2",
       "description": "Production code writing - CRUD, services, controllers, entities, config. All skills available. Invoke with @builder.",
       "prompt": "{file:.opencode/agents/builder.md}"
     },

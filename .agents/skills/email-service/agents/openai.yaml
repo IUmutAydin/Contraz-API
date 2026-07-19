@@ -1,0 +1,4 @@
+interface:
+  display_name: "Email Service"
+  short_description: "User-service email and token workflows"
+  default_prompt: "Use $email-service to implement or review a user-service email flow from the current code."

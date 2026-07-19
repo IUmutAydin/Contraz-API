@@ -131,5 +131,4 @@ public class DebateQueryService {
         helper.ensureReadAccess(debateId, userId);
         return argumentService.getArguments(debateId, cursor, direction, limit);
     }
-
 }

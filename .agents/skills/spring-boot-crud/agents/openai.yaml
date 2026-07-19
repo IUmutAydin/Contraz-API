@@ -1,0 +1,4 @@
+interface:
+  display_name: "Spring Boot CRUD"
+  short_description: "Project-specific Spring CRUD workflow"
+  default_prompt: "Use $spring-boot-crud to implement a CRUD change from the current service code."

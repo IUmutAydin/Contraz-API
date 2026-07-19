@@ -1,0 +1,4 @@
+interface:
+  display_name: "Header Auth Filter"
+  short_description: "Downstream gateway-header authentication"
+  default_prompt: "Use $header-auth-filter to implement or review downstream header authentication."

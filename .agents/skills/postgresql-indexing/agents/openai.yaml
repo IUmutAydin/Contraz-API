@@ -1,0 +1,4 @@
+interface:
+  display_name: "PostgreSQL Indexing"
+  short_description: "Evidence-based PostgreSQL indexes"
+  default_prompt: "Use $postgresql-indexing to analyze and implement a PostgreSQL index safely."

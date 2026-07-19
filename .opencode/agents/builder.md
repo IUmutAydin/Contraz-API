@@ -1,5 +1,5 @@
 ---
-model: zai-coding-plan/glm-5.2
+model: ollama-cloud/glm-5.2
 skill:
   - spring-boot-crud
   - redis-cache

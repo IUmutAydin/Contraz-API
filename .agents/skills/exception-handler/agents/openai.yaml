@@ -1,0 +1,4 @@
+interface:
+  display_name: "Exception Handler"
+  short_description: "Domain and catch-all exception handling"
+  default_prompt: "Use $exception-handler to implement or review project exception handling."

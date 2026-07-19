@@ -1,0 +1,4 @@
+interface:
+  display_name: "Entity Design"
+  short_description: "JPA entity design for project services"
+  default_prompt: "Use $entity-design to design or update a JPA entity following the current service conventions."

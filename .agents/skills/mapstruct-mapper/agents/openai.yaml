@@ -1,0 +1,4 @@
+interface:
+  display_name: "MapStruct Mapper"
+  short_description: "Project MapStruct mapping conventions"
+  default_prompt: "Use $mapstruct-mapper to create or update a mapper from the actual DTOs and entities."

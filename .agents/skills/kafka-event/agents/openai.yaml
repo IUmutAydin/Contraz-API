@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kafka Event"
+  short_description: "Outbox CDC Kafka event workflows"
+  default_prompt: "Use $kafka-event to implement or review an enriched Kafka event flow."

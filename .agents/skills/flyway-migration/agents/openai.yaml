@@ -1,0 +1,4 @@
+interface:
+  display_name: "Flyway Migration"
+  short_description: "Safe PostgreSQL migration workflow"
+  default_prompt: "Use $flyway-migration to update the appropriate Flyway migration from the current entity and schema."

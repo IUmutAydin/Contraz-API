@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gateway JWT"
+  short_description: "Gateway JWT validation and enrichment"
+  default_prompt: "Use $gateway-jwt to implement or review JWT handling in api-gateway."
