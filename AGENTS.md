@@ -132,14 +132,26 @@ Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 
 ### Codex Subagent Workflow
 
-- Büyük, riskli veya çok servisli işlerde ana agent zinciri yönetir: `architect` → `reviewer` plan kontrolü → gerekirse `builder` → (`reviewer` kod kontrolü ↔ gerekirse `builder` düzeltmesi, reviewer kabul edene kadar) → `test-writer`.
-- Ana agent her aşamanın çıktısını inceler; yalnızca kabul ettiği bulguları, ilgili dosyaları ve uygulanacak kuralları sonraki agente aktarır.
-- Gereksiz aşamalar atlanır. Salt bilgi veya küçük ve düşük riskli değişiklikler zorunlu olarak zincire sokulmaz.
+| Rol | Model | Reasoning | Kullanım |
+|-----|-------|-----------|----------|
+| architect | gpt-5.6-sol | high | Yalnız geniş ve yüksek riskli mimari kararlar |
+| builder | gpt-5.6-sol | high | Yalnız geniş production uygulaması |
+| reviewer | gpt-5.6-terra | medium | Yalnız somut yüksek riskli review |
+| debugger | gpt-5.6-terra | medium | Yalnız hedefli ve çözülememiş kök neden analizi |
+| test-writer | gpt-5.6-terra | low | Yalnız karmaşık veya kritik test kapsamı |
+
+- Varsayılan akış tek agent'tır. Ana agent küçük ve orta kapsamlı işleri doğrudan analiz eder, uygular ve hedefli testlerle doğrular.
+- Subagent yalnızca kullanıcı açıkça istediğinde veya iş bağımsız paralel çalışmadan somut fayda sağladığında kullanılır. Sıralı rol zinciri varsayılan değildir.
+- `architect` yalnızca servis sınırı, kalıcı veri modeli, event sözleşmesi, transaction sınırı, güvenlik mimarisi veya birden fazla servisi etkileyen riskli refactor için kullanılır.
+- `reviewer` rutin değişikliklerde çağrılmaz. Veri kaybı, auth, concurrency, cross-service event uyumluluğu, migration veya geniş refactor riski varsa tek bir kapıda kullanılır; aynı işte hem plan hem kod review ancak ayrı ve somut risk varsa yapılır.
+- `debugger` yalnızca kök nedeni ana agent tarafından hedefli incelemeyle kanıtlanamayan somut hata, race condition, veri tutarsızlığı veya performans regresyonunda kullanılır.
+- `builder` yalnızca delegasyon gerektiren geniş production değişikliklerinde kullanılır. `test-writer` yeni veya karmaşık davranış, kritik regresyon riski ya da kullanıcının test talebi varsa kullanılır; basit testleri ana agent yazar.
+- Ana agent her subagent'a kabul edilen kapsamı, ilgili dosyaları, riskleri ve gerekli kuralları aktarır. Subagent araştırmayı bu sınırın dışına taşımaz ve kısa, uygulanabilir özet döndürür.
 - `architect`, `reviewer` ve `debugger` salt okunur çalışır. `builder` production kodu, config ve migration değiştirir. `test-writer` yalnızca `src/test` altında değişiklik yapar.
-- Yazma yapan agent'lar paralel çalıştırılmaz. Bağımsız salt-okunur incelemeler gerektiğinde paralel çalıştırılabilir.
+- Yazma yapan agent'lar paralel çalıştırılmaz. Bağımsız salt-okunur incelemeler gerektiğinde en fazla iki agent paralel çalıştırılır.
 - Subagent'lar başka subagent çağırmaz; tüm delegasyon ana agent üzerinden yapılır.
-- Tüm agent'lar ilgili service-level `AGENTS.md` dosyasını ve gereken `.agents/skills` talimatlarını okumalıdır.
-- Build ve test komutları yalnızca `scripts/dev.sh` üzerinden çalıştırılır.
+- Agent yalnızca kapsamı için geçerli service-level `AGENTS.md` ve `.agents/skills` talimatlarını okur.
+- Build ve test komutları yalnızca `scripts/dev.sh` üzerinden çalıştırılır; önce en dar ilgili komut seçilir.
 
 ---
 
