@@ -18,6 +18,8 @@ services:
       POSTGRES_USER_DB: ${POSTGRES_USER_DB}
     volumes:
       - postgres_user_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_USER_SSH_PORT:-15432}:5432"
     configs:
       - source: pg_user_init
         target: /docker-entrypoint-initdb.d/01-create-users.sh
@@ -54,6 +56,8 @@ services:
       POSTGRES_DEBATE_DB: ${POSTGRES_DEBATE_DB}
     volumes:
       - postgres_debate_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_DEBATE_SSH_PORT:-15433}:5432"
     configs:
       - source: pg_debate_init
         target: /docker-entrypoint-initdb.d/01-create-users.sh
@@ -90,6 +94,8 @@ services:
       POSTGRES_FILE_DB: ${POSTGRES_FILE_DB}
     volumes:
       - postgres_file_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_FILE_SSH_PORT:-15434}:5432"
     configs:
       - source: pg_file_init
         target: /docker-entrypoint-initdb.d/01-create-users.sh
@@ -118,6 +124,8 @@ services:
     command: mongod --auth
     volumes:
       - mongo_data:/data/db
+    ports:
+      - "127.0.0.1:${MONGO_SSH_PORT:-17017}:27017"
     networks:
       - debate-network
     healthcheck:
@@ -139,6 +147,8 @@ services:
     command: redis-stack-server --requirepass "${REDIS_PASSWORD}"
     volumes:
       - redis_data:/data
+    ports:
+      - "127.0.0.1:${REDIS_SSH_PORT:-16379}:6379"
     networks:
       - debate-network
     healthcheck:
