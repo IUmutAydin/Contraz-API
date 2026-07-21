@@ -4,6 +4,7 @@ import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.kafka.consumer.DebateWebSocketConsumer;
 import com.founder.debateapp.mapper.WsMapper;
+import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.websocket.dto.WsNotification;
 import com.founder.debateapp.websocket.dto.WsSessionPayload;
@@ -30,56 +31,90 @@ class DebateWebSocketConsumerTest {
     @Mock private WsPublisher wsPublisher;
     @Mock private WsMapper wsMapper;
     @Mock private DebateParticipantCacheService participantCacheService;
+    @Mock private DebateParticipantRepository participantRepository;
 
     @InjectMocks private DebateWebSocketConsumer consumer;
 
     @Test
-    void handleDebateStarted_shouldPublishToDebate() {
+    void handleDebateStarted_shouldPublishToDebateAndNotifyAccepted() {
         var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC",
                 List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now());
         var payload = new WsSessionPayload(1, "Test", null, null, null, null, null, null);
         when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+        when(participantRepository.findAcceptedUserIdsByDebateId(1))
+                .thenReturn(List.of(20, 30));
 
         consumer.handleDebateStarted(event);
 
         verify(wsMapper).toSessionPayload(event);
         verify(wsPublisher).publishToDebate(1, "DEBATE_STARTED", payload);
+        verify(participantRepository).findAcceptedUserIdsByDebateId(1);
+        verify(wsPublisher).notifyUsers(List.of(20, 30), "DEBATE_STARTED", 1, payload);
     }
 
     @Test
-    void handleDebateCompleted_shouldPublishToDebate() {
+    void handleDebateCompleted_shouldPublishToDebateAndNotifyAccepted() {
         var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now());
         var payload = new WsSessionPayload(1, null, "COMPLETED", null, null, null, null, null);
         when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+        when(participantRepository.findAcceptedUserIdsByDebateId(1))
+                .thenReturn(List.of(20, 30));
 
         consumer.handleDebateCompleted(event);
 
         verify(wsMapper).toSessionPayload(event);
         verify(wsPublisher).publishToDebate(1, "DEBATE_COMPLETED", payload);
+        verify(participantRepository).findAcceptedUserIdsByDebateId(1);
+        verify(wsPublisher).notifyUsers(List.of(20, 30), "DEBATE_COMPLETED", 1, payload);
     }
 
     @Test
-    void handleDebateDepleted_shouldPublishToDebate() {
+    void handleDebateDepleted_shouldPublishToDebateAndNotifyAccepted() {
         var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
         var payload = new WsSessionPayload(1, null, "DEPLETED", null, null, null, null, null);
         when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+        when(participantRepository.findAcceptedUserIdsByDebateId(1))
+                .thenReturn(List.of(20, 30));
 
         consumer.handleDebateDepleted(event);
 
         verify(wsMapper).toSessionPayload(event);
         verify(wsPublisher).publishToDebate(1, "DEBATE_DEPLETED", payload);
+        verify(participantRepository).findAcceptedUserIdsByDebateId(1);
+        verify(wsPublisher).notifyUsers(List.of(20, 30), "DEBATE_DEPLETED", 1, payload);
     }
 
     @Test
-    void handleDebateCancelled_shouldPublishToDebate() {
+    void handleDebateCancelled_shouldPublishToDebateAndNotifyAccepted() {
         var event = new DebateCancelledEvent(1, "CANCELLED");
         var payload = new WsSessionPayload(1, null, "CANCELLED", null, null, null, null, null);
         when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+        when(participantRepository.findAcceptedUserIdsByDebateId(1))
+                .thenReturn(List.of(20, 30));
 
         consumer.handleDebateCancelled(event);
 
         verify(wsMapper).toSessionPayload(event);
         verify(wsPublisher).publishToDebate(1, "DEBATE_CANCELLED", payload);
+        verify(participantRepository).findAcceptedUserIdsByDebateId(1);
+        verify(wsPublisher).notifyUsers(List.of(20, 30), "DEBATE_CANCELLED", 1, payload);
+    }
+
+    @Test
+    void handleDebateStarted_noAcceptedUsers_shouldNotNotifyUsers() {
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC",
+                List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now());
+        var payload = new WsSessionPayload(1, "Test", null, null, null, null, null, null);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+        when(participantRepository.findAcceptedUserIdsByDebateId(1))
+                .thenReturn(List.of());
+
+        consumer.handleDebateStarted(event);
+
+        verify(wsMapper).toSessionPayload(event);
+        verify(wsPublisher).publishToDebate(1, "DEBATE_STARTED", payload);
+        verify(participantRepository).findAcceptedUserIdsByDebateId(1);
+        verify(wsPublisher, never()).notifyUsers(any(), any(), any(), any());
     }
 
     @Test

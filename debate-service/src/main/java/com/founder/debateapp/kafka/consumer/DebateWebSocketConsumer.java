@@ -3,6 +3,7 @@ package com.founder.debateapp.kafka.consumer;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.mapper.WsMapper;
+import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
@@ -20,29 +21,40 @@ public class DebateWebSocketConsumer {
     private final WsPublisher wsPublisher;
     private final WsMapper wsMapper;
     private final DebateParticipantCacheService participantCacheService;
+    private final DebateParticipantRepository participantRepository;
 
     @KafkaHandler
     public void handleDebateStarted(DebateStartedEvent event) {
-        wsPublisher.publishToDebate(event.debateId(),
-                "DEBATE_STARTED", wsMapper.toSessionPayload(event));
+        var payload = wsMapper.toSessionPayload(event);
+        wsPublisher.publishToDebate(event.debateId(), "DEBATE_STARTED", payload);
+        notifyAcceptedUsers(event.debateId(), "DEBATE_STARTED", payload);
     }
 
     @KafkaHandler
     public void handleDebateCompleted(DebateCompletedEvent event) {
-        wsPublisher.publishToDebate(event.debateId(),
-                "DEBATE_COMPLETED", wsMapper.toSessionPayload(event));
+        var payload = wsMapper.toSessionPayload(event);
+        wsPublisher.publishToDebate(event.debateId(), "DEBATE_COMPLETED", payload);
+        notifyAcceptedUsers(event.debateId(), "DEBATE_COMPLETED", payload);
     }
 
     @KafkaHandler
     public void handleDebateDepleted(DebateDepletedEvent event) {
-        wsPublisher.publishToDebate(event.debateId(),
-                "DEBATE_DEPLETED", wsMapper.toSessionPayload(event));
+        var payload = wsMapper.toSessionPayload(event);
+        wsPublisher.publishToDebate(event.debateId(), "DEBATE_DEPLETED", payload);
+        notifyAcceptedUsers(event.debateId(), "DEBATE_DEPLETED", payload);
     }
 
     @KafkaHandler
     public void handleDebateCancelled(DebateCancelledEvent event) {
-        wsPublisher.publishToDebate(event.debateId(),
-                "DEBATE_CANCELLED", wsMapper.toSessionPayload(event));
+        var payload = wsMapper.toSessionPayload(event);
+        wsPublisher.publishToDebate(event.debateId(), "DEBATE_CANCELLED", payload);
+        notifyAcceptedUsers(event.debateId(), "DEBATE_CANCELLED", payload);
+    }
+
+    private void notifyAcceptedUsers(Integer debateId, String eventType, Object payload) {
+        var acceptedUserIds = participantRepository.findAcceptedUserIdsByDebateId(debateId);
+        if (acceptedUserIds.isEmpty()) return;
+        wsPublisher.notifyUsers(acceptedUserIds, eventType, debateId, payload);
     }
 
     @KafkaHandler
