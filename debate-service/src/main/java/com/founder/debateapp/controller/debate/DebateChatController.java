@@ -206,7 +206,7 @@ public class DebateChatController {
                             examples = {
                                     @ExampleObject(
                                             name = "MESSAGE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":407,\"businessErrorDescription\":\"Message not found\",\"error\":\"Message not found with id: msg-xyz\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":407,\"businessErrorDescription\":\"Message not found\",\"error\":\"Message not found with id: 550e8400-e29b-41d4-a716-446655440002\"}"
                                     ),
                                     @ExampleObject(
                                             name = "DEBATE_NOT_FOUND",
@@ -232,12 +232,12 @@ public class DebateChatController {
     public ResponseEntity<ChatMessageResponse> edit(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Message ID", required = true) @PathVariable String msgId,
+            @Parameter(description = "Message UUID", example = "550e8400-e29b-41d4-a716-446655440002", required = true) @PathVariable String msgId,
             @RequestBody @Valid ChatMessageEditRequest request) {
         return ResponseEntity.ok(chatService.editMessage(id, msgId, currentUser.id(), request));
     }
 
-    @Operation(summary = "Delete a chat message", description = "Deletes a chat message. Only the message author or a moderator can delete.")
+    @Operation(summary = "Delete a chat message", description = "Deletes a chat message. Only the message author can delete it.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Message deleted successfully"),
             @ApiResponse(
@@ -272,7 +272,7 @@ public class DebateChatController {
                             examples = {
                                     @ExampleObject(
                                             name = "MESSAGE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":407,\"businessErrorDescription\":\"Message not found\",\"error\":\"Message not found with id: msg-xyz\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":407,\"businessErrorDescription\":\"Message not found\",\"error\":\"Message not found with id: 550e8400-e29b-41d4-a716-446655440002\"}"
                                     ),
                                     @ExampleObject(
                                             name = "DEBATE_NOT_FOUND",
@@ -298,7 +298,7 @@ public class DebateChatController {
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Message ID", required = true) @PathVariable String msgId) {
+            @Parameter(description = "Message UUID", example = "550e8400-e29b-41d4-a716-446655440002", required = true) @PathVariable String msgId) {
         chatService.deleteMessage(id, msgId, currentUser.id());
         return ResponseEntity.noContent().build();
     }

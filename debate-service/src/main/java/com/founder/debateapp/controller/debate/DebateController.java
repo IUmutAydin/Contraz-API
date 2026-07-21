@@ -179,7 +179,7 @@ public class DebateController {
         return ResponseEntity.ok(debateService.update(id, currentUser.id(), request));
     }
 
-    @Operation(summary = "Partial update a debate", description = "Partially updates debate fields such as status and visibility. Only the creator can patch.")
+    @Operation(summary = "Partial update a debate", description = "Partially updates the provided editable settings. Debate status is not updated by this endpoint. Only the creator can patch.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate patched successfully"),
             @ApiResponse(
@@ -355,7 +355,7 @@ public class DebateController {
         return ResponseEntity.ok(debateQueryService.list(status, visibility, format, tags, search, creatorId, pageable));
     }
 
-    @Operation(summary = "List debates a user participated in", description = "Returns a paginated list of debates where the specified user is a participant (excluding PENDING and DECLINED).")
+    @Operation(summary = "List debates a user participated in", description = "Returns a paginated list of debates where the specified user has a participant record, excluding DECLINED. JOIN_REQUESTED records are currently included.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Paginated participated debate list returned"),
             @ApiResponse(

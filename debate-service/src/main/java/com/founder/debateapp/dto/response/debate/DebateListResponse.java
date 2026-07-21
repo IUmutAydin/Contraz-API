@@ -14,7 +14,7 @@ public record DebateListResponse(
     @Schema(description = "Unique debate identifier", example = "1") Integer debateId,
     @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?") String title,
     @Schema(description = "Current status of the debate", example = "LIVE") String status,
-    @Schema(description = "Debate format", example = "OXFORD") String format,
+    @Schema(description = "Debate format", example = "ONE_VS_ONE") String format,
     @Schema(description = "Visibility level", example = "PUBLIC") String visibility,
     @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<String> tags,
     @Schema(description = "Creator information") CreatorInfo creator,

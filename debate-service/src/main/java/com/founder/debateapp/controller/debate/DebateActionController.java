@@ -82,7 +82,7 @@ public class DebateActionController {
     public ResponseEntity<ArgumentPageResponse> arguments(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Cursor for pagination (argument ID)") @RequestParam(required = false) String cursor,
+            @Parameter(description = "Cursor for pagination (argument UUID)", example = "550e8400-e29b-41d4-a716-446655440000") @RequestParam(required = false) String cursor,
             @Parameter(description = "Pagination direction: FORWARD or BACKWARD") @RequestParam(required = false, defaultValue = "BEFORE") String direction,
             @Parameter(description = "Number of arguments to return") @RequestParam(defaultValue = "20") int limit) {
         return ResponseEntity.ok(debateQueryService.arguments(id, currentUser.id(), cursor, direction, limit));
@@ -216,7 +216,7 @@ public class DebateActionController {
                             examples = {
                                     @ExampleObject(
                                             name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: arg-xyz\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: 550e8400-e29b-41d4-a716-446655440000\"}"
                                     ),
                                     @ExampleObject(
                                             name = "DEBATE_NOT_FOUND",
@@ -242,12 +242,12 @@ public class DebateActionController {
     public ResponseEntity<ArgumentResponse> updateArgument(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Argument ID", required = true) @PathVariable String argId,
+            @Parameter(description = "Argument UUID", example = "550e8400-e29b-41d4-a716-446655440000", required = true) @PathVariable String argId,
             @RequestBody @Valid ArgumentUpdateRequest request) {
         return ResponseEntity.ok(argumentService.updateArgument(id, argId, currentUser.id(), request));
     }
 
-    @Operation(summary = "Delete an argument", description = "Deletes an argument. Only the argument author or a moderator can delete.")
+    @Operation(summary = "Delete an argument", description = "Deletes an argument. Only the argument author can delete it.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Argument deleted successfully"),
             @ApiResponse(
@@ -282,7 +282,7 @@ public class DebateActionController {
                             examples = {
                                     @ExampleObject(
                                             name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: arg-xyz\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: 550e8400-e29b-41d4-a716-446655440000\"}"
                                     ),
                                     @ExampleObject(
                                             name = "DEBATE_NOT_FOUND",
@@ -308,12 +308,12 @@ public class DebateActionController {
     public ResponseEntity<Void> deleteArgument(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Argument ID", required = true) @PathVariable String argId) {
+            @Parameter(description = "Argument UUID", example = "550e8400-e29b-41d4-a716-446655440000", required = true) @PathVariable String argId) {
         argumentService.deleteArgument(id, argId, currentUser.id());
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Get reactions for an argument", description = "Returns all reactions for a specific argument in a debate.")
+    @Operation(summary = "Get reactions for an argument", description = "Returns reactions for the supplied argument UUID after validating debate read access. Argument existence is not validated separately.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Reactions returned"),
             @ApiResponse(
@@ -328,21 +328,27 @@ public class DebateActionController {
                     )
             ),
             @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate or argument not found",
+                    responseCode = "403",
+                    description = "Authenticated user cannot read this debate",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: arg-xyz\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "DEBATE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
-                                    )
-                            }
+                            examples = @ExampleObject(
+                                    name = "DEBATE_ACCESS_DENIED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":402,\"businessErrorDescription\":\"You do not have access to this debate\",\"error\":\"You do not have access to this debate\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Debate not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "DEBATE_NOT_FOUND",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                            )
                     )
             ),
             @ApiResponse(
@@ -362,11 +368,11 @@ public class DebateActionController {
     public ResponseEntity<List<ReactionResponse>> reactions(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Argument ID", required = true) @PathVariable String argId) {
+            @Parameter(description = "Argument UUID", example = "550e8400-e29b-41d4-a716-446655440000", required = true) @PathVariable String argId) {
         return ResponseEntity.ok(reactionService.getReactionsByArgument(id, argId, currentUser.id()));
     }
 
-    @Operation(summary = "Add a reaction to an argument", description = "Adds a reaction (e.g. LIKE, DISAGREE) to a specific argument. Redis-first write with scheduled MongoDB flush.")
+    @Operation(summary = "Add a reaction to an argument", description = "Adds a reaction directly to Redis with scheduled MongoDB flush. This write does not validate debate, argument, or participant existence.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Reaction added successfully"),
             @ApiResponse(
@@ -399,24 +405,6 @@ public class DebateActionController {
                     )
             ),
             @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate or argument not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: arg-xyz\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "DEBATE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
-                                    )
-                            }
-                    )
-            ),
-            @ApiResponse(
                     responseCode = "500",
                     description = "Internal server error",
                     content = @Content(
@@ -433,12 +421,12 @@ public class DebateActionController {
     public ResponseEntity<ReactionResponse> addReaction(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Argument ID", required = true) @PathVariable String argId,
+            @Parameter(description = "Argument UUID", example = "550e8400-e29b-41d4-a716-446655440000", required = true) @PathVariable String argId,
             @RequestBody @Valid ReactionRequest request) {
         return ResponseEntity.ok(reactionCacheService.addReaction(id, argId, currentUser.id(), request));
     }
 
-    @Operation(summary = "Change reaction on an argument", description = "Updates the current user's reaction type on a specific argument. Redis-first write with scheduled MongoDB flush.")
+    @Operation(summary = "Change reaction on an argument", description = "Updates the current user's Redis reaction with scheduled MongoDB flush. This write does not validate debate, argument, or participant existence.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Reaction updated successfully"),
             @ApiResponse(
@@ -466,20 +454,14 @@ public class DebateActionController {
             ),
             @ApiResponse(
                     responseCode = "404",
-                    description = "Reaction, argument, or debate not found",
+                    description = "The current user has no reaction for the supplied argument UUID",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "REACTION_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":417,\"businessErrorDescription\":\"Reaction not found\",\"error\":\"Reaction not found for argument: arg-xyz\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: arg-xyz\"}"
-                                    )
-                            }
+                            examples = @ExampleObject(
+                                    name = "REACTION_NOT_FOUND",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":417,\"businessErrorDescription\":\"Reaction not found\",\"error\":\"Reaction not found\"}"
+                            )
                     )
             ),
             @ApiResponse(
@@ -499,12 +481,12 @@ public class DebateActionController {
     public ResponseEntity<ReactionResponse> updateReaction(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Argument ID", required = true) @PathVariable String argId,
+            @Parameter(description = "Argument UUID", example = "550e8400-e29b-41d4-a716-446655440000", required = true) @PathVariable String argId,
             @RequestBody @Valid ReactionRequest request) {
         return ResponseEntity.ok(reactionCacheService.updateReaction(id, argId, currentUser.id(), request));
     }
 
-    @Operation(summary = "Remove reaction from an argument", description = "Removes the current user's reaction from a specific argument. Redis-first delete with scheduled MongoDB flush.")
+    @Operation(summary = "Remove reaction from an argument", description = "Removes the current user's Redis reaction with scheduled MongoDB flush. This write does not validate debate, argument, or participant existence.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Reaction removed successfully"),
             @ApiResponse(
@@ -520,20 +502,14 @@ public class DebateActionController {
             ),
             @ApiResponse(
                     responseCode = "404",
-                    description = "Reaction, argument, or debate not found",
+                    description = "The current user has no reaction for the supplied argument UUID",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "REACTION_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":417,\"businessErrorDescription\":\"Reaction not found\",\"error\":\"Reaction not found for argument: arg-xyz\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: arg-xyz\"}"
-                                    )
-                            }
+                            examples = @ExampleObject(
+                                    name = "REACTION_NOT_FOUND",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":417,\"businessErrorDescription\":\"Reaction not found\",\"error\":\"Reaction not found\"}"
+                            )
                     )
             ),
             @ApiResponse(
@@ -553,7 +529,7 @@ public class DebateActionController {
     public ResponseEntity<Void> deleteReaction(
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
-            @Parameter(description = "Argument ID", required = true) @PathVariable String argId) {
+            @Parameter(description = "Argument UUID", example = "550e8400-e29b-41d4-a716-446655440000", required = true) @PathVariable String argId) {
         reactionCacheService.deleteReaction(id, argId, currentUser.id());
         return ResponseEntity.noContent().build();
     }

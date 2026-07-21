@@ -131,12 +131,12 @@ public class DebateParticipantController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    @Operation(summary = "Join a debate", description = "Authenticated user joins the debate as a participant with OBSERVER side.")
+    @Operation(summary = "Join a debate", description = "Joins a DRAFT, SCHEDULED, or LIVE debate with OBSERVER side. PUBLIC debates return ACCEPTED; INVITE_ONLY debates return JOIN_REQUESTED.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Joined debate successfully"),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid request — debate not joinable, full, or join request already pending",
+                    description = "Debate is not joinable or the user already has an active participant record",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
@@ -146,12 +146,8 @@ public class DebateParticipantController {
                                             value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":408,\"businessErrorDescription\":\"You already have a pending join request\",\"error\":\"You already have a pending join request\"}"
                                     ),
                                     @ExampleObject(
-                                            name = "DEBATE_FULL",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":413,\"businessErrorDescription\":\"Debate has reached maximum participant capacity\",\"error\":\"Debate has reached its maximum participant capacity of 10\"}"
-                                    ),
-                                    @ExampleObject(
                                             name = "INVALID_DEBATE_STATUS",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"This operation requires the debate to be in SCHEDULED status\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Cannot join a debate with status COMPLETED\"}"
                                     )
                             }
                     )
@@ -204,7 +200,7 @@ public class DebateParticipantController {
             @ApiResponse(responseCode = "200", description = "Invitation sent successfully"),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid request body, debate full, or join request already pending",
+                    description = "Invalid request body or the user already has an active participant record",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
@@ -216,10 +212,6 @@ public class DebateParticipantController {
                                     @ExampleObject(
                                             name = "JOIN_REQUEST_ALREADY_PENDING",
                                             value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":408,\"businessErrorDescription\":\"You already have a pending join request\",\"error\":\"You already have a pending join request\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "DEBATE_FULL",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":413,\"businessErrorDescription\":\"Debate has reached maximum participant capacity\",\"error\":\"Debate has reached its maximum participant capacity of 10\"}"
                                     )
                             }
                     )
@@ -444,9 +436,21 @@ public class DebateParticipantController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Leave a debate", description = "Authenticated user leaves the debate. Creator or moderator cannot leave without transferring ownership.")
+    @Operation(summary = "Leave a debate", description = "Authenticated non-creator leaves the debate. A moderator may leave and is demoted to PARTICIPANT as their status becomes LEFT.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Left debate successfully"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "The creator cannot leave the debate",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "CANNOT_REMOVE_CREATOR_ROLE",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":410,\"businessErrorDescription\":\"Cannot remove creator role\",\"error\":\"Creator cannot leave the debate\"}"
+                            )
+                    )
+            ),
             @ApiResponse(
                     responseCode = "401",
                     description = "Unauthorized — missing or invalid gateway headers",
@@ -459,21 +463,15 @@ public class DebateParticipantController {
                     )
             ),
             @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate not found or not a participant of this debate",
+                    responseCode = "403",
+                    description = "Authenticated user is not a participant of this debate",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "DEBATE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "NOT_PARTICIPANT",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":403,\"businessErrorDescription\":\"You are not a participant of this debate\",\"error\":\"You are not a participant of this debate\"}"
-                                    )
-                            }
+                            examples = @ExampleObject(
+                                    name = "NOT_PARTICIPANT",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":403,\"businessErrorDescription\":\"You are not a participant of this debate\",\"error\":\"You are not a participant\"}"
+                            )
                     )
             ),
             @ApiResponse(
@@ -573,6 +571,18 @@ public class DebateParticipantController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Moderator assigned successfully"),
             @ApiResponse(
+                    responseCode = "400",
+                    description = "Only an accepted participant can be assigned as moderator",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ExceptionResponse.class),
+                            examples = @ExampleObject(
+                                    name = "INVALID_DEBATE_STATUS",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Only accepted participants can be assigned as moderator\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
                     responseCode = "401",
                     description = "Unauthorized — missing or invalid gateway headers",
                     content = @Content(
@@ -585,14 +595,20 @@ public class DebateParticipantController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Only creator or moderator can perform this action",
+                    description = "Only the creator can perform this action, or the target is not a participant",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "NOT_CREATOR_OR_MODERATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
-                            )
+                            examples = {
+                                    @ExampleObject(
+                                            name = "NOT_CREATOR",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":412,\"businessErrorDescription\":\"Only the creator can perform this action\",\"error\":\"Only the creator can perform this action\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "NOT_PARTICIPANT",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":403,\"businessErrorDescription\":\"You are not a participant of this debate\",\"error\":\"Participant not found\"}"
+                                    )
+                            }
                     )
             ),
             @ApiResponse(
@@ -644,26 +660,32 @@ public class DebateParticipantController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Cannot remove creator role",
+                    description = "The target participant is not a moderator",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "CANNOT_REMOVE_CREATOR_ROLE",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":410,\"businessErrorDescription\":\"Cannot remove creator role\",\"error\":\"Cannot remove creator role\"}"
+                                    name = "INVALID_DEBATE_STATUS",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Participant is not a moderator\"}"
                             )
                     )
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Only creator or moderator can perform this action",
+                    description = "Only the creator can perform this action, or the target is not a participant",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "NOT_CREATOR_OR_MODERATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
-                            )
+                            examples = {
+                                    @ExampleObject(
+                                            name = "NOT_CREATOR",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":412,\"businessErrorDescription\":\"Only the creator can perform this action\",\"error\":\"Only the creator can perform this action\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "NOT_PARTICIPANT",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":403,\"businessErrorDescription\":\"You are not a participant of this debate\",\"error\":\"Participant not found\"}"
+                                    )
+                            }
                     )
             ),
             @ApiResponse(

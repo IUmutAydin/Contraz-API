@@ -5,10 +5,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 public record ChatMessageResponse(
-    @Schema(description = "Unique message identifier (MongoDB ObjectId)", example = "684a1b2c3d4e5f6a7b8c9d0f") String messageId,
+    @Schema(description = "Unique message UUID", example = "550e8400-e29b-41d4-a716-446655440002") String messageId,
     @Schema(description = "User who sent the message") UserInfo user,
     @Schema(description = "Content of the chat message", example = "I think the opposing side makes a valid point.") String content,
-    @Schema(description = "ID of the message being replied to, if any", example = "684a1b2c3d4e5f6a7b8c9d0a") String replyTo,
+    @Schema(description = "UUID of the message being replied to, if any", example = "550e8400-e29b-41d4-a716-446655440003") String replyTo,
     @Schema(description = "Timestamp when the message was sent", example = "2026-07-01T18:25:00Z") Instant createdAt,
     @Schema(description = "Timestamp when the message was last edited", example = "2026-07-01T18:26:00Z") Instant editedAt,
     @Schema(description = "Whether the message has been soft-deleted", example = "false") boolean deleted

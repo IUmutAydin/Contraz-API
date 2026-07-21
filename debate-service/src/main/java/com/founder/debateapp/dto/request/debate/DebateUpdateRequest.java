@@ -22,11 +22,11 @@ public record DebateUpdateRequest(
     public record Settings(
         @NotBlank @Size(max = 100) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 100) String title,
         @Size(max = 100) @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education") String description,
-        @NotNull @Schema(description = "Debate format", example = "OXFORD") DebateFormat format,
+        @NotNull @Schema(description = "Debate format", example = "ONE_VS_ONE") DebateFormat format,
         @NotNull @Schema(description = "Visibility level of the debate", example = "PUBLIC") DebateVisibility visibility,
         @NotBlank @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en", maxLength = 5) String language,
         @NotNull @Min(2) @Max(100) @Schema(description = "Maximum number of participants allowed", example = "10") Integer maxParticipants,
-        @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2026-07-01T18:00:00Z") Instant scheduledAt,
+        @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2099-07-01T18:00:00Z") Instant scheduledAt,
         @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
         @Size(max = 100) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims") String rules,
         @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<@NotBlank String> tags

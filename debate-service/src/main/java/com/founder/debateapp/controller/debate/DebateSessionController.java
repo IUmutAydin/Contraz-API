@@ -24,7 +24,7 @@ public class DebateSessionController {
 
     private final DebateService debateService;
 
-    @Operation(summary = "Start a debate session", description = "Transitions a debate from SCHEDULED or UPCOMING to LIVE. Only the creator can start the session.")
+    @Operation(summary = "Start a debate session", description = "Transitions a DRAFT or SCHEDULED debate to LIVE. The creator or a moderator can start the session.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate session started successfully"),
             @ApiResponse(
@@ -35,7 +35,7 @@ public class DebateSessionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "INVALID_DEBATE_STATUS",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"This operation requires the debate to be in SCHEDULED status\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Debate can only be started from DRAFT or SCHEDULED status\"}"
                             )
                     )
             ),
@@ -52,13 +52,13 @@ public class DebateSessionController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Only the creator can perform this action",
+                    description = "Only creator or moderator can perform this action",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "NOT_CREATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":412,\"businessErrorDescription\":\"Only the creator can perform this action\",\"error\":\"Only the creator can perform this action\"}"
+                                    name = "NOT_CREATOR_OR_MODERATOR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
                             )
                     )
             ),
@@ -106,7 +106,7 @@ public class DebateSessionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "INVALID_DEBATE_STATUS",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"This operation requires the debate to be in SCHEDULED status\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Debate can only be ended from LIVE status\"}"
                             )
                     )
             ),
@@ -166,7 +166,7 @@ public class DebateSessionController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Cancel a debate", description = "Cancels a debate that has not been completed. Only the creator can cancel.")
+    @Operation(summary = "Cancel a debate", description = "Cancels a debate unless it is already COMPLETED or CANCELLED. The creator or a moderator can cancel.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Debate cancelled successfully"),
             @ApiResponse(
@@ -177,7 +177,7 @@ public class DebateSessionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "INVALID_DEBATE_STATUS",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"This operation requires the debate to be in SCHEDULED status\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Debate cannot be cancelled from COMPLETED or CANCELLED status\"}"
                             )
                     )
             ),
@@ -194,13 +194,13 @@ public class DebateSessionController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Only the creator can perform this action",
+                    description = "Only creator or moderator can perform this action",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "NOT_CREATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":412,\"businessErrorDescription\":\"Only the creator can perform this action\",\"error\":\"Only the creator can perform this action\"}"
+                                    name = "NOT_CREATOR_OR_MODERATOR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
                             )
                     )
             ),

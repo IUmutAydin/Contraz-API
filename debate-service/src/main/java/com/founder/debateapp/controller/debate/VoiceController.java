@@ -32,7 +32,7 @@ public class VoiceController {
 
     private final VoiceService voiceService;
 
-    @Operation(summary = "Generate LiveKit voice token", description = "Generates a JWT access token for connecting to the LiveKit voice room. Permission (canPublish) is determined by role: CREATOR/MODERATOR always can publish, OBSERVER starts without publish but can be granted mic by a moderator.")
+    @Operation(summary = "Generate LiveKit voice token", description = "Generates a LiveKit JWT locally for a cached participant. The participant must be ACCEPTED, unless their role is CREATOR. Publish permission is derived from the cached role and status.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Token generated successfully"),
             @ApiResponse(
@@ -48,50 +48,14 @@ public class VoiceController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Access denied or not a participant of this debate",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "DEBATE_ACCESS_DENIED",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":402,\"businessErrorDescription\":\"You do not have access to this debate\",\"error\":\"You do not have access to this debate\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "NOT_PARTICIPANT",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":403,\"businessErrorDescription\":\"You are not a participant of this debate\",\"error\":\"You are not a participant of this debate\"}"
-                                    )
-                            }
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate not found",
+                    description = "The user is not cached as an eligible participant",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "DEBATE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                    name = "NOT_PARTICIPANT",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":403,\"businessErrorDescription\":\"You are not a participant of this debate\",\"error\":\"Only accepted participants can join voice chat\"}"
                             )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "503",
-                    description = "Voice chat unavailable or LiveKit API error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "VOICE_NOT_AVAILABLE",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":420,\"businessErrorDescription\":\"Voice chat is not available for this debate\",\"error\":\"Voice chat is only available for LIVE debates\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "LIVEKIT_API_ERROR",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":419,\"businessErrorDescription\":\"LiveKit API call failed\",\"error\":\"LiveKit API returned error: rate limit exceeded\"}"
-                                    )
-                            }
                     )
             ),
             @ApiResponse(
@@ -114,56 +78,13 @@ public class VoiceController {
         return ResponseEntity.ok(voiceService.generateToken(id, currentUser.id()));
     }
 
-    @Operation(summary = "Grant mic to participant", description = "Moderator grants mic access to a specific participant.")
+    @Operation(summary = "Grant mic to participant", description = "A creator or moderator grants mic access to a cached participant. The target must be ACCEPTED.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Mic granted successfully"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "403",
-                    description = "Only creator or moderator can perform this action",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "NOT_CREATOR_OR_MODERATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "DEBATE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
-                            )
-                    )
-            )
+            @ApiResponse(responseCode = "400", description = "Invalid request body or target participant status", content = @Content(schema = @Schema(implementation = ExceptionResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid gateway headers"),
+            @ApiResponse(responseCode = "403", description = "Caller lacks moderation permission or target is not cached as a participant", content = @Content(schema = @Schema(implementation = ExceptionResponse.class))),
+            @ApiResponse(responseCode = "503", description = "LiveKit API call failed", content = @Content(schema = @Schema(implementation = ExceptionResponse.class)))
     })
     @PostMapping("/{id}/mic/grant")
     public ResponseEntity<Void> grantMic(
@@ -174,44 +95,13 @@ public class VoiceController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Revoke mic from participant", description = "Moderator revokes mic access. Creator and moderator cannot be revoked.")
+    @Operation(summary = "Revoke mic from participant", description = "A creator or moderator revokes mic access from a cached participant. Creator and moderator targets cannot be revoked.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Mic revoked successfully"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "403",
-                    description = "Only creator or moderator can perform this action",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "NOT_CREATOR_OR_MODERATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
-                            )
-                    )
-            )
+            @ApiResponse(responseCode = "400", description = "Invalid request body or target role", content = @Content(schema = @Schema(implementation = ExceptionResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid gateway headers"),
+            @ApiResponse(responseCode = "403", description = "Caller lacks moderation permission or target is not cached as a participant", content = @Content(schema = @Schema(implementation = ExceptionResponse.class))),
+            @ApiResponse(responseCode = "503", description = "LiveKit API call failed", content = @Content(schema = @Schema(implementation = ExceptionResponse.class)))
     })
     @PostMapping("/{id}/mic/revoke")
     public ResponseEntity<Void> revokeMic(
@@ -225,6 +115,11 @@ public class VoiceController {
     @Operation(summary = "Raise hand (request mic)", description = "Accepted participants can request mic.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Mic request sent"),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Cached participant is not ACCEPTED",
+                    content = @Content(schema = @Schema(implementation = ExceptionResponse.class))
+            ),
             @ApiResponse(
                     responseCode = "401",
                     description = "Unauthorized — missing or invalid gateway headers",
@@ -249,6 +144,11 @@ public class VoiceController {
                     )
             ),
             @ApiResponse(
+                    responseCode = "503",
+                    description = "LiveKit API call failed",
+                    content = @Content(schema = @Schema(implementation = ExceptionResponse.class))
+            ),
+            @ApiResponse(
                     responseCode = "500",
                     description = "Internal server error",
                     content = @Content(
@@ -269,12 +169,12 @@ public class VoiceController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Grant mic to entire side", description = "Grants mic to all accepted participants on FOR or AGAINST side. Creator/moderator skipped (already have mic).")
+    @Operation(summary = "Grant mic to entire side", description = "Grants mic to cached non-moderator participants on the selected FOR or AGAINST side and revokes it from the other sides. Creator and moderator roles are skipped.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Mic granted to side"),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid request body — validation failed",
+                    description = "Invalid request body or OBSERVER side",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
@@ -308,6 +208,11 @@ public class VoiceController {
                     )
             ),
             @ApiResponse(
+                    responseCode = "503",
+                    description = "LiveKit API call failed",
+                    content = @Content(schema = @Schema(implementation = ExceptionResponse.class))
+            ),
+            @ApiResponse(
                     responseCode = "500",
                     description = "Internal server error",
                     content = @Content(
@@ -329,9 +234,10 @@ public class VoiceController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Mute all non-moderators", description = "Mutes all accepted participants except creator and moderator.")
+    @Operation(summary = "Mute all non-moderators", description = "Mutes all cached participants except creator and moderator. Only a creator or moderator can perform this action.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All muted"),
+            @ApiResponse(responseCode = "503", description = "LiveKit API call failed", content = @Content(schema = @Schema(implementation = ExceptionResponse.class))),
             @ApiResponse(
                     responseCode = "401",
                     description = "Unauthorized — missing or invalid gateway headers",
@@ -376,9 +282,10 @@ public class VoiceController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Grant mic to all non-moderators", description = "Grants mic to all accepted participants except creator and moderator.")
+    @Operation(summary = "Grant mic to all non-moderators", description = "Grants mic to all cached participants except creator and moderator. Only a creator or moderator can perform this action.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "All granted"),
+            @ApiResponse(responseCode = "503", description = "LiveKit API call failed", content = @Content(schema = @Schema(implementation = ExceptionResponse.class))),
             @ApiResponse(
                     responseCode = "401",
                     description = "Unauthorized — missing or invalid gateway headers",

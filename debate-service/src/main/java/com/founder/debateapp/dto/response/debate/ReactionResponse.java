@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
 public record ReactionResponse(
-    @Schema(description = "ID of the argument this reaction belongs to", example = "684a1b2c3d4e5f6a7b8c9d0e") String argumentId,
+    @Schema(description = "UUID of the argument this reaction belongs to", example = "550e8400-e29b-41d4-a716-446655440000") String argumentId,
     @Schema(description = "User who reacted") UserInfo user,
     @Schema(description = "Type of the reaction", example = "LIKE") String type,
     @Schema(description = "Timestamp when the reaction was created", example = "2026-07-01T18:30:00Z") Instant createdAt

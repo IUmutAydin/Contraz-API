@@ -14,7 +14,7 @@ public record DebateDetailResponse(
     @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?") String title,
     @Schema(description = "Detailed description of the debate topic", example = "Exploring the pros and cons of AI-driven education") String description,
     @Schema(description = "Current status of the debate", example = "LIVE") String status,
-    @Schema(description = "Debate format", example = "OXFORD") String format,
+    @Schema(description = "Debate format", example = "ONE_VS_ONE") String format,
     @Schema(description = "Visibility level", example = "PUBLIC") String visibility,
     @Schema(description = "ISO 639-1 language code", example = "en") String language,
     @Schema(description = "Maximum number of participants", example = "10") Integer maxParticipants,

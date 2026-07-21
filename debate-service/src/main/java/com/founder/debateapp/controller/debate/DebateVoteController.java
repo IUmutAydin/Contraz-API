@@ -30,12 +30,12 @@ public class DebateVoteController {
     private final VoteService voteService;
     private final DebateQueryService debateQueryService;
 
-    @Operation(summary = "Cast a vote in a debate", description = "Allows an accepted observer participant to cast a vote (FOR or AGAINST) in a debate with an open voting period.")
+    @Operation(summary = "Cast a vote in a debate", description = "Allows an accepted observer participant to cast a vote (FOR or AGAINST) in a LIVE debate with an open voting period.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Vote cast successfully"),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid vote type or request body, or invalid debate status",
+                    description = "Invalid vote type or request body",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
@@ -43,10 +43,6 @@ public class DebateVoteController {
                                     @ExampleObject(
                                             name = "VALIDATION_ERROR",
                                             value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"side must not be null\"]}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "INVALID_DEBATE_STATUS",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"This operation requires the debate to be in SCHEDULED status\"}"
                                     )
                             }
                     )
@@ -64,11 +60,15 @@ public class DebateVoteController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Only observers can vote, or voting is not open",
+                    description = "Debate is not LIVE, only observers can vote, or voting is not open",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = {
+                                    @ExampleObject(
+                                            name = "DEBATE_NOT_LIVE",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":401,\"businessErrorDescription\":\"Debate is not live\",\"error\":\"Debate is not live\"}"
+                                    ),
                                     @ExampleObject(
                                             name = "ONLY_OBSERVER_CAN_VOTE",
                                             value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":415,\"businessErrorDescription\":\"Only observers can vote\",\"error\":\"Only participants with OBSERVER side can vote\"}"
@@ -114,7 +114,7 @@ public class DebateVoteController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Open voting period", description = "Opens the voting period for a debate. Only the debate creator or a moderator can open voting. Optional durationSeconds sets a countdown; omit for no countdown.")
+    @Operation(summary = "Open voting period", description = "Opens the voting period for a LIVE debate. Only the debate creator or a moderator can open voting. Optional durationSeconds sets a countdown; omit for no countdown.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Voting period opened successfully"),
             @ApiResponse(
@@ -130,7 +130,7 @@ public class DebateVoteController {
                                     ),
                                     @ExampleObject(
                                             name = "INVALID_DEBATE_STATUS",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"This operation requires the debate to be in SCHEDULED status\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Voting is already open or debate is not live\"}"
                                     )
                             }
                     )
@@ -148,14 +148,20 @@ public class DebateVoteController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Only creator or moderator can perform this action",
+                    description = "Debate is not LIVE or only creator/moderator can perform this action",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "NOT_CREATOR_OR_MODERATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
-                            )
+                            examples = {
+                                    @ExampleObject(
+                                            name = "DEBATE_NOT_LIVE",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":401,\"businessErrorDescription\":\"Debate is not live\",\"error\":\"Debate is not live\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "NOT_CREATOR_OR_MODERATOR",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
+                                    )
+                            }
                     )
             ),
             @ApiResponse(
@@ -192,18 +198,18 @@ public class DebateVoteController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Close voting period", description = "Closes the voting period for a debate. Only the debate creator or a moderator can close voting.")
+    @Operation(summary = "Close voting period", description = "Closes the voting period for a LIVE debate. Only the debate creator or a moderator can close voting.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Voting period closed successfully"),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid debate status for this operation",
+                    description = "Voting is already closed",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "INVALID_DEBATE_STATUS",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"This operation requires the debate to be in SCHEDULED status\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":411,\"businessErrorDescription\":\"Invalid debate status for this operation\",\"error\":\"Voting is already closed\"}"
                             )
                     )
             ),
@@ -220,14 +226,20 @@ public class DebateVoteController {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "Only creator or moderator can perform this action",
+                    description = "Debate is not LIVE or only creator/moderator can perform this action",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "NOT_CREATOR_OR_MODERATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
-                            )
+                            examples = {
+                                    @ExampleObject(
+                                            name = "DEBATE_NOT_LIVE",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":401,\"businessErrorDescription\":\"Debate is not live\",\"error\":\"Debate is not live\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "NOT_CREATOR_OR_MODERATOR",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
+                                    )
+                            }
                     )
             ),
             @ApiResponse(
