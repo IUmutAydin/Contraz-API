@@ -35,7 +35,7 @@ api.contraz.app/swagger-ui.html (dev)
 
 ## Auth
 Client → JWT Bearer → Gateway → Header enrichment → Downstream
-WebSocket: STOMP CONNECT frame'inde aynı token
+WebSocket: Mobil/native istemci HTTP handshake ve SockJS transport isteklerinde `Authorization: Bearer <token>` gönderir; query JWT ve STOMP CONNECT token'ı kullanılmaz.
 Detay: 08-websocket.md — Server-push-only mimarisi, client STOMP üzerinden mesaj göndermez.
 
 ## Hangi Dosyayı Ne Zaman Okumalı?

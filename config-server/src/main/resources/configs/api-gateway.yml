@@ -53,9 +53,9 @@ gateway:
         key-strategy: USER
       websocket:
         path-pattern: /ws/**
-        capacity: 30
+        capacity: 120
         refill-seconds: 60
-        key-strategy: IP
+        key-strategy: USER
       file:
         path-pattern: /api/v1/files/**
         capacity: 30

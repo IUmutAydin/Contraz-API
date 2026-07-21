@@ -38,7 +38,9 @@ Hepsi `ParticipantResponse` data tipi ile.
 | PARTICIPANT_MODERATOR_REMOVED | DELETE /debates/{id}/moderator/{userId} |
 | PARTICIPANT_SIDE_CHANGED | PATCH /debates/{id}/side/{userId} |
 
-### User-Specific (`/user/{userId}/queue/notifications`)
+### User-Specific (`/user/queue/notifications`)
+
+Client bu sabit kanala subscribe olur. Server hedef user ID ile `convertAndSendToUser` kullanır; client destination içine user ID eklemez.
 
 Hepsi `WsNotification` data tipi ile.
 

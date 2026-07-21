@@ -7,15 +7,16 @@
 | Endpoint | `/ws` (SockJS fallback) |
 | Allowed origins | Configurable (default `localhost:3000`, `localhost:5173`) |
 | Heartbeat | 30s/30s (SimpleBroker) |
+| Auth | HTTP `Authorization: Bearer <token>` |
 
 Detay: `WebSocketConfig.java`
 
 ## Auth
 
-Token **HTTP handshake** sırasında işlenir. STOMP CONNECT frame'inde ek bir şey göndermeye gerek yok.
+Token **HTTP handshake** sırasında gateway tarafından işlenir. Mobil/native istemci `/ws` upgrade isteğinde ve kullandığı her `/ws/**` SockJS transport isteğinde `Authorization: Bearer <token>` göndermelidir. Query parameter JWT desteklenmez; STOMP CONNECT frame'inde token gönderilmez.
 
 ```
-Client ──HTTP upgrade──▶ Gateway ──/ws──▶ debate-service
+Client ──HTTP Authorization Bearer──▶ Gateway ──/api/v1/ws──▶ debate-service
                             │
                  1. JWT validate
                  2. Header ekle: X-Gateway-Secret, X-User-Id, X-User-Email, X-User-Roles
@@ -38,6 +39,8 @@ Client ──HTTP upgrade──▶ Gateway ──/ws──▶ debate-service
 ```
 
 ⚠️ Gateway secret eksikse veya user header'ları yoksa handshake **reddedilir**.
+
+Native browser WebSocket ve SockJS API'leri handshake sırasında arbitrary `Authorization` header'ı göndermeyi desteklemez. Query token fallback'i de olmadığı için mevcut Bearer handshake kontratı mobil/native HTTP stack'leri içindir; browser SockJS desteği ayrı bir auth taşıma kararı gerektirir.
 
 ---
 
@@ -104,7 +107,13 @@ record WsEnvelope<T>(String event, Integer debateId, Instant timestamp, T data)
 | Kanal | Tip | Amaç |
 |-------|-----|------|
 | `/topic/debate/{debateId}` | Broadcast | Debate'e abone olan herkese |
-| `/user/{userId}/queue/notifications` | User-specific | Sadece belirli kullanıcıya |
+| `/user/queue/notifications` | User-specific | Authenticated kullanıcının bildirimleri |
+
+Client user-specific bildirimler için her zaman `/user/queue/notifications` kanalına subscribe olur. Server `convertAndSendToUser(String.valueOf(userId), "/queue/notifications", payload)` çağrısıyla hedef kullanıcıyı seçer; client destination içine user ID yazmaz.
+
+`/topic/debate/{debateId}` subscription'ı yalnız tam integer debate ID ile kabul edilir. Public debate okunabilir; invite-only debate için authenticated kullanıcının katılımcı olması gerekir. Eksik veya malformed destination, eksik principal ve erişim reddi subscription'ı durdurur.
+
+Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` ve `/user/queue/notifications` destination'larını içerir. `/topic/**` veya `/queue/**` wildcard'ları, diğer broker destination'ları ve broker'ın resolve ettiği `/queue/notifications-user...` adresleri client tarafından doğrudan kullanılamaz.
 
 | Prefix | Anlamı |
 |--------|--------|
@@ -117,7 +126,7 @@ record WsEnvelope<T>(String event, Integer debateId, Instant timestamp, T data)
 | Event | Kanal | data Tipi | Detay |
 |-------|-------|-----------|-------|
 | DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED/UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
-| PARTICIPANT_* | /topic/debate/{id} veya /user/{id}/queue | ParticipantResponse / WsNotification | 03-participant-flow.md |
+| PARTICIPANT_* | /topic/debate/{id} veya /user/queue/notifications | ParticipantResponse / WsNotification | 03-participant-flow.md |
 | CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 04-interactions.md |
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 04-interactions.md |
 | REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 04-interactions.md |

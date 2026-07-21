@@ -22,6 +22,7 @@ import java.util.Map;
 import static com.founder.gateway.ratelimit.RateLimitProperties.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -173,5 +174,52 @@ class RateLimiterFilterTest {
         var result = filter.filter(exchange, chain);
 
         StepVerifier.create(result).verifyComplete();
+    }
+
+    @Test
+    void filter_webSocketRoute_shouldUseUserKeyAndConfiguredCapacity() {
+        RouteLimit webSocketLimit = new RouteLimit();
+        webSocketLimit.setPathPattern("/ws/**");
+        webSocketLimit.setCapacity(120);
+        webSocketLimit.setRefillSeconds(60);
+        webSocketLimit.setKeyStrategy(KeyStrategy.USER);
+        routes.put("websocket", webSocketLimit);
+        when(properties.isEnabled()).thenReturn(true);
+        when(properties.getRoutes()).thenReturn(routes);
+        when(rateLimitService.isAllowed("websocket", "42")).thenReturn(Mono.just(true));
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/ws/123/abc/websocket").header("X-User-Id", "42").build());
+        when(chain.filter(exchange)).thenReturn(Mono.empty());
+
+        StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
+
+        assertThat(webSocketLimit.getCapacity()).isEqualTo(120);
+        verify(rateLimitService).isAllowed("websocket", "42");
+    }
+
+    @Test
+    void filter_webSocketRoute_differentUsers_shouldUseIsolatedKeys() {
+        RouteLimit webSocketLimit = new RouteLimit();
+        webSocketLimit.setPathPattern("/ws/**");
+        webSocketLimit.setCapacity(120);
+        webSocketLimit.setRefillSeconds(60);
+        webSocketLimit.setKeyStrategy(KeyStrategy.USER);
+        routes.put("websocket", webSocketLimit);
+        when(properties.isEnabled()).thenReturn(true);
+        when(properties.getRoutes()).thenReturn(routes);
+        when(rateLimitService.isAllowed("websocket", "42")).thenReturn(Mono.just(true));
+        when(rateLimitService.isAllowed("websocket", "43")).thenReturn(Mono.just(true));
+        MockServerWebExchange first = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/ws/info").header("X-User-Id", "42").build());
+        MockServerWebExchange second = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/ws/info").header("X-User-Id", "43").build());
+        when(chain.filter(first)).thenReturn(Mono.empty());
+        when(chain.filter(second)).thenReturn(Mono.empty());
+
+        StepVerifier.create(filter.filter(first, chain)).verifyComplete();
+        StepVerifier.create(filter.filter(second, chain)).verifyComplete();
+
+        verify(rateLimitService).isAllowed("websocket", "42");
+        verify(rateLimitService).isAllowed("websocket", "43");
     }
 }

@@ -8,7 +8,7 @@
 ## 1. Kurallar
 
 - **HeaderAuthFilter only** — X-Gateway-Secret doğrula, X-User-* oku
-- `UserPrincipal` — `record(Integer id, String email, Collection authorities)`
+- `UserPrincipal` — `record(Integer id, String email, Collection authorities)` + `Principal`
 - **Cross-service FK YASAK** — tüm user referansları plain `Integer`
 - **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline
 - **MongoDB stream/filter YASAK** — `exists()`, aggregation veya `elemMatch` kullan
@@ -16,7 +16,7 @@
 - **Redis OM Spring:** Document repository — `RedisRepository` extend edilir, Redis Hash tabanlı
 - **Event enrichment:** Consumer'lar MongoDB okumaz — veri event payload'da taşınır
 - **Cache bağımsızlığı:** Cache servisleri asla MongoDB'ye erişmez. İstisna: `UserProfileCacheService`
-- **WebSocket STOMP:** Gateway `/ws/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → SecurityContext
+- **WebSocket STOMP:** Gateway `/ws` + `/ws/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → Principal; subscription allowlist `/topic/debate/{positiveId}` + `/user/queue/notifications`, debate topic MongoDB read access kontrolünden geçer
 - **Oy kuralı:** SADECE `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir
 - **Deleted user:** PG dokunulmaz, MongoDB UserEmbed → `[Deleted User]`, Redis invalidate
 
@@ -98,11 +98,12 @@ com.founder.debateapp/
     ├── handler/
     │   └── WebSocketDisconnectHandler ← Disconnect → offline + depletion timer
     ├── interceptor/
-    │   ├── AuthChannelInterceptor      ← STOMP CONNECT → SecurityContext setup
+    │   ├── AuthChannelInterceptor      ← STOMP CONNECT → Principal setup
+    │   ├── DebateSubscriptionAuthorizationInterceptor ← /topic/debate/{id} read access
     │   ├── PresenceChannelInterceptor  ← SUBSCRIBE/UNSUBSCRIBE → online/offline
     │   └── WebSocketHandshakeInterceptor ← Gateway secret verify + user header → session
     └── publisher/
-        └── WsPublisher.java            ← /topic/debate/{id} broadcast + /user/{id}/queue/notifications
+        └── WsPublisher.java            ← /topic/debate/{id} broadcast + convertAndSendToUser
 
 src/main/resources/
 ├── application.yml                 ← spring.application.name + config.import
@@ -172,7 +173,7 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 | POST/GET | `/presence/heartbeat` `/presence/online` | Presence |
 | WS | `/ws` | STOMP endpoint (SockJS fallback) |
 | SUBSCRIBE | `/topic/debate/{id}` | Debate event broadcast |
-| SUBSCRIBE | `/user/{id}/queue/notifications` | User-specific notifications |
+| SUBSCRIBE | `/user/queue/notifications` | Authenticated user's notifications |
 
 ### Redis Key Yapısı
 

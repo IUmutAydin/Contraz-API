@@ -1,5 +1,6 @@
 package com.founder.debateapp.unit.websocket;
 
+import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.websocket.interceptor.AuthChannelInterceptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,8 @@ import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.util.HashMap;
@@ -41,7 +44,7 @@ class AuthChannelInterceptorTest {
     }
 
     @Test
-    void preSend_connectWithValidAttrs_shouldProcessWithoutException() {
+    void preSend_connectWithValidAttrs_shouldReturnNewAuthenticatedMessage() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("userId", 1);
         attrs.put("email", "test@test.com");
@@ -50,7 +53,40 @@ class AuthChannelInterceptorTest {
 
         var result = interceptor.preSend(message, null);
 
-        assertThat(result).isSameAs(message);
+        assertThat(result).isNotSameAs(message);
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class);
+        assertThat(accessor).isNotNull();
+        Authentication authentication = (Authentication) accessor.getUser();
+        assertThat(authentication).isNotNull();
+        assertThat(authentication.getName()).isEqualTo("1");
+        assertThat(authentication.getPrincipal()).isInstanceOf(UserPrincipal.class);
+        assertThat(authentication.getAuthorities()).extracting("authority").containsExactly("ROLE_USER");
+    }
+
+    @Test
+    void preSend_connectWithValidAttrs_shouldPropagateAuthenticationToReturnedMessage() {
+        Map<String, Object> attrs = new HashMap<>();
+        attrs.put("userId", 42);
+        attrs.put("email", "user@example.com");
+        attrs.put("authorities", List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        Message<?> message = createConnectMessage(attrs);
+
+        Message<?> result = interceptor.preSend(message, null);
+
+        assertThat(result).isNotSameAs(message);
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class);
+        assertThat(accessor).isNotNull();
+        assertThat(accessor.getUser()).isNotNull();
+        assertThat(accessor.getUser().getName()).isEqualTo("42");
+        Authentication authentication = (Authentication) accessor.getUser();
+        assertThat(authentication.getAuthorities()).extracting("authority").containsExactly("ROLE_USER");
+    }
+
+    @Test
+    void preSend_messageWithoutStompAccessor_shouldPassThrough() {
+        Message<?> message = new org.springframework.messaging.support.GenericMessage<>(new byte[0]);
+
+        assertThat(interceptor.preSend(message, null)).isSameAs(message);
     }
 
     @Test
@@ -87,7 +123,7 @@ class AuthChannelInterceptorTest {
     }
 
     @Test
-    void preSend_connectNullAuthorities_shouldProcessWithoutException() {
+    void preSend_connectNullAuthorities_shouldReturnNewMessageWithEmptyAuthorities() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("userId", 1);
         attrs.put("email", "test@test.com");
@@ -96,7 +132,13 @@ class AuthChannelInterceptorTest {
 
         var result = interceptor.preSend(message, null);
 
-        assertThat(result).isSameAs(message);
+        assertThat(result).isNotSameAs(message);
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class);
+        assertThat(accessor).isNotNull();
+        Authentication authentication = (Authentication) accessor.getUser();
+        assertThat(authentication).isNotNull();
+        assertThat(authentication.getName()).isEqualTo("1");
+        assertThat(authentication.getAuthorities()).isEmpty();
     }
 
     @Test

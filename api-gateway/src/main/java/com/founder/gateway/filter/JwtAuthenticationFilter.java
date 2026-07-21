@@ -33,27 +33,6 @@ public class JwtAuthenticationFilter implements WebFilter {
             return chain.filter(exchange);
         }
 
-        if (path.startsWith("/ws/")) {
-            String token = exchange.getRequest().getQueryParams().getFirst("token");
-            if (token == null || !jwtService.isTokenValid(token)) {
-                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-                return exchange.getResponse().setComplete();
-            }
-            String email = jwtService.extractUsername(token);
-            Integer userId = jwtService.extractClaim(token, claims -> claims.get("userId", Integer.class));
-            List<String> authorities = jwtService.extractClaim(token, claims -> claims.get("authorities", List.class));
-            String roles = String.join(",", authorities);
-            ServerWebExchange mutated = exchange.mutate()
-                    .request(builder -> builder
-                            .header("X-User-Id", userId != null ? userId.toString() : null)
-                            .header("X-User-Email", email)
-                            .header("X-User-Roles", roles)
-                            .header("X-Gateway-Secret", gatewaySecret)
-                    )
-                    .build();
-            return chain.filter(mutated);
-        }
-
         String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {

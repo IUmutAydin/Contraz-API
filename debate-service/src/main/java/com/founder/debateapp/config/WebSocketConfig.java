@@ -1,6 +1,7 @@
 package com.founder.debateapp.config;
 
 import com.founder.debateapp.websocket.interceptor.AuthChannelInterceptor;
+import com.founder.debateapp.websocket.interceptor.DebateSubscriptionAuthorizationInterceptor;
 import com.founder.debateapp.websocket.interceptor.PresenceChannelInterceptor;
 import com.founder.debateapp.websocket.interceptor.WebSocketHandshakeInterceptor;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final WebSocketHandshakeInterceptor handshakeInterceptor;
     private final AuthChannelInterceptor authChannelInterceptor;
+    private final DebateSubscriptionAuthorizationInterceptor subscriptionAuthorizationInterceptor;
     private final PresenceChannelInterceptor presenceChannelInterceptor;
 
     @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:*}")
@@ -31,7 +33,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
-        config.enableSimpleBroker("/topic", "/user")
+        config.enableSimpleBroker("/topic", "/queue")
                 .setHeartbeatValue(new long[]{30000, 30000})
                 .setTaskScheduler(heartbeatScheduler());
         config.setApplicationDestinationPrefixes("/app");
@@ -48,7 +50,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(authChannelInterceptor, presenceChannelInterceptor);
+        registration.interceptors(
+                authChannelInterceptor,
+                subscriptionAuthorizationInterceptor,
+                presenceChannelInterceptor);
     }
 
     @Bean
