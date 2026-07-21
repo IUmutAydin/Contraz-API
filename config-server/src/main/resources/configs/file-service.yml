@@ -29,6 +29,10 @@ spring:
     consumer:
       properties:
         spring.json.type.mapping: >
+          com.founder.userservice.kafka.event.UserCreatedEvent:com.founder.fileservice.kafka.inbound.UserCreatedEvent,
+          com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.fileservice.kafka.inbound.UserUpdatedEvent,
+          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.fileservice.kafka.inbound.ProfileUpdatedEvent,
+          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.fileservice.kafka.inbound.UserSoftDeletedEvent,
           com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.fileservice.kafka.inbound.UserDeletedEvent
   task:
     scheduling:
