@@ -99,7 +99,8 @@ public class DebateParticipantCacheService {
     }
 
     public List<Integer> getCreatorAndModeratorIds(Integer debateId) {
-        return participantRepository.findCreatorOrModeratorByDebateId(debateId).stream()
+        return participantQueryRepository.findByFilters(debateId, null, null, null).stream()
+                .filter(p -> "CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole()))
                 .map(LiveParticipantDocument::getUserId)
                 .toList();
     }

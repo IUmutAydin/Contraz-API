@@ -134,11 +134,11 @@ Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 
 | Rol | Model | Reasoning | Kullanım |
 |-----|-------|-----------|----------|
-| architect | gpt-5.6-sol | high | Yalnız geniş ve yüksek riskli mimari kararlar |
-| builder | gpt-5.6-sol | high | Yalnız geniş production uygulaması |
-| reviewer | gpt-5.6-terra | medium | Yalnız somut yüksek riskli review |
-| debugger | gpt-5.6-terra | medium | Yalnız hedefli ve çözülememiş kök neden analizi |
-| test-writer | gpt-5.6-terra | low | Yalnız karmaşık veya kritik test kapsamı |
+| architect | gpt-5.6-terra | medium | Yalnız geniş ve yüksek riskli mimari kararlar |
+| builder | gpt-5.6-terra | medium | Yalnız geniş production uygulaması |
+| reviewer | gpt-5.6-terra | low | Yalnız somut yüksek riskli review |
+| debugger | gpt-5.6-terra | low | Yalnız hedefli ve çözülememiş kök neden analizi |
+| test-writer | gpt-5.6-terra | none | Yalnız karmaşık veya kritik test kapsamı |
 
 - Varsayılan akış tek agent'tır. Ana agent küçük ve orta kapsamlı işleri doğrudan analiz eder, uygular ve hedefli testlerle doğrular.
 - Subagent yalnızca kullanıcı açıkça istediğinde veya iş bağımsız paralel çalışmadan somut fayda sağladığında kullanılır. Sıralı rol zinciri varsayılan değildir.

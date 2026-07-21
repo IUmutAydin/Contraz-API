@@ -144,7 +144,7 @@ services:
   app-redis:
     image: redis/redis-stack-server:7.4.0-v2
     container_name: app-redis
-    command: redis-stack-server --requirepass "${REDIS_PASSWORD}"
+    command: redis-stack-server --requirepass "${REDIS_PASSWORD}" --notify-keyspace-events Ex
     volumes:
       - redis_data:/data
     ports:
