@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -21,6 +22,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleException(MethodArgumentNotValidException exp) {
         Set<String> errors = new HashSet<>();
         exp.getBindingResult().getAllErrors().forEach(error -> errors.add(error.getDefaultMessage()));
+        return ResponseEntity.status(BAD_REQUEST).body(
+                ExceptionResponse.builder()
+                        .timestamp(Instant.now())
+                        .validationErrors(errors)
+                        .build()
+        );
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ExceptionResponse> handleException(HandlerMethodValidationException exp) {
+        Set<String> errors = new HashSet<>();
+        exp.getAllErrors().forEach(error -> errors.add(error.getDefaultMessage()));
         return ResponseEntity.status(BAD_REQUEST).body(
                 ExceptionResponse.builder()
                         .timestamp(Instant.now())

@@ -187,6 +187,75 @@ class ProfileControllerIT extends BaseIT {
     }
 
     @Test
+    void searchUsers_matchingActiveUsers_returnsPublicFields() throws Exception {
+        var requester = saveUser();
+        var matched = saveUser("john.doe@example.com", "John", "Doe");
+        userProfileRepository.save(UserProfile.builder()
+                .user(matched)
+                .profilePictureId("pic-42")
+                .build());
+
+        mockMvc.perform(get("/users/search")
+                        .param("query", "JOHN")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].userId").value(matched.getId()))
+                .andExpect(jsonPath("$.content[0].userName").value("john.doe"))
+                .andExpect(jsonPath("$.content[0].firstName").value("John"))
+                .andExpect(jsonPath("$.content[0].lastName").value("Doe"))
+                .andExpect(jsonPath("$.content[0].profilePictureId").value("pic-42"))
+                .andExpect(jsonPath("$.content[0].email").doesNotExist());
+    }
+
+    @Test
+    void searchUsers_disabledLockedAndDeletedUsers_excludesThem() throws Exception {
+        var requester = saveUser();
+        var disabled = saveUser("disabled@example.com", "Hidden", "Disabled");
+        disabled.setEnabled(false);
+        userRepository.save(disabled);
+        var locked = saveUser("locked@example.com", "Hidden", "Locked");
+        locked.setAccountLocked(true);
+        userRepository.save(locked);
+        var deleted = saveUser("deleted@example.com", "Hidden", "Deleted");
+        deleted.setDeleted(true);
+        userRepository.save(deleted);
+
+        mockMvc.perform(get("/users/search")
+                        .param("query", "Hidden")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void searchUsers_shortQuery_returns400() throws Exception {
+        var requester = saveUser();
+
+        mockMvc.perform(get("/users/search")
+                        .param("query", "a")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors").isArray());
+    }
+
+    @Test
+    void searchUsers_withoutAuth_returns401() throws Exception {
+        mockMvc.perform(get("/users/search").param("query", "john"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void getProfile_shouldNotExposeEmail() throws Exception {
         var user = saveUser();
         var profile = UserProfile.builder()

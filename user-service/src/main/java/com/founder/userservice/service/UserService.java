@@ -2,6 +2,7 @@ package com.founder.userservice.service;
 
 import com.founder.userservice.dto.request.*;
 import com.founder.userservice.dto.response.UserResponse;
+import com.founder.userservice.dto.response.UserSearchResponse;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.Token;
 import com.founder.userservice.entity.user.TokenStatus;
@@ -19,6 +20,8 @@ import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.user.TokenRepository;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -49,6 +52,12 @@ public class UserService {
 
     public boolean isUsernameAvailable(String username) {
         return !userRepository.existsByUserName(username);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UserSearchResponse> searchUsers(String query, Pageable pageable) {
+        return userRepository.searchActiveUsers(query.trim(), pageable)
+                .map(userMapper::toSearchResponse);
     }
 
     @Transactional

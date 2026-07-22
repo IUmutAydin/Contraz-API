@@ -5,6 +5,7 @@ import com.founder.userservice.dto.request.UserPatchRequest;
 import com.founder.userservice.dto.request.UserUpdateRequest;
 import com.founder.userservice.dto.response.UserResponse;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.mapper.UserMapperImpl;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,29 @@ class UserMapperTest {
         assertThat(response.userName()).isEqualTo("johndoe");
         assertThat(response.enabled()).isTrue();
         assertThat(response.birthDate()).isEqualTo(LocalDate.of(1995, 1, 1));
+    }
+
+    @Test
+    void toSearchResponse_shouldMapPublicFieldsAndProfilePicture() {
+        var user = User.builder()
+                .id(42)
+                .firstName("John")
+                .lastName("Doe")
+                .userName("johndoe")
+                .email("john@example.com")
+                .build();
+        user.setProfile(UserProfile.builder()
+                .user(user)
+                .profilePictureId("pic-42")
+                .build());
+
+        var response = mapper.toSearchResponse(user);
+
+        assertThat(response.userId()).isEqualTo(42);
+        assertThat(response.userName()).isEqualTo("johndoe");
+        assertThat(response.firstName()).isEqualTo("John");
+        assertThat(response.lastName()).isEqualTo("Doe");
+        assertThat(response.profilePictureId()).isEqualTo("pic-42");
     }
 
     @Test

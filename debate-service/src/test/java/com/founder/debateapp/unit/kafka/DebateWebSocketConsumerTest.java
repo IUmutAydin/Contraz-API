@@ -227,20 +227,12 @@ class DebateWebSocketConsumerTest {
     }
 
     @Test
-    void handleParticipantDeclined_shouldNotifyAllMods() {
+    void handleParticipantDeclined_shouldNotPublishOrNotify() {
         var event = new ParticipantDeclinedEvent(1, 10, 20, "DECLINED");
-        var notification = new WsNotification(1, 20, null, null, null, null, null, "DECLINED");
-        when(wsMapper.toNotification(event)).thenReturn(notification);
-        when(participantCacheService.getCreatorAndModeratorIds(10))
-                .thenReturn(List.of(10, 20));
 
         consumer.handleParticipantDeclined(event);
 
-        verify(wsMapper).toNotification(event);
-        verify(participantCacheService).getCreatorAndModeratorIds(10);
-        verify(wsPublisher).notifyUser(10, "PARTICIPANT_DECLINED", 10, notification);
-        verify(wsPublisher).notifyUser(20, "PARTICIPANT_DECLINED", 10, notification);
-        verify(wsPublisher, never()).publishToDebate(any(), any(), any());
+        verifyNoInteractions(wsMapper, participantCacheService, wsPublisher);
     }
 
     @Test

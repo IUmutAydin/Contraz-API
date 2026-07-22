@@ -2,6 +2,7 @@ package com.founder.userservice.unit.service;
 
 import com.founder.userservice.dto.request.*;
 import com.founder.userservice.dto.response.UserResponse;
+import com.founder.userservice.dto.response.UserSearchResponse;
 import com.founder.userservice.entity.user.Token;
 import com.founder.userservice.entity.user.TokenStatus;
 import com.founder.userservice.entity.user.TokenType;
@@ -19,6 +20,7 @@ import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.user.TokenRepository;
 import com.founder.userservice.repository.user.UserRepository;
+import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.service.EmailService;
 import com.founder.userservice.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -42,6 +46,8 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private UserProfileRepository userProfileRepository;
     @Mock
     private TokenRepository tokenRepository;
     @Mock
@@ -92,6 +98,28 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.getUserInfo(99))
                 .isInstanceOf(UserNotFoundException.class)
                 .hasMessageContaining("99");
+    }
+
+    @Test
+    void searchUsers_matchingUsers_returnsMappedPage() {
+        var pageable = PageRequest.of(0, 20);
+        var user = buildUser();
+        var response = UserSearchResponse.builder()
+                .userId(1)
+                .userName("test")
+                .firstName("Test")
+                .lastName("User")
+                .build();
+
+        when(userRepository.searchActiveUsers("test", pageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(user), pageable, 1));
+        when(userMapper.toSearchResponse(user)).thenReturn(response);
+
+        var result = userService.searchUsers("  test  ", pageable);
+
+        assertThat(result.getContent()).containsExactly(response);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        verify(userRepository).searchActiveUsers("test", pageable);
     }
 
     @Test

@@ -1,7 +1,12 @@
 package com.founder.userservice.repository.user;
 
 import com.founder.userservice.entity.user.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -9,4 +14,19 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
     boolean existsByUserName(String userName);
+
+    @EntityGraph(attributePaths = "profile")
+    @Query("""
+            SELECT u FROM User u
+            WHERE u.deleted = false
+              AND u.enabled = true
+              AND u.accountLocked = false
+              AND (
+                    LOWER(u.userName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(CONCAT(CONCAT(u.firstName, ' '), u.lastName)) LIKE LOWER(CONCAT('%', :query, '%'))
+              )
+            """)
+    Page<User> searchActiveUsers(@Param("query") String query, Pageable pageable);
 }

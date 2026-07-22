@@ -101,11 +101,8 @@ public class DebateWebSocketConsumer {
 
     @KafkaHandler
     public void handleParticipantDeclined(ParticipantDeclinedEvent event) {
-        var notification = wsMapper.toNotification(event);
-        for (var userId : participantCacheService.getCreatorAndModeratorIds(event.debateId())) {
-            wsPublisher.notifyUser(userId,
-                    "PARTICIPANT_DECLINED", event.debateId(), notification);
-        }
+        log.debug("Participant decline does not require WebSocket delivery: debateId={}, userId={}",
+                event.debateId(), event.userId());
     }
 
     @KafkaHandler
