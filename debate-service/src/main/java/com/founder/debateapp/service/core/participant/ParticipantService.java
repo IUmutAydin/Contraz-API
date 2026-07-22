@@ -66,14 +66,18 @@ public class ParticipantService {
     public ParticipantResponse invite(Integer debateId, Integer inviterId, ParticipantInviteRequest request) {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, inviterId);
-        helper.checkNotActiveParticipant(debateId, request.userId());
 
-        var participant = DebateParticipant.builder()
-                .debate(debate).userId(request.userId())
-                .side(ParticipantSide.OBSERVER)
-                .role(ParticipantRole.PARTICIPANT)
-                .status(ParticipantStatus.INVITED)
-                .build();
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, request.userId())
+                .orElseGet(() -> DebateParticipant.builder()
+                        .debate(debate)
+                        .userId(request.userId())
+                        .build());
+        if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
+            throw new AlreadyParticipantException("User is already an accepted participant");
+        }
+        participant.setSide(ParticipantSide.OBSERVER);
+        participant.setRole(ParticipantRole.PARTICIPANT);
+        participant.setStatus(ParticipantStatus.INVITED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debate.getId(), EventType.PARTICIPANT_INVITED,
                 eventMapper.toParticipantInvitedEvent(participant));

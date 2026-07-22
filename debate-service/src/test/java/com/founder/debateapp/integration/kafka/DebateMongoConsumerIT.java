@@ -200,6 +200,39 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
     }
 
     @Test
+    void participantReinvited_shouldReplaceExistingParticipantStateWithoutDuplicate() {
+        seedSession(850, "DRAFT");
+        seedParticipantDocument(850);
+
+        var previousEvent = new ParticipantJoinedEvent(25, 850, 65, "Reinvite", "User", "reinviteuser",
+                "AGAINST", "MODERATOR", "DECLINED");
+        kafkaTemplate.send(TOPIC, "850", previousEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(850)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).hasSize(1);
+            assertThat(doc.getParticipants().getFirst().getStatus()).isEqualTo("DECLINED");
+        });
+
+        var reinviteEvent = new ParticipantInvitedEvent(25, 850, 65, "Reinvite", "User", "reinviteuser",
+                "OBSERVER", "PARTICIPANT", "INVITED");
+        kafkaTemplate.send(TOPIC, "850", reinviteEvent);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(850)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).hasSize(1);
+            assertThat(doc.getParticipants().getFirst().getParticipantId()).isEqualTo(25);
+            assertThat(doc.getParticipants().getFirst().getSide()).isEqualTo("OBSERVER");
+            assertThat(doc.getParticipants().getFirst().getRole()).isEqualTo("PARTICIPANT");
+            assertThat(doc.getParticipants().getFirst().getStatus()).isEqualTo("INVITED");
+        });
+    }
+
+    @Test
     void participantModeratorAssigned_shouldUpdateParticipantRole() {
         seedSession(900, "LIVE");
         seedParticipantDocument(900);

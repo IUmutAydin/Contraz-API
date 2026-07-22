@@ -4,6 +4,7 @@ import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.*;
+import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.EventMapper;
@@ -12,6 +13,8 @@ import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -182,6 +185,7 @@ class ParticipantServiceTest {
     void invite_byCreator_shouldCreateInvitedParticipant() {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
         stubSaveWithId(null, 5);
         when(debateMapper.toParticipantResponse(any())).thenReturn(
                 buildParticipantResponse(5, 20, "OBSERVER", "PARTICIPANT", "INVITED"));
@@ -194,14 +198,44 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void invite_alreadyActiveParticipant_shouldThrowAlreadyParticipant() {
+    void invite_acceptedParticipant_shouldThrowAlreadyParticipant() {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new AlreadyParticipantException("User is already a participant or has a pending request"))
-                .when(helper).checkNotActiveParticipant(1, 20);
+        var participant = buildParticipant(5, 1, 20, ParticipantSide.FOR,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.invite(1, 10, new ParticipantInviteRequest(20)))
-                .isInstanceOf(AlreadyParticipantException.class);
+                .isInstanceOf(AlreadyParticipantException.class)
+                .hasMessage("User is already an accepted participant");
+
+        verify(participantRepository, never()).save(any());
+        verifyNoInteractions(eventMapper, outboxHelper, debateMapper);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ParticipantStatus.class, names = {
+            "INVITED", "JOIN_REQUESTED", "DECLINED", "KICKED", "LEFT"
+    })
+    void invite_existingNonAcceptedParticipant_shouldReuseRowAndSetInvited(ParticipantStatus currentStatus) {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        var participant = buildParticipant(5, 1, 20, ParticipantSide.AGAINST,
+                ParticipantRole.MODERATOR, currentStatus);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
+        when(debateMapper.toParticipantResponse(participant)).thenReturn(
+                buildParticipantResponse(5, 20, "OBSERVER", "PARTICIPANT", "INVITED"));
+
+        var result = participantService.invite(1, 10, new ParticipantInviteRequest(20));
+
+        assertThat(participant.getId()).isEqualTo(5);
+        assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
+        assertThat(participant.getRole()).isEqualTo(ParticipantRole.PARTICIPANT);
+        assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.INVITED);
+        assertThat(result.id()).isEqualTo(5);
+        verify(participantRepository).save(participant);
+        verify(eventMapper).toParticipantInvitedEvent(participant);
+        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_INVITED, null);
     }
 
     @Test

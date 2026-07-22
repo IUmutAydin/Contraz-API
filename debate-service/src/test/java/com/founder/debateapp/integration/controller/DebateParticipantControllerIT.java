@@ -155,6 +155,42 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void invite_existingDeclinedParticipant_reusesRowAndReturns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (124, 'Reinvite Test', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (222, 124, 3, 'AGAINST', 'PARTICIPANT', 'DECLINED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/124/invite")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(222))
+                .andExpect(jsonPath("$.status").value("INVITED"))
+                .andExpect(jsonPath("$.side").value("OBSERVER"))
+                .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+
+        var participantCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_participants WHERE debate_id = 124 AND user_id = 3",
+                Integer.class);
+        var participantStatus = jdbcTemplate.queryForObject(
+                "SELECT status::text FROM debate_participants WHERE participant_id = 222",
+                String.class);
+        assertThat(participantCount).isEqualTo(1);
+        assertThat(participantStatus).isEqualTo("INVITED");
+    }
+
+    @Test
     void accept_invitedParticipant_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)

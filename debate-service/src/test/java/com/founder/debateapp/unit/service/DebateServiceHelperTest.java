@@ -7,7 +7,6 @@ import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.debate.VoteStatus;
-import com.founder.debateapp.exception.error.debate.AlreadyParticipantException;
 import com.founder.debateapp.exception.error.debate.DebateFullException;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
@@ -181,27 +180,6 @@ class DebateServiceHelperTest {
         when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(1L);
 
         helper.checkCapacity(debate);
-    }
-
-    @Test
-    void checkNotActiveParticipant_newUser_shouldPass() {
-        List<ParticipantStatus> activeStatuses = List.of(
-                ParticipantStatus.INVITED, ParticipantStatus.ACCEPTED, ParticipantStatus.JOIN_REQUESTED);
-        when(participantRepository.existsByDebateIdAndUserIdAndStatusIn(1, 20, activeStatuses))
-                .thenReturn(false);
-
-        helper.checkNotActiveParticipant(1, 20);
-    }
-
-    @Test
-    void checkNotActiveParticipant_existing_shouldThrow() {
-        List<ParticipantStatus> activeStatuses = List.of(
-                ParticipantStatus.INVITED, ParticipantStatus.ACCEPTED, ParticipantStatus.JOIN_REQUESTED);
-        when(participantRepository.existsByDebateIdAndUserIdAndStatusIn(1, 20, activeStatuses))
-                .thenReturn(true);
-
-        assertThatThrownBy(() -> helper.checkNotActiveParticipant(1, 20))
-                .isInstanceOf(AlreadyParticipantException.class);
     }
 
     @Test

@@ -62,15 +62,6 @@ public class DebateServiceHelper {
         }
     }
 
-    public void checkNotActiveParticipant(Integer debateId, Integer userId) {
-        List<ParticipantStatus> activeStatuses = List.of(
-                ParticipantStatus.INVITED, ParticipantStatus.ACCEPTED, ParticipantStatus.JOIN_REQUESTED
-        );
-        if (participantRepository.existsByDebateIdAndUserIdAndStatusIn(debateId, userId, activeStatuses)) {
-            throw new AlreadyParticipantException("User is already a participant or has a pending request");
-        }
-    }
-
     public void checkCapacity(Debate debate) {
         if (debate.getMaxParticipants() == null) return;
         long current = participantRepository.countAcceptedByDebateIdAndSideNot(
