@@ -72,13 +72,13 @@ public class DebateWebSocketConsumer {
     @KafkaHandler
     public void handleParticipantJoined(ParticipantJoinedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_JOINED", wsMapper.toParticipantResponse(event, null));
+                "PARTICIPANT_JOINED", wsMapper.toParticipantResponse(event));
     }
 
     @KafkaHandler
     public void handleParticipantAccepted(ParticipantAcceptedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_ACCEPTED", wsMapper.toParticipantResponse(event, null));
+                "PARTICIPANT_ACCEPTED", wsMapper.toParticipantResponse(event));
 
         wsPublisher.notifyUser(event.userId(),
                 "PARTICIPANT_ACCEPTED", event.debateId(), wsMapper.toNotification(event));
@@ -117,7 +117,7 @@ public class DebateWebSocketConsumer {
     @KafkaHandler
     public void handleParticipantKicked(ParticipantKickedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_KICKED", wsMapper.toParticipantResponse(event, null));
+                "PARTICIPANT_KICKED", wsMapper.toParticipantResponse(event));
 
         wsPublisher.notifyUser(event.userId(),
                 "PARTICIPANT_KICKED", event.debateId(), wsMapper.toNotification(event));
@@ -129,7 +129,7 @@ public class DebateWebSocketConsumer {
                 "PARTICIPANT_MODERATOR_ASSIGNED", new ParticipantResponse(
                         event.participantId(),
                         new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                                event.lastName(), event.userName(), null),
+                                event.lastName(), event.userName(), event.profilePictureId()),
                         null, event.role(), null));
 
         wsPublisher.notifyUser(event.userId(),
@@ -142,7 +142,7 @@ public class DebateWebSocketConsumer {
                 "PARTICIPANT_MODERATOR_REMOVED", new ParticipantResponse(
                         event.participantId(),
                         new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                                event.lastName(), event.userName(), null),
+                                event.lastName(), event.userName(), event.profilePictureId()),
                         null, event.role(), null));
 
         wsPublisher.notifyUser(event.userId(),

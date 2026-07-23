@@ -152,7 +152,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(700);
 
         var event = new ParticipantJoinedEvent(10, 700, 50, "Jane", "Doe", "janedoe",
-                "FOR", "PARTICIPANT", "ACCEPTED");
+                "picture-50", "FOR", "PARTICIPANT", "ACCEPTED");
         kafkaTemplate.send(TOPIC, "700", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -161,6 +161,10 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
             assertThat(doc).isNotNull();
             assertThat(doc.getParticipants()).anySatisfy(p -> {
                 assertThat(p.getUser().getUserId()).isEqualTo(50);
+                assertThat(p.getUser().getFirstName()).isEqualTo("Jane");
+                assertThat(p.getUser().getLastName()).isEqualTo("Doe");
+                assertThat(p.getUser().getUserName()).isEqualTo("janedoe");
+                assertThat(p.getUser().getProfilePictureId()).isEqualTo("picture-50");
                 assertThat(p.getSide()).isEqualTo("FOR");
                 assertThat(p.getStatus()).isEqualTo("ACCEPTED");
             });

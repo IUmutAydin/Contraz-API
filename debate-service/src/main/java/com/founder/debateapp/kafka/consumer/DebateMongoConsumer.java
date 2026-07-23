@@ -89,14 +89,14 @@ public class DebateMongoConsumer {
 
     @KafkaHandler
     public void handleParticipantJoined(ParticipantJoinedEvent event) {
-        var user = helper.resolveUserEmbed(event.userId());
+        var user = documentMapper.toUserEmbed(event);
         participantDocumentService.addParticipant(event.debateId(),
                 documentMapper.toParticipantItem(event.participantId(), user, event.side(), event.role(), event.status()));
     }
 
     @KafkaHandler
     public void handleParticipantInvited(ParticipantInvitedEvent event) {
-        var user = helper.resolveUserEmbed(event.userId());
+        var user = documentMapper.toUserEmbed(event);
         participantDocumentService.addParticipant(event.debateId(),
                 documentMapper.toParticipantItem(event.participantId(), user, event.side(), event.role(), event.status()));
     }
@@ -123,7 +123,7 @@ public class DebateMongoConsumer {
 
     @KafkaHandler
     public void handleParticipantJoinRequested(ParticipantJoinRequestedEvent event) {
-        var user = helper.resolveUserEmbed(event.userId());
+        var user = documentMapper.toUserEmbed(event);
         participantDocumentService.addParticipant(event.debateId(),
                 documentMapper.toParticipantItem(event.participantId(), user, event.side(), event.role(), event.status()));
     }

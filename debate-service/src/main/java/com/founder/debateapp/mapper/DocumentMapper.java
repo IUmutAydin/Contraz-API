@@ -11,6 +11,9 @@ import com.founder.debateapp.kafka.inbound.UserCreatedEvent;
 import com.founder.debateapp.kafka.inbound.UserUpdatedEvent;
 import com.founder.debateapp.event.DebateCreatedEvent;
 import com.founder.debateapp.event.DebateUpdatedEvent;
+import com.founder.debateapp.event.ParticipantInvitedEvent;
+import com.founder.debateapp.event.ParticipantJoinedEvent;
+import com.founder.debateapp.event.ParticipantJoinRequestedEvent;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -26,6 +29,12 @@ import java.util.Map;
 public interface DocumentMapper {
 
     UserEmbed toUserEmbed(UserProfileDocument profile);
+
+    UserEmbed toUserEmbed(ParticipantJoinedEvent event);
+
+    UserEmbed toUserEmbed(ParticipantInvitedEvent event);
+
+    UserEmbed toUserEmbed(ParticipantJoinRequestedEvent event);
 
     @Mapping(source = "user", target = "user")
     @Mapping(target = "reactionCounts", ignore = true)

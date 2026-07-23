@@ -11,6 +11,7 @@ import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ public class ParticipantService {
     private final DebateMapper debateMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
+    private final UserProfileCacheService userProfileCacheService;
 
     @Transactional(readOnly = true)
     public Optional<ParticipantContextResponse> findCurrentParticipant(Integer debateId, Integer userId) {
@@ -80,7 +82,8 @@ public class ParticipantService {
         participant.setStatus(ParticipantStatus.INVITED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debate.getId(), EventType.PARTICIPANT_INVITED,
-                eventMapper.toParticipantInvitedEvent(participant));
+                eventMapper.toParticipantInvitedEvent(
+                        participant, userProfileCacheService.getOrLoad(participant.getUserId())));
         return debateMapper.toParticipantResponse(participant);
     }
 
@@ -94,7 +97,8 @@ public class ParticipantService {
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_ACCEPTED,
-                eventMapper.toParticipantAcceptedEvent(participant));
+                eventMapper.toParticipantAcceptedEvent(
+                        participant, userProfileCacheService.getOrLoad(participant.getUserId())));
         return debateMapper.toParticipantResponse(participant);
     }
 
@@ -110,7 +114,8 @@ public class ParticipantService {
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_ACCEPTED,
-                eventMapper.toParticipantAcceptedEvent(participant));
+                eventMapper.toParticipantAcceptedEvent(
+                        participant, userProfileCacheService.getOrLoad(participant.getUserId())));
         return debateMapper.toParticipantResponse(participant);
     }
 
@@ -155,7 +160,8 @@ public class ParticipantService {
         }
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_KICKED,
-                eventMapper.toParticipantKickedEvent(participant));
+                eventMapper.toParticipantKickedEvent(
+                        participant, userProfileCacheService.getOrLoad(participant.getUserId())));
     }
 
     @Transactional
@@ -170,7 +176,8 @@ public class ParticipantService {
         participant.setRole(ParticipantRole.MODERATOR);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_MODERATOR_ASSIGNED,
-                eventMapper.toParticipantModeratorAssignedEvent(participant));
+                eventMapper.toParticipantModeratorAssignedEvent(
+                        participant, userProfileCacheService.getOrLoad(participant.getUserId())));
         return debateMapper.toParticipantResponse(participant);
     }
 
@@ -186,7 +193,8 @@ public class ParticipantService {
         participant.setRole(ParticipantRole.PARTICIPANT);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_MODERATOR_REMOVED,
-                eventMapper.toParticipantModeratorRemovedEvent(participant));
+                eventMapper.toParticipantModeratorRemovedEvent(
+                        participant, userProfileCacheService.getOrLoad(participant.getUserId())));
         return debateMapper.toParticipantResponse(participant);
     }
 
@@ -213,9 +221,10 @@ public class ParticipantService {
         participantRepository.save(participant);
         var eventType = status == ParticipantStatus.ACCEPTED
                 ? EventType.PARTICIPANT_JOINED : EventType.PARTICIPANT_JOIN_REQUESTED;
+        var profile = userProfileCacheService.getOrLoad(participant.getUserId());
         var event = status == ParticipantStatus.ACCEPTED
-                ? eventMapper.toParticipantJoinedEvent(participant)
-                : eventMapper.toParticipantJoinRequestedEvent(participant);
+                ? eventMapper.toParticipantJoinedEvent(participant, profile)
+                : eventMapper.toParticipantJoinRequestedEvent(participant, profile);
         outboxHelper.saveOutbox(participant.getDebate().getId(), eventType, event);
         return debateMapper.toParticipantResponse(participant);
     }

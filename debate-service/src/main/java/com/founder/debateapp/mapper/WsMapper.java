@@ -47,43 +47,43 @@ public interface WsMapper {
     @Mapping(source = "voteEndsAt", target = "voteEndsAt")
     WsVotePayload toWsVotePayload(VoteOpenedEvent event);
 
-    default ParticipantResponse toParticipantResponse(ParticipantJoinedEvent event, String profilePictureId) {
+    default ParticipantResponse toParticipantResponse(ParticipantJoinedEvent event) {
         return new ParticipantResponse(
                 event.participantId(),
                 new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                        event.lastName(), event.userName(), profilePictureId),
+                        event.lastName(), event.userName(), event.profilePictureId()),
                 event.side(), event.role(), event.status());
     }
 
-    default ParticipantResponse toParticipantResponse(ParticipantAcceptedEvent event, String profilePictureId) {
+    default ParticipantResponse toParticipantResponse(ParticipantAcceptedEvent event) {
         return new ParticipantResponse(
                 event.participantId(),
                 new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                        event.lastName(), event.userName(), profilePictureId),
+                        event.lastName(), event.userName(), event.profilePictureId()),
                 event.side(), event.role(), event.status());
     }
 
-    default ParticipantResponse toParticipantResponse(ParticipantInvitedEvent event, String profilePictureId) {
+    default ParticipantResponse toParticipantResponse(ParticipantInvitedEvent event) {
         return new ParticipantResponse(
                 event.participantId(),
                 new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                        event.lastName(), event.userName(), profilePictureId),
+                        event.lastName(), event.userName(), event.profilePictureId()),
                 event.side(), event.role(), event.status());
     }
 
-    default ParticipantResponse toParticipantResponse(ParticipantKickedEvent event, String profilePictureId) {
+    default ParticipantResponse toParticipantResponse(ParticipantKickedEvent event) {
         return new ParticipantResponse(
                 event.participantId(),
                 new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                        event.lastName(), event.userName(), profilePictureId),
+                        event.lastName(), event.userName(), event.profilePictureId()),
                 event.side(), event.role(), event.status());
     }
 
-    default ParticipantResponse toParticipantResponse(ParticipantJoinRequestedEvent event, String profilePictureId) {
+    default ParticipantResponse toParticipantResponse(ParticipantJoinRequestedEvent event) {
         return new ParticipantResponse(
                 event.participantId(),
                 new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                        event.lastName(), event.userName(), profilePictureId),
+                        event.lastName(), event.userName(), event.profilePictureId()),
                 event.side(), event.role(), event.status());
     }
 
@@ -94,6 +94,7 @@ public interface WsMapper {
                 .firstName(event.firstName())
                 .lastName(event.lastName())
                 .userName(event.userName())
+                .profilePictureId(event.profilePictureId())
                 .side(event.side())
                 .role(event.role())
                 .status(event.status())
@@ -107,6 +108,7 @@ public interface WsMapper {
                 .firstName(event.firstName())
                 .lastName(event.lastName())
                 .userName(event.userName())
+                .profilePictureId(event.profilePictureId())
                 .side(event.side())
                 .role(event.role())
                 .status(event.status())
@@ -128,6 +130,7 @@ public interface WsMapper {
                 .firstName(event.firstName())
                 .lastName(event.lastName())
                 .userName(event.userName())
+                .profilePictureId(event.profilePictureId())
                 .side(event.side())
                 .role(event.role())
                 .status(event.status())
@@ -141,6 +144,7 @@ public interface WsMapper {
                 .firstName(event.firstName())
                 .lastName(event.lastName())
                 .userName(event.userName())
+                .profilePictureId(event.profilePictureId())
                 .side(event.side())
                 .role(event.role())
                 .status(event.status())
@@ -154,6 +158,7 @@ public interface WsMapper {
                 .firstName(event.firstName())
                 .lastName(event.lastName())
                 .userName(event.userName())
+                .profilePictureId(event.profilePictureId())
                 .role(event.role())
                 .build();
     }
@@ -165,6 +170,7 @@ public interface WsMapper {
                 .firstName(event.firstName())
                 .lastName(event.lastName())
                 .userName(event.userName())
+                .profilePictureId(event.profilePictureId())
                 .role(event.role())
                 .build();
     }

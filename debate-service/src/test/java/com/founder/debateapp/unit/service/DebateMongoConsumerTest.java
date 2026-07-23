@@ -151,32 +151,37 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantJoined_shouldAddParticipant() {
+        var event = new ParticipantJoinedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "picture-20", "OBSERVER", "PARTICIPANT", "ACCEPTED");
         var user = buildUserEmbed(20);
-        when(helper.resolveUserEmbed(20)).thenReturn(user);
+        when(documentMapper.toUserEmbed(event)).thenReturn(user);
         var participantItem = ParticipantItem.builder().participantId(1).user(user)
                 .side("OBSERVER").role("PARTICIPANT").status("ACCEPTED").build();
         when(documentMapper.toParticipantItem(1, user, "OBSERVER", "PARTICIPANT", "ACCEPTED"))
                 .thenReturn(participantItem);
-        var event = new ParticipantJoinedEvent(1, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "ACCEPTED");
 
         consumer.handleParticipantJoined(event);
 
+        verify(documentMapper).toUserEmbed(event);
+        verifyNoInteractions(helper);
         verify(participantDocumentService).addParticipant(10, participantItem);
     }
 
     @Test
     void handleParticipantInvited_shouldReplaceParticipantWithInvitedState() {
+        var event = new ParticipantInvitedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "picture-20", "OBSERVER", "PARTICIPANT", "INVITED");
         var user = buildUserEmbed(20);
-        when(helper.resolveUserEmbed(20)).thenReturn(user);
+        when(documentMapper.toUserEmbed(event)).thenReturn(user);
         var participantItem = ParticipantItem.builder().participantId(1).user(user)
                 .side("OBSERVER").role("PARTICIPANT").status("INVITED").build();
         when(documentMapper.toParticipantItem(1, user, "OBSERVER", "PARTICIPANT", "INVITED"))
                 .thenReturn(participantItem);
-        var event = new ParticipantInvitedEvent(1, 10, 20, "John", "Doe", "johndoe",
-                "OBSERVER", "PARTICIPANT", "INVITED");
 
         consumer.handleParticipantInvited(event);
 
+        verify(documentMapper).toUserEmbed(event);
+        verifyNoInteractions(helper);
         verify(participantDocumentService).addParticipant(10, participantItem);
     }
 

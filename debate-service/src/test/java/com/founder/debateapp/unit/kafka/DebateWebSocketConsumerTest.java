@@ -146,32 +146,32 @@ class DebateWebSocketConsumerTest {
     @Test
     void handleParticipantJoined_shouldPublishToDebate() {
         var event = new ParticipantJoinedEvent(1, 10, 20, "John", "Doe", "johndoe",
-                "OBSERVER", "PARTICIPANT", "ACCEPTED");
+                "picture-20", "OBSERVER", "PARTICIPANT", "ACCEPTED");
         var response = new ParticipantResponse(1,
-                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
                 null, null, null);
-        when(wsMapper.toParticipantResponse(event, null)).thenReturn(response);
+        when(wsMapper.toParticipantResponse(event)).thenReturn(response);
 
         consumer.handleParticipantJoined(event);
 
-        verify(wsMapper).toParticipantResponse(event, null);
+        verify(wsMapper).toParticipantResponse(event);
         verify(wsPublisher).publishToDebate(10, "PARTICIPANT_JOINED", response);
     }
 
     @Test
     void handleParticipantAccepted_shouldPublishAndNotifyUser() {
         var event = new ParticipantAcceptedEvent(1, 10, 20, "John", "Doe", "johndoe",
-                "OBSERVER", "PARTICIPANT", "ACCEPTED");
+                "picture-20", "OBSERVER", "PARTICIPANT", "ACCEPTED");
         var response = new ParticipantResponse(1,
-                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
                 null, null, null);
         var notification = new WsNotification(1, 20, null, null, null, null, null, "ACCEPTED");
-        when(wsMapper.toParticipantResponse(event, null)).thenReturn(response);
+        when(wsMapper.toParticipantResponse(event)).thenReturn(response);
         when(wsMapper.toNotification(event)).thenReturn(notification);
 
         consumer.handleParticipantAccepted(event);
 
-        verify(wsMapper).toParticipantResponse(event, null);
+        verify(wsMapper).toParticipantResponse(event);
         verify(wsMapper).toNotification(event);
         verify(wsPublisher).publishToDebate(10, "PARTICIPANT_ACCEPTED", response);
         verify(wsPublisher).notifyUser(20, "PARTICIPANT_ACCEPTED", 10, notification);
@@ -260,17 +260,17 @@ class DebateWebSocketConsumerTest {
     @Test
     void handleParticipantKicked_shouldPublishAndNotify() {
         var event = new ParticipantKickedEvent(1, 10, 20, "John", "Doe", "johndoe",
-                "OBSERVER", "PARTICIPANT", "KICKED");
+                "picture-20", "OBSERVER", "PARTICIPANT", "KICKED");
         var response = new ParticipantResponse(1,
-                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
                 null, null, null);
         var notification = new WsNotification(1, 20, null, null, null, null, null, "KICKED");
-        when(wsMapper.toParticipantResponse(event, null)).thenReturn(response);
+        when(wsMapper.toParticipantResponse(event)).thenReturn(response);
         when(wsMapper.toNotification(event)).thenReturn(notification);
 
         consumer.handleParticipantKicked(event);
 
-        verify(wsMapper).toParticipantResponse(event, null);
+        verify(wsMapper).toParticipantResponse(event);
         verify(wsMapper).toNotification(event);
         verify(wsPublisher).publishToDebate(10, "PARTICIPANT_KICKED", response);
         verify(wsPublisher).notifyUser(20, "PARTICIPANT_KICKED", 10, notification);
@@ -279,7 +279,7 @@ class DebateWebSocketConsumerTest {
     @Test
     void handleParticipantModeratorAssigned_shouldPublishAndNotify() {
         var event = new ParticipantModeratorAssignedEvent(1, 10, 20, "John", "Doe", "johndoe",
-                "MODERATOR");
+                "picture-20", "MODERATOR");
         var notification = new WsNotification(1, 20, null, null, null, null, "MODERATOR", null);
         when(wsMapper.toNotification(event)).thenReturn(notification);
 
@@ -296,7 +296,7 @@ class DebateWebSocketConsumerTest {
         assertThat(response.user().firstName()).isEqualTo("John");
         assertThat(response.user().lastName()).isEqualTo("Doe");
         assertThat(response.user().userName()).isEqualTo("johndoe");
-        assertThat(response.user().profilePictureId()).isNull();
+        assertThat(response.user().profilePictureId()).isEqualTo("picture-20");
         assertThat(response.role()).isEqualTo("MODERATOR");
         assertThat(response.side()).isNull();
         assertThat(response.status()).isNull();
@@ -305,7 +305,7 @@ class DebateWebSocketConsumerTest {
     @Test
     void handleParticipantModeratorRemoved_shouldPublishAndNotify() {
         var event = new ParticipantModeratorRemovedEvent(1, 10, 20, "John", "Doe", "johndoe",
-                "PARTICIPANT");
+                "picture-20", "PARTICIPANT");
         var notification = new WsNotification(1, 20, null, null, null, null, "PARTICIPANT", null);
         when(wsMapper.toNotification(event)).thenReturn(notification);
 
@@ -322,7 +322,7 @@ class DebateWebSocketConsumerTest {
         assertThat(response.user().firstName()).isEqualTo("John");
         assertThat(response.user().lastName()).isEqualTo("Doe");
         assertThat(response.user().userName()).isEqualTo("johndoe");
-        assertThat(response.user().profilePictureId()).isNull();
+        assertThat(response.user().profilePictureId()).isEqualTo("picture-20");
         assertThat(response.role()).isEqualTo("PARTICIPANT");
         assertThat(response.side()).isNull();
         assertThat(response.status()).isNull();

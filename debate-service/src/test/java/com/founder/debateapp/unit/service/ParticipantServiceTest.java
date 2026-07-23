@@ -3,8 +3,10 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
+import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
+import com.founder.debateapp.event.ParticipantJoinedEvent;
 import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.EventMapper;
@@ -12,6 +14,7 @@ import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
+import com.founder.debateapp.service.redis.UserProfileCacheService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -36,6 +39,7 @@ class ParticipantServiceTest {
     @Mock private DebateMapper debateMapper;
     @Mock private OutboxHelper outboxHelper;
     @Mock private DebateServiceHelper helper;
+    @Mock private UserProfileCacheService userProfileCacheService;
 
     @InjectMocks private ParticipantService participantService;
 
@@ -107,8 +111,17 @@ class ParticipantServiceTest {
     @Test
     void join_publicDebate_newUser_shouldAutoAcceptAsObserver() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        var profile = CachedUserProfileDocument.builder()
+                .userId(20)
+                .profilePictureId("picture-20")
+                .build();
+        var event = new ParticipantJoinedEvent(
+                1, 1, 20, null, null, null, "picture-20",
+                "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(helper.findActiveById(1)).thenReturn(debate);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
+        when(userProfileCacheService.getOrLoad(20)).thenReturn(profile);
+        when(eventMapper.toParticipantJoinedEvent(any(DebateParticipant.class), eq(profile))).thenReturn(event);
         stubSaveWithId(null, 1);
         when(debateMapper.toParticipantResponse(any())).thenReturn(
                 buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED"));
@@ -117,7 +130,9 @@ class ParticipantServiceTest {
 
         assertThat(result.status()).isEqualTo("ACCEPTED");
         assertThat(result.side()).isEqualTo("OBSERVER");
-        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_JOINED), any());
+        verify(userProfileCacheService).getOrLoad(20);
+        verify(eventMapper).toParticipantJoinedEvent(any(DebateParticipant.class), eq(profile));
+        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_JOINED, event);
     }
 
     @Test
@@ -234,7 +249,7 @@ class ParticipantServiceTest {
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.INVITED);
         assertThat(result.id()).isEqualTo(5);
         verify(participantRepository).save(participant);
-        verify(eventMapper).toParticipantInvitedEvent(participant);
+        verify(eventMapper).toParticipantInvitedEvent(participant, null);
         verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_INVITED, null);
     }
 
