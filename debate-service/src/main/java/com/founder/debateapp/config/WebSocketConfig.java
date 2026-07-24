@@ -33,6 +33,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
+        config.setPreservePublishOrder(true);
         config.enableSimpleBroker("/topic", "/queue")
                 .setHeartbeatValue(new long[]{30000, 30000})
                 .setTaskScheduler(heartbeatScheduler());

@@ -11,10 +11,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.config.ChannelRegistration;
+import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.messaging.simp.config.SimpleBrokerRegistration;
 import org.springframework.messaging.support.ChannelInterceptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class WebSocketConfigTest {
@@ -33,6 +36,29 @@ class WebSocketConfigTest {
 
     @Mock
     private ChannelRegistration registration;
+
+    @Mock
+    private MessageBrokerRegistry messageBrokerRegistry;
+
+    @Mock
+    private SimpleBrokerRegistration simpleBrokerRegistration;
+
+    @Test
+    void configureMessageBroker_shouldPreservePublishOrder() {
+        WebSocketConfig config = new WebSocketConfig(
+                handshakeInterceptor,
+                authChannelInterceptor,
+                subscriptionAuthorizationInterceptor,
+                presenceChannelInterceptor);
+        when(messageBrokerRegistry.enableSimpleBroker("/topic", "/queue"))
+                .thenReturn(simpleBrokerRegistration);
+        when(simpleBrokerRegistration.setHeartbeatValue(new long[]{30000, 30000}))
+                .thenReturn(simpleBrokerRegistration);
+
+        config.configureMessageBroker(messageBrokerRegistry);
+
+        verify(messageBrokerRegistry).setPreservePublishOrder(true);
+    }
 
     @Test
     void configureClientInboundChannel_subscriptionAuthorizationShouldPrecedePresence() {
