@@ -3,6 +3,12 @@ server:
   servlet:
     context-path: /api/v1
 
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
 spring:
   application:
     name: debate-service
