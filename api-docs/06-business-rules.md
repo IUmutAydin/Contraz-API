@@ -17,11 +17,10 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 - Max 20 katılımcı (OBSERVER hariç — observer'lar limite sayılmaz)
 
 ## Durum (Debate)
-- SCHEDULED → ACTIVE (start, CREATOR)
-- ACTIVE → COMPLETED (end, CREATOR/MODERATOR)
-- SCHEDULED → CANCELLED (cancel, CREATOR/MODERATOR)
-- ACTIVE → CANCELLED
-- ACTIVE → DEPLETED (otomatik, son creator/moderator 300sn sonra)
+- DRAFT / SCHEDULED → LIVE (start, CREATOR/MODERATOR)
+- LIVE → COMPLETED (end, CREATOR/MODERATOR)
+- DRAFT / SCHEDULED / LIVE → CANCELLED (cancel, CREATOR/MODERATOR)
+- LIVE → DEPLETED (otomatik, son creator/moderator 300sn sonra)
 - SİLİNMİŞ debate'ler soft-delete
 
 ## Dosya
@@ -41,13 +40,16 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 
 ## Reaction
 - Bir argüman için tek reaksiyon (add → change → remove)
-- ACCEPTED katılımcı tepki verebilir
+- Reaction write authenticated kullanıcı kimliğiyle yapılır
+- Mevcut write yolu debate, argument veya participant varlığını doğrulamaz
 - Redis-first write, MongoDB'ye scheduled flush
 
 ## Chat & Argüman
-- Sadece ACCEPTED katılımcı gönderebilir
-- Düzenleme/silme: sadece mesaj/argüman sahibi (moderator silebilir)
-- Observer gönderebilir mi? → HAYIR (OBSERVER_NOT_ALLOWED)
+- Chat: ACCEPTED katılımcı gönderebilir; OBSERVER dahildir
+- Argüman: debate LIVE olmalı; ACCEPTED ve FOR/AGAINST tarafındaki katılımcı gönderebilir
+- Düzenleme/silme: sadece mesaj/argüman sahibi; CREATOR/MODERATOR override'ı yoktur
+- Yeni reply parent'ı aynı debate içinde bulunmalı ve silinmemiş olmalıdır
+- Response ve WS payload'ında `replyTo`, parent UUID yerine güncel preview nesnesidir
 
 ## Presence
 - Online = WS SUBSCRIBE /topic/debate/{id} yapmış
@@ -67,7 +69,7 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 |-------|-------|
 | Debate oluştur | Herkes |
 | Debate güncelle/sil | CREATOR |
-| start/end/cancel | CREATOR (end/cancel: CREATOR + MODERATOR) |
+| start/end/cancel | CREATOR + MODERATOR |
 | invite/approve/kick | CREATOR + MODERATOR |
 | moderator ata/kaldır | SADECE CREATOR |
 | side change | CREATOR + MODERATOR |

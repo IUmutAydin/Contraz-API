@@ -14,7 +14,7 @@ WS protokol detayı (CONNECT, SUBSCRIBE, envelope): `08-websocket.md`
 
 | İşlem | Yetki |
 |-------|-------|
-| send | ACCEPTED (OBSERVER hariç) |
+| send | ACCEPTED (OBSERVER dahil) |
 | edit / delete | Mesaj sahibi |
 
 ### Argument
@@ -28,9 +28,11 @@ WS protokol detayı (CONNECT, SUBSCRIBE, envelope): `08-websocket.md`
 
 | İşlem | Yetki |
 |-------|-------|
-| add / change / remove | ACCEPTED (kendi reaksiyonu) |
+| add / change / remove | Authenticated kullanıcı (kendi reaksiyonu) |
 
 Bir argüman için tek reaksiyon: add → change → remove.
+
+Mevcut Redis-first write yolu debate, argument veya participant varlığını doğrulamaz. Read endpoint'i ise debate erişim kontrolü uygular.
 
 ### Vote
 
@@ -76,6 +78,12 @@ Chat ve argument create request'lerinde `replyTo` parent UUID olarak gönderilir
 | `deleted` | Parent içeriğin silinme durumu |
 
 Yeni reply oluşturulurken parent aynı debate içinde bulunmalı ve silinmemiş olmalıdır. Liste cevaplarında silinmiş parent yalnız `id`, `createdAt`, `updatedAt` ve `deleted=true` alanlarıyla döner; kullanıcı ve içerik alanları gizlenir.
+
+`ChatMessageResponse`: `messageId`, `user`, `content`, `replyTo`, `createdAt`, `editedAt`, `deleted`.
+
+`ArgumentResponse`: `argumentId`, `participantId`, `user`, `side`, `content`, `replyTo`, `createdAt`, `updatedAt`, `reactionCounts`.
+
+Chat/argument REST response'u ile `SENT`/`EDITED` ve `ADDED`/`UPDATED` WebSocket event payload'u aynı response sözleşmesini kullanır.
 
 ### Reaction
 
@@ -128,15 +136,15 @@ Açıklamalar: `07-error-codes.md`. Burada sadece numaralar + isim:
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /debates/{id}/chat | 400 DEBATE_NOT_FOUND, 403 NOT_PARTICIPANT, 404 OBSERVER_NOT_ALLOWED |
+| POST /debates/{id}/chat | 400 DEBATE_NOT_FOUND, 403 NOT_PARTICIPANT |
 | PUT /debates/{id}/chat/{msgId} | 400, 405 NOT_OWNER, 407 MESSAGE_NOT_FOUND |
 | DELETE /debates/{id}/chat/{msgId} | 400, 405 NOT_OWNER, 407 MESSAGE_NOT_FOUND |
 | POST /debates/{id}/argument | 400, 403 NOT_PARTICIPANT, 404 OBSERVER_NOT_ALLOWED |
 | PUT /debates/{id}/argument/{argId} | 400, 405 NOT_OWNER, 406 ARGUMENT_NOT_FOUND |
 | DELETE /debates/{id}/argument/{argId} | 400, 405 NOT_OWNER, 406 ARGUMENT_NOT_FOUND |
-| POST /debates/{id}/argument/{argId}/react | 400, 406 ARGUMENT_NOT_FOUND, 416 DUPLICATE_REACTION |
-| PUT /debates/{id}/argument/{argId}/react | 400, 417 REACTION_NOT_FOUND |
-| DELETE /debates/{id}/argument/{argId}/react | 400, 417 REACTION_NOT_FOUND |
+| POST /debates/{id}/argument/{argId}/react | 400 validation, 416 DUPLICATE_REACTION |
+| PUT /debates/{id}/argument/{argId}/react | 400 validation, 417 REACTION_NOT_FOUND |
+| DELETE /debates/{id}/argument/{argId}/react | 417 REACTION_NOT_FOUND |
 | POST /debates/{id}/vote | 400, 415 ONLY_OBSERVER_CAN_VOTE, 418 VOTING_NOT_OPEN |
 | POST /debates/{id}/vote/open | 400, 409 NOT_CREATOR_OR_MODERATOR |
 | POST /debates/{id}/vote/close | 400, 409 NOT_CREATOR_OR_MODERATOR |

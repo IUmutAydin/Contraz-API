@@ -8,7 +8,7 @@ Online/offline takibi tamamen **WS-driven**'dır. REST heartbeat endpoint'i YOKT
 |----------|---------|
 | GET /presence/online | Online kullanıcıların enriched listesi (profil + debate başlığı) |
 
-Response her kullanıcı için: userId, profil bilgileri, currentDebate, debate başlığı.
+Response her kullanıcı için: `userId`, `firstName`, `lastName`, `userName`, `profilePictureId`, `debateId`, `debateTitle`.
 
 ## Mekanizma (WS)
 
@@ -20,14 +20,7 @@ Presence, STOMP SUBSCRIBE/UNSUBSCRIBE ile tetiklenir (Detay: 08-websocket.md).
 | UNSUBSCRIBE | OFFLINE | PresenceChannelInterceptor |
 | WS Disconnect | OFFLINE | WebSocketDisconnectHandler |
 
-Her SUBSCRIBE'da presence key yenilenir (TTL refresh).
-
-## Redis Key'leri
-
-| Key | Tip | TTL | Açıklama |
-|-----|-----|-----|----------|
-| `presence:user:{uid}` | Hash | 60s | lastSeen, status, currentDebate |
-| `presence:online` | Set | 60s | Online userId set |
+Presence, Redis OM `CachedPresenceDocument` olarak saklanır: `userId`, `status`, `lastSeen`, `currentDebate`. SUBSCRIBE sırasında `ONLINE`, UNSUBSCRIBE/disconnect sırasında `OFFLINE` yazılır. Mevcut WS akışında periyodik heartbeat veya subscribe ile yenilenen presence TTL'i yoktur.
 
 ## Depletion Timer
 

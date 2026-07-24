@@ -63,6 +63,5 @@ Açıklamalar: `07-error-codes.md`. Burada sadece numaralar + isim:
 |----------|-------------|
 | POST /files/profile-pictures | 501 FILE_TOO_LARGE, 502 UNSUPPORTED_FILE_TYPE |
 | POST /files/profile-pictures/{fileId}/confirm | 500 FILE_NOT_FOUND, 504 FILE_OWNERSHIP_ERROR |
-| DELETE /files/profile-pictures/{fileId} | 500, 504 |
 
 Detay: Swagger → Profile Pictures

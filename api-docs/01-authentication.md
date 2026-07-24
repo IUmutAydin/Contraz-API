@@ -3,17 +3,33 @@
 Register → Activate → Login → Token → Refresh → Logout
 
 1. POST /auth/register     → 202 (aktivasyon kodu email, 10dk)
-2. GET  /auth/activate     → 200 (hesap aktif)
+2. GET  /auth/activate-account → 200 (hesap aktif)
 3. POST /auth/authenticate → 200 { token, refreshToken }
 4. Authorization: Bearer <token>
 5. POST /auth/refresh      → 200 (rotation)
 6. POST /auth/logout       → 204
 
 Token: Access JWT 15dk, Refresh UUID 7gün
-Diğer: GET /auth/check-username, POST /auth/resend-activation
+Diğer: GET /auth/check-username, POST /auth/resend-activation, POST /auth/forgot-password, POST /auth/reset-password
 
 Detay: Swagger → Authentication
 Kullanıcı/Profil: Swagger → User / Profile
+
+## Kullanıcı ve Profil Endpoint'leri
+
+| Endpoint | Amaç |
+|----------|------|
+| GET /user/me | Giriş yapan kullanıcının hesabı |
+| PUT / PATCH /user/me | Hesap bilgilerini tam/kısmi güncelle |
+| DELETE /user/me | Hesabı soft-delete et |
+| POST /user/me/change-email | Email değişikliği başlat |
+| POST /user/me/confirm-email | Email değişikliğini doğrula |
+| POST /user/me/change-password | Şifre değişikliği başlat |
+| POST /user/me/confirm-password | Şifre değişikliğini doğrula |
+| GET /user/me/profile | Kendi profilini getir |
+| PUT /user/me/profile | Kendi profilini güncelle |
+| GET /users/search | Kullanıcı ara |
+| GET /users/{id}/profile | Public kullanıcı profilini getir |
 
 ## Profil Güncelleme
 

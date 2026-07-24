@@ -2,18 +2,20 @@
 
 ## State Machine
 
-SCHEDULED ──start──▶ ACTIVE ──end──▶ COMPLETED
-     │                          
-     └──cancel──▶ CANCELLED    
+DRAFT ───────┐
+             ├──start──▶ LIVE ──end──▶ COMPLETED
+SCHEDULED ───┘             │
+     │                     └──cancel──▶ CANCELLED
+     └──cancel──▶ CANCELLED
+DRAFT ─────────cancel──────▶ CANCELLED
 
-ACTIVE ──(son creator/mod, 300sn)──▶ DEPLETED
+LIVE ──(son creator/mod, 300sn)──▶ DEPLETED
 
 | İşlem | Yetki |
 |--------|-------|
 | Oluştur | Herkes |
 | Güncelle/Sil | CREATOR |
-| start | CREATOR |
-| end/cancel | CREATOR, MODERATOR |
+| start/end/cancel | CREATOR, MODERATOR |
 | DEPLETED | Otomatik (300sn grace period) |
 
 DEPLETED mekanizması için → Detay: 09-presence.md
@@ -24,7 +26,7 @@ format, visibility, maxParticipants (max 20, observer hariç), tags (sadece mevc
 
 ## WS Event'leri
 
-Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile. Detay: 08-websocket.md
+Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayınlanır. `DEBATE_STARTED`, `DEBATE_COMPLETED`, `DEBATE_CANCELLED` ve `DEBATE_DEPLETED` ayrıca accepted kullanıcılara `/user/queue/notifications` üzerinden gönderilir. Detay: 08-websocket.md
 
 | Event | Tetikleyici REST |
 |-------|-----------------|
@@ -42,14 +44,18 @@ Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile. Deta
 | Endpoint | Pagination | Kaynak |
 |----------|-----------|--------|
 | GET /debates | Page-based (Spring Pageable) | MongoDB |
+| GET /debates/participated | Page-based (Spring Pageable) | MongoDB |
 | GET /debates/live | YOK | Redis cache |
 | GET /debates/tags | YOK (liste) | PostgreSQL |
+| GET /debates/{id} | YOK | Redis / MongoDB |
 
 **GET /debates** — Spring Pageable (`page`, `size`, `sort` parametreleri)
 - Default sort: `createdAt,DESC`
 - Sort alanları: createdAt, scheduledAt, startedAt, title, debateId
-- Filtreler: status, visibility, format, tags (List\<String\>), search (title/description)
+- Filtreler: status, visibility, format, tags (List\<String\>), search (title/description), creatorId
 - Response: `Page<DebateListResponse>` (content, totalPages, totalElements, ...)
+
+**GET /debates/participated** — `userId` zorunludur; belirtilen kullanıcının `DECLINED` dışındaki participant kayıtlarına ait debate'leri sayfalı döner. `JOIN_REQUESTED` kayıtları dahildir.
 
 **GET /debates/live** — Filtreli liste (pagination yok)
 - Filtreler: format, visibility, tags, search
@@ -64,9 +70,9 @@ Açıklamalar → Detay: 07-error-codes.md
 |----------|-------------|
 | POST /debates | 414 (TAG_NOT_FOUND) |
 | PUT/PATCH/DELETE /debates/{id} | 400 (DEBATE_NOT_FOUND), 412 (NOT_CREATOR) |
-| POST /debates/{id}/start | 400, 411 (INVALID_DEBATE_STATUS), 412 |
-| POST /debates/{id}/end | 400, 411, 412 |
-| POST /debates/{id}/cancel | 400, 411, 412 |
+| POST /debates/{id}/start | 400, 409 (NOT_CREATOR_OR_MODERATOR), 411 (INVALID_DEBATE_STATUS) |
+| POST /debates/{id}/end | 400, 409, 411 |
+| POST /debates/{id}/cancel | 400, 409, 411 |
 
 Detay: Swagger → Debate, Debate Session
 

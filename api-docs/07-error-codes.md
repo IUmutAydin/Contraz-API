@@ -12,8 +12,8 @@
 | `businessErrorCode` | Integer | Business kod (aşağıdaki tablolar) |
 | `businessErrorDescription` | String | Kod açıklaması |
 | `error` | String | HTTP hata mesajı |
-| `validationErrors` | Set\<String\ | Bean Validation hataları |
-| `errors` | Map\<String,String\ | Alan bazlı hatalar |
+| `validationErrors` | Set\<String\> | Bean Validation hataları |
+| `errors` | Map\<String,String\> | Alan bazlı hatalar |
 
 **file-service** farklı bir record formatı kullanır:
 
@@ -58,7 +58,7 @@
 | 400 serisi | debate-service |
 | 500 serisi | file-service |
 
-## debate-service (400–418)
+## debate-service (400–420)
 
 | Code | HTTP Status | Enum Adı | Açıklama |
 |------|-------------|----------|----------|
@@ -81,6 +81,8 @@
 | 416 | 400 BAD_REQUEST | DUPLICATE_REACTION | You have already reacted to this argument |
 | 417 | 404 NOT_FOUND | REACTION_NOT_FOUND | Reaction not found |
 | 418 | 403 FORBIDDEN | VOTING_NOT_OPEN | Voting is not open for this debate |
+| 419 | 503 SERVICE_UNAVAILABLE | LIVEKIT_API_ERROR | LiveKit API call failed |
+| 420 | 503 SERVICE_UNAVAILABLE | VOICE_NOT_AVAILABLE | Voice chat is not available for this debate |
 
 ## user-service (304–315)
 

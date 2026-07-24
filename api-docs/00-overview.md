@@ -21,7 +21,8 @@ api.contraz.app/swagger-ui.html (dev)
 |----------|-------------|--------|--------|----------|
 | Auth | Authentication | /auth/* | user-service | 01-authentication.md |
 | Kullanıcı | User | /user/me/* | user-service | 01-authentication.md |
-| Profil | Profile | /user/me/profile/* | user-service | 01-authentication.md |
+| Kullanıcı Arama / Public Profil | User Profile | /users/search, /users/{id}/profile | user-service | 01-authentication.md |
+| Profil | Profile | /user/me/profile | user-service | 01-authentication.md |
 | Debate | Debate | /debates/* (CRUD, list) | debate-service | 02-debate-lifecycle.md |
 | Debate Session | Debate Session | /debates/{id}/start\|end\|cancel | debate-service | 02-debate-lifecycle.md |
 | Katılımcı | Debate Participant | /debates/{id}/join\|invite\|... | debate-service | 03-participant-flow.md |

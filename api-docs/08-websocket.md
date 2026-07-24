@@ -78,7 +78,7 @@ Native browser WebSocket ve SockJS API'leri handshake sırasında arbitrary `Aut
 | Davet | POST /debates/{id}/invite (REST) | PARTICIPANT_INVITED (user-specific) |
 | Kabul | POST /debates/{id}/accept (REST) | PARTICIPANT_ACCEPTED |
 | Onayla | POST /debates/{id}/approve/{userId} (REST) | PARTICIPANT_ACCEPTED |
-| Reddet | POST /debates/{id}/decline (REST) | PARTICIPANT_DECLINED (user-specific) |
+| Reddet | POST /debates/{id}/decline (REST) | WS event yayınlanmaz |
 | Ayrıl | POST /debates/{id}/leave (REST) | PARTICIPANT_LEFT |
 | At | DELETE /debates/{id}/kick/{userId} (REST) | PARTICIPANT_KICKED |
 | Mod ata | POST /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_ASSIGNED |
@@ -101,6 +101,12 @@ record WsEnvelope<T>(String event, Integer debateId, Instant timestamp, T data)
   "data": { ... }
 }
 ```
+
+## Event Sıralaması
+
+Simple broker'da `preservePublishOrder=true` aktiftir. Sunucunun aynı client WebSocket session'ına gönderdiği mesajlar publish sırasıyla teslim edilir.
+
+Bu ayar global bir iş sırası oluşturmaz. Eşzamanlı REST istekleri, farklı Kafka consumer group'ları, farklı client session'ları veya reconnect sırasında kaçırılan event'ler arasında toplam sıralama garantisi yoktur. `WsEnvelope` içinde `eventId`, aggregate version veya sequence alanı bulunmadığından client REST response ve WS event'lerini idempotent işleyip gerektiğinde güncel REST snapshot'ını yeniden çekmelidir.
 
 ## Subscription Kanalları
 
@@ -125,7 +131,8 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` ve `/user/queue/
 
 | Event | Kanal | data Tipi | Detay |
 |-------|-------|-----------|-------|
-| DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED/UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
+| DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} + accepted kullanıcılara /user/queue/notifications | WsSessionPayload | 02-debate-lifecycle.md |
+| DEBATE_UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
 | PARTICIPANT_* | /topic/debate/{id} veya /user/queue/notifications | ParticipantResponse / WsNotification | 03-participant-flow.md |
 | CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 04-interactions.md |
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 04-interactions.md |
@@ -156,6 +163,7 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` ve `/user/queue/
 | `firstName` | String |
 | `lastName` | String |
 | `userName` | String |
+| `profilePictureId` | String |
 | `side` | String |
 | `role` | String |
 | `status` | String |
@@ -167,6 +175,14 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` ve `/user/queue/
 | `argumentId` | String |
 | `reactionCounts` | Map\<String,Integer\ |
 | `userReaction` | String |
+
+`userReaction`, işlemi yapan kullanıcının o argümana ait reaksiyonudur ve `null` olabilir. Event debate topic'ine broadcast edildiği için bu alan her subscriber'ın kendi reaksiyonu olarak yorumlanmamalıdır; kişi bazlı kesin görünüm için REST reaction cevabı esas alınmalıdır.
+
+### ChatMessageResponse / ArgumentResponse
+
+Chat ve argument oluşturma/düzenleme event'leri REST response ile aynı payload'u taşır. Her iki tipteki `replyTo` alanı parent UUID değil, `ReplyPreviewResponse` nesnesidir.
+
+`ReplyPreviewResponse`: `id`, `user`, `side`, `content`, `createdAt`, `updatedAt`, `deleted`. Chat preview'ında `side=null` olur; silinmiş parent preview'ında `user`, `side` ve `content` gizlenir.
 
 ## Presence
 

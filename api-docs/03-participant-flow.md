@@ -49,25 +49,28 @@ Hepsi `WsNotification` data tipi ile.
 | PARTICIPANT_INVITED | Davet edilen kullanıcı |
 | PARTICIPANT_JOIN_REQUESTED | Creator + Moderator'lar |
 | PARTICIPANT_ACCEPTED | Kabul edilen kullanıcı |
-| PARTICIPANT_DECLINED | Creator + Moderator'lar |
 | PARTICIPANT_KICKED | Atılan kullanıcı |
 | PARTICIPANT_MODERATOR_ASSIGNED | Atanan kullanıcı |
 | PARTICIPANT_MODERATOR_REMOVED | Kaldırılan kullanıcı |
 | PARTICIPANT_SIDE_CHANGED | Tarafı değiştirilen kullanıcı |
 
-**WsNotification:** participantId, userId, firstName, lastName, userName, side, role, status
+**WsNotification:** participantId, userId, firstName, lastName, userName, profilePictureId, side, role, status
+
+`decline` işlemi participant durumunu günceller ancak mevcut consumer `PARTICIPANT_DECLINED` için WebSocket bildirimi yayınlamaz.
 
 ## Listeleme
 
 | Endpoint | Pagination | Kaynak |
 |----------|-----------|--------|
 | GET /debates/{id}/participants | Page-based (Pageable) | MongoDB |
-| GET /debates/{id}/participants/live | YOK | Redis cache |
+| GET /debates/{id}/participants/me | YOK | PostgreSQL |
 
 **GET /debates/{id}/participants** — Spring Pageable
 - Default: size=50, sort=createdAt,ASC
 - Filtreler: status, role, side
 - Response: `Page<ParticipantResponse>`
+
+**GET /debates/{id}/participants/me** — authenticated kullanıcının `status`, `role` ve `side` bilgisini döner. Participant kaydı yoksa `204 No Content` döner.
 
 ## Error Codes
 
