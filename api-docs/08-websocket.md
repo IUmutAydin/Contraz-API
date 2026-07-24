@@ -182,7 +182,7 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` ve `/user/queue/
 
 Chat ve argument oluşturma/düzenleme event'leri REST response ile aynı payload'u taşır. Her iki tipteki `replyTo` alanı parent UUID değil, `ReplyPreviewResponse` nesnesidir.
 
-`ReplyPreviewResponse`: `id`, `user`, `side`, `content`, `createdAt`, `updatedAt`, `deleted`. Chat preview'ında `side=null` olur; silinmiş parent preview'ında `user`, `side` ve `content` gizlenir.
+`ReplyPreviewResponse`: `id`, `user`, `side`, `content`, `createdAt`, `updatedAt`, `deleted`. Chat preview'ında `side=null` olur. Soft-delete edilmiş parent preview'ında yalnız `content` gizlenir; kullanıcı ve diğer metadata korunur. Fiziksel olarak bulunamayan parent için yalnız `id` ve `deleted=true` dönebilir.
 
 ## Presence
 

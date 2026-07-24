@@ -339,6 +339,61 @@ class DebateActionControllerIT extends BaseIT {
     }
 
     @Test
+    void getArguments_withDeletedReply_hidesOnlyParentContent() throws Exception {
+        int debateId = 755;
+        int userId = 2;
+        int creatorId = 99;
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+        var now = Instant.now();
+        mongoTemplate.save(DebateArgumentDocument.builder()
+                .argumentId("deleted-argument-parent")
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .participantId(1)
+                .user(UserEmbed.builder()
+                        .userId(userId)
+                        .firstName("Test")
+                        .lastName("User")
+                        .userName("testuser")
+                        .build())
+                .side("FOR")
+                .content("Deleted parent content")
+                .createdAt(now.minusSeconds(10))
+                .deleted(true)
+                .build());
+        mongoTemplate.save(DebateArgumentDocument.builder()
+                .argumentId("deleted-argument-reply")
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .participantId(1)
+                .user(UserEmbed.builder()
+                        .userId(userId)
+                        .firstName("Test")
+                        .lastName("User")
+                        .userName("testuser")
+                        .build())
+                .side("FOR")
+                .content("Visible child")
+                .replyTo("deleted-argument-parent")
+                .createdAt(now)
+                .build());
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments.length()").value(1))
+                .andExpect(jsonPath("$.arguments[0].replyTo.id").value("deleted-argument-parent"))
+                .andExpect(jsonPath("$.arguments[0].replyTo.deleted").value(true))
+                .andExpect(jsonPath("$.arguments[0].replyTo.content").doesNotExist())
+                .andExpect(jsonPath("$.arguments[0].replyTo.user.userId").value(userId))
+                .andExpect(jsonPath("$.arguments[0].replyTo.user.userName").value("testuser"))
+                .andExpect(jsonPath("$.arguments[0].replyTo.side").value("FOR"));
+    }
+
+    @Test
     void getReactions_byArgument_returns200() throws Exception {
         int debateId = 10;
         int userId = 99;

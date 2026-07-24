@@ -231,7 +231,7 @@ class DebateChatControllerIT extends BaseIT {
     }
 
     @Test
-    void getMessages_withDeletedReply_hidesParentContentAndUser() throws Exception {
+    void getMessages_withDeletedReply_hidesOnlyParentContent() throws Exception {
         int debateId = 755;
         int userId = 10;
         seedDebateWithParticipant(debateId, userId);
@@ -263,7 +263,8 @@ class DebateChatControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.messages[0].replyTo.id").value("deleted-chat-parent"))
                 .andExpect(jsonPath("$.messages[0].replyTo.deleted").value(true))
                 .andExpect(jsonPath("$.messages[0].replyTo.content").doesNotExist())
-                .andExpect(jsonPath("$.messages[0].replyTo.user").doesNotExist());
+                .andExpect(jsonPath("$.messages[0].replyTo.user.userId").value(userId))
+                .andExpect(jsonPath("$.messages[0].replyTo.user.userName").value("testuser"));
     }
 
     @Test

@@ -77,7 +77,7 @@ Chat ve argument create request'lerinde `replyTo` parent UUID olarak gönderilir
 | `updatedAt` | Son düzenlenme zamanı |
 | `deleted` | Parent içeriğin silinme durumu |
 
-Yeni reply oluşturulurken parent aynı debate içinde bulunmalı ve silinmemiş olmalıdır. Liste cevaplarında silinmiş parent yalnız `id`, `createdAt`, `updatedAt` ve `deleted=true` alanlarıyla döner; kullanıcı ve içerik alanları gizlenir.
+Yeni reply oluşturulurken parent aynı debate içinde bulunmalı ve silinmemiş olmalıdır. Liste cevaplarında soft-delete edilmiş parent'ın yalnız `content` alanı gizlenir; `id`, `user`, `side`, `createdAt`, `updatedAt` ve `deleted=true` korunur. Fiziksel olarak bulunamayan parent için yalnız `id` ve `deleted=true` dönebilir.
 
 `ChatMessageResponse`: `messageId`, `user`, `content`, `replyTo`, `createdAt`, `editedAt`, `deleted`.
 

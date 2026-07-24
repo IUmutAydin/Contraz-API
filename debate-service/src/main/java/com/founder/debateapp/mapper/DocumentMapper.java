@@ -86,7 +86,7 @@ public interface DocumentMapper {
         if (doc == null) return null;
         return ReplyPreviewResponse.builder()
                 .id(doc.getMessageId())
-                .user(doc.isDeleted() ? null : toReplyUserInfo(doc.getUser()))
+                .user(toReplyUserInfo(doc.getUser()))
                 .content(doc.isDeleted() ? null : doc.getContent())
                 .createdAt(doc.getCreatedAt())
                 .updatedAt(doc.getEditedAt())
@@ -98,8 +98,8 @@ public interface DocumentMapper {
         if (doc == null) return null;
         return ReplyPreviewResponse.builder()
                 .id(doc.getArgumentId())
-                .user(doc.isDeleted() ? null : toReplyUserInfo(doc.getUser()))
-                .side(doc.isDeleted() ? null : doc.getSide())
+                .user(toReplyUserInfo(doc.getUser()))
+                .side(doc.getSide())
                 .content(doc.isDeleted() ? null : doc.getContent())
                 .createdAt(doc.getCreatedAt())
                 .updatedAt(doc.getUpdatedAt())
