@@ -15,6 +15,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,6 +33,7 @@ public class ChatService {
 
     public ChatMessageResponse sendMessage(Integer debateId, Integer userId, ChatMessageRequest request) {
         helper.ensureAccepted(debateId, userId);
+        var reply = resolveNewReply(debateId, request.replyTo());
         var userEmbed = helper.resolveUserEmbed(userId);
         var msg = DebateMessageDocument.builder()
                 .messageId(UUID.randomUUID().toString())
@@ -39,7 +44,7 @@ public class ChatService {
                 .createdAt(Instant.now())
                 .build();
         repository.save(msg);
-        var response = documentMapper.toChatMessageResponse(msg);
+        var response = toResponse(msg, reply);
         wsPublisher.publishToDebate(debateId, "CHAT_MESSAGE_SENT", response);
         return response;
     }
@@ -57,7 +62,7 @@ public class ChatService {
 
         repository.updateMessageContent(debateId, messageId, request.content(), Instant.now());
         var response = repository.findByMessageId(debateId, messageId)
-                .map(documentMapper::toChatMessageResponse)
+                .map(updated -> toResponse(debateId, updated))
                 .orElseThrow(MessageNotFoundException::new);
         wsPublisher.publishToDebate(debateId, "CHAT_MESSAGE_EDITED", response);
         return response;
@@ -86,7 +91,7 @@ public class ChatService {
             boolean hasOlder = messages.size() > capped;
             if (hasOlder) messages = messages.subList(0, capped);
             return documentMapper.toChatPageResponse(
-                    messages.stream().map(documentMapper::toChatMessageResponse).toList(),
+                    toResponses(debateId, messages),
                     hasOlder,
                     false
             );
@@ -101,7 +106,7 @@ public class ChatService {
             boolean hasNewer = messages.size() > capped;
             if (hasNewer) messages = messages.subList(0, capped);
             return documentMapper.toChatPageResponse(
-                    messages.stream().map(documentMapper::toChatMessageResponse).toList(),
+                    toResponses(debateId, messages),
                     false,
                     hasNewer
             );
@@ -111,9 +116,57 @@ public class ChatService {
         boolean hasOlder = messages.size() > capped;
         if (hasOlder) messages = messages.subList(0, capped);
         return documentMapper.toChatPageResponse(
-                messages.stream().map(documentMapper::toChatMessageResponse).toList(),
+                toResponses(debateId, messages),
                 hasOlder,
                 false
         );
+    }
+
+    private DebateMessageDocument resolveNewReply(Integer debateId, String replyTo) {
+        if (replyTo == null) return null;
+        var reply = repository.findByMessageId(debateId, replyTo)
+                .orElseThrow(MessageNotFoundException::new);
+        if (reply.isDeleted()) {
+            throw new MessageNotFoundException();
+        }
+        return reply;
+    }
+
+    private ChatMessageResponse toResponse(Integer debateId, DebateMessageDocument message) {
+        if (message.getReplyTo() == null) {
+            return documentMapper.toChatMessageResponse(message);
+        }
+        var reply = repository.findByMessageId(debateId, message.getReplyTo()).orElse(null);
+        return toResponse(message, reply);
+    }
+
+    private ChatMessageResponse toResponse(DebateMessageDocument message, DebateMessageDocument reply) {
+        if (message.getReplyTo() == null) {
+            return documentMapper.toChatMessageResponse(message);
+        }
+        var preview = reply == null
+                ? documentMapper.toDeletedReplyPreview(message.getReplyTo())
+                : documentMapper.toChatReplyPreview(reply);
+        return documentMapper.toChatMessageResponse(message, preview);
+    }
+
+    private List<ChatMessageResponse> toResponses(Integer debateId, List<DebateMessageDocument> messages) {
+        var replyIds = new LinkedHashSet<String>();
+        for (var message : messages) {
+            if (message.getReplyTo() != null) {
+                replyIds.add(message.getReplyTo());
+            }
+        }
+
+        var repliesById = new HashMap<String, DebateMessageDocument>();
+        for (var reply : repository.findByMessageIds(debateId, replyIds)) {
+            repliesById.put(reply.getMessageId(), reply);
+        }
+
+        var responses = new ArrayList<ChatMessageResponse>(messages.size());
+        for (var message : messages) {
+            responses.add(toResponse(message, repliesById.get(message.getReplyTo())));
+        }
+        return responses;
     }
 }

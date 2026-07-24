@@ -7,6 +7,7 @@ import com.founder.debateapp.dto.request.debate.ChatMessageEditRequest;
 import com.founder.debateapp.dto.request.debate.ChatMessageRequest;
 import com.founder.debateapp.dto.response.debate.ChatMessageResponse;
 import com.founder.debateapp.dto.response.debate.ChatPageResponse;
+import com.founder.debateapp.dto.response.debate.ReplyPreviewResponse;
 import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
 import com.founder.debateapp.exception.error.debate.MessageNotFoundException;
 import com.founder.debateapp.exception.error.debate.NotOwnerException;
@@ -118,6 +119,44 @@ class ChatServiceTest {
         verify(repository).save(any(DebateMessageDocument.class));
         verify(documentMapper).toChatMessageResponse(any(DebateMessageDocument.class));
         verify(wsPublisher).publishToDebate(eq(1), eq("CHAT_MESSAGE_SENT"), any(ChatMessageResponse.class));
+    }
+
+    @Test
+    void sendMessage_withReply_shouldPublishReplyPreview() {
+        var parent = buildMessage("parent-1", 20);
+        var preview = ReplyPreviewResponse.builder()
+                .id("parent-1")
+                .content("Hello world")
+                .createdAt(parent.getCreatedAt())
+                .build();
+        var response = ChatMessageResponse.builder()
+                .messageId("msg-1")
+                .content("Reply")
+                .replyTo(preview)
+                .createdAt(Instant.now())
+                .build();
+        when(repository.findByMessageId(1, "parent-1")).thenReturn(Optional.of(parent));
+        when(helper.resolveUserEmbed(10)).thenReturn(buildUserEmbed(10));
+        when(repository.save(any(DebateMessageDocument.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(documentMapper.toChatReplyPreview(parent)).thenReturn(preview);
+        when(documentMapper.toChatMessageResponse(any(DebateMessageDocument.class), eq(preview)))
+                .thenReturn(response);
+
+        var result = service.sendMessage(1, 10, new ChatMessageRequest("Reply", "parent-1"));
+
+        assertThat(result.replyTo()).isEqualTo(preview);
+        verify(wsPublisher).publishToDebate(1, "CHAT_MESSAGE_SENT", response);
+    }
+
+    @Test
+    void sendMessage_missingReply_shouldThrowMessageNotFound() {
+        when(repository.findByMessageId(1, "missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.sendMessage(1, 10, new ChatMessageRequest("Reply", "missing")))
+                .isInstanceOf(MessageNotFoundException.class);
+
+        verify(repository, never()).save(any());
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
     }
 
     @Test

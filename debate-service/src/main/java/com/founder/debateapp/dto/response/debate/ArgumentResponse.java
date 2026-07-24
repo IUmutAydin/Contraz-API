@@ -13,7 +13,7 @@ public record ArgumentResponse(
     @Schema(description = "User information of the argument author") UserInfo user,
     @Schema(description = "Side the argument supports", example = "FOR") String side,
     @Schema(description = "Content of the argument", example = "Studies show that AI tutoring improves student outcomes by 30%.") String content,
-    @Schema(description = "UUID of the parent argument this replies to, if any", example = "550e8400-e29b-41d4-a716-446655440001") String replyTo,
+    @Schema(description = "Preview of the parent argument, if any") ReplyPreviewResponse replyTo,
     @Schema(description = "Timestamp when the argument was created", example = "2026-07-01T18:15:30Z") Instant createdAt,
     @Schema(description = "Timestamp when the argument was last edited", example = "2026-07-01T18:20:00Z") Instant updatedAt,
     @Schema(description = "Reaction counts grouped by type", example = "{\"LIKE\":12,\"DISLIKE\":2}") Map<String, Integer> reactionCounts

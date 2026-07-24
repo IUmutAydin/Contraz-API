@@ -37,10 +37,17 @@ public interface DocumentMapper {
     UserEmbed toUserEmbed(ParticipantJoinRequestedEvent event);
 
     @Mapping(source = "user", target = "user")
+    @Mapping(target = "replyTo", ignore = true)
     @Mapping(target = "reactionCounts", ignore = true)
     ArgumentResponse toArgumentResponse(DebateArgumentDocument doc);
 
     default ArgumentResponse toArgumentResponse(DebateArgumentDocument doc, Map<String, Integer> reactionCounts) {
+        return toArgumentResponse(doc, null, reactionCounts);
+    }
+
+    default ArgumentResponse toArgumentResponse(DebateArgumentDocument doc,
+                                                ReplyPreviewResponse replyTo,
+                                                Map<String, Integer> reactionCounts) {
         return ArgumentResponse.builder()
                 .argumentId(doc.getArgumentId())
                 .participantId(doc.getParticipantId())
@@ -52,7 +59,7 @@ public interface DocumentMapper {
                         doc.getUser().getProfilePictureId()))
                 .side(doc.getSide())
                 .content(doc.getContent())
-                .replyTo(doc.getReplyTo())
+                .replyTo(replyTo)
                 .createdAt(doc.getCreatedAt())
                 .updatedAt(doc.getUpdatedAt())
                 .reactionCounts(reactionCounts != null ? reactionCounts : Map.of())
@@ -63,7 +70,59 @@ public interface DocumentMapper {
     ReactionResponse toReactionResponse(DebateReactionDocument doc);
 
     @Mapping(source = "user", target = "user")
+    @Mapping(target = "replyTo", ignore = true)
     ChatMessageResponse toChatMessageResponse(DebateMessageDocument doc);
+
+    @Mapping(source = "doc.messageId", target = "messageId")
+    @Mapping(source = "doc.user", target = "user")
+    @Mapping(source = "doc.content", target = "content")
+    @Mapping(source = "replyTo", target = "replyTo")
+    @Mapping(source = "doc.createdAt", target = "createdAt")
+    @Mapping(source = "doc.editedAt", target = "editedAt")
+    @Mapping(source = "doc.deleted", target = "deleted")
+    ChatMessageResponse toChatMessageResponse(DebateMessageDocument doc, ReplyPreviewResponse replyTo);
+
+    default ReplyPreviewResponse toChatReplyPreview(DebateMessageDocument doc) {
+        if (doc == null) return null;
+        return ReplyPreviewResponse.builder()
+                .id(doc.getMessageId())
+                .user(doc.isDeleted() ? null : toReplyUserInfo(doc.getUser()))
+                .content(doc.isDeleted() ? null : doc.getContent())
+                .createdAt(doc.getCreatedAt())
+                .updatedAt(doc.getEditedAt())
+                .deleted(doc.isDeleted())
+                .build();
+    }
+
+    default ReplyPreviewResponse toArgumentReplyPreview(DebateArgumentDocument doc) {
+        if (doc == null) return null;
+        return ReplyPreviewResponse.builder()
+                .id(doc.getArgumentId())
+                .user(doc.isDeleted() ? null : toReplyUserInfo(doc.getUser()))
+                .side(doc.isDeleted() ? null : doc.getSide())
+                .content(doc.isDeleted() ? null : doc.getContent())
+                .createdAt(doc.getCreatedAt())
+                .updatedAt(doc.getUpdatedAt())
+                .deleted(doc.isDeleted())
+                .build();
+    }
+
+    default ReplyPreviewResponse.UserInfo toReplyUserInfo(UserEmbed user) {
+        if (user == null) return null;
+        return new ReplyPreviewResponse.UserInfo(
+                user.getUserId(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getUserName(),
+                user.getProfilePictureId());
+    }
+
+    default ReplyPreviewResponse toDeletedReplyPreview(String id) {
+        return ReplyPreviewResponse.builder()
+                .id(id)
+                .deleted(true)
+                .build();
+    }
 
     @Mapping(source = "participantId", target = "id")
     @Mapping(source = "user", target = "user")

@@ -60,6 +60,34 @@ class DebateActionControllerIT extends BaseIT {
     }
 
     @Test
+    void addArgument_withReply_returnsParentPreview() throws Exception {
+        int debateId = 752;
+        int userId = 2;
+        int creatorId = 99;
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+        String parentId = seedArgument(debateId, userId, "Parent argument");
+
+        var request = new ArgumentCreateRequest("Reply argument", parentId);
+
+        mockMvc.perform(post("/debates/{id}/argument", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.replyTo.id").value(parentId))
+                .andExpect(jsonPath("$.replyTo.user.userId").value(userId))
+                .andExpect(jsonPath("$.replyTo.side").value("FOR"))
+                .andExpect(jsonPath("$.replyTo.content").value("Parent argument"))
+                .andExpect(jsonPath("$.replyTo.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.replyTo.deleted").value(false));
+    }
+
+    @Test
     void addArgument_observer_returns403() throws Exception {
         int debateId = 2;
         int userId = 2;
@@ -271,6 +299,43 @@ class DebateActionControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.arguments.length()").value(2))
                 .andExpect(jsonPath("$.hasOlder").isBoolean())
                 .andExpect(jsonPath("$.hasNewer").isBoolean());
+    }
+
+    @Test
+    void getArguments_withReply_returnsParentPreview() throws Exception {
+        int debateId = 754;
+        int userId = 2;
+        int creatorId = 99;
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+        String parentId = seedArgument(debateId, userId, "Parent from list");
+        mongoTemplate.save(DebateArgumentDocument.builder()
+                .argumentId("argument-list-reply")
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .participantId(1)
+                .user(UserEmbed.builder()
+                        .userId(userId)
+                        .firstName("Test")
+                        .lastName("User")
+                        .userName("testuser")
+                        .build())
+                .side("FOR")
+                .content("Child from list")
+                .replyTo(parentId)
+                .createdAt(Instant.now().plusSeconds(1))
+                .build());
+
+        mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arguments[1].replyTo.id").value(parentId))
+                .andExpect(jsonPath("$.arguments[1].replyTo.content").value("Parent from list"))
+                .andExpect(jsonPath("$.arguments[1].replyTo.side").value("FOR"))
+                .andExpect(jsonPath("$.arguments[1].replyTo.user.userId").value(userId));
     }
 
     @Test

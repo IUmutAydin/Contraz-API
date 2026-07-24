@@ -18,6 +18,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,6 +39,7 @@ public class ArgumentService {
 
     public ArgumentResponse addArgument(Integer debateId, Integer userId, ArgumentCreateRequest request) {
         var participant = helper.ensureLiveSideParticipant(debateId, userId);
+        var reply = resolveNewReply(debateId, request.replyTo());
         var userEmbed = helper.resolveUserEmbed(userId);
 
         var arg = DebateArgumentDocument.builder()
@@ -49,7 +53,7 @@ public class ArgumentService {
                 .createdAt(Instant.now())
                 .build();
         argumentRepository.save(arg);
-        var response = documentMapper.toArgumentResponse(arg);
+        var response = toResponse(arg, reply, Map.of());
         wsPublisher.publishToDebate(debateId, "ARGUMENT_ADDED", response);
         return response;
     }
@@ -68,7 +72,7 @@ public class ArgumentService {
 
         argumentRepository.updateArgumentContent(debateId, argumentId, request.content(), Instant.now());
         var response = argumentRepository.findByArgumentId(debateId, argumentId)
-                .map(documentMapper::toArgumentResponse)
+                .map(updated -> toResponse(debateId, updated, Map.of()))
                 .orElseThrow(ArgumentNotFoundException::new);
         wsPublisher.publishToDebate(debateId, "ARGUMENT_UPDATED", response);
         return response;
@@ -124,9 +128,67 @@ public class ArgumentService {
                 : reactionService.findReactionCountsByArgumentIds(debateId, argIds);
 
         return documentMapper.toArgumentPageResponse(
-                arguments.stream().map(a -> documentMapper.toArgumentResponse(a, counts.getOrDefault(a.getArgumentId(), Map.of()))).toList(),
+                toResponses(debateId, arguments, counts),
                 hasOlder,
                 hasNewer
         );
+    }
+
+    private DebateArgumentDocument resolveNewReply(Integer debateId, String replyTo) {
+        if (replyTo == null) return null;
+        var reply = argumentRepository.findByArgumentId(debateId, replyTo)
+                .orElseThrow(ArgumentNotFoundException::new);
+        if (reply.isDeleted()) {
+            throw new ArgumentNotFoundException();
+        }
+        return reply;
+    }
+
+    private ArgumentResponse toResponse(Integer debateId,
+                                        DebateArgumentDocument argument,
+                                        Map<String, Integer> reactionCounts) {
+        if (argument.getReplyTo() == null) {
+            return documentMapper.toArgumentResponse(argument, reactionCounts);
+        }
+        var reply = argumentRepository.findByArgumentId(debateId, argument.getReplyTo()).orElse(null);
+        return toResponse(argument, reply, reactionCounts);
+    }
+
+    private ArgumentResponse toResponse(DebateArgumentDocument argument,
+                                        DebateArgumentDocument reply,
+                                        Map<String, Integer> reactionCounts) {
+        if (argument.getReplyTo() == null) {
+            return documentMapper.toArgumentResponse(argument, reactionCounts);
+        }
+        var preview = reply == null
+                ? documentMapper.toDeletedReplyPreview(argument.getReplyTo())
+                : documentMapper.toArgumentReplyPreview(reply);
+        return documentMapper.toArgumentResponse(argument, preview, reactionCounts);
+    }
+
+    private List<ArgumentResponse> toResponses(
+            Integer debateId,
+            List<DebateArgumentDocument> arguments,
+            Map<String, Map<String, Integer>> counts) {
+        var replyIds = new LinkedHashSet<String>();
+        for (var argument : arguments) {
+            if (argument.getReplyTo() != null) {
+                replyIds.add(argument.getReplyTo());
+            }
+        }
+
+        var repliesById = new HashMap<String, DebateArgumentDocument>();
+        for (var reply : argumentRepository.findByArgumentIds(debateId, replyIds)) {
+            repliesById.put(reply.getArgumentId(), reply);
+        }
+
+        var responses = new ArrayList<ArgumentResponse>(arguments.size());
+        for (var argument : arguments) {
+            responses.add(toResponse(
+                    argument,
+                    repliesById.get(argument.getReplyTo()),
+                    counts.getOrDefault(argument.getArgumentId(), Map.of())));
+        }
+        return responses;
     }
 }

@@ -3,6 +3,7 @@ package com.founder.debateapp.repository.mongo;
 import com.founder.debateapp.document.debate.DebateMessageDocument;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -10,6 +11,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +30,19 @@ public class DebateMessageMongoRepository {
         var query = Query.query(Criteria.where("session.debateId").is(debateId)
                 .and("messageId").is(messageId));
         return Optional.ofNullable(mongoTemplate.findOne(query, DebateMessageDocument.class));
+    }
+
+    public List<DebateMessageDocument> findByMessageIds(Integer debateId, Collection<String> messageIds) {
+        if (messageIds.isEmpty()) return List.of();
+        var aggregation = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("session.debateId").is(debateId)
+                        .and("messageId").in(messageIds))
+        );
+        return mongoTemplate.aggregate(
+                aggregation,
+                DebateMessageDocument.class,
+                DebateMessageDocument.class
+        ).getMappedResults();
     }
 
     public List<DebateMessageDocument> findRecentMessages(Integer debateId, int limit) {

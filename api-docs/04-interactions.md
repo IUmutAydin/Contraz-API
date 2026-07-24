@@ -61,6 +61,22 @@ Tüm event'ler `/topic/debate/{id}` kanalına yayınlanır.
 | `ARGUMENT_UPDATED` | PUT /debates/{id}/argument/{argId} | ArgumentResponse |
 | `ARGUMENT_DELETED` | DELETE /debates/{id}/argument/{argId} | Map(argumentId, deletedBy) |
 
+### Reply Preview
+
+Chat ve argument create request'lerinde `replyTo` parent UUID olarak gönderilir. REST response ve WebSocket event payload'larında `replyTo`, parent içeriğin güncel preview nesnesidir:
+
+| Alan | Açıklama |
+|------|----------|
+| `id` | Parent mesaj veya argument UUID |
+| `user` | Parent içeriğin yazarı |
+| `side` | Argument tarafı; chat için `null` |
+| `content` | Parent içerik |
+| `createdAt` | Oluşturulma zamanı |
+| `updatedAt` | Son düzenlenme zamanı |
+| `deleted` | Parent içeriğin silinme durumu |
+
+Yeni reply oluşturulurken parent aynı debate içinde bulunmalı ve silinmemiş olmalıdır. Liste cevaplarında silinmiş parent yalnız `id`, `createdAt`, `updatedAt` ve `deleted=true` alanlarıyla döner; kullanıcı ve içerik alanları gizlenir.
+
 ### Reaction
 
 | Event | Tetikleyici REST | data |

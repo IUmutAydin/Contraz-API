@@ -54,6 +54,31 @@ class DebateChatControllerIT extends BaseIT {
     }
 
     @Test
+    void send_withReply_returnsParentPreview() throws Exception {
+        int debateId = 751;
+        int userId = 10;
+        String parentId = "chat-reply-parent";
+        seedDebateWithParticipant(debateId, userId);
+        seedMessage(debateId, parentId, userId, "Parent message");
+
+        var request = new ChatMessageRequest("Reply message", parentId);
+
+        mockMvc.perform(post("/debates/{id}/chat", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.replyTo.id").value(parentId))
+                .andExpect(jsonPath("$.replyTo.user.userId").value(userId))
+                .andExpect(jsonPath("$.replyTo.content").value("Parent message"))
+                .andExpect(jsonPath("$.replyTo.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.replyTo.deleted").value(false));
+    }
+
+    @Test
     void send_withoutAuth_returns401() throws Exception {
         var request = new ChatMessageRequest("Hello", null);
 
@@ -170,6 +195,75 @@ class DebateChatControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.messages[1].content").value("Beta"))
                 .andExpect(jsonPath("$.hasOlder").value(false))
                 .andExpect(jsonPath("$.hasNewer").value(false));
+    }
+
+    @Test
+    void getMessages_withReply_returnsParentPreview() throws Exception {
+        int debateId = 753;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+        var now = Instant.now();
+        mongoTemplate.save(DebateMessageDocument.builder()
+                .messageId("chat-list-parent")
+                .session(debateSessionEmbed(debateId))
+                .user(userEmbed(userId))
+                .content("Parent from list")
+                .createdAt(now.minusSeconds(10))
+                .build());
+        mongoTemplate.save(DebateMessageDocument.builder()
+                .messageId("chat-list-reply")
+                .session(debateSessionEmbed(debateId))
+                .user(userEmbed(userId))
+                .content("Child from list")
+                .replyTo("chat-list-parent")
+                .createdAt(now)
+                .build());
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages[1].replyTo.id").value("chat-list-parent"))
+                .andExpect(jsonPath("$.messages[1].replyTo.content").value("Parent from list"))
+                .andExpect(jsonPath("$.messages[1].replyTo.user.userId").value(userId));
+    }
+
+    @Test
+    void getMessages_withDeletedReply_hidesParentContentAndUser() throws Exception {
+        int debateId = 755;
+        int userId = 10;
+        seedDebateWithParticipant(debateId, userId);
+        var now = Instant.now();
+        mongoTemplate.save(DebateMessageDocument.builder()
+                .messageId("deleted-chat-parent")
+                .session(debateSessionEmbed(debateId))
+                .user(userEmbed(userId))
+                .content("Deleted parent content")
+                .createdAt(now.minusSeconds(10))
+                .deleted(true)
+                .build());
+        mongoTemplate.save(DebateMessageDocument.builder()
+                .messageId("deleted-chat-reply")
+                .session(debateSessionEmbed(debateId))
+                .user(userEmbed(userId))
+                .content("Visible child")
+                .replyTo("deleted-chat-parent")
+                .createdAt(now)
+                .build());
+
+        mockMvc.perform(get("/debates/{id}/chat", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messages.length()").value(1))
+                .andExpect(jsonPath("$.messages[0].replyTo.id").value("deleted-chat-parent"))
+                .andExpect(jsonPath("$.messages[0].replyTo.deleted").value(true))
+                .andExpect(jsonPath("$.messages[0].replyTo.content").doesNotExist())
+                .andExpect(jsonPath("$.messages[0].replyTo.user").doesNotExist());
     }
 
     @Test

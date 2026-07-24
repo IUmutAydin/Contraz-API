@@ -8,6 +8,7 @@ import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse.UserInfo;
+import com.founder.debateapp.dto.response.debate.ReplyPreviewResponse;
 import com.founder.debateapp.exception.error.debate.ArgumentNotFoundException;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.debate.NotOwnerException;
@@ -140,7 +141,7 @@ class ArgumentServiceTest {
 
         when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(participant);
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class)))
+        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of())))
                 .thenReturn(buildArgumentResponse("arg-uuid"));
 
         var result = service.addArgument(1, 10, request);
@@ -150,6 +151,52 @@ class ArgumentServiceTest {
         verify(helper).resolveUserEmbed(10);
         verify(argumentRepository).save(any(DebateArgumentDocument.class));
         verify(wsPublisher).publishToDebate(eq(1), eq("ARGUMENT_ADDED"), any(ArgumentResponse.class));
+    }
+
+    @Test
+    void addArgument_withReply_shouldPublishReplyPreview() {
+        var participant = buildParticipant(100, "FOR");
+        var parent = buildArgumentDoc("parent-1", 20, "Parent content");
+        var preview = ReplyPreviewResponse.builder()
+                .id("parent-1")
+                .side("FOR")
+                .content("Parent content")
+                .createdAt(parent.getCreatedAt())
+                .build();
+        var response = ArgumentResponse.builder()
+                .argumentId("arg-1")
+                .content("Reply")
+                .replyTo(preview)
+                .reactionCounts(Map.of())
+                .build();
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(participant);
+        when(helper.resolveUserEmbed(10)).thenReturn(buildUserEmbed(10));
+        when(argumentRepository.findByArgumentId(1, "parent-1")).thenReturn(Optional.of(parent));
+        when(documentMapper.toArgumentReplyPreview(parent)).thenReturn(preview);
+        when(documentMapper.toArgumentResponse(
+                any(DebateArgumentDocument.class),
+                eq(preview),
+                eq(Map.of()))).thenReturn(response);
+
+        var result = service.addArgument(1, 10, new ArgumentCreateRequest("Reply", "parent-1"));
+
+        assertThat(result.replyTo()).isEqualTo(preview);
+        verify(wsPublisher).publishToDebate(1, "ARGUMENT_ADDED", response);
+    }
+
+    @Test
+    void addArgument_missingReply_shouldThrowArgumentNotFound() {
+        when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
+        when(argumentRepository.findByArgumentId(1, "missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.addArgument(
+                1,
+                10,
+                new ArgumentCreateRequest("Reply", "missing")))
+                .isInstanceOf(ArgumentNotFoundException.class);
+
+        verify(argumentRepository, never()).save(any());
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
     }
 
     @Test
@@ -181,7 +228,7 @@ class ArgumentServiceTest {
         when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(updatedDoc));
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class))).thenReturn(response);
+        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of()))).thenReturn(response);
 
         var result = service.updateArgument(1, "arg-1", 10, new ArgumentUpdateRequest("new content"));
 
