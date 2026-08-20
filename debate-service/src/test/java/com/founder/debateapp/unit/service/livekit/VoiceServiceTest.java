@@ -7,6 +7,7 @@ import com.founder.debateapp.exception.error.debate.*;
 import com.founder.debateapp.service.livekit.LiveKitRoomService;
 import com.founder.debateapp.service.livekit.LiveKitTokenService;
 import com.founder.debateapp.service.livekit.VoiceService;
+import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +33,9 @@ class VoiceServiceTest {
 
     @Mock
     private LiveKitRoomService roomService;
+
+    @Mock
+    private DebateDocumentHelper debateDocumentHelper;
 
     @InjectMocks
     private VoiceService voiceService;

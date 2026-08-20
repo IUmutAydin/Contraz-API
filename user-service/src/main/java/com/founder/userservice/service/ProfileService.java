@@ -2,6 +2,7 @@ package com.founder.userservice.service;
 
 import com.founder.userservice.dto.request.ProfileUpdateRequest;
 import com.founder.userservice.dto.response.ProfileResponse;
+import com.founder.userservice.dto.response.ProfileRelationshipResponse;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.UserProfile;
@@ -11,6 +12,7 @@ import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.ProfileMapper;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
+import com.founder.userservice.service.SocialGraphService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,7 @@ public class ProfileService {
     private final ProfileMapper profileMapper;
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
+    private final SocialGraphService socialGraphService;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(Integer userId) {
@@ -31,16 +34,27 @@ public class ProfileService {
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
         UserProfile profile = userProfileRepository.findByUser_Id(userId)
                 .orElseGet(() -> UserProfile.builder().user(user).build());
-        return profileMapper.toResponse(profile);
+        return profileMapper.toResponse(profile, ProfileRelationshipResponse.builder().self(true).build());
     }
 
     @Transactional(readOnly = true)
-    public ProfileResponse getPublicProfile(Integer userId) {
+    public ProfileResponse getPublicProfile(Integer userId, Integer requesterId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
         UserProfile profile = userProfileRepository.findByUser_Id(userId)
                 .orElseGet(() -> UserProfile.builder().user(user).build());
-        return profileMapper.toResponse(profile);
+        if (requesterId != null && !userId.equals(requesterId)
+                && socialGraphService.isBlocking(userId, requesterId)) {
+            return profileMapper.toRestrictedResponse(profile);
+        }
+        var relationship = ProfileRelationshipResponse.builder()
+                .self(userId.equals(requesterId))
+                .following(!userId.equals(requesterId) && socialGraphService.isFollowing(requesterId, userId))
+                .followedBy(!userId.equals(requesterId) && socialGraphService.isFollowing(userId, requesterId))
+                .blocking(!userId.equals(requesterId) && socialGraphService.isBlocking(requesterId, userId))
+                .blockedBy(!userId.equals(requesterId) && socialGraphService.isBlocking(userId, requesterId))
+                .build();
+        return profileMapper.toResponse(profile, relationship);
     }
 
     @Transactional

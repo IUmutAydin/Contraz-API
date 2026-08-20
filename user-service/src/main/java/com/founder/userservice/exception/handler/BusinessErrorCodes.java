@@ -19,6 +19,8 @@ public enum BusinessErrorCodes {
     REFRESH_TOKEN_INVALID(313, UNAUTHORIZED, "Refresh token is invalid or expired"),
     ACCOUNT_DISABLED(314, FORBIDDEN, "Account is disabled"),
     ACCOUNT_LOCKED(315, FORBIDDEN, "Account is locked"),
+    SELF_SOCIAL_INTERACTION(316, BAD_REQUEST, "A user cannot follow or block themselves"),
+    BLOCKED_USER_INTERACTION(317, FORBIDDEN, "This social interaction is blocked"),
     ;
 
     @Getter

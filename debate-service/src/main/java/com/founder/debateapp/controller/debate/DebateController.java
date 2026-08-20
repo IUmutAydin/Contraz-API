@@ -350,9 +350,11 @@ public class DebateController {
             @Parameter(description = "Filter by tags") @RequestParam(required = false) List<String> tags,
             @Parameter(description = "Search term for title/description") @RequestParam(required = false) String search,
             @Parameter(description = "Filter by creator user ID") @RequestParam(required = false) Integer creatorId,
+            @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Sort fields: createdAt, scheduledAt, startedAt, title, debateId. Format: field,direction")
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(debateQueryService.list(status, visibility, format, tags, search, creatorId, pageable));
+        return ResponseEntity.ok(debateQueryService.list(status, visibility, format, tags, search, creatorId,
+                currentUser.id(), pageable));
     }
 
     @Operation(summary = "List debates a user participated in", description = "Returns a paginated list of debates where the specified user has a participant record, excluding DECLINED. JOIN_REQUESTED records are currently included.")
@@ -384,10 +386,11 @@ public class DebateController {
     })
     @GetMapping("/participated")
     public ResponseEntity<Page<DebateListResponse>> listParticipated(
+            @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "User ID to filter participated debates by", required = true) @RequestParam Integer userId,
             @Parameter(description = "Sort fields: createdAt, scheduledAt, startedAt, title, debateId")
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return ResponseEntity.ok(debateQueryService.listParticipated(userId, pageable));
+        return ResponseEntity.ok(debateQueryService.listParticipated(userId, currentUser.id(), pageable));
     }
 
     @Operation(summary = "Get ongoing live debates", description = "Returns debates that are currently in LIVE status from Redis cache.")
@@ -419,11 +422,12 @@ public class DebateController {
     })
     @GetMapping("/live")
     public ResponseEntity<List<DebateListResponse>> liveDebates(
+            @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Filter by debate format") @RequestParam(required = false) DebateFormat format,
             @Parameter(description = "Filter by visibility") @RequestParam(required = false) DebateVisibility visibility,
             @Parameter(description = "Filter by tags") @RequestParam(required = false) List<String> tags,
             @Parameter(description = "Search term for title/description") @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(debateQueryService.liveDebates(format, visibility, tags, search));
+        return ResponseEntity.ok(debateQueryService.liveDebates(format, visibility, tags, search, currentUser.id()));
     }
 
     @Operation(summary = "List all tags with usage counts", description = "Returns all tags ordered by name, each with the number of debates using that tag.")

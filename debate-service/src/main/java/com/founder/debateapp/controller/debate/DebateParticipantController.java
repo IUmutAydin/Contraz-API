@@ -567,6 +567,22 @@ public class DebateParticipantController {
         return ResponseEntity.ok().build();
     }
 
+    @Operation(summary = "Remove a participant kick", description = "Removes the kicked status from a participant. Only the creator or moderators can perform this action.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Participant kick removed successfully"),
+            @ApiResponse(responseCode = "400", description = "Participant is not kicked", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ExceptionResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Only creator or moderator can perform this action", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ExceptionResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Debate or participant not found", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ExceptionResponse.class)))
+    })
+    @PostMapping("/{id}/unkick/{userId}")
+    public ResponseEntity<Void> unkick(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "User ID whose kick should be removed", required = true) @PathVariable Integer userId) {
+        participantService.unkickParticipant(id, userId, currentUser.id());
+        return ResponseEntity.ok().build();
+    }
+
     @Operation(summary = "Assign moderator role", description = "Promotes a participant to moderator. Only the creator can assign moderators.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Moderator assigned successfully"),

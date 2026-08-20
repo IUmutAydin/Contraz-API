@@ -35,7 +35,8 @@ com.founder.debateapp/
 │   ├── debate/                     ← Session, Participant, Message, Argument, Reaction documents
 │   │   └── embed/                  ← ArgumentItem, MessageItem, ParticipantItem, ReactionItem, SessionEmbed, UserEmbed
 │   ├── redis/                      ← LiveDebateDocument, LiveParticipantDocument, CachedPresenceDocument, CachedUserProfileDocument
-│   └── user/                       ← UserProfileDocument (Kafka upsert, userId unique)
+│   ├── user/                       ← UserProfileDocument (Kafka upsert, userId unique)
+│   └── social/                     ← Follow ve Block projection document'ları
 ├── dto/
 │   ├── request/debate/             ← 11 request record
 │   ├── request/presence/           ← HeartbeatRequest
@@ -61,6 +62,7 @@ com.founder.debateapp/
 │   │   └── ReactionFlushConsumer   ← debate.events (debate-reaction-sync) → reaction final flush
 │   └── inbound/                    ← 5 Kafka inbound event (user only)
 │       ├── UserCreatedEvent, UserUpdatedEvent, ProfileUpdatedEvent, UserSoftDeletedEvent, UserDeletedEvent
+│       └── UserFollowedEvent, UserUnfollowedEvent, UserBlockedEvent, UserUnblockedEvent
 ├── listener/
 │   └── DebateDepletionListener.java ← Redis key expire listener → debate depletion
 ├── mapper/                         ← DebateMapper, CacheMapper, DocumentMapper, EventMapper, WsMapper
@@ -90,7 +92,8 @@ com.founder.debateapp/
 │   │   └── cache/                  ← CachedLiveDebate, CachedParticipant, CachedUserProfile (@Builder records)
 │   └── sync/
 │       ├── reaction/               ← PendingReaction, ReactionSyncProcessor (@Scheduled 5s bulk flush)
-│       └── user/                   ← UserProfileSyncService (Kafka → MongoDB + Redis)
+│       ├── user/                   ← UserProfileSyncService (Kafka → MongoDB + Redis)
+│       └── social/                 ← SocialRelationSyncService (Kafka → MongoDB)
 ├── util/
 │   └── PageUtils.java              ← MongoDB + in-memory paging utilities
 └── websocket/
@@ -239,6 +242,10 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 | MongoDB | `deleted=true`, `[Deleted User]`, PII null | Document sil |
 | Redis user:profile | Invalidate | Invalidate |
 
+### Social Graph Projection
+
+`user.events` içindeki sosyal event'ler mevcut `debate-service-group` consumer'ı üzerinden tüketilir. Event'lerdeki `eventId` payload'dan alınır ve MongoDB projection'larında string olarak saklanır. Follow ve block edge document'ları unique compound index ile tutulur; unfollow/unblock işlemleri fiziksel delete ile idempotent biçimde uygulanır. Consumer retry ve DLT davranışı mevcut üç retry/iki saniye standardını kullanır.
+
 ---
 
 ## 6. Test & Fazlar
@@ -256,7 +263,7 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 | Phase 11 — LiveKit Voice | Voice chat: token, mic grant/revoke/request/team/mute-all | ✅ |
 | Phase 12 — File Cleanup | Debate file chain removed, profile-picture event bridge to user-service | ✅ |
 
-**697 test** — 0 failure, 0 error
+**703 test** — 0 failure, 0 error
 
 ---
 

@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.founder.debateapp.document.redis.LiveDebateDocument$.*;
@@ -21,6 +22,12 @@ public class LiveDebateQueryRepository {
 
     public List<LiveDebateDocument> findByFilters(DebateFormat format, DebateVisibility visibility,
                                                    List<String> tags, String search) {
+        return findByFilters(format, visibility, tags, search, Set.of());
+    }
+
+    public List<LiveDebateDocument> findByFilters(DebateFormat format, DebateVisibility visibility,
+                                                   List<String> tags, String search,
+                                                   Set<Integer> blockedCreatorIds) {
         try (SearchStream<LiveDebateDocument> stream = entityStream.of(LiveDebateDocument.class)) {
             SearchStream<LiveDebateDocument> filtered = stream;
 
@@ -35,6 +42,11 @@ public class LiveDebateQueryRepository {
             }
             if (tags != null && !tags.isEmpty()) {
                 filtered = filtered.filter(TAGS.containsAll(tags));
+            }
+            if (blockedCreatorIds != null && !blockedCreatorIds.isEmpty()) {
+                for (Integer blockedCreatorId : blockedCreatorIds) {
+                    filtered = filtered.filter(CREATOR_ID.notEq(blockedCreatorId));
+                }
             }
 
             return filtered.collect(Collectors.toList());

@@ -13,6 +13,7 @@ import com.founder.debateapp.mapper.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
+import com.founder.debateapp.service.access.DebateBlockAccessGuard;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,7 @@ class ParticipantServiceTest {
     @Mock private OutboxHelper outboxHelper;
     @Mock private DebateServiceHelper helper;
     @Mock private UserProfileCacheService userProfileCacheService;
+    @Mock private DebateBlockAccessGuard blockAccessGuard;
 
     @InjectMocks private ParticipantService participantService;
 
@@ -162,18 +164,14 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void join_kickedUser_rejoin_shouldSetJoinRequested() {
+    void join_kickedUser_rejoin_shouldThrowKickedParticipant() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
         var kicked = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER, ParticipantRole.PARTICIPANT, ParticipantStatus.KICKED);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(kicked));
-        stubSaveWithId(null, 1);
-        when(debateMapper.toParticipantResponse(any())).thenReturn(
-                buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED"));
-
-        var result = participantService.join(1, 20);
-
-        assertThat(result.status()).isEqualTo("JOIN_REQUESTED");
+        assertThatThrownBy(() -> participantService.join(1, 20))
+                .isInstanceOf(KickedParticipantException.class);
+        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper, debateMapper);
     }
 
     @Test
@@ -228,9 +226,38 @@ class ParticipantServiceTest {
         verifyNoInteractions(eventMapper, outboxHelper, debateMapper);
     }
 
+    @Test
+    void invite_kickedParticipant_shouldThrowKickedParticipant() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        var participant = buildParticipant(5, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.KICKED);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
+
+        assertThatThrownBy(() -> participantService.invite(1, 10, new ParticipantInviteRequest(20)))
+                .isInstanceOf(KickedParticipantException.class);
+
+        verify(participantRepository, never()).save(any());
+        verifyNoInteractions(eventMapper, outboxHelper, debateMapper);
+    }
+
+    @Test
+    void invite_blockedTarget_shouldThrowAccessDenied() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doNothing().when(blockAccessGuard).ensureAllowed(10, 10);
+        doThrow(new DebateAccessDeniedException())
+                .when(blockAccessGuard).ensureAllowed(20, 10);
+
+        assertThatThrownBy(() -> participantService.invite(1, 10, new ParticipantInviteRequest(20)))
+                .isInstanceOf(DebateAccessDeniedException.class);
+
+        verifyNoInteractions(participantRepository, eventMapper, outboxHelper, debateMapper);
+    }
+
     @ParameterizedTest
     @EnumSource(value = ParticipantStatus.class, names = {
-            "INVITED", "JOIN_REQUESTED", "DECLINED", "KICKED", "LEFT"
+            "INVITED", "JOIN_REQUESTED", "DECLINED", "LEFT"
     })
     void invite_existingNonAcceptedParticipant_shouldReuseRowAndSetInvited(ParticipantStatus currentStatus) {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
@@ -265,6 +292,8 @@ class ParticipantServiceTest {
 
     @Test
     void accept_invitedParticipant_shouldSetAccepted() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        when(helper.findActiveById(1)).thenReturn(debate);
         var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER, ParticipantRole.PARTICIPANT, ParticipantStatus.INVITED);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
         when(participantRepository.save(any())).thenReturn(participant);
@@ -396,6 +425,49 @@ class ParticipantServiceTest {
 
         assertThatThrownBy(() -> participantService.kick(1, 10, 30))
                 .isInstanceOf(CreatorRoleCannotBeRemovedException.class);
+    }
+
+    @Test
+    void unkick_byModerator_kickedParticipant_shouldSetLeftAndPublishEvent() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        var target = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.KICKED);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
+
+        participantService.unkickParticipant(1, 20, 10);
+
+        assertThat(target.getStatus()).isEqualTo(ParticipantStatus.LEFT);
+        verify(participantRepository).save(target);
+        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_UNKICKED, null);
+    }
+
+    @Test
+    void unkick_nonKickedParticipant_shouldThrowParticipantNotKicked() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        var target = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.LEFT);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
+
+        assertThatThrownBy(() -> participantService.unkickParticipant(1, 20, 10))
+                .isInstanceOf(ParticipantNotKickedException.class);
+
+        verify(participantRepository, never()).save(any());
+        verifyNoInteractions(outboxHelper, eventMapper);
+    }
+
+    @Test
+    void unkick_unauthorizedUser_shouldThrowNotCreatorOrModerator() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new NotCreatorOrModeratorException())
+                .when(helper).checkCreatorOrModerator(debate, 30);
+
+        assertThatThrownBy(() -> participantService.unkickParticipant(1, 20, 30))
+                .isInstanceOf(NotCreatorOrModeratorException.class);
+
+        verifyNoInteractions(participantRepository, outboxHelper, eventMapper);
     }
 
     @Test

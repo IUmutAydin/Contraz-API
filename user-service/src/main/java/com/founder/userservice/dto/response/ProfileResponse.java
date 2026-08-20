@@ -20,5 +20,6 @@ public record ProfileResponse(
         @Schema(description = "Profile picture URL (set automatically via file-service upload flow, read-only)", example = "42")
         String profilePictureId,
         @Schema(description = "Geographic location", example = "Istanbul, Turkey")
-        String location
+        String location,
+        ProfileRelationshipResponse relationship
 ) {}

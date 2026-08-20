@@ -31,6 +31,8 @@ public enum BusinessErrorCodes {
 
     LIVEKIT_API_ERROR(419, SERVICE_UNAVAILABLE, "LiveKit API call failed"),
     VOICE_NOT_AVAILABLE(420, SERVICE_UNAVAILABLE, "Voice chat is not available for this debate"),
+    PARTICIPANT_NOT_KICKED(421, BAD_REQUEST, "Participant is not kicked"),
+    KICKED_PARTICIPANT(422, FORBIDDEN, "Kicked participants cannot rejoin this debate"),
     ;
 
     @Getter

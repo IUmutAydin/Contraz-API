@@ -124,6 +124,15 @@ public class DebateWebSocketConsumer {
     }
 
     @KafkaHandler
+    public void handleParticipantUnkicked(ParticipantUnkickedEvent event) {
+        wsPublisher.publishToDebate(event.debateId(),
+                "PARTICIPANT_UNKICKED", new ParticipantResponse(
+                        event.participantId(),
+                        new ParticipantResponse.UserInfo(event.userId(), null, null, null, null),
+                        null, null, event.status()));
+    }
+
+    @KafkaHandler
     public void handleParticipantModeratorAssigned(ParticipantModeratorAssignedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
                 "PARTICIPANT_MODERATOR_ASSIGNED", new ParticipantResponse(

@@ -104,6 +104,16 @@ public class DebateExceptionHandler {
         return buildResponse(VOTING_NOT_OPEN, exp);
     }
 
+    @ExceptionHandler(ParticipantNotKickedException.class)
+    public ResponseEntity<ExceptionResponse> handleException(ParticipantNotKickedException exp) {
+        return buildResponse(PARTICIPANT_NOT_KICKED, exp);
+    }
+
+    @ExceptionHandler(KickedParticipantException.class)
+    public ResponseEntity<ExceptionResponse> handleException(KickedParticipantException exp) {
+        return buildResponse(KICKED_PARTICIPANT, exp);
+    }
+
     private ResponseEntity<ExceptionResponse> buildResponse(BusinessErrorCodes code, RuntimeException exp) {
         return ResponseEntity.status(code.getHttpStatus()).body(
                 ExceptionResponse.builder()

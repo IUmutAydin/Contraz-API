@@ -26,7 +26,7 @@
 | 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
 | 15 | Controller asla repository'ye erişmez, asla entity expose etmez |
 | 16 | Entity: `BaseEntity` → `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY` |
-| 17 | **Flyway:** Gerekli değilse yeni versiyon oluşturma — mevcut migration'ı düzenle |
+| 17 | **Flyway:** Şema değişiklikleri için gerektiğinde yeni version migration oluştur; uygulanmış migration'ları geriye dönük düzenleme |
 | 18 | **MongoDB stream/filter YASAK** — Document liste alanlarına karşı Java stream/filter/anyMatch yok |
 | 19 | **`@Transactional` import:** `org.springframework.transaction.annotation.Transactional` (jakarta değil) |
 | 20 | **Logging:** Sadece İngilizce |
@@ -180,6 +180,13 @@ Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 - **user-service:** 99 test
 - **debate-service:** 697 test
 - **file-service:** 73 test
+
+### Social Graph ve Debate Access Durumu
+
+- Aşama 4 block erişim kontrolleri join, invite, approve, WebSocket, LiveKit ve listeleme akışlarında uygulanmıştır.
+- Invite hedefi hem creator hem de inviter ile blok ilişkisi açısından kontrol edilir.
+- KICKED participant yeniden join veya invite ile erişim kazanamaz; yalnızca creator/moderator `unkickParticipant` ile durumu `LEFT` yapabilir.
+- `ParticipantNotKickedException` ve `KickedParticipantException` debate-service exception handler içinde business error code ile eşlenmiştir.
 
 ---
 

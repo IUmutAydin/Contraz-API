@@ -8,7 +8,11 @@ public enum EventType {
     USER_UPDATED(UserUpdatedEvent.class),
     PROFILE_UPDATED(ProfileUpdatedEvent.class),
     USER_SOFT_DELETED(UserSoftDeletedEvent.class),
-    USER_DELETED(UserDeletedEvent.class);
+    USER_DELETED(UserDeletedEvent.class),
+    USER_FOLLOWED(UserFollowedEvent.class),
+    USER_UNFOLLOWED(UserUnfollowedEvent.class),
+    USER_BLOCKED(UserBlockedEvent.class),
+    USER_UNBLOCKED(UserUnblockedEvent.class);
 
     private final Class<?> eventClass;
 

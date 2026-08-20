@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 @RequiredArgsConstructor
@@ -41,8 +42,17 @@ public class DebateSessionMongoRepository {
     public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                                  List<String> tags, String search,
                                                  boolean excludeDeleted, Pageable pageable) {
+        return search(creatorId, status, visibility, format, tags, search, excludeDeleted, Set.of(), pageable);
+    }
+
+    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
+                                                 List<String> tags, String search,
+                                                 boolean excludeDeleted, Set<Integer> blockedCreatorIds, Pageable pageable) {
         Criteria criteria = new Criteria();
         if (creatorId != null) criteria.and("creator.userId").is(creatorId);
+        if (blockedCreatorIds != null && !blockedCreatorIds.isEmpty()) {
+            criteria.and("creator.userId").nin(blockedCreatorIds);
+        }
         if (status != null) criteria.and("status").is(status.name());
         if (visibility != null) criteria.and("visibility").is(visibility.name());
         if (format != null) criteria.and("format").is(format.name());
@@ -63,11 +73,19 @@ public class DebateSessionMongoRepository {
     }
 
     public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted, Pageable pageable) {
+        return findByIds(debateIds, excludeDeleted, Set.of(), pageable);
+    }
+
+    public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted,
+                                                  Set<Integer> blockedCreatorIds, Pageable pageable) {
         if (debateIds == null || debateIds.isEmpty()) {
             return new PageImpl<>(List.of(), pageable, 0);
         }
         Criteria criteria = new Criteria();
         criteria.and("debateId").in(debateIds);
+        if (blockedCreatorIds != null && !blockedCreatorIds.isEmpty()) {
+            criteria.and("creator.userId").nin(blockedCreatorIds);
+        }
         if (excludeDeleted) criteria.and("deleted").ne(true);
         Query query = new Query(criteria);
         return PageUtils.queryPage(mongoTemplate, query, DebateSessionDocument.class, pageable);

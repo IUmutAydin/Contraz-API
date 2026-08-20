@@ -15,6 +15,7 @@ import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
+import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ArgumentService;
@@ -32,6 +33,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -49,10 +51,30 @@ public class DebateQueryService {
     private final DebateOutcomeRepository outcomeRepository;
     private final DocumentMapper documentMapper;
     private final DebateMapper debateMapper;
+    private final SocialRelationMongoRepository socialRelationRepository;
 
     public Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                           List<String> tags, String search, Integer creatorId, Pageable pageable) {
         var page = sessionService.search(creatorId, status, visibility, format, tags, search, true, pageable);
+        return mapListPage(page);
+    }
+
+    public Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
+                                          List<String> tags, String search, Integer creatorId, Integer requesterId,
+                                          Pageable pageable) {
+        return list(status, visibility, format, tags, search, creatorId,
+                blockedUserIds(requesterId), pageable);
+    }
+
+    private Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
+                                           List<String> tags, String search, Integer creatorId,
+                                           Set<Integer> blockedUserIds, Pageable pageable) {
+        var page = sessionService.search(creatorId, status, visibility, format, tags, search, true,
+                blockedUserIds, pageable);
+        return mapListPage(page);
+    }
+
+    private Page<DebateListResponse> mapListPage(Page<DebateSessionDocument> page) {
         var debateIds = page.getContent().stream().map(d -> d.getDebateId()).toList();
         var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(debateIds);
         var sideCounts = participantDocumentService.countAcceptedSideParticipantsBatch(debateIds);
@@ -69,16 +91,20 @@ public class DebateQueryService {
         if (debateIds.isEmpty()) {
             return new PageImpl<>(List.of(), pageable, 0);
         }
-        var page = sessionService.findByIds(debateIds, true, pageable);
-        var ids = page.getContent().stream().map(DebateSessionDocument::getDebateId).toList();
-        var participantCounts = participantDocumentService.countAcceptedParticipantsBatch(ids);
-        var sideCounts = participantDocumentService.countAcceptedSideParticipantsBatch(ids);
-        return page.map(doc -> {
-            int debateId = doc.getDebateId();
-            int pc = participantCounts.getOrDefault(debateId, 0);
-            int sc = sideCounts.getOrDefault(debateId, 0);
-            return documentMapper.toListResponse(doc, pc, sc);
-        });
+        return mapListPage(sessionService.findByIds(debateIds, true, pageable));
+    }
+
+    public Page<DebateListResponse> listParticipated(Integer userId, Integer requesterId, Pageable pageable) {
+        return listParticipated(userId, blockedUserIds(requesterId), pageable);
+    }
+
+    private Page<DebateListResponse> listParticipated(Integer userId, Set<Integer> blockedUserIds, Pageable pageable) {
+        var debateIds = participantDocumentService.findDebateIdsByParticipantUserId(userId);
+        if (debateIds.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        var page = sessionService.findByIds(debateIds, true, blockedUserIds, pageable);
+        return mapListPage(page);
     }
 
     public DebateDetailResponse detail(Integer debateId, Integer userId) {
@@ -115,6 +141,16 @@ public class DebateQueryService {
     public List<DebateListResponse> liveDebates(DebateFormat format, DebateVisibility visibility,
                                                 List<String> tags, String search) {
         return liveCacheService.getLiveDebatesList(format, visibility, tags, search);
+    }
+
+    public List<DebateListResponse> liveDebates(DebateFormat format, DebateVisibility visibility,
+                                                 List<String> tags, String search, Integer requesterId) {
+        return liveCacheService.getLiveDebatesList(format, visibility, tags, search,
+                blockedUserIds(requesterId));
+    }
+
+    private Set<Integer> blockedUserIds(Integer requesterId) {
+        return requesterId == null ? Set.of() : socialRelationRepository.findBlockedUserIds(requesterId);
     }
 
     public Page<ParticipantResponse> participants(Integer debateId, Integer userId,

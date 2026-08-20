@@ -115,6 +115,11 @@ public interface EventMapper {
     @Mapping(source = "id", target = "participantId")
     @Mapping(source = "debate.id", target = "debateId")
     @Mapping(source = "userId", target = "userId")
+    ParticipantUnkickedEvent toParticipantUnkickedEvent(DebateParticipant participant);
+
+    @Mapping(source = "id", target = "participantId")
+    @Mapping(source = "debate.id", target = "debateId")
+    @Mapping(source = "userId", target = "userId")
     ParticipantDeclinedEvent toParticipantDeclinedEvent(DebateParticipant participant);
 
     @Mapping(source = "vote.id", target = "voteId")

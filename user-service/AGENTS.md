@@ -37,6 +37,7 @@ com.founder.userservice/
 ├── controller/
 │   ├── AuthenticationController.java      ← /auth/** (public)
 │   ├── ProfileController.java             ← /user/me/profile/** (authenticated)
+│   ├── SocialGraphController.java         ← /users/{id}/follow ve /users/{id}/block (authenticated)
 │   ├── UserProfileController.java           ← /users/{id}/profile (authenticated, public lookup by id)
 │   └── UserController.java                ← /user/me/** (authenticated)
 ├── dto/
@@ -55,7 +56,8 @@ com.founder.userservice/
 │   │   └── ResendEmailRequest.java        ← Resend API request body
 │   └── response/
 │       ├── AuthenticationResponse.java    ← JWT token
-│       ├── ProfileResponse.java           ← @Builder, profil bilgisi
+│       ├── ProfileRelationshipResponse.java ← requester'a göre sosyal ilişki durumu
+│       ├── ProfileResponse.java           ← @Builder, profil ve ilişki bilgisi
 │       └── UserResponse.java              ← User info
 ├── entity/
 │   ├── BaseEntity.java                    ← createdAt, updatedAt, deleted
@@ -68,13 +70,16 @@ com.founder.userservice/
 │   │   └── TokenStatus.java              ← PENDING, USED, EXPIRED, REVOKED
 │   ├── role/
 │   │   └── Role.java                      ← USER, ADMIN
+│   ├── social/
+│   │   ├── FollowRelation.java             ← follower → followed ilişkisi
+│   │   └── BlockRelation.java              ← blocker → blocked ilişkisi
 │   └── outbox/
 │       ├── OutboxEvent.java               ← Outbox event entity
-│       └── EventType.java                 ← 5 değer (USER_CREATED, USER_UPDATED, PROFILE_UPDATED, USER_SOFT_DELETED, USER_DELETED)
+│       └── EventType.java                 ← user, profile ve social event tipleri
 ├── exception/
-│   ├── error/                             ← 7 domain exception
+│   ├── error/                             ← domain exception'lar
 │   └── handler/
-│       ├── BusinessErrorCodes.java        ← 11 error code (300-315 range)
+│       ├── BusinessErrorCodes.java        ← 13 error code (304-317 range)
 │       ├── GlobalExceptionHandler.java    ← Validation + generic
 │       ├── UserExceptionHandler.java      ← User domain handler @Order(1)
 │       └── ExceptionResponse.java
@@ -83,15 +88,19 @@ com.founder.userservice/
 │   │   └── ProfilePictureEventConsumer.java ← @KafkaListener(profile-picture.events, groupId=user-service-pp-sync) → UserProfile auto-update
 │   ├── outbox/
 │   │   ├── OutboxCleanupScheduler.java   ← @Scheduled(1h) outbox cleanup
-│   │   └── OutboxHelper.java             ← Outbox DB kayıt (saveOutbox only)
+│   │   └── OutboxHelper.java             ← user ve social_relation aggregate outbox kayıtları
 │   ├── inbound/
 │   │   └── ProfilePictureUploadedEvent.java ← record(userId, profilePictureUrl, objectKey) — inbound from file-service
-│   └── event/                            ← 5 event record
+│   └── event/                            ← user, profile ve social event record'ları
 │       ├── UserCreatedEvent.java
 │       ├── UserUpdatedEvent.java
 │       ├── ProfileUpdatedEvent.java
 │       ├── UserSoftDeletedEvent.java
-│       └── UserDeletedEvent.java
+│       ├── UserDeletedEvent.java
+│       ├── UserFollowedEvent.java
+│       ├── UserUnfollowedEvent.java
+│       ├── UserBlockedEvent.java
+│       └── UserUnblockedEvent.java
 ├── mapper/
 │   ├── UserMapper.java                    ← DTO ↔ Entity
 │   ├── ProfileMapper.java                 ← ProfileUpdateRequest → UserProfile, UserProfile → ProfileResponse
@@ -106,6 +115,9 @@ com.founder.userservice/
 │   │   └── RoleRepository.java            ← findByName
 │   └── outbox/
 │       └── OutboxEventRepository.java     ← Outbox event JPA
+│   ├── social/
+│   │   ├── FollowRelationRepository.java  ← aktif follow sorguları
+│   │   └── BlockRelationRepository.java   ← aktif block sorguları
 ├── security/
 │   ├── HeaderAuthFilter.java              ← X-Gateway-Secret doğrula
 │   ├── UserPrincipal.java                 ← record(id, email, authorities)
@@ -116,7 +128,8 @@ com.founder.userservice/
     ├── AuthenticationService.java         ← register, authenticate, activate, resendActivation, refreshToken, logout
     ├── RefreshTokenService.java           ← create, validateAndRotate, revoke, revokeAll
     ├── UserService.java                   ← CRUD, email/password change, soft/hard delete
-    ├── ProfileService.java                ← getProfile, updateProfile (outbox: PROFILE_UPDATED), updateProfilePicture (event bridge)
+    ├── ProfileService.java                ← profile CRUD, requester relationship context, profile picture event bridge
+    ├── SocialGraphService.java             ← follow, unfollow, block, unblock ve social outbox event'leri
     ├── EmailService.java                  ← Email via Resend HTTP API (Thymeleaf)
     └── TokenCleanupScheduler.java         ← @Scheduled(1h) expired/old token cleanup
 ```
@@ -159,7 +172,15 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | PATCH | `/user/me` | Header | Kısmi güncelleme |
 | DELETE | `/user/me` | Header | Soft/hard delete (?permanent=true) |
 | GET | `/user/me/profile` | Header | Profil bilgisi |
-| GET | `/users/{id}/profile` | Header | Public profile lookup by user id (email excluded) |
+| GET | `/users/{id}/profile` | Header | Public profile lookup by user id; requester relationship context içerir |
+| POST | `/users/{id}/follow` | Header | Kullanıcıyı takip et |
+| DELETE | `/users/{id}/follow` | Header | Kullanıcıyı takipten çıkar |
+| GET | `/user/me/following` | Header | Takip edilen kullanıcıları sayfalı listele |
+| GET | `/user/me/followers` | Header | Takipçileri sayfalı listele |
+| DELETE | `/users/{id}/followers` | Header | Kendi takipçi listesinden kullanıcıyı çıkar |
+| POST | `/users/{id}/block` | Header | Kullanıcıyı engelle; iki yönlü follow ilişkilerini kaldırır |
+| DELETE | `/users/{id}/block` | Header | Kullanıcının engelini kaldır |
+| GET | `/user/me/blocked` | Header | Engellenen kullanıcıları sayfalı listele |
 | PUT | `/user/me/profile` | Header | Profil güncelleme (bio, education, location) — profilePictureId YOK |
 | POST | `/user/me/change-email` | Header | Email değişiklik talebi |
 | POST | `/user/me/confirm-email` | Header | Email değişiklik onayı |
@@ -185,8 +206,14 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | ProfileUpdatedEvent | Profil güncelleme, profile-picture event bridge |
 | UserSoftDeletedEvent | delete() (soft, default) |
 | UserDeletedEvent | deletePermanently() (hard, ?permanent=true) |
+| UserFollowedEvent | Follow komutu |
+| UserUnfollowedEvent | Unfollow veya block sırasında follow temizliği |
+| UserBlockedEvent | Block komutu |
+| UserUnblockedEvent | Unblock komutu |
 
 > Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
+
+Social event outbox kayıtlarında `aggregateType=social_relation`, `aggregateId=minUserId:maxUserId` kullanılır. Bu değer Kafka key olarak aynı kullanıcı çifti arasındaki event sırasını korur. Sosyal event payload'ındaki `eventId`, outbox satırının UUID'siyle aynıdır ve downstream projection idempotency için kullanılır.
 
 ### Profile Picture Event Bridge
 
@@ -203,6 +230,9 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 - `DELETE /user/me` (default) → soft delete: `enabled=false`, `deleted=true` → `UserSoftDeletedEvent`
 - `DELETE /user/me?permanent=true` → hard delete: fiziksel silme (password gerekli) → `UserDeletedEvent`
+- Soft delete follow/block kayıtlarını silmez; aktif sosyal sorgular silinmiş ilişkileri dışlar.
+- Hard delete PostgreSQL `ON DELETE CASCADE` ile sosyal ilişkileri fiziksel olarak temizler.
+- Sosyal ilişki komutları follow/block kayıtlarını fiziksel olarak siler; soft delete ilişki lifecycle'ı olarak kullanılmaz.
 
 ### BusinessErrorCodes
 
@@ -218,6 +248,8 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 | 313 | 401 | Refresh token invalid/expired |
 | 314 | 403 | Account disabled |
 | 315 | 403 | Account locked |
+| 316 | 400 | Self social interaction |
+| 317 | 403 | Blocked user interaction |
 
 ---
 
@@ -232,7 +264,7 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ## 6. Test Özeti
 
-**99 test** (63 unit + 36 IT) — 0 failure
+**125 test** (80 unit + 45 IT) — 0 failure
 
 | Kategori | Sınıf | Test Sayısı | Kapsam |
 |----------|-------|-------------|--------|
@@ -243,9 +275,10 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 | Unit | JwtServiceTest | token generation |
 | Unit | UserMapperTest | toUser, toResponse, update, patch |
 | Unit | ProfilePictureEventConsumerTest | ProfilePictureUploadedEvent handling, UserProfile auto-update |
+| Unit | SocialGraphServiceTest | follow/unfollow/block/unblock, idempotency, self/block kuralları, follow cleanup ve outbox event'leri |
 | Integration | AuthenticationControllerIT | register/authenticate/activate/refresh/logout endpoints |
 | Integration | UserControllerIT | GET/PUT/PATCH/DELETE /me |
-| Integration | ProfileControllerIT | GET/PUT /me/profile, GET /users/{id}/profile |
+| Integration | ProfileControllerIT | GET/PUT /me/profile, GET /users/{id}/profile, follow/block relationship context ve domain error'ları |
 
 ### Test Altyapısı
 
@@ -256,6 +289,8 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 | `BaseIT` | Base integration test class |
 | `TestResendConfig` | Mock RestClient |
 | `TestKafkaConfig` | NoOp KafkaTemplate |
+
+Sosyal grafik integration testleri Testcontainers PostgreSQL üzerinde çalışır. User-service test profilinde Kafka listener'ları otomatik başlatılmaz; sosyal event'ler unit testlerde outbox payload seviyesinde doğrulanır. Liste endpoint'leri aktif kullanıcıları sayfalı olarak döndürür.
 
 ---
 

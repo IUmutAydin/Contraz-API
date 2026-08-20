@@ -1,6 +1,7 @@
 package com.founder.userservice.unit.service;
 
 import com.founder.userservice.entity.outbox.EventType;
+import com.founder.userservice.dto.response.ProfileResponse;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.exception.error.UserNotFoundException;
@@ -11,6 +12,7 @@ import com.founder.userservice.mapper.ProfileMapper;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.ProfileService;
+import com.founder.userservice.service.SocialGraphService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +35,7 @@ class ProfileServiceTest {
     @Mock private ProfileMapper profileMapper;
     @Mock private EventMapper eventMapper;
     @Mock private OutboxHelper outboxHelper;
+    @Mock private SocialGraphService socialGraphService;
 
     @InjectMocks private ProfileService profileService;
 
@@ -125,5 +128,29 @@ class ProfileServiceTest {
 
         verify(eventMapper).toProfileUpdatedEvent(profile);
         verify(outboxHelper).saveOutbox(eq(USER_ID), eq(EventType.PROFILE_UPDATED), eq(updatedEvent));
+    }
+
+    @Test
+    void getPublicProfile_blockedRequester_shouldUseRestrictedResponse() {
+        var user = buildUser();
+        var profile = buildProfile(user);
+        var response = ProfileResponse.builder()
+                .userId(USER_ID)
+                .userName("test")
+                .firstName("Test")
+                .lastName("User")
+                .profilePictureId(PROFILE_PICTURE_URL)
+                .build();
+
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(userProfileRepository.findByUser_Id(USER_ID)).thenReturn(Optional.of(profile));
+        when(socialGraphService.isBlocking(USER_ID, 2)).thenReturn(true);
+        when(profileMapper.toRestrictedResponse(profile)).thenReturn(response);
+
+        var result = profileService.getPublicProfile(USER_ID, 2);
+
+        assertThat(result).isEqualTo(response);
+        verify(profileMapper).toRestrictedResponse(profile);
+        verify(profileMapper, never()).toResponse(any(UserProfile.class), any());
     }
 }

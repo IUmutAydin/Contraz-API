@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -38,7 +39,18 @@ public class DebateLiveCacheService {
 
     public List<DebateListResponse> getLiveDebatesList(DebateFormat format, DebateVisibility visibility,
                                                          List<String> tags, String search) {
-        var cachedDebates = liveDebateQueryRepository.findByFilters(format, visibility, tags, search);
+        return mapLiveDebates(liveDebateQueryRepository.findByFilters(format, visibility, tags, search));
+    }
+
+    public List<DebateListResponse> getLiveDebatesList(DebateFormat format, DebateVisibility visibility,
+                                                         List<String> tags, String search,
+                                                         Set<Integer> blockedCreatorIds) {
+        var cachedDebates = liveDebateQueryRepository.findByFilters(format, visibility, tags, search,
+                blockedCreatorIds);
+        return mapLiveDebates(cachedDebates);
+    }
+
+    private List<DebateListResponse> mapLiveDebates(List<LiveDebateDocument> cachedDebates) {
         if (cachedDebates.isEmpty()) return List.of();
 
         var creatorIds = cachedDebates.stream()

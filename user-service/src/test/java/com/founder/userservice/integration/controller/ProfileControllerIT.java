@@ -143,7 +143,202 @@ class ProfileControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.education").value("MIT"))
                 .andExpect(jsonPath("$.location").value("Istanbul"))
                 .andExpect(jsonPath("$.profilePictureId").value("pic-123"))
+                .andExpect(jsonPath("$.relationship.self").value(true))
+                .andExpect(jsonPath("$.relationship.following").value(false))
+                .andExpect(jsonPath("$.relationship.followedBy").value(false))
                 .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void getPublicProfile_reportsRequesterRelationship() throws Exception {
+        var requester = saveUser();
+        var target = saveUser("target@example.com", "Target", "User");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/follow", target.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/follow", requester.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", target.getId().toString())
+                        .header("X-User-Email", target.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/users/{id}/profile", target.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.relationship.self").value(false))
+                .andExpect(jsonPath("$.relationship.following").value(true))
+                .andExpect(jsonPath("$.relationship.followedBy").value(true))
+                .andExpect(jsonPath("$.relationship.blocking").value(false))
+                .andExpect(jsonPath("$.relationship.blockedBy").value(false));
+    }
+
+    @Test
+    void follow_self_returns400WithBusinessError() throws Exception {
+        var user = saveUser();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/follow", user.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", user.getId().toString())
+                        .header("X-User-Email", user.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.businessErrorCode").value(316));
+    }
+
+    @Test
+    void block_target_removesFollowAndReportsBlockingRelationship() throws Exception {
+        var requester = saveUser();
+        var target = saveUser("target@example.com", "Target", "User");
+        var auth = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/follow", target.getId())
+                .header("X-Gateway-Secret", "test-gateway-secret")
+                .header("X-User-Id", requester.getId().toString())
+                .header("X-User-Email", requester.getEmail())
+                .header("X-User-Roles", "USER");
+        mockMvc.perform(auth).andExpect(status().isNoContent());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/block", target.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/users/{id}/profile", target.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.relationship.following").value(false))
+                .andExpect(jsonPath("$.relationship.blocking").value(true));
+    }
+
+    @Test
+    void getPublicProfile_blockedRequester_shouldKeepNameAndProfilePictureOnly() throws Exception {
+        var blocker = saveUser("blocker@example.com", "Blocker", "User");
+        var blocked = saveUser("blocked@example.com", "Blocked", "User");
+        userProfileRepository.save(UserProfile.builder()
+                .user(blocker)
+                .bio("private bio")
+                .education("private education")
+                .location("private location")
+                .profilePictureId("private-picture")
+                .build());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/block", blocked.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", blocker.getId().toString())
+                        .header("X-User-Email", blocker.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/users/{id}/profile", blocker.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", blocked.getId().toString())
+                        .header("X-User-Email", blocked.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(blocker.getId()))
+                .andExpect(jsonPath("$.userName").value("blocker"))
+                .andExpect(jsonPath("$.firstName").value("Blocker"))
+                .andExpect(jsonPath("$.lastName").value("User"))
+                .andExpect(jsonPath("$.bio").isEmpty())
+                .andExpect(jsonPath("$.education").isEmpty())
+                .andExpect(jsonPath("$.location").isEmpty())
+                .andExpect(jsonPath("$.profilePictureId").value("private-picture"));
+    }
+
+    @Test
+    void socialLists_returnFollowingFollowersAndBlockedUsers() throws Exception {
+        var requester = saveUser();
+        var following = saveUser("following@example.com", "Following", "User");
+        var follower = saveUser("follower@example.com", "Follower", "User");
+        var blocked = saveUser("blocked@example.com", "Blocked", "User");
+        var auth = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/follow", following.getId())
+                .header("X-Gateway-Secret", "test-gateway-secret")
+                .header("X-User-Id", requester.getId().toString())
+                .header("X-User-Email", requester.getEmail())
+                .header("X-User-Roles", "USER");
+        mockMvc.perform(auth).andExpect(status().isNoContent());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/follow", requester.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", follower.getId().toString())
+                        .header("X-User-Email", follower.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/block", blocked.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/user/me/following")
+                        .param("sort", "invalid")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].userId").value(following.getId()));
+
+        mockMvc.perform(get("/user/me/followers")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].userId").value(follower.getId()));
+
+        mockMvc.perform(get("/user/me/blocked")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].userId").value(blocked.getId()));
+    }
+
+    @Test
+    void removeFollower_removesIncomingFollow() throws Exception {
+        var requester = saveUser();
+        var follower = saveUser("follower@example.com", "Follower", "User");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/users/{id}/follow", requester.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", follower.getId().toString())
+                        .header("X-User-Email", follower.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/users/{id}/followers", follower.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/user/me/followers")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
     }
 
     @Test

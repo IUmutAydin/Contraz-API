@@ -136,4 +136,22 @@ public class UserExceptionHandler {
                         .build()
         );
     }
+
+    @ExceptionHandler(SelfSocialInteractionException.class)
+    public ResponseEntity<ExceptionResponse> handleException(SelfSocialInteractionException exp) {
+        return ResponseEntity.status(SELF_SOCIAL_INTERACTION.getHttpStatus()).body(
+                ExceptionResponse.builder().timestamp(Instant.now())
+                        .businessErrorCode(SELF_SOCIAL_INTERACTION.getCode())
+                        .businessErrorDescription(SELF_SOCIAL_INTERACTION.getDescription())
+                        .error(exp.getMessage()).build());
+    }
+
+    @ExceptionHandler(BlockedUserInteractionException.class)
+    public ResponseEntity<ExceptionResponse> handleException(BlockedUserInteractionException exp) {
+        return ResponseEntity.status(BLOCKED_USER_INTERACTION.getHttpStatus()).body(
+                ExceptionResponse.builder().timestamp(Instant.now())
+                        .businessErrorCode(BLOCKED_USER_INTERACTION.getCode())
+                        .businessErrorDescription(BLOCKED_USER_INTERACTION.getDescription())
+                        .error(exp.getMessage()).build());
+    }
 }

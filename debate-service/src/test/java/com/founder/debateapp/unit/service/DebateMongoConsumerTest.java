@@ -222,6 +222,15 @@ class DebateMongoConsumerTest {
     }
 
     @Test
+    void handleParticipantUnkicked_shouldUpdateStatus() {
+        var event = new ParticipantUnkickedEvent(7, 10, 20, "LEFT");
+
+        consumer.handleParticipantUnkicked(event);
+
+        verify(participantDocumentService).updateParticipantStatus(10, 7, "LEFT");
+    }
+
+    @Test
     void handleParticipantModeratorAssigned_shouldUpdateRole() {
         var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "MODERATOR");
 

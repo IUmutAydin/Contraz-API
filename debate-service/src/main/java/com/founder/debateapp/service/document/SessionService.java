@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -35,7 +36,19 @@ public class SessionService {
         return repository.search(creatorId, status, visibility, format, tags, search, excludeDeleted, pageable);
     }
 
+    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
+                                                 List<String> tags, String search, boolean excludeDeleted,
+                                                 Set<Integer> blockedCreatorIds, Pageable pageable) {
+        return repository.search(creatorId, status, visibility, format, tags, search,
+                excludeDeleted, blockedCreatorIds, pageable);
+    }
+
     public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted, Pageable pageable) {
         return repository.findByIds(debateIds, excludeDeleted, pageable);
+    }
+
+    public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted,
+                                                  Set<Integer> blockedCreatorIds, Pageable pageable) {
+        return repository.findByIds(debateIds, excludeDeleted, blockedCreatorIds, pageable);
     }
 }

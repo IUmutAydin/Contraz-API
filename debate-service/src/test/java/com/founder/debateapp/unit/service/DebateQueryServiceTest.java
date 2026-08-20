@@ -18,6 +18,7 @@ import com.founder.debateapp.mapper.CacheMapper;
 import com.founder.debateapp.mapper.DebateMapper;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
+import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
 import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
@@ -43,6 +44,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -71,6 +73,7 @@ class DebateQueryServiceTest {
     @Mock private DocumentMapper documentMapper;
     @Mock private DebateMapper debateMapper;
     @Mock private CacheMapper cacheMapper;
+    @Mock private SocialRelationMongoRepository socialRelationRepository;
 
     @InjectMocks
     private DebateQueryService debateQueryService;
@@ -136,6 +139,18 @@ class DebateQueryServiceTest {
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).participantCount()).isNull();
+    }
+
+    @Test
+    void liveDebates_requesterWithBlockedCreator_shouldPassBlockedIdsToCache() {
+        when(socialRelationRepository.findBlockedUserIds(42)).thenReturn(Set.of(99));
+        when(liveCacheService.getLiveDebatesList(null, null, null, null, Set.of(99)))
+                .thenReturn(List.of());
+
+        var result = debateQueryService.liveDebates(null, null, null, null, 42);
+
+        assertThat(result).isEmpty();
+        verify(liveCacheService).getLiveDebatesList(null, null, null, null, Set.of(99));
     }
 
     @Test

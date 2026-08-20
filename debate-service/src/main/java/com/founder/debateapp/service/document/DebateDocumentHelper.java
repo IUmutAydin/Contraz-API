@@ -10,6 +10,7 @@ import com.founder.debateapp.exception.error.debate.ObserverNotAllowedException;
 import com.founder.debateapp.mapper.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
+import com.founder.debateapp.service.access.DebateBlockAccessGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +22,7 @@ public class DebateDocumentHelper {
     private final DebateParticipantMongoRepository participantRepository;
     private final DocumentMapper documentMapper;
     private final SessionService sessionService;
+    private final DebateBlockAccessGuard blockAccessGuard;
 
     public UserEmbed resolveUserEmbed(Integer userId) {
         var profile = userProfileRepository.findByUserId(userId).orElse(null);
@@ -76,6 +78,8 @@ public class DebateDocumentHelper {
     }
 
     private void checkReadAccess(DebateSessionDocument doc, Integer userId) {
+        var creatorId = doc.getCreator() == null ? null : doc.getCreator().getUserId();
+        blockAccessGuard.ensureAllowed(userId, creatorId);
         if ("PUBLIC".equals(doc.getVisibility())) return;
         if ("INVITE_ONLY".equals(doc.getVisibility())) {
             if (!participantRepository.isParticipant(doc.getDebateId(), userId)) {

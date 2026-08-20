@@ -2,6 +2,7 @@ package com.founder.debateapp.kafka.consumer;
 
 import com.founder.debateapp.kafka.inbound.*;
 import com.founder.debateapp.service.sync.user.UserProfileSyncService;
+import com.founder.debateapp.service.document.SocialRelationDocumentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaHandler;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
 public class UserEventConsumer {
 
     private final UserProfileSyncService userProfileSyncService;
+    private final SocialRelationDocumentService socialRelationDocumentService;
 
     @KafkaHandler
     public void handleUserCreated(UserCreatedEvent event) {
@@ -44,6 +46,26 @@ public class UserEventConsumer {
     public void handleUserDeleted(UserDeletedEvent event) {
         log.info("Processing UserDeleted: userId={}", event.userId());
         userProfileSyncService.syncUserDeleted(event);
+    }
+
+    @KafkaHandler
+    public void handleUserFollowed(UserFollowedEvent event) {
+        socialRelationDocumentService.syncFollow(event);
+    }
+
+    @KafkaHandler
+    public void handleUserUnfollowed(UserUnfollowedEvent event) {
+        socialRelationDocumentService.syncUnfollow(event);
+    }
+
+    @KafkaHandler
+    public void handleUserBlocked(UserBlockedEvent event) {
+        socialRelationDocumentService.syncBlock(event);
+    }
+
+    @KafkaHandler
+    public void handleUserUnblocked(UserUnblockedEvent event) {
+        socialRelationDocumentService.syncUnblock(event);
     }
 
     @KafkaHandler(isDefault = true)

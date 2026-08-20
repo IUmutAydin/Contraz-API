@@ -18,6 +18,7 @@ public enum EventType {
     PARTICIPANT_DECLINED(ParticipantDeclinedEvent.class),
     PARTICIPANT_LEFT(ParticipantLeftEvent.class),
     PARTICIPANT_KICKED(ParticipantKickedEvent.class),
+    PARTICIPANT_UNKICKED(ParticipantUnkickedEvent.class),
     PARTICIPANT_JOIN_REQUESTED(ParticipantJoinRequestedEvent.class),
     PARTICIPANT_MODERATOR_ASSIGNED(ParticipantModeratorAssignedEvent.class),
     PARTICIPANT_MODERATOR_REMOVED(ParticipantModeratorRemovedEvent.class),

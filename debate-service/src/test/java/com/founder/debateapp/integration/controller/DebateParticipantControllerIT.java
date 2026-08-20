@@ -267,6 +267,83 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void unkick_byModerator_kickedParticipant_returns200AndSetsLeft() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (125, 'Unkick Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(125, "Unkick Test", "DRAFT", "PUBLIC");
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (223, 125, 3, 'OBSERVER', 'MODERATOR', 'ACCEPTED', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (224, 125, 2, 'OBSERVER', 'PARTICIPANT', 'KICKED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/125/unkick/2")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "3")
+                        .header("X-User-Email", "mod@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var status = jdbcTemplate.queryForObject(
+                "SELECT status::text FROM debate_participants WHERE participant_id = 224", String.class);
+        assertThat(status).isEqualTo("LEFT");
+    }
+
+    @Test
+    void unkick_nonKickedParticipant_returns400() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (126, 'Invalid Unkick Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(126, "Invalid Unkick Test", "DRAFT", "PUBLIC");
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (225, 126, 2, 'OBSERVER', 'PARTICIPANT', 'LEFT', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/126/unkick/2")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.businessErrorCode").value(421));
+    }
+
+    @Test
+    void join_kickedParticipant_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (127, 'Kicked Join Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(127, "Kicked Join Test", "DRAFT", "PUBLIC");
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (226, 127, 2, 'OBSERVER', 'PARTICIPANT', 'KICKED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/127/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(422));
+    }
+
+    @Test
     void assignModerator_byCreator_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)

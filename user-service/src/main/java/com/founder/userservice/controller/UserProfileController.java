@@ -5,6 +5,7 @@ import com.founder.userservice.dto.response.UserSearchResponse;
 import com.founder.userservice.exception.handler.ExceptionResponse;
 import com.founder.userservice.service.ProfileService;
 import com.founder.userservice.service.UserService;
+import com.founder.userservice.security.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @Tag(name = "User Profile", description = "Public profile lookup by user identifier. Requires Bearer JWT token.")
 @RestController
@@ -48,7 +50,7 @@ public class UserProfileController {
     }
 
     @Operation(summary = "Get public profile by user id",
-            description = "Returns the public profile of any user by id, including username, name, bio, education, location, and profile picture. Email is never exposed.")
+            description = "Returns the public profile of any user by id. If the profile owner has blocked the requester, only generic identity fields and the profile picture are returned. Email is never exposed.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Public profile retrieved successfully"),
             @ApiResponse(responseCode = "400", description = "Validation error in path parameter",
@@ -72,7 +74,8 @@ public class UserProfileController {
                                     value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}")))
     })
     @GetMapping("/{id}/profile")
-    public ResponseEntity<ProfileResponse> getPublicProfile(@PathVariable Integer id) {
-        return ResponseEntity.ok(profileService.getPublicProfile(id));
+    public ResponseEntity<ProfileResponse> getPublicProfile(@PathVariable Integer id,
+                                                             @AuthenticationPrincipal UserPrincipal currentUser) {
+        return ResponseEntity.ok(profileService.getPublicProfile(id, currentUser.id()));
     }
 }

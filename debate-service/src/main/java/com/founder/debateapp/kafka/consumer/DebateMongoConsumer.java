@@ -122,6 +122,11 @@ public class DebateMongoConsumer {
     }
 
     @KafkaHandler
+    public void handleParticipantUnkicked(ParticipantUnkickedEvent event) {
+        participantDocumentService.updateParticipantStatus(event.debateId(), event.participantId(), event.status());
+    }
+
+    @KafkaHandler
     public void handleParticipantJoinRequested(ParticipantJoinRequestedEvent event) {
         var user = documentMapper.toUserEmbed(event);
         participantDocumentService.addParticipant(event.debateId(),
