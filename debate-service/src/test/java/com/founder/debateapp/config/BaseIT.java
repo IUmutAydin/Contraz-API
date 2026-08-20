@@ -22,7 +22,11 @@ import java.util.Set;
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import({TestKafkaConfig.class, TestLiveKitConfig.class})
-@TestPropertySource(properties = "spring.config.import=optional:configserver:")
+@TestPropertySource(properties = {
+        "spring.config.import=optional:configserver:",
+        "spring.kafka.listener.auto-startup=false",
+        "spring.kafka.admin.auto-create=false"
+})
 public abstract class BaseIT {
 
     static {

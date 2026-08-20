@@ -1,11 +1,14 @@
 package com.founder.fileservice.config;
 
+import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -14,6 +17,15 @@ import static org.mockito.Mockito.when;
 
 @TestConfiguration
 public class TestKafkaConfig {
+
+    @Bean
+    @Primary
+    public KafkaAdmin kafkaAdmin() {
+        KafkaAdmin kafkaAdmin = new KafkaAdmin(Map.of(
+                AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, "localhost:9092"));
+        kafkaAdmin.setAutoCreate(false);
+        return kafkaAdmin;
+    }
 
     @Bean
     @Primary

@@ -6,6 +6,7 @@ import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.document.social.BlockRelationDocument;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
@@ -517,6 +518,66 @@ class DebateControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2));
+    }
+
+    @Test
+    void list_archivedDebateByBlocker_excludesBlockedRequester() throws Exception {
+        seedMongoSession(62, "Archived Blocker Debate", "COMPLETED", "PUBLIC", 1);
+        seedMongoSession(63, "Archived Third Party Debate", "COMPLETED", "PUBLIC", 3);
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .eventId("block-archived-list")
+                .sourceUserId(1)
+                .targetUserId(2)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(get("/debates")
+                        .param("status", "COMPLETED")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "blocked@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].debateId").value(63));
+    }
+
+    @Test
+    void detail_archivedDebateByBlocker_returns403ToBlockedRequester() throws Exception {
+        seedMongoSession(64, "Archived Blocker Detail", "COMPLETED", "PUBLIC", 1);
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .eventId("block-archived-detail")
+                .sourceUserId(1)
+                .targetUserId(2)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(get("/debates/64")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "blocked@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(402));
+    }
+
+    @Test
+    void detail_thirdPartyDebate_remainsVisibleWhenUsersAreBlocked() throws Exception {
+        seedMongoSession(65, "Third Party Detail", "COMPLETED", "PUBLIC", 3);
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .eventId("block-third-party")
+                .sourceUserId(1)
+                .targetUserId(2)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(get("/debates/65")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "blocked@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(65));
     }
 
     @Test

@@ -41,7 +41,7 @@ class DebateSubscriptionAuthorizationInterceptorTest {
     }
 
     @Test
-    void preSend_domainAccessDenied_shouldFailClosed() {
+    void preSend_blockedCreatorDebate_shouldFailClosed() {
         Message<?> message = subscribe("/topic/debate/42", "10");
         doThrow(new DebateAccessDeniedException()).when(debateDocumentHelper).ensureReadAccess(42, 10);
 

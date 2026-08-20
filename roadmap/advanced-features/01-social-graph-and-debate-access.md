@@ -206,7 +206,7 @@ Mevcut davranışta `KICKED` participant yeniden join isteği oluşturabiliyor. 
 - [x] Invite akışının `KICKED` participant'ı tekrar `INVITED` yaparak kuralı aşmasını engelle
 - [x] Accept veya başka participant endpoint'leri üzerinden bypass olmadığını doğrula
 - [x] Creator/moderator için yalnızca KICKED participant üzerinde çalışan `unkickParticipant` işlemini ekle
-- [ ] Public ve private debate için yeniden join integration testlerini tamamla
+- [x] Public ve private debate için yeniden join integration testlerini tamamla
 - [x] Moderator invite bypass unit testi ekle
 
 ## Güvenlik ve Tutarlılık Kuralları
@@ -240,12 +240,12 @@ Mevcut davranışta `KICKED` participant yeniden join isteği oluşturabiliyor. 
 - [x] Follow projection Kafka consumer testleri
 - [x] Block projection Kafka consumer testleri
 - [x] Duplicate event idempotency testleri
-- [ ] Public ve private debate block erişim testleri
-- [ ] Archived debate görünürlük testleri
-- [ ] Aktif üçüncü taraf debate'in block nedeniyle etkilenmediğini doğrulayan testler
-- [ ] WebSocket subscription block testleri
-- [ ] LiveKit token block testleri
-- [ ] Kicked participant join ve invite bypass testleri
+- [x] Public ve private debate block erişim testleri
+- [x] Archived debate görünürlük testleri
+- [x] Aktif üçüncü taraf debate'in block nedeniyle etkilenmediğini doğrulayan testler
+- [x] WebSocket subscription block testleri
+- [x] LiveKit token block testleri
+- [x] Kicked participant join ve invite bypass testleri
 
 Tüm build ve test komutları yalnızca `scripts/dev.sh` üzerinden çalıştırılmalı.
 

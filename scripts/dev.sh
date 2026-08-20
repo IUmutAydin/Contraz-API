@@ -4,6 +4,10 @@ set -e
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVICES=(debate-service user-service file-service api-gateway)
 
+if [[ -z "${JAVA_HOME:-}" && -d "/c/Program Files/Java/jdk-21" ]]; then
+    export JAVA_HOME="/c/Program Files/Java/jdk-21"
+fi
+
 usage() {
     cat <<EOF
 Usage: scripts/dev.sh <command> [service] [options]

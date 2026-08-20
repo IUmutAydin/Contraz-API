@@ -6,9 +6,11 @@ import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.document.social.BlockRelationDocument;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -344,6 +346,154 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void join_privateDebate_kickedParticipant_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (128, 'Private Kicked Join Test', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        seedMongoSession(128, "Private Kicked Join Test", "DRAFT", "INVITE_ONLY");
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (227, 128, 2, 'OBSERVER', 'PARTICIPANT', 'KICKED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/128/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(422));
+    }
+
+    @Test
+    void invite_kickedParticipant_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (129, 'Kicked Invite Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(129, "Kicked Invite Test", "DRAFT", "PUBLIC");
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (228, 129, 2, 'OBSERVER', 'PARTICIPANT', 'KICKED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/129/invite")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 2}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(422));
+    }
+
+    @Test
+    void accept_blockedInvitedParticipant_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (130, 'Blocked Accept Test', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (229, 130, 2, 'OBSERVER', 'PARTICIPANT', 'INVITED', NOW())
+                """);
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .eventId("block-130")
+                .sourceUserId(1)
+                .targetUserId(2)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(post("/debates/130/accept")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(402));
+    }
+
+    @Test
+    void join_publicDebate_blockedUser_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (131, 'Blocked Public Join Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(131, "Blocked Public Join Test", "DRAFT", "PUBLIC");
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .eventId("block-131")
+                .sourceUserId(1)
+                .targetUserId(2)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(post("/debates/131/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(402));
+    }
+
+    @Test
+    void join_privateDebate_blockedUser_returns403() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (132, 'Blocked Private Join Test', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        seedMongoSession(132, "Blocked Private Join Test", "DRAFT", "INVITE_ONLY");
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .eventId("block-132")
+                .sourceUserId(1)
+                .targetUserId(2)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(post("/debates/132/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(402));
+    }
+
+    @Test
+    void join_thirdPartyDebate_blockBetweenOtherUsers_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (133, 'Third Party Join Test', 3, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSessionWithCreator(133, "Third Party Join Test", "DRAFT", "PUBLIC", 3);
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .eventId("block-third-party-join")
+                .sourceUserId(1)
+                .targetUserId(2)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(post("/debates/133/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
     void assignModerator_byCreator_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
@@ -503,6 +653,11 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
+        seedMongoSessionWithCreator(debateId, title, status, visibility, 1);
+    }
+
+    private void seedMongoSessionWithCreator(Integer debateId, String title, String status, String visibility,
+                                              Integer creatorId) {
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId)
                 .title(title)
@@ -511,7 +666,7 @@ class DebateParticipantControllerIT extends BaseIT {
                 .visibility(visibility)
                 .language("tr")
                 .maxParticipants(2)
-                .creator(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").userName("johndoe").build())
+                .creator(UserEmbed.builder().userId(creatorId).firstName("John").lastName("Doe").userName("johndoe").build())
                 .tags(List.of())
                 .deleted(false)
                 .build());

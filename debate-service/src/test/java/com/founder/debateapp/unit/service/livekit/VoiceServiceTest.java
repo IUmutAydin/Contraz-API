@@ -77,6 +77,16 @@ class VoiceServiceTest {
     }
 
     @Test
+    void generateToken_blockedUser_throwsAccessDeniedBeforeParticipantLookup() {
+        doThrow(new DebateAccessDeniedException()).when(debateDocumentHelper).ensureReadAccess(1, 99);
+
+        assertThatThrownBy(() -> voiceService.generateToken(1, 99))
+                .isInstanceOf(DebateAccessDeniedException.class);
+
+        verifyNoInteractions(participantCacheService, tokenService);
+    }
+
+    @Test
     void generateToken_nonAcceptedParticipant_throwsNotParticipant() {
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);

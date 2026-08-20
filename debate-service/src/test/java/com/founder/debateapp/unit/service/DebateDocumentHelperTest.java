@@ -15,6 +15,7 @@ import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.SessionService;
+import com.founder.debateapp.service.access.DebateBlockAccessGuard;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -46,6 +47,9 @@ class DebateDocumentHelperTest {
 
     @Mock
     private SessionService sessionService;
+
+    @Mock
+    private DebateBlockAccessGuard blockAccessGuard;
 
     @InjectMocks
     private DebateDocumentHelper helper;
