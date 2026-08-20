@@ -37,7 +37,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 2
+        size: 3
       thread-name-prefix: scheduler-
 
 app:
@@ -53,6 +53,8 @@ user:
   scheduler:
     token-cleanup-interval-ms: 3600000
     token-retention-days: 7
+    refresh-token-cleanup-interval-ms: 3600000
+    refresh-token-retention-days: 7
     outbox-cleanup-interval-ms: 3600000
     outbox-retention-hours: 1
 
