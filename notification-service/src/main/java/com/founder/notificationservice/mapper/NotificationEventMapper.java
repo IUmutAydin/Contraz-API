@@ -33,33 +33,37 @@ public class NotificationEventMapper {
     public NotificationEventMapping toEvent(Notification notification) {
         var payload = createPayload(notification);
         return switch (notification.getNotificationType()) {
-            case DEBATE_STARTED -> map(EventType.DEBATE_STARTED,
+            case DEBATE_STARTED -> map(notification, EventType.DEBATE_STARTED,
                     payload, DebateStartedNotificationEvent.class);
-            case DEBATE_COMPLETED -> map(EventType.DEBATE_COMPLETED,
+            case DEBATE_COMPLETED -> map(notification, EventType.DEBATE_COMPLETED,
                     payload, DebateCompletedNotificationEvent.class);
-            case DEBATE_CANCELLED -> map(EventType.DEBATE_CANCELLED,
+            case DEBATE_CANCELLED -> map(notification, EventType.DEBATE_CANCELLED,
                     payload, DebateCancelledNotificationEvent.class);
-            case DEBATE_DEPLETED -> map(EventType.DEBATE_DEPLETED,
+            case DEBATE_DEPLETED -> map(notification, EventType.DEBATE_DEPLETED,
                     payload, DebateDepletedNotificationEvent.class);
-            case PARTICIPANT_INVITED -> map(EventType.PARTICIPANT_INVITED,
+            case PARTICIPANT_INVITED -> map(notification, EventType.PARTICIPANT_INVITED,
                     payload, ParticipantInvitedNotificationEvent.class);
-            case PARTICIPANT_ACCEPTED -> map(EventType.PARTICIPANT_ACCEPTED,
+            case PARTICIPANT_ACCEPTED -> map(notification, EventType.PARTICIPANT_ACCEPTED,
                     payload, ParticipantAcceptedNotificationEvent.class);
-            case PARTICIPANT_JOIN_REQUESTED -> map(EventType.PARTICIPANT_JOIN_REQUESTED,
+            case PARTICIPANT_JOIN_REQUESTED -> map(notification, EventType.PARTICIPANT_JOIN_REQUESTED,
                     payload, ParticipantJoinRequestedNotificationEvent.class);
-            case PARTICIPANT_DECLINED -> map(EventType.PARTICIPANT_DECLINED,
+            case PARTICIPANT_DECLINED -> map(notification, EventType.PARTICIPANT_DECLINED,
                     payload, ParticipantDeclinedNotificationEvent.class);
-            case PARTICIPANT_KICKED -> map(EventType.PARTICIPANT_KICKED,
+            case PARTICIPANT_KICKED -> map(notification, EventType.PARTICIPANT_KICKED,
                     payload, ParticipantKickedNotificationEvent.class);
-            case PARTICIPANT_MODERATOR_ASSIGNED -> map(EventType.PARTICIPANT_MODERATOR_ASSIGNED,
+            case PARTICIPANT_MODERATOR_ASSIGNED -> map(notification, EventType.PARTICIPANT_MODERATOR_ASSIGNED,
                     payload, ParticipantModeratorAssignedNotificationEvent.class);
-            case PARTICIPANT_MODERATOR_REMOVED -> map(EventType.PARTICIPANT_MODERATOR_REMOVED,
+            case PARTICIPANT_MODERATOR_REMOVED -> map(notification, EventType.PARTICIPANT_MODERATOR_REMOVED,
                     payload, ParticipantModeratorRemovedNotificationEvent.class);
-            case PARTICIPANT_SIDE_CHANGED -> map(EventType.PARTICIPANT_SIDE_CHANGED,
+            case PARTICIPANT_SIDE_CHANGED -> map(notification, EventType.PARTICIPANT_SIDE_CHANGED,
                     payload, ParticipantSideChangedNotificationEvent.class);
-            case USER_FOLLOWED -> map(EventType.USER_FOLLOWED,
+            case USER_FOLLOWED -> map(notification, EventType.USER_FOLLOWED,
                     payload, UserFollowedNotificationEvent.class);
         };
+    }
+
+    public List<NotificationEventMapping> toEvents(List<Notification> notifications) {
+        return notifications.stream().map(this::toEvent).toList();
     }
 
     private ObjectNode createPayload(Notification notification) {
@@ -89,9 +93,13 @@ public class NotificationEventMapper {
     }
 
     private <T> NotificationEventMapping map(
-            EventType type, JsonNode payload, Class<T> eventClass) {
+            Notification notification, EventType type, JsonNode payload, Class<T> eventClass) {
         try {
-            return new NotificationEventMapping(type, objectMapper.treeToValue(payload, eventClass));
+            return new NotificationEventMapping(
+                    type,
+                    notification.getId(),
+                    notification.getCreatedAt(),
+                    objectMapper.treeToValue(payload, eventClass));
         } catch (Exception exception) {
             throw new IllegalStateException("Failed to map notification event", exception);
         }

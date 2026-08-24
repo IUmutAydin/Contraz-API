@@ -78,7 +78,8 @@ class NotificationEventSyncServiceTest {
                 12, null, Instant.now(), null, 42, "Debate", "ONE_VS_ONE",
                 "PUBLIC", List.of("tag"), 7, null, "LIVE", null);
         when(notificationEventMapper.toEvent(mappedNotification))
-                .thenReturn(new NotificationEventMapping(EventType.DEBATE_STARTED, deliveryEvent));
+                .thenReturn(new NotificationEventMapping(
+                        EventType.DEBATE_STARTED, 12, Instant.now(), deliveryEvent));
 
         service.save(event, record(eventId), NotificationType.DEBATE_STARTED, event.recipientUserIds());
 
@@ -129,7 +130,8 @@ class NotificationEventSyncServiceTest {
                 13, null, 3, Instant.now(), null, event.occurredAt(),
                 "Source", "User", "source-user", "picture-3");
         when(notificationEventMapper.toEvent(mappedNotification))
-                .thenReturn(new NotificationEventMapping(EventType.USER_FOLLOWED, deliveryEvent));
+                .thenReturn(new NotificationEventMapping(
+                        EventType.USER_FOLLOWED, 13, Instant.now(), deliveryEvent));
 
         service.save(event, record(eventId), NotificationType.USER_FOLLOWED, 4, 3);
 

@@ -16,7 +16,28 @@ Sosyal event'lerden yalnızca follow işlemi notification üretir. Unfollow, blo
 
 Notification inbox'ın source of truth'u REST API'dir. Client açılışta ve yeniden bağlantı sonrasında unread sync akışını çalıştırmalı, bildirimleri notification `id` değerine dayalı cursor ile takip etmelidir. Liste sırası yeniden eskiye doğrudur; `nextCursor` ve `hasMore` ile devam edilmelidir. Unread badge için REST unread-count sonucu kullanılmalıdır. Aktif debate room state'i notification inbox sync'inden yeniden kurulmaz; pending participant listesi room açılışında veya reconnect sonrasında debate participant REST endpoint'iyle reconcile edilir.
 
-Read/delete işlemleri REST üzerinden yapılır. WebSocket mesajı alındığında local notification state'i güncellenebilir; ancak yalnızca WebSocket teslimine güvenilmemelidir. Aynı notification'ın tekrar gelmesine karşı client `notification.id` ile idempotent davranmalıdır.
+`GET /notifications`, `GET /notifications/sync` ve `PATCH /notifications/{id}/read` cevaplarında notification item'ları WebSocket ile aynı typed envelope formatını kullanır:
+
+```json
+{
+  "event": "PARTICIPANT_JOIN_REQUESTED",
+  "timestamp": "2026-08-25T10:00:00Z",
+  "data": {
+    "id": 42,
+    "category": "DEBATE",
+    "createdAt": "2026-08-25T10:00:00Z",
+    "readAt": null,
+    "participantId": 15,
+    "userId": 27,
+    "debateId": 8,
+    "debateTitle": "..."
+  }
+}
+```
+
+`data` alanı genel bir map değildir; `event` değerine karşılık gelen somut notification DTO'sudur. Notification kimliği `data.id` alanındadır. Sayfalı REST response'unda `nextCursor` ve `hasMore` alanları envelope'ların dışında kalır.
+
+Read/delete işlemleri REST üzerinden yapılır. WebSocket mesajı alındığında local notification state'i güncellenebilir; ancak yalnızca WebSocket teslimine güvenilmemelidir. Aynı notification'ın tekrar gelmesine karşı client `data.id` ile idempotent davranmalıdır.
 
 ### Notification WebSocket bağlantısı
 

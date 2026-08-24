@@ -6,7 +6,8 @@ import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
 import com.founder.notificationservice.entity.notification.NotificationType;
 import com.founder.notificationservice.exception.error.NotificationNotFoundException;
-import com.founder.notificationservice.mapper.NotificationMapper;
+import com.founder.notificationservice.mapper.NotificationEventMapper;
+import com.founder.notificationservice.mapper.NotificationResponseMapper;
 import com.founder.notificationservice.repository.NotificationRepository;
 import com.founder.notificationservice.repository.NotificationSpecifications;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +27,8 @@ public class NotificationInboxService {
     private static final int MAX_LIMIT = 50;
 
     private final NotificationRepository notificationRepository;
-    private final NotificationMapper notificationMapper;
+    private final NotificationEventMapper notificationEventMapper;
+    private final NotificationResponseMapper notificationResponseMapper;
 
     @Transactional(readOnly = true)
     public NotificationPageResponse list(Integer recipientUserId,
@@ -42,7 +44,8 @@ public class NotificationInboxService {
         var pageRequest = PageRequest.of(0, limit + 1, Sort.by(
                 Sort.Order.desc("id")));
         var notifications = notificationRepository.findAll(specification, pageRequest).getContent();
-        return notificationMapper.toPageResponse(notifications, limit);
+        return notificationResponseMapper.toPageResponse(
+                notificationEventMapper.toEvents(notifications), limit);
     }
 
     @Transactional(readOnly = true)
@@ -59,7 +62,8 @@ public class NotificationInboxService {
         var pageRequest = PageRequest.of(0, limit + 1, Sort.by(
                 Sort.Order.desc("id")));
         var notifications = notificationRepository.findAll(specification, pageRequest).getContent();
-        return notificationMapper.toPageResponse(notifications, limit);
+        return notificationResponseMapper.toPageResponse(
+                notificationEventMapper.toEvents(notifications), limit);
     }
 
     @Transactional(readOnly = true)
@@ -71,7 +75,9 @@ public class NotificationInboxService {
     public NotificationResponse markRead(Integer recipientUserId, Integer notificationId) {
         var notification = findOwned(notificationId, recipientUserId);
         if (notification.getReadAt() == null) notification.setReadAt(Instant.now());
-        return notificationMapper.toResponse(notificationRepository.save(notification));
+        var savedNotification = notificationRepository.save(notification);
+        return notificationResponseMapper.toResponse(
+                notificationEventMapper.toEvent(savedNotification));
     }
 
     @Transactional

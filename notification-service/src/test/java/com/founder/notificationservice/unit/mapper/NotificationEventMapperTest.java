@@ -39,6 +39,8 @@ class NotificationEventMapperTest {
         var mapping = mapper.toEvent(notification);
 
         assertThat(mapping.type().name()).isEqualTo("DEBATE_STARTED");
+        assertThat(mapping.notificationId()).isEqualTo(9);
+        assertThat(mapping.timestamp()).isEqualTo(notification.getCreatedAt());
         assertThat(mapping.event()).isInstanceOf(DebateStartedNotificationEvent.class);
         var event = (DebateStartedNotificationEvent) mapping.event();
         assertThat(event.id()).isEqualTo(9);

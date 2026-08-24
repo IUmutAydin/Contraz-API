@@ -38,8 +38,8 @@ class NotificationControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isArray())
                 .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].notificationType").value("USER_FOLLOWED"))
-                .andExpect(jsonPath("$.items[1].notificationType").value("DEBATE_COMPLETED"))
+                .andExpect(jsonPath("$.items[0].event").value("USER_FOLLOWED"))
+                .andExpect(jsonPath("$.items[1].event").value("DEBATE_COMPLETED"))
                 .andExpect(jsonPath("$.hasMore").value(true))
                 .andReturn();
 
@@ -52,7 +52,7 @@ class NotificationControllerIT extends BaseIT {
                         .param("limit", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_STARTED"))
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_STARTED"))
                 .andExpect(jsonPath("$.hasMore").value(false));
     }
 
@@ -71,11 +71,11 @@ class NotificationControllerIT extends BaseIT {
                         .param("unreadOnly", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_STARTED"));
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_STARTED"));
     }
 
     @Test
-    void list_appliesNotificationTypeFilterAndReturnsJsonPayloadWithoutAggregateFields() throws Exception {
+    void list_appliesNotificationTypeFilterAndReturnsTypedEventWithoutAggregateFields() throws Exception {
         var base = Instant.parse("2026-08-23T11:15:00Z");
         saveNotification(1, NotificationCategory.DEBATE, NotificationType.DEBATE_STARTED,
                 base.plusSeconds(1), null);
@@ -86,8 +86,8 @@ class NotificationControllerIT extends BaseIT {
                         .param("type", NotificationType.DEBATE_STARTED.name()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_STARTED"))
-                .andExpect(jsonPath("$.items[0].payload.debateId").value(42))
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_STARTED"))
+                .andExpect(jsonPath("$.items[0].data.debateId").value(42))
                 .andExpect(jsonPath("$.items[0].aggregateType").doesNotExist())
                 .andExpect(jsonPath("$.items[0].aggregateId").doesNotExist());
     }
@@ -102,7 +102,7 @@ class NotificationControllerIT extends BaseIT {
                         .param("limit", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_COMPLETED"))
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_COMPLETED"))
                 .andExpect(jsonPath("$.hasMore").value(true))
                 .andReturn();
 
@@ -114,7 +114,7 @@ class NotificationControllerIT extends BaseIT {
                         .param("before", String.valueOf(cursor))
                         .param("limit", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_STARTED"))
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_STARTED"))
                 .andExpect(jsonPath("$.hasMore").value(false));
     }
 
@@ -172,7 +172,7 @@ class NotificationControllerIT extends BaseIT {
                         .param("after", cursor))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_COMPLETED"));
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_COMPLETED"));
     }
 
     @Test
@@ -191,7 +191,7 @@ class NotificationControllerIT extends BaseIT {
                         .param("after", lastSeen.getId().toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_DEPLETED"));
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_DEPLETED"));
     }
 
     @Test
@@ -211,8 +211,8 @@ class NotificationControllerIT extends BaseIT {
                         .param("limit", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_DEPLETED"))
-                .andExpect(jsonPath("$.items[1].notificationType").value("DEBATE_CANCELLED"))
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_DEPLETED"))
+                .andExpect(jsonPath("$.items[1].event").value("DEBATE_CANCELLED"))
                 .andExpect(jsonPath("$.hasMore").value(true))
                 .andReturn();
 
@@ -226,7 +226,7 @@ class NotificationControllerIT extends BaseIT {
                         .param("limit", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.items[0].notificationType").value("DEBATE_COMPLETED"))
+                .andExpect(jsonPath("$.items[0].event").value("DEBATE_COMPLETED"))
                 .andExpect(jsonPath("$.hasMore").value(false));
     }
 
@@ -287,7 +287,7 @@ class NotificationControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andReturn();
         var firstReadAt = objectMapper.readTree(first.getResponse().getContentAsString())
-                .get("readAt").asText();
+                .get("data").get("readAt").asText();
         var persistedReadAt = notificationRepository.findById(notification.getId())
                 .orElseThrow()
                 .getReadAt();
@@ -296,7 +296,7 @@ class NotificationControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andReturn();
         var secondReadAt = objectMapper.readTree(second.getResponse().getContentAsString())
-                .get("readAt").asText();
+                .get("data").get("readAt").asText();
 
         assertThat(firstReadAt).isNotBlank();
         assertThat(Instant.parse(secondReadAt)).isEqualTo(persistedReadAt);
@@ -314,7 +314,7 @@ class NotificationControllerIT extends BaseIT {
 
         mockMvc.perform(authenticated(patch("/notifications/{id}/read", first.getId()), 1))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.readAt").isNotEmpty());
+                .andExpect(jsonPath("$.data.readAt").isNotEmpty());
 
         mockMvc.perform(authenticated(post("/notifications/read-all"), 1)
                         .contentType(APPLICATION_JSON))
