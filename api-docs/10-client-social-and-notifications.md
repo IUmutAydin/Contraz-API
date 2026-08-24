@@ -14,7 +14,7 @@ Sosyal event'lerden yalnızca follow işlemi notification üretir. Unfollow, blo
 
 ## 2. Notifications
 
-Notification inbox'ın source of truth'u REST API'dir. Client açılışta ve yeniden bağlantı sonrasında unread sync akışını çalıştırmalı, bildirimleri notification `id` değerine dayalı cursor ile takip etmelidir. Liste sırası yeniden eskiye doğrudur; `nextCursor` ve `hasMore` ile devam edilmelidir. Unread badge için REST unread-count sonucu kullanılmalıdır.
+Notification inbox'ın source of truth'u REST API'dir. Client açılışta ve yeniden bağlantı sonrasında unread sync akışını çalıştırmalı, bildirimleri notification `id` değerine dayalı cursor ile takip etmelidir. Liste sırası yeniden eskiye doğrudur; `nextCursor` ve `hasMore` ile devam edilmelidir. Unread badge için REST unread-count sonucu kullanılmalıdır. Aktif debate room state'i notification inbox sync'inden yeniden kurulmaz; pending participant listesi room açılışında veya reconnect sonrasında debate participant REST endpoint'iyle reconcile edilir.
 
 Read/delete işlemleri REST üzerinden yapılır. WebSocket mesajı alındığında local notification state'i güncellenebilir; ancak yalnızca WebSocket teslimine güvenilmemelidir. Aynı notification'ın tekrar gelmesine karşı client `notification.id` ile idempotent davranmalıdır.
 
@@ -37,7 +37,7 @@ Bağlantı akışı:
 4. Server notification type adını (`DEBATE_STARTED`, `PARTICIPANT_INVITED`, `USER_FOLLOWED` gibi) `event` alanında, ilgili somut notification event DTO'sunu `data` alanında gönderir.
 5. Reconnect sonrasında REST sync ile kaçırılan unread kayıtlar tamamlanır.
 
-Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data` alanı artık genel bir `payload` nesnesi değildir. Her event kendi DTO sözleşmesine sahiptir; tüm event'lerde notification `id`, `category`, `createdAt` ve `readAt` bulunur. `USER_FOLLOWED` ayrıca `actorUserId` ve takip eden kullanıcının snapshot alanlarını taşır. Debate event'leri debate snapshot'ını, participant event'leri event'e göre `participantId`, `debateId`, durum/side ve güvenli profil snapshot'ını taşır; recipient ID'leri ve participant actor alanları gönderilmez.
+Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data` alanı artık genel bir `payload` nesnesi değildir. Her event kendi DTO sözleşmesine sahiptir; tüm event'lerde notification `id`, `category`, `createdAt` ve `readAt` bulunur. `USER_FOLLOWED` ayrıca `actorUserId` ve takip eden kullanıcının snapshot alanlarını taşır. Debate event'leri debate snapshot'ını, participant event'leri event'e göre `participantId`, `debateId`, durum/side ve güvenli profil snapshot'ını taşır; recipient ID'leri gönderilmez. `PARTICIPANT_JOIN_REQUESTED` ve `PARTICIPANT_DECLINED` event'lerinde `userId`, bildirimin subject participant'ını belirtir; actor veya recipient listesi değildir.
 
 | `event` grubu | Client data modeli |
 |---|---|

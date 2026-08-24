@@ -52,6 +52,10 @@ Hepsi `ParticipantResponse` data tipi ile.
 | PARTICIPANT_MODERATOR_ASSIGNED/REMOVED | İlgili kullanıcı |
 | PARTICIPANT_SIDE_CHANGED | İlgili kullanıcı |
 
+`PARTICIPANT_JOIN_REQUESTED` ve `PARTICIPANT_DECLINED` data'sındaki `userId`, ilgili participant'ın subject ID'sidir. `recipientUserIds` client'a gönderilmez.
+
+Aktif room shell pending participant listesini canlı notification WebSocket event'leriyle günceller. Room açılışında veya reconnect sonrasında güncel liste `GET /debates/{id}/participants?status=JOIN_REQUESTED` üzerinden alınır; notification inbox sync geçmiş event'leri room state'i yeniden kurmak için kullanılmaz.
+
 ## Listeleme
 
 | Endpoint | Pagination | Kaynak |

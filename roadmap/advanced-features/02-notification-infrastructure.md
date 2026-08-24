@@ -20,7 +20,7 @@
 - Notification sıralaması `id DESC`, pagination cursor'ı notification ID'sidir.
 - `aggregate_type` ve `aggregate_id` notification tablosunda tutulmaz; hedef bilgisi `notification_type` ve payload'dan çıkarılır.
 - Entity payload'ı JSONB/`JsonNode`, response payload'ı JSON nesnesidir.
-- Participant event'lerinde actor yoktur. Actor yalnızca `USER_FOLLOWED` için `sourceUserId` olarak tutulur.
+- Participant event'lerinde actor yoktur. `PARTICIPANT_JOIN_REQUESTED` ve `PARTICIPANT_DECLINED` için `userId`, bildirimin subject participant ID'si olarak korunur. Actor yalnızca `USER_FOLLOWED` için `sourceUserId` olarak tutulur.
 - Sosyal event'lerden yalnızca follow bildirimi üretilir. Unfollow, block ve unblock yok sayılır.
 - WebSocket ve push bildirim kanalları inbox state'inin kaynağı değildir.
 - Notification delivery outbox'ı diğer servislerle aynı `outbox_events` şemasını kullanır.

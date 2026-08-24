@@ -8,6 +8,8 @@ import com.founder.notificationservice.event.DebateStartedNotificationEvent;
 import com.founder.notificationservice.event.ParticipantInvitedNotificationEvent;
 import com.founder.notificationservice.event.UserFollowedNotificationEvent;
 import com.founder.notificationservice.mapper.NotificationEventMapper;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -72,6 +74,44 @@ class NotificationEventMapperTest {
         var followJson = objectMapper.valueToTree(followEvent);
         assertThat(followJson.has("targetUserId")).isFalse();
         assertThat(((UserFollowedNotificationEvent) followEvent).sourceUserName()).isEqualTo("source-user");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = NotificationType.class, names = {
+            "PARTICIPANT_JOIN_REQUESTED", "PARTICIPANT_DECLINED"
+    })
+    void toEvent_requestLifecycle_shouldPreserveParticipantUserId(NotificationType type) {
+        var payload = objectMapper.createObjectNode()
+                .put("participantId", 1)
+                .put("debateId", 42)
+                .put("userId", 7)
+                .put("recipientUserIds", "10,11")
+                .put("status", type == NotificationType.PARTICIPANT_JOIN_REQUESTED
+                        ? "JOIN_REQUESTED" : "DECLINED");
+        var notification = notification(type, payload);
+
+        var eventJson = objectMapper.valueToTree(mapper.toEvent(notification).event());
+
+        assertThat(eventJson.get("userId").asInt()).isEqualTo(7);
+        assertThat(eventJson.has("recipientUserIds")).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = NotificationType.class, names = {
+            "PARTICIPANT_INVITED", "PARTICIPANT_ACCEPTED", "PARTICIPANT_KICKED",
+            "PARTICIPANT_MODERATOR_ASSIGNED", "PARTICIPANT_MODERATOR_REMOVED",
+            "PARTICIPANT_SIDE_CHANGED"
+    })
+    void toEvent_otherParticipantLifecycle_shouldExcludeParticipantUserId(NotificationType type) {
+        var payload = objectMapper.createObjectNode()
+                .put("participantId", 1)
+                .put("debateId", 42)
+                .put("userId", 7);
+        var notification = notification(type, payload);
+
+        var eventJson = objectMapper.valueToTree(mapper.toEvent(notification).event());
+
+        assertThat(eventJson.has("userId")).isFalse();
     }
 
     @Test

@@ -10,6 +10,7 @@ public record ParticipantDeclinedNotificationEvent(
         Instant createdAt,
         Instant readAt,
         Integer participantId,
+        Integer userId,
         Integer debateId,
         String status,
         String firstName,

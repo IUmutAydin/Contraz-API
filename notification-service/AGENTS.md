@@ -19,7 +19,7 @@
 - Inbox sorguları notification identity `id` üzerinden keyset cursor kullanır.
 - `source_event_id` idempotency alanıdır; Kafka `__EventId__` header'ından okunur ve payload'a eklenmez.
 - Debate notification consumer group'u `notification-service-debate-sync`, user notification consumer group'u `notification-service-user-sync` değerini kullanır.
-- Participant event'lerinde `userId` recipient olarak kullanılır; actor alanı üretilmez. Actor yalnızca follow event'inde `sourceUserId` olarak tutulur.
+- Participant source event'lerinde `userId` recipient veya subject olarak kullanılır; notification DTO'larında actor alanı üretilmez. Join-requested ve declined DTO'larında `userId`, subject participant ID'si olarak korunur.
 - `aggregate_type` ve `aggregate_id` tutulmaz; client hedef bilgisini `notification_type` ve event data'sından üretir.
 - `recipientUserIds` event'ten okunur, fakat notification payload'ına serialize edilmez.
 - Unfollow/block/unblock event'leri notification kapsamı dışındadır ve inbox kaydı oluşturmaz.

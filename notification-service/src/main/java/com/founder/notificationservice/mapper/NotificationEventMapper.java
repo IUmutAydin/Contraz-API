@@ -68,7 +68,11 @@ public class NotificationEventMapper {
                 ? (ObjectNode) payload.deepCopy()
                 : objectMapper.createObjectNode();
 
-        node.remove(List.of("recipientUserIds", "userId", "targetUserId", "sourceUserId"));
+        node.remove(List.of("recipientUserIds", "targetUserId", "sourceUserId"));
+        if (notification.getNotificationType() != NotificationType.PARTICIPANT_JOIN_REQUESTED
+                && notification.getNotificationType() != NotificationType.PARTICIPANT_DECLINED) {
+            node.remove("userId");
+        }
         if (notification.getNotificationType() == NotificationType.DEBATE_STARTED
                 && node.has("createdAt")) {
             node.set("debateCreatedAt", node.get("createdAt").deepCopy());

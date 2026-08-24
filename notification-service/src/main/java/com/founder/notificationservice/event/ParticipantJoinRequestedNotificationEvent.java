@@ -10,6 +10,7 @@ public record ParticipantJoinRequestedNotificationEvent(
         Instant createdAt,
         Instant readAt,
         Integer participantId,
+        Integer userId,
         Integer debateId,
         String firstName,
         String lastName,
