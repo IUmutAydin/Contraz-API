@@ -23,7 +23,7 @@ class CacheMapperTest {
     @Test
     void toLiveDebateDocument_fromStartedEvent_shouldMapAllFields() {
         var now = Instant.parse("2025-01-01T00:00:00Z");
-        var event = new DebateStartedEvent(1, "Test Debate", "ONE_VS_ONE", "PUBLIC", List.of("science", "tech"), 100, now, "LIVE", now);
+        var event = new DebateStartedEvent(1, "Test Debate", "ONE_VS_ONE", "PUBLIC", List.of("science", "tech"), 100, now, "LIVE", now, List.of());
 
         var result = mapper.toLiveDebateDocument(event);
 
@@ -41,7 +41,7 @@ class CacheMapperTest {
     @Test
     void toLiveDebateDocument_fromStartedEvent_nullTags_shouldMapEmptyTags() {
         var now = Instant.now();
-        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", null, 100, now, "LIVE", now);
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", null, 100, now, "LIVE", now, List.of());
 
         var result = mapper.toLiveDebateDocument(event);
 

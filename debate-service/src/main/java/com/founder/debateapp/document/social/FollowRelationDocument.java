@@ -19,7 +19,6 @@ public class FollowRelationDocument {
 
     @org.springframework.data.annotation.Id
     private String id;
-    private String eventId;
     private Integer sourceUserId;
     private Integer targetUserId;
     private Instant occurredAt;

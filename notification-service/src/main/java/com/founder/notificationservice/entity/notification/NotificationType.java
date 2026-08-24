@@ -1,0 +1,29 @@
+package com.founder.notificationservice.entity.notification;
+
+public enum NotificationType {
+    PARTICIPANT_INVITED(NotificationCategory.DEBATE),
+    PARTICIPANT_ACCEPTED(NotificationCategory.DEBATE),
+    PARTICIPANT_JOIN_REQUESTED(NotificationCategory.DEBATE),
+    PARTICIPANT_DECLINED(NotificationCategory.DEBATE),
+    PARTICIPANT_KICKED(NotificationCategory.DEBATE),
+    PARTICIPANT_MODERATOR_ASSIGNED(NotificationCategory.DEBATE),
+    PARTICIPANT_MODERATOR_REMOVED(NotificationCategory.DEBATE),
+    PARTICIPANT_SIDE_CHANGED(NotificationCategory.DEBATE),
+    DEBATE_STARTED(NotificationCategory.DEBATE),
+    DEBATE_COMPLETED(NotificationCategory.DEBATE),
+    DEBATE_CANCELLED(NotificationCategory.DEBATE),
+    DEBATE_DEPLETED(NotificationCategory.DEBATE),
+    USER_FOLLOWED(NotificationCategory.SOCIAL),
+    APP_UPDATE_AVAILABLE(NotificationCategory.SYSTEM);
+
+    private final NotificationCategory category;
+
+    NotificationType(NotificationCategory category) {
+        this.category = category;
+    }
+
+    public NotificationCategory getCategory() {
+        return category;
+    }
+
+}

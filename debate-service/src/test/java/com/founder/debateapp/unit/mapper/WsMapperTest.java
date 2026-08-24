@@ -6,6 +6,8 @@ import com.founder.debateapp.mapper.WsMapper;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class WsMapperTest {
@@ -27,7 +29,7 @@ class WsMapperTest {
     void toNotification_enrichedEvent_shouldMapProfilePictureId() {
         var event = new ParticipantJoinRequestedEvent(
                 1, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
-                "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED");
+                "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED", List.of(10), "Test Debate");
 
         var notification = mapper.toNotification(event);
 

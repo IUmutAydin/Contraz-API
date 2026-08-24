@@ -34,4 +34,9 @@ public interface DebateParticipantRepository extends JpaRepository<DebatePartici
 
     @Query("SELECT p.userId FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.status = 'ACCEPTED'")
     List<Integer> findAcceptedUserIdsByDebateId(@Param("debateId") Integer debateId);
+
+    @Query("SELECT p.userId FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.status = 'ACCEPTED' AND p.role IN :roles")
+    List<Integer> findUserIdsByDebateIdAndRoleIn(
+            @Param("debateId") Integer debateId,
+            @Param("roles") List<ParticipantRole> roles);
 }

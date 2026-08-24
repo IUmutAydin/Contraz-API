@@ -263,8 +263,16 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         var participant = buildParticipant(5, 1, 20, ParticipantSide.AGAINST,
                 ParticipantRole.MODERATOR, currentStatus);
+        var profile = CachedUserProfileDocument.builder()
+                .userId(20)
+                .firstName("John")
+                .lastName("Doe")
+                .username("johndoe")
+                .profilePictureId("picture-20")
+                .build();
         when(helper.findActiveById(1)).thenReturn(debate);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
+        when(userProfileCacheService.getOrLoad(20)).thenReturn(profile);
         when(debateMapper.toParticipantResponse(participant)).thenReturn(
                 buildParticipantResponse(5, 20, "OBSERVER", "PARTICIPANT", "INVITED"));
 
@@ -276,7 +284,7 @@ class ParticipantServiceTest {
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.INVITED);
         assertThat(result.id()).isEqualTo(5);
         verify(participantRepository).save(participant);
-        verify(eventMapper).toParticipantInvitedEvent(participant, null);
+        verify(eventMapper).toParticipantInvitedEvent(participant, profile);
         verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_INVITED, null);
     }
 

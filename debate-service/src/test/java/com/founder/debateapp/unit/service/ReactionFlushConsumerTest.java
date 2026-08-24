@@ -26,7 +26,7 @@ class ReactionFlushConsumerTest {
 
     @Test
     void handleDebateCompleted_shouldCallFinalFlush() {
-        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now());
+        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
 
         consumer.handleDebateCompleted(event);
 
@@ -35,7 +35,7 @@ class ReactionFlushConsumerTest {
 
     @Test
     void handleDebateCancelled_shouldCallFinalFlush() {
-        var event = new DebateCancelledEvent(1, "CANCELLED");
+        var event = new DebateCancelledEvent(1, "CANCELLED", "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
 
         consumer.handleDebateCancelled(event);
 
@@ -52,7 +52,7 @@ class ReactionFlushConsumerTest {
 
     @Test
     void handleDebateDepleted_shouldCallFinalFlush() {
-        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
+        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
 
         consumer.handleDebateDepleted(event);
 

@@ -6,6 +6,7 @@ import com.founder.debateapp.event.DebateCompletedEvent;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,7 +33,7 @@ class ReactionFlushConsumerIT extends KafkaBaseIT {
     void debateCompleted_shouldDeleteReactionKeys() {
         seedReactionKeys(100, 50);
 
-        var event = new DebateCompletedEvent(100, "COMPLETED", Instant.now());
+        var event = new DebateCompletedEvent(100, "COMPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
         kafkaTemplate.send(TOPIC, "100", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -47,7 +48,7 @@ class ReactionFlushConsumerIT extends KafkaBaseIT {
     void debateCancelled_shouldDeleteReactionKeys() {
         seedReactionKeys(200, 60);
 
-        var event = new DebateCancelledEvent(200, "CANCELLED");
+        var event = new DebateCancelledEvent(200, "CANCELLED", "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
         kafkaTemplate.send(TOPIC, "200", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

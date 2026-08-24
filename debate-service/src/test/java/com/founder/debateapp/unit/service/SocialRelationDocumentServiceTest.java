@@ -16,7 +16,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,13 +27,13 @@ class SocialRelationDocumentServiceTest {
     @Mock private SocialRelationMapper mapper;
     @InjectMocks private SocialRelationDocumentService service;
 
-    private final UUID eventId = UUID.randomUUID();
     private final Instant occurredAt = Instant.now();
 
     @Test
     void syncFollow_upsertsFollowProjection() {
-        var event = new UserFollowedEvent(eventId, 1, 2, occurredAt);
-        var document = FollowRelationDocument.builder().eventId(eventId.toString()).sourceUserId(1).targetUserId(2)
+        var event = new UserFollowedEvent(1, 2, occurredAt,
+                "First", "Source", "source", "picture-1");
+        var document = FollowRelationDocument.builder().sourceUserId(1).targetUserId(2)
                 .occurredAt(occurredAt).build();
         when(mapper.toFollowDocument(event)).thenReturn(document);
 
@@ -45,7 +44,8 @@ class SocialRelationDocumentServiceTest {
 
     @Test
     void syncUnfollow_deletesFollowProjection() {
-        var event = new UserUnfollowedEvent(eventId, 1, 2, occurredAt);
+        var event = new UserUnfollowedEvent(1, 2, occurredAt,
+                "First", "Source", "source", "picture-1");
 
         service.syncUnfollow(event);
 
@@ -54,8 +54,9 @@ class SocialRelationDocumentServiceTest {
 
     @Test
     void syncBlock_upsertsBlockProjection() {
-        var event = new UserBlockedEvent(eventId, 1, 2, occurredAt);
-        var document = BlockRelationDocument.builder().eventId(eventId.toString()).sourceUserId(1).targetUserId(2)
+        var event = new UserBlockedEvent(1, 2, occurredAt,
+                "First", "Source", "source", "picture-1");
+        var document = BlockRelationDocument.builder().sourceUserId(1).targetUserId(2)
                 .occurredAt(occurredAt).build();
         when(mapper.toBlockDocument(event)).thenReturn(document);
 
@@ -66,7 +67,8 @@ class SocialRelationDocumentServiceTest {
 
     @Test
     void syncUnblock_deletesBlockProjection() {
-        var event = new UserUnblockedEvent(eventId, 1, 2, occurredAt);
+        var event = new UserUnblockedEvent(1, 2, occurredAt,
+                "First", "Source", "source", "picture-1");
 
         service.syncUnblock(event);
 

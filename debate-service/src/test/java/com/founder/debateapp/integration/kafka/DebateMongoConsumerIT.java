@@ -87,7 +87,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedSession(300, "DRAFT");
 
         var startedAt = Instant.now();
-        var event = new DebateStartedEvent(300, "Test Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 1, Instant.now(), "LIVE", startedAt);
+        var event = new DebateStartedEvent(300, "Test Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 1, Instant.now(), "LIVE", startedAt, List.of());
         kafkaTemplate.send(TOPIC, "300", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -104,7 +104,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedSession(400, "LIVE");
 
         var endedAt = Instant.now();
-        var event = new DebateCompletedEvent(400, "COMPLETED", endedAt);
+        var event = new DebateCompletedEvent(400, "COMPLETED", endedAt, "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
         kafkaTemplate.send(TOPIC, "400", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -120,7 +120,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
     void debateCancelled_shouldUpdateStatus() {
         seedSession(500, "LIVE");
 
-        var event = new DebateCancelledEvent(500, "CANCELLED");
+        var event = new DebateCancelledEvent(500, "CANCELLED", "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
         kafkaTemplate.send(TOPIC, "500", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -177,7 +177,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(800);
 
         var joinEvent = new ParticipantJoinedEvent(20, 800, 60, "Bob", "Smith", "bobsmith",
-                "AGAINST", "PARTICIPANT", "JOIN_REQUESTED");
+                "picture-60", "AGAINST", "PARTICIPANT", "JOIN_REQUESTED");
         kafkaTemplate.send(TOPIC, "800", joinEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -189,7 +189,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         });
 
         var acceptEvent = new ParticipantAcceptedEvent(20, 800, 60, "Bob", "Smith", "bobsmith",
-                "AGAINST", "PARTICIPANT", "ACCEPTED");
+                "picture-60", "AGAINST", "PARTICIPANT", "ACCEPTED", "Test Debate");
         kafkaTemplate.send(TOPIC, "800", acceptEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -209,7 +209,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(850);
 
         var previousEvent = new ParticipantJoinedEvent(25, 850, 65, "Reinvite", "User", "reinviteuser",
-                "AGAINST", "MODERATOR", "DECLINED");
+                "picture-65", "AGAINST", "MODERATOR", "DECLINED");
         kafkaTemplate.send(TOPIC, "850", previousEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -221,7 +221,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         });
 
         var reinviteEvent = new ParticipantInvitedEvent(25, 850, 65, "Reinvite", "User", "reinviteuser",
-                "OBSERVER", "PARTICIPANT", "INVITED");
+                "picture-65", "OBSERVER", "PARTICIPANT", "INVITED", "Test Debate");
         kafkaTemplate.send(TOPIC, "850", reinviteEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -242,7 +242,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(900);
 
         var joinEvent = new ParticipantJoinedEvent(30, 900, 70, "Mod", "User", "moduser",
-                "OBSERVER", "PARTICIPANT", "ACCEPTED");
+                "picture-70", "OBSERVER", "PARTICIPANT", "ACCEPTED");
         kafkaTemplate.send(TOPIC, "900", joinEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -252,7 +252,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
             assertThat(doc.getParticipants()).isNotEmpty();
         });
 
-        var modEvent = new ParticipantModeratorAssignedEvent(30, 900, 70, "Mod", "User", "moduser", "MODERATOR");
+        var modEvent = new ParticipantModeratorAssignedEvent(30, 900, 70, "Mod", "User", "moduser", "picture-70",
+                "MODERATOR", "Test Debate");
         kafkaTemplate.send(TOPIC, "900", modEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -270,7 +271,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(1000);
 
         var joinEvent = new ParticipantJoinedEvent(40, 1000, 110, "Side", "Changer", "sidechanger",
-                "FOR", "PARTICIPANT", "ACCEPTED");
+                "picture-110", "FOR", "PARTICIPANT", "ACCEPTED");
         kafkaTemplate.send(TOPIC, "1000", joinEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -281,7 +282,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getSide()).isEqualTo("FOR"));
         });
 
-        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "AGAINST");
+        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "AGAINST", "Test Debate");
         kafkaTemplate.send(TOPIC, "1000", sideEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -301,7 +302,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(1100);
 
         var joinEvent = new ParticipantJoinedEvent(50, 1100, 120, "Decline", "User", "declineuser",
-                "OBSERVER", "PARTICIPANT", "INVITED");
+                "picture-120", "OBSERVER", "PARTICIPANT", "INVITED");
         kafkaTemplate.send(TOPIC, "1100", joinEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -312,7 +313,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getStatus()).isEqualTo("INVITED"));
         });
 
-        var declineEvent = new ParticipantDeclinedEvent(50, 1100, 120, "DECLINED");
+        var declineEvent = new ParticipantDeclinedEvent(50, 1100, 120, "DECLINED",
+                "Decline", "User", "declineuser", "picture-120", List.of(1), "Test Debate");
         kafkaTemplate.send(TOPIC, "1100", declineEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -332,7 +334,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(1200);
 
         var joinEvent = new ParticipantJoinedEvent(60, 1200, 130, "Leave", "User", "leaveuser",
-                "FOR", "PARTICIPANT", "ACCEPTED");
+                "picture-130", "FOR", "PARTICIPANT", "ACCEPTED");
         kafkaTemplate.send(TOPIC, "1200", joinEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -363,7 +365,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(1300);
 
         var joinEvent = new ParticipantJoinedEvent(70, 1300, 140, "Kick", "User", "kickuser",
-                "AGAINST", "PARTICIPANT", "ACCEPTED");
+                "picture-140", "AGAINST", "PARTICIPANT", "ACCEPTED");
         kafkaTemplate.send(TOPIC, "1300", joinEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -375,7 +377,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         });
 
         var kickEvent = new ParticipantKickedEvent(70, 1300, 140, "Kick", "User", "kickuser",
-                "AGAINST", "PARTICIPANT", "KICKED");
+                "picture-140", "AGAINST", "PARTICIPANT", "KICKED", "Test Debate");
         kafkaTemplate.send(TOPIC, "1300", kickEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -395,7 +397,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         seedParticipantDocument(1400);
 
         var joinEvent = new ParticipantJoinedEvent(80, 1400, 150, "Mod", "Removed", "modremoved",
-                "OBSERVER", "PARTICIPANT", "ACCEPTED");
+                "picture-150", "OBSERVER", "PARTICIPANT", "ACCEPTED");
         kafkaTemplate.send(TOPIC, "1400", joinEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -405,7 +407,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
             assertThat(doc.getParticipants()).isNotEmpty();
         });
 
-        var assignEvent = new ParticipantModeratorAssignedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "MODERATOR");
+        var assignEvent = new ParticipantModeratorAssignedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "picture-150",
+                "MODERATOR", "Test Debate");
         kafkaTemplate.send(TOPIC, "1400", assignEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -416,7 +419,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getRole()).isEqualTo("MODERATOR"));
         });
 
-        var removeEvent = new ParticipantModeratorRemovedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "PARTICIPANT");
+        var removeEvent = new ParticipantModeratorRemovedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "picture-150",
+                "PARTICIPANT", "Test Debate");
         kafkaTemplate.send(TOPIC, "1400", removeEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

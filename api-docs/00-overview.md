@@ -15,6 +15,7 @@ api.contraz.app/swagger-ui.html (dev)
 | user-service | Auth, kullanıcı, profil |
 | debate-service | Debate, katılımcı, oy, chat, argüman, reaction, presence, voice |
 | file-service | Profil resmi (presigned S3) |
+| notification-service | Kalıcı notification inbox ve notification WebSocket |
 
 ## Endpoint Kategorileri
 | Kategori | Swagger Tag | Prefix | Servis | api-docs |
@@ -23,6 +24,7 @@ api.contraz.app/swagger-ui.html (dev)
 | Kullanıcı | User | /user/me/* | user-service | 01-authentication.md |
 | Kullanıcı Arama / Public Profil | User Profile | /users/search, /users/{id}/profile | user-service | 01-authentication.md |
 | Profil | Profile | /user/me/profile | user-service | 01-authentication.md |
+| Social Graph | Social Graph | /users/*, /user/me/* | user-service | 10-client-social-and-notifications.md |
 | Debate | Debate | /debates/* (CRUD, list) | debate-service | 02-debate-lifecycle.md |
 | Debate Session | Debate Session | /debates/{id}/start\|end\|cancel | debate-service | 02-debate-lifecycle.md |
 | Katılımcı | Debate Participant | /debates/{id}/join\|invite\|... | debate-service | 03-participant-flow.md |
@@ -32,7 +34,8 @@ api.contraz.app/swagger-ui.html (dev)
 | Voice | Voice Chat | /debates/{id}/voice/*, /debates/{id}/mic/* | debate-service | 02-debate-lifecycle.md |
 | Presence | Presence | /presence/* | debate-service | 09-presence.md |
 | Profil Resmi | Profile Pictures | /files/profile-pictures/* | file-service | 05-file-upload.md |
-| WebSocket | — (Swagger'da yok) | /ws | debate-service | 08-websocket.md |
+| Notifications | Notifications | /notifications/* | notification-service | 10-client-social-and-notifications.md |
+| WebSocket | — (Swagger'da yok) | /ws, /ws/notifications | debate-service, notification-service | 08-websocket.md, 10-client-social-and-notifications.md |
 
 ## Auth
 Client → JWT Bearer → Gateway → Header enrichment → Downstream
@@ -52,6 +55,8 @@ Detay: 08-websocket.md — Server-push-only mimarisi, client STOMP üzerinden me
 | Voice chat | 02-debate-lifecycle.md |
 | Online/offline göstergesi | 09-presence.md |
 | WS bağlantı kurma | 08-websocket.md (bir kez) |
+| Social Graph ve profil ilişkileri | 10-client-social-and-notifications.md |
+| Notification inbox ve notification WS | 10-client-social-and-notifications.md |
 | Error handling | 07-error-codes.md (lookup) |
 | Genel kural kontrolü | 06-business-rules.md (checklist) |
 
@@ -59,3 +64,4 @@ Detay: 08-websocket.md — Server-push-only mimarisi, client STOMP üzerinden me
 - 07-error-codes.md — Tüm business error code'lar + ExceptionResponse formatı
 - 08-websocket.md — WS bağlantı protokolü, server-push-only mimarisi
 - 09-presence.md — Presence (online/offline) + depletion timer
+- 10-client-social-and-notifications.md — Social Graph ve notification client sync akışları

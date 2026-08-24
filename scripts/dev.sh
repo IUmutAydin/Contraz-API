@@ -2,7 +2,7 @@
 set -e
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVICES=(debate-service user-service file-service api-gateway)
+SERVICES=(debate-service user-service file-service notification-service api-gateway)
 
 if [[ -z "${JAVA_HOME:-}" && -d "/c/Program Files/Java/jdk-21" ]]; then
     export JAVA_HOME="/c/Program Files/Java/jdk-21"
@@ -23,7 +23,7 @@ Commands:
   package [service]        Clean package (skip tests).
 
 Services:
-  debate-service | user-service | file-service | api-gateway | all (default: all)
+  debate-service | user-service | file-service | notification-service | api-gateway | all (default: all)
 
 Options:
   --service <name>         Specify single service (alternative to positional arg).

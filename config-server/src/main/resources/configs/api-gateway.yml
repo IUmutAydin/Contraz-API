@@ -15,6 +15,8 @@ springdoc:
         url: /v3/api-docs/debate
       - name: File Service
         url: /v3/api-docs/file
+      - name: Notification Service
+        url: /v3/api-docs/notification
   api-docs:
     enabled: true
 
@@ -59,6 +61,11 @@ gateway:
       file:
         path-pattern: /api/v1/files/**
         capacity: 30
+        refill-seconds: 60
+        key-strategy: USER
+      notifications:
+        path-pattern: /api/v1/notifications/**
+        capacity: 120
         refill-seconds: 60
         key-strategy: USER
       swagger:

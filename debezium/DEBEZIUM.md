@@ -11,7 +11,7 @@
 Service → OutboxHelper.saveOutbox() → @Transactional COMMIT
     → PostgreSQL WAL (logical replication)
     → Debezium Source Connector → EventRouter SMT
-    → Kafka topic (user.events / debate.events)
+    → Kafka topic (user.events / debate.events / notification.events)
     → Consumers (değişiklik yok)
 ```
 
@@ -40,12 +40,12 @@ Service → OutboxHelper.saveOutbox() → @Transactional COMMIT
 
 ```sql
 CREATE TABLE outbox_events (
-    event_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    debate_id    INTEGER        NOT NULL,
-    event_type   event_type     NOT NULL,
-    payload_type VARCHAR(255)   NOT NULL,
-    payload      JSONB          NOT NULL,
-    created_at   TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+    id            UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    aggregateid   VARCHAR(255) NOT NULL,
+    aggregatetype VARCHAR(255) NOT NULL DEFAULT 'debate',
+    payload_type  VARCHAR(255) NOT NULL,
+    payload       JSONB NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ```
 
@@ -53,14 +53,29 @@ CREATE TABLE outbox_events (
 
 ```sql
 CREATE TABLE outbox_events (
-    event_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id      INTEGER       NOT NULL,
-    event_type   VARCHAR(30)   NOT NULL,
-    payload_type VARCHAR(255)  NOT NULL,
-    payload      JSONB         NOT NULL,
-    created_at   TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+    id            UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    aggregateid   VARCHAR(255) NOT NULL,
+    aggregatetype VARCHAR(255) NOT NULL DEFAULT 'user',
+    payload_type  VARCHAR(255) NOT NULL,
+    payload       JSONB NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ```
+
+### notification-service (`notification_db.outbox_events`)
+
+```sql
+CREATE TABLE outbox_events (
+    id            UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    aggregateid   VARCHAR(255) NOT NULL,
+    aggregatetype VARCHAR(255) NOT NULL DEFAULT 'notification',
+    payload_type  VARCHAR(255) NOT NULL,
+    payload       JSONB NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
+
+Notification delivery event'lerinde `aggregateid` recipient user ID olarak kullanılır. Aynı kullanıcının delivery event'leri bu sayede aynı Kafka partition'ında sıralanır.
 
 ---
 
@@ -69,31 +84,35 @@ CREATE TABLE outbox_events (
 ```
 DB INSERT (outbox_events)           →  Kafka Message
 ─────────────────────────────────────────────────────────
-debate_id = 5                       →  Key: "5"
-event_type = DEBATE_CREATED         →  (routing için kullanılmaz)
+id = "7c..."                        →  Header: __EventId__
+aggregateid = 5                      →  Key: "5"
 payload_type = "com...DebateCreatedEvent" →  Header: __TypeId__
-payload = {"debateId":5,...}        →  Value: {"debateId":5,...}
+payload = {"debateId":5,...}         →  Value: {"debateId":5,...}
 
 Topic: debate.events (route.topic.replacement)
 ```
 
-Consumer'lar `__TypeId__` header'ından deserialization yapar — mevcut `spring_json.type.mapping` ve `@KafkaListener`'lar **değişmez**.
+Consumer'lar `__TypeId__` header'ından deserialization yapar. Notification consumer'ları idempotency için `__EventId__` header'ını kullanır — mevcut `spring_json.type.mapping` ve `@KafkaListener`'lar **değişmez**.
 
 ---
 
 ## 4. Connector Konfigürasyonu
 
-| Parametre | user-outbox | debate-outbox | file-outbox |
-|-----------|-------------|---------------|-------------|
-| `database.hostname` | postgres-user | postgres-debate | postgres-file |
-| `database.dbname` | user_db | debate_db | file_db |
-| `database.user` | debezium | debezium | debezium |
-| `slot.name` | debezium_user | debezium_debate | debezium_file |
-| `publication.name` | dbz_user_outbox_pub | dbz_debate_outbox_pub | dbz_file_outbox_pub |
-| `publication.autocreate.mode` | disabled | disabled | disabled |
-| `route.topic.replacement` | user.events | debate.events | profile-picture.events |
-| `plugin.name` | pgoutput | pgoutput | pgoutput |
-| `snapshot.mode` | never | never | never |
+| Parametre | user-outbox | debate-outbox | file-outbox | notification-outbox |
+|-----------|-------------|---------------|-------------|---------------------|
+| `database.hostname` | postgres-user | postgres-debate | postgres-file | postgres-notification |
+| `database.dbname` | user_db | debate_db | file_db | notification_db |
+| `database.user` | debezium | debezium | debezium | debezium |
+| `slot.name` | debezium_user | debezium_debate | debezium_file | debezium_notification |
+| `publication.name` | dbz_user_outbox_pub | dbz_debate_outbox_pub | dbz_file_outbox_pub | dbz_notification_outbox_pub |
+| `publication.autocreate.mode` | disabled | disabled | disabled | disabled |
+| `route.topic.replacement` | user.events | debate.events | profile-picture.events | notification.events |
+| `plugin.name` | pgoutput | pgoutput | pgoutput | pgoutput |
+| `snapshot.mode` | never | never | never | never |
+
+Event Router, outbox `id` değerini `__EventId__`, `payload_type` değerini `__TypeId__` Kafka header'larına taşır. Event ID domain payload'ına eklenmez.
+
+Notification connector'ı `postgres-notification/notification_db` veritabanındaki `outbox_events` tablosunu `dbz_notification_outbox_pub` publication'ı üzerinden okur, `notification.events` topic'ine yazar ve `aggregateid` değerini Kafka key olarak korur.
 
 ---
 
@@ -205,6 +224,9 @@ CREATE PUBLICATION dbz_debate_outbox_pub FOR TABLE outbox_events;
 
 -- file_db
 CREATE PUBLICATION dbz_file_outbox_pub FOR TABLE outbox_events;
+
+-- notification_db
+CREATE PUBLICATION dbz_notification_outbox_pub FOR TABLE outbox_events;
 ```
 
 ### Debezium Replication User
@@ -212,7 +234,7 @@ CREATE PUBLICATION dbz_file_outbox_pub FOR TABLE outbox_events;
 Admin password yerine dedicated `debezium` kullanıcısı kullanılır. Bu kullanıcıya sadece gereken minimum yetkiler verilir.
 
 ```sql
--- Her veritabanında (user_db, debate_db, file_db) çalıştır
+-- Her veritabanında (user_db, debate_db, file_db, notification_db) çalıştır
 CREATE ROLE debezium REPLICATION LOGIN PASSWORD 'secure_password';
 GRANT CONNECT ON DATABASE <db_name> TO debezium;
 GRANT USAGE ON SCHEMA public TO debezium;
@@ -297,7 +319,7 @@ Connector internal topic'ler (`connect_configs`, `connect_offsets`, `connect_sta
 | WAL birikimi | Debezium yavaş okuyor | `wal_keep_size` artır, connector task sayısını kontrol et |
 | Replication slot inactive | Connect container down | Slot otomatik resume, connector restart |
 | Event gelmiyor | `snapshot.mode=never` + ilk deploy | Connector delete + recreate (slot sıfırlanır) |
-| `__TypeId__` header eksik | `payload_type` sütunu boş | OutboxHelper'ın `payloadType` set ettiğini kontrol et |
+| `__TypeId__` veya `__EventId__` header eksik | `payload_type` veya `id` alanı boş | OutboxHelper ve connector additional placement ayarını kontrol et |
 | Duplicate event | Connector restart snapshot alırsa | `snapshot.mode=never` kullan |
 
 ### Connector Log
@@ -345,7 +367,7 @@ curl -X POST http://localhost:8080/api/v1/auth/register \
 
 # 2. Outbox tablosunu kontrol et
 docker exec debate-app-postgres-user psql -U admin -d user_db \
-  -c "SELECT event_id, event_type, payload_type, created_at FROM outbox_events"
+  -c "SELECT id, aggregateid, payload_type, created_at FROM outbox_events"
 
 # Beklenen: 1 satır, event_type=USER_CREATED, payload_type=com.founder.userservice.kafka.event.UserCreatedEvent
 
@@ -356,7 +378,7 @@ docker exec debate-app-postgres-user psql -U admin -d user_db \
 # Beklenen: debezium_user slot'u active=true
 
 # 4. AKHQ → http://localhost:8084 → Topics → user.events
-# Beklenen: 1 mesaj, key=userId, __TypeId__ header=UserCreatedEvent
+# Beklenen: 1 mesaj, key=userId, __TypeId__ ve __EventId__ header'ları mevcut
 
 # 5. debate-service consumer log'unu kontrol et
 # debate-service log'larında: "Syncing UserCreatedEvent for userId=..." görmeli
@@ -385,7 +407,7 @@ curl -X POST http://localhost:8080/api/v1/debates \
 
 # 3. Outbox tablosunu kontrol et
 docker exec debate-app-postgres-debate psql -U admin -d debate_db \
-  -c "SELECT event_id, debate_id, event_type, payload_type, created_at FROM outbox_events"
+  -c "SELECT id, aggregateid, payload_type, created_at FROM outbox_events"
 
 # 4. AKHQ → Topics → debate.events → mesaj kontrol
 

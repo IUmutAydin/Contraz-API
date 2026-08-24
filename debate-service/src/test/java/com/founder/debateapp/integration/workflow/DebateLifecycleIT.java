@@ -86,7 +86,7 @@ class DebateLifecycleIT extends KafkaBaseIT {
 
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), new DebateStartedEvent(
                 debateId, "Lifecycle Debate", "ONE_VS_ONE", "PUBLIC", List.of(), creatorId,
-                Instant.now(), "LIVE", Instant.now()));
+                Instant.now(), "LIVE", Instant.now(), List.of()));
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var doc = mongoTemplate.findOne(
@@ -107,7 +107,7 @@ class DebateLifecycleIT extends KafkaBaseIT {
 
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), new ParticipantJoinedEvent(
                 participantId2, debateId, userId2, "Jane", "Doe", "janedoe",
-                "FOR", "PARTICIPANT", "ACCEPTED"));
+                "picture-20", "FOR", "PARTICIPANT", "ACCEPTED"));
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var doc = mongoTemplate.findOne(
@@ -120,7 +120,7 @@ class DebateLifecycleIT extends KafkaBaseIT {
         });
 
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), new ParticipantSideChangedEvent(
-                participantId2, debateId, userId2, "AGAINST"));
+                participantId2, debateId, userId2, "AGAINST", "Lifecycle Debate"));
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var doc = mongoTemplate.findOne(
@@ -146,7 +146,8 @@ class DebateLifecycleIT extends KafkaBaseIT {
         });
 
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), new DebateCompletedEvent(
-                debateId, "COMPLETED", Instant.now()));
+                debateId, "COMPLETED", Instant.now(), "Lifecycle Debate",
+                "ONE_VS_ONE", "PUBLIC", List.of(creatorId, userId2)));
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var cached = liveDebateRedisRepository.findById(debateId);
@@ -186,7 +187,7 @@ class DebateLifecycleIT extends KafkaBaseIT {
                 .build());
 
         var event = new DebateStartedEvent(debateId, "Creator Lookup Debate", "ONE_VS_ONE", "PUBLIC",
-                List.of(), 1, Instant.now(), "LIVE", Instant.now());
+                List.of(), 1, Instant.now(), "LIVE", Instant.now(), List.of());
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), event);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {

@@ -213,7 +213,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 
 > Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
 
-Social event outbox kayıtlarında `aggregateType=social_relation`, `aggregateId=minUserId:maxUserId` kullanılır. Bu değer Kafka key olarak aynı kullanıcı çifti arasındaki event sırasını korur. Sosyal event payload'ındaki `eventId`, outbox satırının UUID'siyle aynıdır ve downstream projection idempotency için kullanılır.
+Social event outbox kayıtlarında `aggregateType=social_relation`, `aggregateId=minUserId:maxUserId` kullanılır. Bu değer Kafka key olarak aynı kullanıcı çifti arasındaki event sırasını korur. Outbox UUID'si Debezium tarafından `__EventId__` Kafka header'ına taşınır; teknik event ID sosyal payload'a eklenmez.
 
 ### Profile Picture Event Bridge
 

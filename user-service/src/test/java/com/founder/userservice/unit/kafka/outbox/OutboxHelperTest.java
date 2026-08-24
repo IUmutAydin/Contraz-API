@@ -12,8 +12,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 
@@ -23,12 +21,13 @@ class OutboxHelperTest {
     @Mock private OutboxEventRepository repository;
 
     @Test
-    void saveOutbox_socialRelationUsesAggregateAndSameEventIdInPayload() throws Exception {
+    void saveOutbox_socialRelationUsesAggregateAndPayload() throws Exception {
         var helper = new OutboxHelper(repository, new ObjectMapper().findAndRegisterModules());
 
         helper.saveOutbox("1:2", "social_relation", EventType.USER_FOLLOWED,
-                eventId -> new com.founder.userservice.kafka.event.UserFollowedEvent(
-                        eventId, 1, 2, Instant.parse("2026-08-19T00:00:00Z")));
+                new com.founder.userservice.kafka.event.UserFollowedEvent(
+                        1, 2, Instant.parse("2026-08-19T00:00:00Z"),
+                        "First", "Source", "source", "picture-1"));
 
         var captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(repository).save(captor.capture());
@@ -36,7 +35,6 @@ class OutboxHelperTest {
         assertThat(saved.getAggregateId()).isEqualTo("1:2");
         assertThat(saved.getAggregateType()).isEqualTo("social_relation");
         assertThat(saved.getId()).isNotNull();
-        assertThat(new ObjectMapper().readTree(saved.getPayload()).get("eventId").asText())
-                .isEqualTo(saved.getId().toString());
+        assertThat(new ObjectMapper().readTree(saved.getPayload()).get("eventId")).isNull();
     }
 }

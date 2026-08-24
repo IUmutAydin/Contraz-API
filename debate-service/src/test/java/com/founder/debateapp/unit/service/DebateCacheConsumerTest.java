@@ -36,7 +36,7 @@ class DebateCacheConsumerTest {
     @Test
     void handleDebateStarted_shouldCacheLiveDebateAndCreatorParticipant() {
         var now = Instant.now();
-        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, now, "LIVE", now);
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, now, "LIVE", now, List.of());
         var doc = LiveDebateDocument.builder().id(1).build();
         when(cacheMapper.toLiveDebateDocument(event)).thenReturn(doc);
 
@@ -72,7 +72,7 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleDebateCompleted_shouldInvalidateDebate() {
-        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now());
+        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(100));
 
         consumer.handleDebateCompleted(event);
 
@@ -81,7 +81,7 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleDebateCancelled_shouldInvalidateDebate() {
-        var event = new DebateCancelledEvent(1, "CANCELLED");
+        var event = new DebateCancelledEvent(1, "CANCELLED", "Test", "ONE_VS_ONE", "PUBLIC", List.of(100));
 
         consumer.handleDebateCancelled(event);
 
@@ -125,7 +125,7 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantJoined_shouldCacheParticipantAndAddToSet() {
-        var event = new ParticipantJoinedEvent(1, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        var event = new ParticipantJoinedEvent(1, 10, 20, "John", "Doe", "johndoe", "picture-20", "OBSERVER", "PARTICIPANT", "ACCEPTED");
 
         consumer.handleParticipantJoined(event);
 
@@ -144,7 +144,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantKicked_shouldRemoveParticipant() {
-        var event = new ParticipantKickedEvent(6, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "KICKED");
+        var event = new ParticipantKickedEvent(6, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "KICKED", "Test Debate");
 
         consumer.handleParticipantKicked(event);
 
@@ -153,7 +154,7 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSideViaCacheParticipant() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 
@@ -162,7 +163,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantModeratorAssigned_shouldUpdateRoleViaCacheParticipant() {
-        var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "MODERATOR");
+        var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "MODERATOR", "Test Debate");
 
         consumer.handleParticipantModeratorAssigned(event);
 
@@ -171,7 +173,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantModeratorRemoved_shouldUpdateRoleViaCacheParticipant() {
-        var event = new ParticipantModeratorRemovedEvent(9, 10, 20, "John", "Doe", "johndoe", "PARTICIPANT");
+        var event = new ParticipantModeratorRemovedEvent(9, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "PARTICIPANT", "Test Debate");
 
         consumer.handleParticipantModeratorRemoved(event);
 
@@ -180,7 +183,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantAccepted_shouldCacheAndAddToSet() {
-        var event = new ParticipantAcceptedEvent(3, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        var event = new ParticipantAcceptedEvent(3, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantAccepted(event);
 
@@ -190,7 +194,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantJoinRequested_shouldCacheWithoutSetAdd() {
-        var event = new ParticipantJoinRequestedEvent(7, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED");
+        var event = new ParticipantJoinRequestedEvent(7, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED", List.of(10), "Test Debate");
 
         consumer.handleParticipantJoinRequested(event);
 
@@ -200,7 +205,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantInvited_shouldCacheParticipant() {
-        var event = new ParticipantInvitedEvent(1, 1, 2, "Test", "User", "testuser", "OBSERVER", "PARTICIPANT", "INVITED");
+        var event = new ParticipantInvitedEvent(1, 1, 2, "Test", "User", "testuser", "picture-2",
+                "OBSERVER", "PARTICIPANT", "INVITED", "Test Debate");
 
         consumer.handleParticipantInvited(event);
 
@@ -210,7 +216,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantDeclined_shouldCacheWithNullSideAndRole() {
-        var event = new ParticipantDeclinedEvent(1, 1, 2, "DECLINED");
+        var event = new ParticipantDeclinedEvent(1, 1, 2, "DECLINED",
+                "Test", "User", "testuser", "picture-2", List.of(10), "Test Debate");
 
         consumer.handleParticipantDeclined(event);
 
@@ -250,7 +257,7 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleDebateDepleted_shouldInvalidateDebate() {
-        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
+        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(100));
 
         consumer.handleDebateDepleted(event);
 

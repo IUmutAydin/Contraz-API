@@ -22,7 +22,7 @@ public class SocialRelationMongoRepository {
         mongoTemplate.upsert(
                 relationQuery(document.getSourceUserId(), document.getTargetUserId()),
                 relationUpdate(document.getSourceUserId(), document.getTargetUserId(),
-                        document.getEventId(), document.getOccurredAt()),
+                        document.getOccurredAt()),
                 FollowRelationDocument.class);
     }
 
@@ -30,7 +30,7 @@ public class SocialRelationMongoRepository {
         mongoTemplate.upsert(
                 relationQuery(document.getSourceUserId(), document.getTargetUserId()),
                 relationUpdate(document.getSourceUserId(), document.getTargetUserId(),
-                        document.getEventId(), document.getOccurredAt()),
+                        document.getOccurredAt()),
                 BlockRelationDocument.class);
     }
 
@@ -74,11 +74,11 @@ public class SocialRelationMongoRepository {
     }
 
     private Update relationUpdate(Integer sourceUserId, Integer targetUserId,
-                                  String eventId, java.time.Instant occurredAt) {
+                                  java.time.Instant occurredAt) {
         return new Update()
                 .setOnInsert("sourceUserId", sourceUserId)
                 .setOnInsert("targetUserId", targetUserId)
-                .set("eventId", eventId)
+                .unset("eventId")
                 .set("occurredAt", occurredAt);
     }
 }

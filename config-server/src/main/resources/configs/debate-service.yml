@@ -64,7 +64,7 @@ spring:
     scheduling:
       pool:
         size: 2
-      thread-name-prefix: scheduler-
+      thread-name-prefix: debate-cleanup-
 
 redis:
   debate-ttl-seconds: 43200

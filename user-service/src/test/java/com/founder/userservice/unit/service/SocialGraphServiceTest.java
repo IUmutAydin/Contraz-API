@@ -4,8 +4,10 @@ import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.social.FollowRelation;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.exception.error.BlockedUserInteractionException;
 import com.founder.userservice.exception.error.SelfSocialInteractionException;
+import com.founder.userservice.kafka.event.UserFollowedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.social.BlockRelationRepository;
@@ -14,6 +16,7 @@ import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.SocialGraphService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,6 +25,7 @@ import java.util.Optional;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -56,6 +60,40 @@ class SocialGraphServiceTest {
 
         verify(followRelationRepository).save(any(FollowRelation.class));
         verify(outboxHelper).saveOutbox(eq("1:2"), eq("social_relation"), eq(EventType.USER_FOLLOWED), any());
+    }
+
+    @Test
+    void follow_newRelation_eventContainsSourceSnapshot() {
+        var requester = User.builder()
+                .id(1)
+                .firstName("Alice")
+                .lastName("Source")
+                .userName("alice")
+                .email("1@example.com")
+                .enabled(true)
+                .accountLocked(false)
+                .profile(UserProfile.builder().profilePictureId("picture-1").build())
+                .build();
+        var target = user(2);
+        when(userRepository.findById(1)).thenReturn(Optional.of(requester));
+        when(userRepository.findById(2)).thenReturn(Optional.of(target));
+        when(blockRelationRepository.existsActiveRelation(anyInt(), anyInt()))
+                .thenReturn(false);
+        when(followRelationRepository.findActiveRelation(1, 2)).thenReturn(Optional.empty());
+
+        socialGraphService.follow(1, 2);
+
+        var payloadCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(outboxHelper).saveOutbox(
+                eq("1:2"), eq("social_relation"), eq(EventType.USER_FOLLOWED), payloadCaptor.capture());
+        var event = (UserFollowedEvent) payloadCaptor.getValue();
+
+        assertThat(event.sourceUserId()).isEqualTo(1);
+        assertThat(event.targetUserId()).isEqualTo(2);
+        assertThat(event.sourceFirstName()).isEqualTo("Alice");
+        assertThat(event.sourceLastName()).isEqualTo("Source");
+        assertThat(event.sourceUserName()).isEqualTo("alice");
+        assertThat(event.sourceProfilePictureId()).isEqualTo("picture-1");
     }
 
     @Test

@@ -24,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.founder.userservice.dto.response.UserSearchResponse;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -59,8 +58,11 @@ public class SocialGraphService {
             return;
         }
         followRelationRepository.save(relation);
+        var sourceUser = relation.getFollowerUser();
         saveSocialEvent(requesterId, targetId, EventType.USER_FOLLOWED,
-                eventId -> new UserFollowedEvent(eventId, requesterId, targetId, Instant.now()));
+                new UserFollowedEvent(requesterId, targetId, Instant.now(),
+                        sourceUser.getFirstName(), sourceUser.getLastName(), sourceUser.getUserNameField(),
+                        sourceUser.getProfile() == null ? null : sourceUser.getProfile().getProfilePictureId()));
     }
 
     @Transactional
@@ -71,8 +73,11 @@ public class SocialGraphService {
         followRelationRepository.findActiveRelation(requesterId, targetId)
                 .ifPresent(relation -> {
                     followRelationRepository.delete(relation);
+                    var sourceUser = relation.getFollowerUser();
                     saveSocialEvent(requesterId, targetId, EventType.USER_UNFOLLOWED,
-                            eventId -> new UserUnfollowedEvent(eventId, requesterId, targetId, Instant.now()));
+                            new UserUnfollowedEvent(requesterId, targetId, Instant.now(),
+                                    sourceUser.getFirstName(), sourceUser.getLastName(), sourceUser.getUserNameField(),
+                                    sourceUser.getProfile() == null ? null : sourceUser.getProfile().getProfilePictureId()));
                 });
     }
 
@@ -84,8 +89,11 @@ public class SocialGraphService {
         followRelationRepository.findActiveRelation(followerId, requesterId)
                 .ifPresent(relation -> {
                     followRelationRepository.delete(relation);
+                    var sourceUser = relation.getFollowerUser();
                     saveSocialEvent(followerId, requesterId, EventType.USER_UNFOLLOWED,
-                            eventId -> new UserUnfollowedEvent(eventId, followerId, requesterId, Instant.now()));
+                            new UserUnfollowedEvent(followerId, requesterId, Instant.now(),
+                                    sourceUser.getFirstName(), sourceUser.getLastName(), sourceUser.getUserNameField(),
+                                    sourceUser.getProfile() == null ? null : sourceUser.getProfile().getProfilePictureId()));
                 });
     }
 
@@ -127,17 +135,26 @@ public class SocialGraphService {
         followRelationRepository.findActiveRelation(requesterId, targetId)
                 .ifPresent(followRelation -> {
                     followRelationRepository.delete(followRelation);
+                    var sourceUser = followRelation.getFollowerUser();
                     saveSocialEvent(requesterId, targetId, EventType.USER_UNFOLLOWED,
-                            eventId -> new UserUnfollowedEvent(eventId, requesterId, targetId, Instant.now()));
+                            new UserUnfollowedEvent(requesterId, targetId, Instant.now(),
+                                    sourceUser.getFirstName(), sourceUser.getLastName(), sourceUser.getUserNameField(),
+                                    sourceUser.getProfile() == null ? null : sourceUser.getProfile().getProfilePictureId()));
                 });
         followRelationRepository.findActiveRelation(targetId, requesterId)
                 .ifPresent(followRelation -> {
                     followRelationRepository.delete(followRelation);
+                    var sourceUser = followRelation.getFollowerUser();
                     saveSocialEvent(targetId, requesterId, EventType.USER_UNFOLLOWED,
-                            eventId -> new UserUnfollowedEvent(eventId, targetId, requesterId, Instant.now()));
+                            new UserUnfollowedEvent(targetId, requesterId, Instant.now(),
+                                    sourceUser.getFirstName(), sourceUser.getLastName(), sourceUser.getUserNameField(),
+                                    sourceUser.getProfile() == null ? null : sourceUser.getProfile().getProfilePictureId()));
                 });
+        var sourceUser = relation.getBlockerUser();
         saveSocialEvent(requesterId, targetId, EventType.USER_BLOCKED,
-                eventId -> new UserBlockedEvent(eventId, requesterId, targetId, Instant.now()));
+                new UserBlockedEvent(requesterId, targetId, Instant.now(),
+                        sourceUser.getFirstName(), sourceUser.getLastName(), sourceUser.getUserNameField(),
+                        sourceUser.getProfile() == null ? null : sourceUser.getProfile().getProfilePictureId()));
     }
 
     @Transactional
@@ -148,8 +165,11 @@ public class SocialGraphService {
         blockRelationRepository.findActiveRelation(requesterId, targetId)
                 .ifPresent(relation -> {
                     blockRelationRepository.delete(relation);
+                    var sourceUser = relation.getBlockerUser();
                     saveSocialEvent(requesterId, targetId, EventType.USER_UNBLOCKED,
-                            eventId -> new UserUnblockedEvent(eventId, requesterId, targetId, Instant.now()));
+                            new UserUnblockedEvent(requesterId, targetId, Instant.now(),
+                                    sourceUser.getFirstName(), sourceUser.getLastName(), sourceUser.getUserNameField(),
+                                    sourceUser.getProfile() == null ? null : sourceUser.getProfile().getProfilePictureId()));
                 });
     }
 
@@ -164,10 +184,11 @@ public class SocialGraphService {
     }
 
     private void saveSocialEvent(Integer sourceUserId, Integer targetUserId,
-                                 EventType eventType, java.util.function.Function<UUID, Object> payloadFactory) {
+                                 EventType eventType, Object payload) {
         var lowerUserId = Math.min(sourceUserId, targetUserId);
         var higherUserId = Math.max(sourceUserId, targetUserId);
         outboxHelper.saveOutbox(lowerUserId + ":" + higherUserId,
-                SOCIAL_RELATION_AGGREGATE_TYPE, eventType, payloadFactory);
+                SOCIAL_RELATION_AGGREGATE_TYPE, eventType, payload);
     }
+
 }

@@ -7,12 +7,12 @@ import com.founder.debateapp.kafka.inbound.UserBlockedEvent;
 import com.founder.debateapp.kafka.inbound.UserFollowedEvent;
 import com.founder.debateapp.kafka.inbound.UserUnblockedEvent;
 import com.founder.debateapp.kafka.inbound.UserUnfollowedEvent;
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 
 import java.time.Instant;
-import java.util.UUID;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,12 +23,27 @@ class SocialRelationEventConsumerIT extends KafkaBaseIT {
     private static final String TOPIC = "user.events";
 
     @Test
+    void follow_shouldNotPersistTechnicalEventIdInProjection() {
+        kafkaTemplate.send(TOPIC, "3:4", new UserFollowedEvent(3, 4, Instant.now(),
+                "First", "Source", "source", "picture-3"));
+
+        await().atMost(30, SECONDS).untilAsserted(() -> {
+            var document = mongoTemplate.getCollection("social_follow_relations")
+                    .find(new Document("sourceUserId", 3).append("targetUserId", 4))
+                    .first();
+            assertThat(document).isNotNull();
+            assertThat(document).doesNotContainKey("eventId");
+        });
+    }
+
+    @Test
     void followAndUnfollow_shouldDeleteProjectionAndBeIdempotent() {
-        var followId = UUID.randomUUID();
-        var unfollowId = UUID.randomUUID();
-        kafkaTemplate.send(TOPIC, "1:2", new UserFollowedEvent(followId, 1, 2, Instant.now()));
-        kafkaTemplate.send(TOPIC, "1:2", new UserUnfollowedEvent(unfollowId, 1, 2, Instant.now()));
-        kafkaTemplate.send(TOPIC, "1:2", new UserUnfollowedEvent(unfollowId, 1, 2, Instant.now()));
+        kafkaTemplate.send(TOPIC, "1:2", new UserFollowedEvent(1, 2, Instant.now(),
+                "First", "Source", "source", "picture-1"));
+        kafkaTemplate.send(TOPIC, "1:2", new UserUnfollowedEvent(1, 2, Instant.now(),
+                "First", "Source", "source", "picture-1"));
+        kafkaTemplate.send(TOPIC, "1:2", new UserUnfollowedEvent(1, 2, Instant.now(),
+                "First", "Source", "source", "picture-1"));
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var document = mongoTemplate.findOne(
@@ -41,10 +56,10 @@ class SocialRelationEventConsumerIT extends KafkaBaseIT {
 
     @Test
     void blockAndUnblock_shouldDeleteProjection() {
-        var blockId = UUID.randomUUID();
-        var unblockId = UUID.randomUUID();
-        kafkaTemplate.send(TOPIC, "1:2", new UserBlockedEvent(blockId, 1, 2, Instant.now()));
-        kafkaTemplate.send(TOPIC, "1:2", new UserUnblockedEvent(unblockId, 1, 2, Instant.now()));
+        kafkaTemplate.send(TOPIC, "1:2", new UserBlockedEvent(1, 2, Instant.now(),
+                "First", "Source", "source", "picture-1"));
+        kafkaTemplate.send(TOPIC, "1:2", new UserUnblockedEvent(1, 2, Instant.now(),
+                "First", "Source", "source", "picture-1"));
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var document = mongoTemplate.findOne(

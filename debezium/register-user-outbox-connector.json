@@ -20,7 +20,7 @@
     "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
     "transforms.outbox.route.topic.replacement": "user.events",
     "transforms.outbox.field.event.key": "aggregateid",
-    "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__",
+    "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
     "key.converter": "org.apache.kafka.connect.storage.StringConverter",
     "value.converter": "org.apache.kafka.connect.storage.StringConverter"
   }

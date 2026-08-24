@@ -51,6 +51,7 @@
 | user-service | 8081 | Auth, user CRUD, profile, email, Kafka producer + consumer | PostgreSQL |
 | debate-service | 8088 | Debate, participant, vote, chat, argument, reaction, presence, voice | PG + MongoDB + Redis |
 | file-service | 8082 | Profile picture management via S3 presigned URLs | PostgreSQL + S3-compatible storage |
+| notification-service | 8090 | Persistent notification inbox REST API + notification WebSocket delivery | PostgreSQL |
 
 ---
 
@@ -87,6 +88,7 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 | `user.events` | user-service | debate-service, file-service | 3 retry (2s) → DLT |
 | `debate.events` | debate-service | debate-service (3 consumer groups) | 3 retry (2s) → DLT |
 | `profile-picture.events` | file-service | user-service (user-service-pp-sync) | 3 retry (2s) → DLT |
+| `notification.events` | notification-service outbox | notification-service (notification-service-ws-sync) | 3 retry (2s) → DLT |
 
 ### Development Commands
 

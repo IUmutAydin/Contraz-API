@@ -406,7 +406,6 @@ class DebateParticipantControllerIT extends BaseIT {
                 VALUES (229, 130, 2, 'OBSERVER', 'PARTICIPANT', 'INVITED', NOW())
                 """);
         mongoTemplate.save(BlockRelationDocument.builder()
-                .eventId("block-130")
                 .sourceUserId(1)
                 .targetUserId(2)
                 .occurredAt(Instant.now())
@@ -430,7 +429,6 @@ class DebateParticipantControllerIT extends BaseIT {
                 """);
         seedMongoSession(131, "Blocked Public Join Test", "DRAFT", "PUBLIC");
         mongoTemplate.save(BlockRelationDocument.builder()
-                .eventId("block-131")
                 .sourceUserId(1)
                 .targetUserId(2)
                 .occurredAt(Instant.now())
@@ -454,7 +452,6 @@ class DebateParticipantControllerIT extends BaseIT {
                 """);
         seedMongoSession(132, "Blocked Private Join Test", "DRAFT", "INVITE_ONLY");
         mongoTemplate.save(BlockRelationDocument.builder()
-                .eventId("block-132")
                 .sourceUserId(1)
                 .targetUserId(2)
                 .occurredAt(Instant.now())
@@ -478,7 +475,6 @@ class DebateParticipantControllerIT extends BaseIT {
                 """);
         seedMongoSessionWithCreator(133, "Third Party Join Test", "DRAFT", "PUBLIC", 3);
         mongoTemplate.save(BlockRelationDocument.builder()
-                .eventId("block-third-party-join")
                 .sourceUserId(1)
                 .targetUserId(2)
                 .occurredAt(Instant.now())

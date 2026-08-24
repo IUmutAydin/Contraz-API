@@ -18,11 +18,14 @@ spring:
       properties:
         enable.idempotence: true
     consumer:
+      enable-auto-commit: false
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.trusted.packages: "*"
+    listener:
+      ack-mode: record
   data:
     mongodb:
       uri: mongodb://${MONGO_USER:admin}:${MONGO_PASSWORD:secret}@mongodb:27017/debate_db?authSource=admin

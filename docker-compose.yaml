@@ -115,6 +115,44 @@ services:
           memory: 256M
     restart: unless-stopped
 
+  postgres-notification:
+    image: postgres:17-alpine
+    container_name: notification-pg
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_wal_senders=4
+      -c max_replication_slots=4
+    environment:
+      POSTGRES_DB: ${POSTGRES_NOTIFICATION_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
+      POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
+      POSTGRES_NOTIFICATION_DB: ${POSTGRES_NOTIFICATION_DB}
+    volumes:
+      - postgres_notification_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_NOTIFICATION_SSH_PORT:-15435}:5432"
+    configs:
+      - source: pg_notification_init
+        target: /docker-entrypoint-initdb.d/01-create-users.sh
+        mode: 0755
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_NOTIFICATION_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    restart: unless-stopped
+
   mongodb:
     image: mongo:7.0
     container_name: mongodb
@@ -243,6 +281,8 @@ services:
         condition: service_healthy
       file-service:
         condition: service_healthy
+      notification-service:
+        condition: service_healthy
     configs:
       - source: deploy_script
         target: /deploy-connectors.sh
@@ -253,6 +293,8 @@ services:
         target: /connectors/register-debate-outbox-connector.json
       - source: file_connector_config
         target: /connectors/register-file-outbox-connector.json
+      - source: notification_connector_config
+        target: /connectors/register-notification-outbox-connector.json
     entrypoint: ["/bin/sh", "/deploy-connectors.sh"]
     environment:
       KAFKA_CONNECT_URL: http://kafka-connect:8083
@@ -280,6 +322,8 @@ services:
       POSTGRES_USER_DB_PASSWORD: ${POSTGRES_USER_DB_PASSWORD}
       POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
       POSTGRES_FILE_DB_PASSWORD: ${POSTGRES_FILE_DB_PASSWORD}
+      POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER}
+      POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
     networks:
       - debate-network
@@ -496,6 +540,39 @@ services:
           memory: 256M
     restart: unless-stopped
 
+  notification-service:
+    build: ./notification-service
+    container_name: notification-service
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      CONFIG_SERVER_URL: http://config-server:8888
+      POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER}
+      POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
+      GATEWAY_SECRET: ${GATEWAY_SECRET}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+      postgres-notification:
+        condition: service_healthy
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8090/api/v1/actuator/health/liveness || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    restart: unless-stopped
+
   # ──────────────────── Monitoring ────────────────────
 
   kafka-ui:
@@ -656,6 +733,7 @@ volumes:
   postgres_user_data:
   postgres_debate_data:
   postgres_file_data:
+  postgres_notification_data:
   redis_data:
   mongo_data:
   prometheus_data:
@@ -703,6 +781,18 @@ configs:
 
           CREATE USER debezium WITH REPLICATION PASSWORD '$$DEBEZIUM_DB_PASSWORD';
       EOSQL
+  pg_notification_init:
+    content: |
+      #!/bin/bash
+      set -e
+
+      psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_NOTIFICATION_DB" <<-EOSQL
+          CREATE USER notification_svc WITH PASSWORD '$$POSTGRES_NOTIFICATION_DB_PASSWORD';
+          GRANT ALL PRIVILEGES ON DATABASE "$$POSTGRES_NOTIFICATION_DB" TO notification_svc;
+          GRANT ALL ON SCHEMA public TO notification_svc;
+          ALTER DATABASE "$$POSTGRES_NOTIFICATION_DB" OWNER TO notification_svc;
+          CREATE USER debezium WITH REPLICATION PASSWORD '$$DEBEZIUM_DB_PASSWORD';
+      EOSQL
   prometheus_config:
     content: |
       global:
@@ -729,6 +819,11 @@ configs:
           metrics_path: '/api/v1/actuator/prometheus'
           static_configs:
             - targets: ['file-service:8082']
+
+        - job_name: 'notification-service'
+          metrics_path: '/api/v1/actuator/prometheus'
+          static_configs:
+            - targets: ['notification-service:8090']
   grafana_datasources:
     content: |
       apiVersion: 1
@@ -898,7 +993,7 @@ configs:
 
       echo ""
       echo "Connector status:"
-      for connector_name in user-outbox-connector debate-outbox-connector file-outbox-connector; do
+      for connector_name in user-outbox-connector debate-outbox-connector file-outbox-connector notification-outbox-connector; do
         STATE=$$(curl -sf "$$KAFKA_CONNECT/connectors/$$connector_name/status" | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
         echo "  $$connector_name: $${STATE:-UNKNOWN}"
       done
@@ -923,7 +1018,7 @@ configs:
         "transforms": "outbox",
         "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
         "transforms.outbox.route.topic.replacement": "user.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__",
+        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
         "transforms.outbox.field.event.key": "aggregateid",
         "key.converter": "org.apache.kafka.connect.storage.StringConverter",
         "value.converter": "org.apache.kafka.connect.storage.StringConverter"
@@ -949,7 +1044,7 @@ configs:
         "transforms": "outbox",
         "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
         "transforms.outbox.route.topic.replacement": "debate.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__",
+        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
         "transforms.outbox.field.event.key": "aggregateid",
         "key.converter": "org.apache.kafka.connect.storage.StringConverter",
         "value.converter": "org.apache.kafka.connect.storage.StringConverter"
@@ -975,7 +1070,33 @@ configs:
         "transforms": "outbox",
         "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
         "transforms.outbox.route.topic.replacement": "profile-picture.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__",
+        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
+        "transforms.outbox.field.event.key": "aggregateid",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+      }
+  notification_connector_config:
+    content: |
+      {
+        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+        "database.hostname": "postgres-notification",
+        "database.port": "5432",
+        "database.user": "debezium",
+        "database.password": "${DEBEZIUM_DB_PASSWORD}",
+        "database.dbname": "notification_db",
+        "topic.prefix": "notification_server",
+        "plugin.name": "pgoutput",
+        "slot.name": "debezium_notification",
+        "publication.name": "dbz_notification_outbox_pub",
+        "publication.autocreate.mode": "disabled",
+        "table.include.list": "public.outbox_events",
+        "snapshot.mode": "never",
+        "tasks.max": "1",
+        "tombstones.on.delete": "false",
+        "transforms": "outbox",
+        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+        "transforms.outbox.route.topic.replacement": "notification.events",
+        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
         "transforms.outbox.field.event.key": "aggregateid",
         "key.converter": "org.apache.kafka.connect.storage.StringConverter",
         "value.converter": "org.apache.kafka.connect.storage.StringConverter"

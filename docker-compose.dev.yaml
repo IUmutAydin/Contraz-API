@@ -11,6 +11,10 @@ services:
     ports:
       - "5434:5432"
 
+  postgres-notification:
+    ports:
+      - "5435:5432"
+
   mongodb:
     ports:
       - "27017:27017"

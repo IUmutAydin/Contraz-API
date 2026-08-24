@@ -38,7 +38,7 @@ spring:
     scheduling:
       pool:
         size: 3
-      thread-name-prefix: scheduler-
+      thread-name-prefix: user-cleanup-
 
 app:
   resend:

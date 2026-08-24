@@ -12,5 +12,6 @@ public record DebateStartedEvent(
         Integer creatorId,
         Instant createdAt,
         String status,
-        Instant startedAt
+        Instant startedAt,
+        List<Integer> recipientUserIds
 ) {}

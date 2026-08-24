@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
-import java.util.function.Function;
 
 @Component
 @RequiredArgsConstructor
@@ -18,11 +17,11 @@ public class OutboxHelper {
     private final ObjectMapper objectMapper;
 
     public void saveOutbox(Integer userId, EventType eventType, Object payloadObj) {
-        saveOutbox(String.valueOf(userId), "user", eventType, ignored -> payloadObj);
+        saveOutbox(String.valueOf(userId), "user", eventType, payloadObj);
     }
 
     public void saveOutbox(String aggregateId, String aggregateType, EventType eventType,
-                           Function<UUID, Object> payloadFactory) {
+                           Object payloadObj) {
         var eventId = UUID.randomUUID();
         try {
             outboxEventRepository.save(OutboxEvent.builder()
@@ -30,7 +29,7 @@ public class OutboxHelper {
                     .aggregateId(aggregateId)
                     .aggregateType(aggregateType)
                     .payloadType(eventType.getEventClass().getName())
-                    .payload(objectMapper.writeValueAsString(payloadFactory.apply(eventId)))
+                    .payload(objectMapper.writeValueAsString(payloadObj))
                     .build());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to serialize outbox payload", e);

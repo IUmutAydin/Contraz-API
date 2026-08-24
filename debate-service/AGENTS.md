@@ -244,7 +244,7 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 
 ### Social Graph Projection
 
-`user.events` içindeki sosyal event'ler mevcut `debate-service-group` consumer'ı üzerinden tüketilir. Event'lerdeki `eventId` payload'dan alınır ve MongoDB projection'larında string olarak saklanır. Follow ve block edge document'ları unique compound index ile tutulur; unfollow/unblock işlemleri fiziksel delete ile idempotent biçimde uygulanır. Consumer retry ve DLT davranışı mevcut üç retry/iki saniye standardını kullanır.
+`user.events` içindeki sosyal event'ler mevcut `debate-service-group` consumer'ı üzerinden tüketilir. Debate-service yalnızca follow ve block edge projection'larını günceller; teknik event ID MongoDB'ye yazılmaz. Follow ve block edge document'ları unique compound index ile tutulur; unfollow/unblock işlemleri fiziksel delete ile idempotent biçimde uygulanır. Consumer retry ve DLT davranışı mevcut üç retry/iki saniye standardını kullanır.
 
 ---
 

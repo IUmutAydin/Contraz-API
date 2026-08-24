@@ -105,7 +105,7 @@ class DebateMongoConsumerTest {
         when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var startedAt = Instant.now();
-        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, Instant.now(), "LIVE", startedAt);
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, Instant.now(), "LIVE", startedAt, List.of());
 
         consumer.handleDebateStarted(event);
 
@@ -118,7 +118,7 @@ class DebateMongoConsumerTest {
         when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var endedAt = Instant.now();
-        var event = new DebateCompletedEvent(1, "COMPLETED", endedAt);
+        var event = new DebateCompletedEvent(1, "COMPLETED", endedAt, "Test", "ONE_VS_ONE", "PUBLIC", List.of(100));
 
         consumer.handleDebateCompleted(event);
 
@@ -130,7 +130,7 @@ class DebateMongoConsumerTest {
         var sessionDoc = buildSessionDoc(1);
         when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
-        var event = new DebateCancelledEvent(1, "CANCELLED");
+        var event = new DebateCancelledEvent(1, "CANCELLED", "Test", "ONE_VS_ONE", "PUBLIC", List.of(100));
 
         consumer.handleDebateCancelled(event);
 
@@ -170,7 +170,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleParticipantInvited_shouldReplaceParticipantWithInvitedState() {
         var event = new ParticipantInvitedEvent(1, 10, 20, "John", "Doe", "johndoe",
-                "picture-20", "OBSERVER", "PARTICIPANT", "INVITED");
+                "picture-20", "OBSERVER", "PARTICIPANT", "INVITED", "Test Debate");
         var user = buildUserEmbed(20);
         when(documentMapper.toUserEmbed(event)).thenReturn(user);
         var participantItem = ParticipantItem.builder().participantId(1).user(user)
@@ -187,7 +187,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantAccepted_shouldUpdateStatus() {
-        var event = new ParticipantAcceptedEvent(3, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        var event = new ParticipantAcceptedEvent(3, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantAccepted(event);
 
@@ -196,7 +197,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantDeclined_shouldUpdateStatus() {
-        var event = new ParticipantDeclinedEvent(4, 10, 20, "DECLINED");
+        var event = new ParticipantDeclinedEvent(4, 10, 20, "DECLINED",
+                "John", "Doe", "johndoe", "picture-20", List.of(10), "Test Debate");
 
         consumer.handleParticipantDeclined(event);
 
@@ -214,7 +216,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantKicked_shouldUpdateStatus() {
-        var event = new ParticipantKickedEvent(6, 10, 20, "John", "Doe", "johndoe", "OBSERVER", "PARTICIPANT", "KICKED");
+        var event = new ParticipantKickedEvent(6, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "KICKED", "Test Debate");
 
         consumer.handleParticipantKicked(event);
 
@@ -232,7 +235,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantModeratorAssigned_shouldUpdateRole() {
-        var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "MODERATOR");
+        var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "MODERATOR", "Test Debate");
 
         consumer.handleParticipantModeratorAssigned(event);
 
@@ -241,7 +245,7 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSide() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 
@@ -254,7 +258,7 @@ class DebateMongoConsumerTest {
         when(sessionRepository.findByDebateIdIncludingDeleted(1)).thenReturn(Optional.of(sessionDoc));
         when(sessionRepository.save(any())).thenReturn(sessionDoc);
         var endedAt = Instant.now();
-        var event = new DebateDepletedEvent(1, "DEPLETED", endedAt);
+        var event = new DebateDepletedEvent(1, "DEPLETED", endedAt, "Test", "ONE_VS_ONE", "PUBLIC", List.of(100));
 
         consumer.handleDebateDepleted(event);
 

@@ -13,10 +13,7 @@ import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
-import com.founder.debateapp.event.DebateStartedEvent;
-import com.founder.debateapp.event.DebateCompletedEvent;
 import com.founder.debateapp.event.DebateDeletedEvent;
-import com.founder.debateapp.event.DebateDepletedEvent;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
@@ -127,16 +124,8 @@ public class DebateService {
         }
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_STARTED,
-                new DebateStartedEvent(
-                        debate.getId(),
-                        debate.getTitle(),
-                        debate.getFormat().name(),
-                        debate.getVisibility().name(),
-                        debate.getTags().stream().map(Tag::getName).toList(),
-                        debate.getCreatorId(),
-                        debate.getCreatedAt(),
-                        "LIVE",
-                        now));
+                eventMapper.toDebateStartedEvent(
+                        debate, now, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
     }
 
     @Transactional
@@ -162,7 +151,8 @@ public class DebateService {
         }
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_COMPLETED,
-                new DebateCompletedEvent(debate.getId(), "COMPLETED", now));
+                eventMapper.toDebateCompletedEvent(
+                        debate, now, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
     }
 
     @Transactional
@@ -178,7 +168,8 @@ public class DebateService {
         debateRepository.save(debate);
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CANCELLED,
-                eventMapper.toDebateCancelledEvent(debate));
+                eventMapper.toDebateCancelledEvent(
+                        debate, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
     }
 
     @Transactional
@@ -199,8 +190,12 @@ public class DebateService {
                     .build());
         }
 
+        if (debate == null) {
+            throw new IllegalStateException("Debate not found after depletion");
+        }
         outboxHelper.saveOutbox(debateId, EventType.DEBATE_DEPLETED,
-                new DebateDepletedEvent(debateId, "DEPLETED", now));
+                eventMapper.toDebateDepletedEvent(
+                        debate, now, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
     }
 
     private void enforceFormatConstraints(Debate debate) {

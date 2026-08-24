@@ -47,7 +47,14 @@ class JwtAuthenticationFilterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/ws", "/ws/info", "/ws/123/abc/websocket"})
+    @ValueSource(strings = {
+            "/ws",
+            "/ws/info",
+            "/ws/123/abc/websocket",
+            "/ws/notifications",
+            "/ws/notifications/info",
+            "/ws/notifications/123/abc/websocket"
+    })
     void filter_validBearerOnWebSocketPath_shouldAuthenticateAndOverwriteTrustedHeaders(String path) {
         String token = "valid-token";
         when(jwtService.isTokenValid(token)).thenReturn(true);

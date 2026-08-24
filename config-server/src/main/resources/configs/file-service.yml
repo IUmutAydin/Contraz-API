@@ -33,7 +33,11 @@ spring:
           com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.fileservice.kafka.inbound.UserUpdatedEvent,
           com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.fileservice.kafka.inbound.ProfileUpdatedEvent,
           com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.fileservice.kafka.inbound.UserSoftDeletedEvent,
-          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.fileservice.kafka.inbound.UserDeletedEvent
+          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.fileservice.kafka.inbound.UserDeletedEvent,
+          com.founder.userservice.kafka.event.UserFollowedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserUnfollowedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserBlockedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserUnblockedEvent:com.fasterxml.jackson.databind.JsonNode
   task:
     scheduling:
       pool:

@@ -20,6 +20,12 @@ public class RouteConfig {
                 .route("debate-service", r -> r
                         .path("/api/v1/debates/**", "/api/v1/presence/**")
                         .uri("lb://debate-service"))
+                .route("ws-notification-service", r -> r
+                        .path("/ws/notifications", "/ws/notifications/**")
+                        .filters(f -> f.rewritePath(
+                                "/ws/notifications(?<segment>/?.*)",
+                                "/api/v1/ws${segment}"))
+                        .uri("lb://notification-service"))
                 .route("ws-debate-service", r -> r
                         .path("/ws", "/ws/**")
                         .filters(f -> f.prefixPath("/api/v1"))
@@ -31,10 +37,17 @@ public class RouteConfig {
                 .route("file-service", r -> r
                         .path("/api/v1/files/**")
                         .uri("lb://file-service"))
+                .route("notification-service", r -> r
+                        .path("/api/v1/notifications/**")
+                        .uri("lb://notification-service"))
                 .route("file-service-api-docs", r -> r
                         .path("/v3/api-docs/file")
                         .filters(f -> f.rewritePath("/v3/api-docs/file", "/api/v1/v3/api-docs/file"))
                         .uri("lb://file-service"))
+                .route("notification-service-api-docs", r -> r
+                        .path("/v3/api-docs/notification")
+                        .filters(f -> f.rewritePath("/v3/api-docs/notification", "/api/v1/v3/api-docs/notification"))
+                        .uri("lb://notification-service"))
                 .route("debate-service-api-docs", r -> r
                         .path("/v3/api-docs/debate")
                         .filters(f -> f.rewritePath("/v3/api-docs/debate", "/api/v1/v3/api-docs/debate"))

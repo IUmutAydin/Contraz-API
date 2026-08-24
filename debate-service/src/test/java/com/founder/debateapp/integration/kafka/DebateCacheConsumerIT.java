@@ -46,7 +46,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .build();
         mongoTemplate.save(doc);
 
-        var event = new DebateStartedEvent(100, "Live Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 1, Instant.now(), "LIVE", Instant.now());
+        var event = new DebateStartedEvent(100, "Live Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 1, Instant.now(), "LIVE", Instant.now(), List.of());
         kafkaTemplate.send(TOPIC, "100", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -87,7 +87,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
     @Test
     void participantJoined_shouldCacheParticipant() {
         var event = new ParticipantJoinedEvent(1, 400, 50, "Jane", "Doe", "janedoe",
-                "FOR", "PARTICIPANT", "ACCEPTED");
+                "picture-50", "FOR", "PARTICIPANT", "ACCEPTED");
         kafkaTemplate.send(TOPIC, "400", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -130,7 +130,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .status("ACCEPTED")
                 .build());
 
-        var event = new ParticipantSideChangedEvent(10, 600, 70, "FOR");
+        var event = new ParticipantSideChangedEvent(10, 600, 70, "FOR", "Cache Debate");
         kafkaTemplate.send(TOPIC, "600", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -153,7 +153,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .createdAt(Instant.now())
                 .build());
 
-        var event = new DebateCompletedEvent(700, "COMPLETED", Instant.now());
+        var event = new DebateCompletedEvent(700, "COMPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
         kafkaTemplate.send(TOPIC, "700", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -175,7 +175,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .createdAt(Instant.now())
                 .build());
 
-        var event = new DebateCancelledEvent(800, "CANCELLED");
+        var event = new DebateCancelledEvent(800, "CANCELLED", "Test", "ONE_VS_ONE", "PUBLIC", List.of(1));
         kafkaTemplate.send(TOPIC, "800", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -196,7 +196,8 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .build());
         redisTemplate.opsForZSet().add(PARTICIPANT_IDS_KEY_PREFIX + "900", "80", System.currentTimeMillis());
 
-        var event = new ParticipantKickedEvent(15, 900, 80, "Tom", "Jones", "tomj", "FOR", "PARTICIPANT", "KICKED");
+        var event = new ParticipantKickedEvent(15, 900, 80, "Tom", "Jones", "tomj", "picture-80",
+                "FOR", "PARTICIPANT", "KICKED", "Cache Debate");
         kafkaTemplate.send(TOPIC, "900", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

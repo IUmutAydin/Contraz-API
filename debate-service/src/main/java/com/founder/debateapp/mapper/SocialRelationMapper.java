@@ -11,10 +11,6 @@ import org.mapstruct.ReportingPolicy;
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface SocialRelationMapper {
 
-    default String map(java.util.UUID eventId) {
-        return eventId == null ? null : eventId.toString();
-    }
-
     @Mapping(target = "id", ignore = true)
     FollowRelationDocument toFollowDocument(UserFollowedEvent event);
 

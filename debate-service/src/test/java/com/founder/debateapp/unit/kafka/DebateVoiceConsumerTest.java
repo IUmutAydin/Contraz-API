@@ -31,7 +31,7 @@ class DebateVoiceConsumerTest {
     @Test
     void handleDebateStarted_callsCreateRoom() {
         var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC",
-                List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now());
+                List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now(), List.of());
 
         consumer.handleDebateStarted(event);
 
@@ -40,7 +40,7 @@ class DebateVoiceConsumerTest {
 
     @Test
     void handleDebateCompleted_callsCloseRoom() {
-        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now());
+        var event = new DebateCompletedEvent(1, "COMPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(10));
 
         consumer.handleDebateCompleted(event);
 
@@ -49,7 +49,7 @@ class DebateVoiceConsumerTest {
 
     @Test
     void handleDebateCancelled_callsCloseRoom() {
-        var event = new DebateCancelledEvent(1, "CANCELLED");
+        var event = new DebateCancelledEvent(1, "CANCELLED", "Test", "ONE_VS_ONE", "PUBLIC", List.of(10));
 
         consumer.handleDebateCancelled(event);
 
@@ -58,7 +58,7 @@ class DebateVoiceConsumerTest {
 
     @Test
     void handleDebateDepleted_callsCloseRoom() {
-        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now());
+        var event = new DebateDepletedEvent(1, "DEPLETED", Instant.now(), "Test", "ONE_VS_ONE", "PUBLIC", List.of(10));
 
         consumer.handleDebateDepleted(event);
 
@@ -77,7 +77,7 @@ class DebateVoiceConsumerTest {
     @Test
     void handleParticipantKicked_callsRemoveParticipant() {
         var event = new ParticipantKickedEvent(5, 1, 42, "John", "Doe", "johndoe",
-                "FOR", "PARTICIPANT", "KICKED");
+                "picture-42", "FOR", "PARTICIPANT", "KICKED", "Test");
 
         consumer.handleParticipantKicked(event);
 

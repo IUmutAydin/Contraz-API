@@ -2,13 +2,18 @@ package com.founder.debateapp.unit.mapper;
 
 import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.entity.debate.Debate;
+import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateParticipant;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
+import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.mapper.EventMapper;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
+
+import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,5 +51,92 @@ class EventMapperTest {
         assertThat(event.side()).isEqualTo("FOR");
         assertThat(event.role()).isEqualTo("PARTICIPANT");
         assertThat(event.status()).isEqualTo("ACCEPTED");
+    }
+
+    @Test
+    void toParticipantInvitedEvent_shouldMapParticipantProfileAndRoomContext() {
+        var debate = Debate.builder()
+                .id(10)
+                .title("Test Debate")
+                .creatorId(1)
+                .build();
+        var participant = DebateParticipant.builder()
+                .id(5)
+                .debate(debate)
+                .userId(20)
+                .side(ParticipantSide.OBSERVER)
+                .role(ParticipantRole.PARTICIPANT)
+                .status(ParticipantStatus.INVITED)
+                .build();
+        var profile = CachedUserProfileDocument.builder()
+                .userId(20)
+                .firstName("Jane")
+                .lastName("Doe")
+                .username("janedoe")
+                .profilePictureId("picture-20")
+                .build();
+
+        var event = mapper.toParticipantInvitedEvent(participant, profile);
+
+        assertThat(event.participantId()).isEqualTo(5);
+        assertThat(event.debateId()).isEqualTo(10);
+        assertThat(event.userId()).isEqualTo(20);
+        assertThat(event.firstName()).isEqualTo("Jane");
+        assertThat(event.lastName()).isEqualTo("Doe");
+        assertThat(event.userName()).isEqualTo("janedoe");
+        assertThat(event.profilePictureId()).isEqualTo("picture-20");
+        assertThat(event.side()).isEqualTo("OBSERVER");
+        assertThat(event.role()).isEqualTo("PARTICIPANT");
+        assertThat(event.status()).isEqualTo("INVITED");
+        assertThat(event.debateTitle()).isEqualTo("Test Debate");
+    }
+
+    @Test
+    void toParticipantJoinRequestedEvent_shouldMapRecipientsAndRoomContext() {
+        var debate = Debate.builder()
+                .id(10)
+                .title("Request Debate")
+                .build();
+        var participant = DebateParticipant.builder()
+                .id(6)
+                .debate(debate)
+                .userId(20)
+                .side(ParticipantSide.OBSERVER)
+                .role(ParticipantRole.PARTICIPANT)
+                .status(ParticipantStatus.JOIN_REQUESTED)
+                .build();
+        var profile = CachedUserProfileDocument.builder()
+                .userId(20)
+                .firstName("Jane")
+                .lastName("Doe")
+                .username("janedoe")
+                .profilePictureId("picture-20")
+                .build();
+
+        var event = mapper.toParticipantJoinRequestedEvent(participant, profile, List.of(1, 2));
+
+        assertThat(event.recipientUserIds()).containsExactly(1, 2);
+        assertThat(event.userId()).isEqualTo(20);
+        assertThat(event.debateTitle()).isEqualTo("Request Debate");
+    }
+
+    @Test
+    void toDebateCompletedEvent_shouldMapRoomContextAndRecipients() {
+        var debate = Debate.builder()
+                .id(10)
+                .title("Completed Debate")
+                .format(DebateFormat.ONE_VS_ONE)
+                .visibility(DebateVisibility.PUBLIC)
+                .build();
+
+        var event = mapper.toDebateCompletedEvent(
+                debate, Instant.parse("2026-08-23T12:00:00Z"), List.of(1, 2));
+
+        assertThat(event.debateId()).isEqualTo(10);
+        assertThat(event.status()).isEqualTo("COMPLETED");
+        assertThat(event.title()).isEqualTo("Completed Debate");
+        assertThat(event.format()).isEqualTo("ONE_VS_ONE");
+        assertThat(event.visibility()).isEqualTo("PUBLIC");
+        assertThat(event.recipientUserIds()).containsExactly(1, 2);
     }
 }

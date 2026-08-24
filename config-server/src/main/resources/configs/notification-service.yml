@@ -1,0 +1,101 @@
+server:
+  port: 8090
+  servlet:
+    context-path: /api/v1
+
+spring:
+  application:
+    name: notification-service
+  kafka:
+    consumer:
+      enable-auto-commit: false
+      properties:
+        spring.json.trusted.packages: "*"
+        spring.json.type.mapping: >
+          com.founder.debateapp.event.DebateStartedEvent:com.founder.notificationservice.kafka.inbound.DebateStartedEvent,
+          com.founder.debateapp.event.DebateCompletedEvent:com.founder.notificationservice.kafka.inbound.DebateCompletedEvent,
+          com.founder.debateapp.event.DebateCancelledEvent:com.founder.notificationservice.kafka.inbound.DebateCancelledEvent,
+          com.founder.debateapp.event.DebateDepletedEvent:com.founder.notificationservice.kafka.inbound.DebateDepletedEvent,
+          com.founder.debateapp.event.ParticipantInvitedEvent:com.founder.notificationservice.kafka.inbound.ParticipantInvitedEvent,
+          com.founder.debateapp.event.ParticipantAcceptedEvent:com.founder.notificationservice.kafka.inbound.ParticipantAcceptedEvent,
+          com.founder.debateapp.event.ParticipantKickedEvent:com.founder.notificationservice.kafka.inbound.ParticipantKickedEvent,
+          com.founder.debateapp.event.ParticipantModeratorAssignedEvent:com.founder.notificationservice.kafka.inbound.ParticipantModeratorAssignedEvent,
+          com.founder.debateapp.event.ParticipantModeratorRemovedEvent:com.founder.notificationservice.kafka.inbound.ParticipantModeratorRemovedEvent,
+          com.founder.debateapp.event.ParticipantSideChangedEvent:com.founder.notificationservice.kafka.inbound.ParticipantSideChangedEvent,
+          com.founder.debateapp.event.ParticipantJoinRequestedEvent:com.founder.notificationservice.kafka.inbound.ParticipantJoinRequestedEvent,
+          com.founder.debateapp.event.ParticipantDeclinedEvent:com.founder.notificationservice.kafka.inbound.ParticipantDeclinedEvent,
+          com.founder.debateapp.event.DebateCreatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.DebateUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.DebateDeletedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ParticipantJoinedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ParticipantLeftEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ParticipantUnkickedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.VoteCastEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.VoteOpenedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.VoteClosedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ArgumentAddedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ArgumentUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ReactionAddedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ChatMessageSentEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ChatMessageEditedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateapp.event.ChatMessageDeletedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserFollowedEvent:com.founder.notificationservice.kafka.inbound.UserFollowedEvent,
+          com.founder.userservice.kafka.event.UserUnfollowedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserBlockedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserUnblockedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserCreatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.kafka.event.UserDeletedEvent:com.fasterxml.jackson.databind.JsonNode
+    listener:
+      ack-mode: record
+  task:
+    scheduling:
+      pool:
+        size: 1
+      thread-name-prefix: notification-cleanup-
+  datasource:
+    url: jdbc:postgresql://postgres-notification:5432/notification_db
+    username: ${POSTGRES_NOTIFICATION_DB_USER}
+    password: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 3
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 100
+        order_inserts: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+notification:
+  scheduler:
+    outbox-cleanup-interval-ms: 3600000
+    outbox-retention-hours: 1
+
+logging:
+  level:
+    com.founder.notificationservice: ${LOG_LEVEL:INFO}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /v3/api-docs/notification
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

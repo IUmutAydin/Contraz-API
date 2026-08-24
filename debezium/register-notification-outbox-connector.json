@@ -1,0 +1,27 @@
+{
+  "name": "notification-outbox-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "database.hostname": "postgres-notification",
+    "database.port": "5432",
+    "database.user": "debezium",
+    "database.password": "${DEBEZIUM_DB_PASSWORD}",
+    "database.dbname": "notification_db",
+    "topic.prefix": "notification_server",
+    "plugin.name": "pgoutput",
+    "slot.name": "debezium_notification",
+    "publication.name": "dbz_notification_outbox_pub",
+    "publication.autocreate.mode": "disabled",
+    "table.include.list": "public.outbox_events",
+    "snapshot.mode": "never",
+    "tasks.max": "1",
+    "tombstones.on.delete": "false",
+    "transforms": "outbox",
+    "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+    "transforms.outbox.route.topic.replacement": "notification.events",
+    "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
+    "transforms.outbox.field.event.key": "aggregateid",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+  }
+}
