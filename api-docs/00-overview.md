@@ -35,7 +35,7 @@ api.contraz.app/swagger-ui.html (dev)
 | Presence | Presence | /presence/* | debate-service | 09-presence.md |
 | Profil Resmi | Profile Pictures | /files/profile-pictures/* | file-service | 05-file-upload.md |
 | Notifications | Notifications | /notifications/* | notification-service | 10-client-social-and-notifications.md |
-| WebSocket | — (Swagger'da yok) | /ws, /ws/notifications | debate-service, notification-service | 08-websocket.md, 10-client-social-and-notifications.md |
+| WebSocket | — (Swagger'da yok) | /ws/debate, /ws/notifications | debate-service, notification-service | 08-websocket.md, 10-client-social-and-notifications.md |
 
 ## Auth
 Client → JWT Bearer → Gateway → Header enrichment → Downstream

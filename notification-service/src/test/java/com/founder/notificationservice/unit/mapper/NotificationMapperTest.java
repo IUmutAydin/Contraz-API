@@ -3,7 +3,6 @@ package com.founder.notificationservice.unit.mapper;
 import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
 import com.founder.notificationservice.entity.notification.NotificationType;
-import com.founder.notificationservice.event.NotificationCreatedEvent;
 import com.founder.notificationservice.mapper.NotificationMapper;
 import com.founder.notificationservice.mapper.NotificationMapperImpl;
 import com.founder.notificationservice.mapper.NotificationPayloadMapper;
@@ -70,23 +69,6 @@ class NotificationMapperTest {
         assertThat(notification.getActorUserId()).isEqualTo(3);
         assertThat(notification.getPayload()).isEqualTo(payload);
         assertThat(notification.getReadAt()).isNull();
-    }
-
-    @Test
-    void toCreatedEvent_mapsFullNotificationWithoutTechnicalFields() {
-        var notification = notification(9);
-        notification.setActorUserId(7);
-        notification.setPayload(objectMapper.createObjectNode().put("debateId", 42));
-        notification.setCreatedAt(Instant.parse("2026-08-23T12:00:00Z"));
-
-        NotificationCreatedEvent event = mapper.toCreatedEvent(notification);
-
-        assertThat(event.id()).isEqualTo(9);
-        assertThat(event.category()).isEqualTo(NotificationCategory.DEBATE);
-        assertThat(event.notificationType()).isEqualTo(NotificationType.DEBATE_STARTED);
-        assertThat(event.actorUserId()).isEqualTo(7);
-        assertThat(event.payload()).containsEntry("debateId", 42);
-        assertThat(event.createdAt()).isEqualTo(notification.getCreatedAt());
     }
 
     @Test

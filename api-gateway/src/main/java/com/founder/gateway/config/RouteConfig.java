@@ -27,7 +27,7 @@ public class RouteConfig {
                                 "/api/v1/ws${segment}"))
                         .uri("lb://notification-service"))
                 .route("ws-debate-service", r -> r
-                        .path("/ws", "/ws/**")
+                        .path("/ws/debate", "/ws/debate/**")
                         .filters(f -> f.prefixPath("/api/v1"))
                         .uri("lb://debate-service"))
                 .route("user-service-api-docs", r -> r

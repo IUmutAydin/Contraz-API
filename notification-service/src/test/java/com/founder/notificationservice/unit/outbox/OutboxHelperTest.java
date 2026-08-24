@@ -2,10 +2,9 @@ package com.founder.notificationservice.unit.outbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
-import com.founder.notificationservice.entity.notification.NotificationType;
 import com.founder.notificationservice.entity.outbox.EventType;
 import com.founder.notificationservice.entity.outbox.OutboxEvent;
-import com.founder.notificationservice.event.NotificationCreatedEvent;
+import com.founder.notificationservice.event.UserFollowedNotificationEvent;
 import com.founder.notificationservice.kafka.outbox.OutboxHelper;
 import com.founder.notificationservice.repository.outbox.OutboxEventRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +15,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -36,16 +34,19 @@ class OutboxHelperTest {
 
     @Test
     void saveOutbox_notificationEvent_shouldPersistRecipientKeyAndSerializedPayload() throws Exception {
-        var event = new NotificationCreatedEvent(
+        var event = new UserFollowedNotificationEvent(
                 12,
                 NotificationCategory.SOCIAL,
-                NotificationType.USER_FOLLOWED,
                 3,
-                Map.of("sourceUserName", "source-user"),
                 Instant.parse("2026-08-24T12:00:00Z"),
-                null);
+                null,
+                Instant.parse("2026-08-24T11:59:00Z"),
+                "Source",
+                "User",
+                "source-user",
+                "picture-3");
 
-        outboxHelper.saveOutbox(4, EventType.NOTIFICATION_CREATED, event);
+        outboxHelper.saveOutbox(4, EventType.USER_FOLLOWED, event);
 
         var captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(captor.capture());
@@ -54,7 +55,7 @@ class OutboxHelperTest {
         assertThat(outboxEvent.getId()).isNotNull();
         assertThat(outboxEvent.getAggregateId()).isEqualTo("4");
         assertThat(outboxEvent.getAggregateType()).isEqualTo("notification");
-        assertThat(outboxEvent.getPayloadType()).isEqualTo(NotificationCreatedEvent.class.getName());
+        assertThat(outboxEvent.getPayloadType()).isEqualTo(UserFollowedNotificationEvent.class.getName());
         var payload = new ObjectMapper().readTree(outboxEvent.getPayload());
         assertThat(payload.get("id").asInt()).isEqualTo(12);
         assertThat(payload.get("actorUserId").asInt()).isEqualTo(3);

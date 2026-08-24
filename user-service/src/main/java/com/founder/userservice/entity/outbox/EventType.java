@@ -1,6 +1,6 @@
 package com.founder.userservice.entity.outbox;
 
-import com.founder.userservice.kafka.event.*;
+import com.founder.userservice.event.*;
 
 public enum EventType {
 

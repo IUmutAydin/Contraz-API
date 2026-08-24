@@ -36,15 +36,15 @@ spring:
           com.founder.debateapp.event.ChatMessageSentEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.debateapp.event.ChatMessageEditedEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.debateapp.event.ChatMessageDeletedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.UserFollowedEvent:com.founder.notificationservice.kafka.inbound.UserFollowedEvent,
-          com.founder.userservice.kafka.event.UserUnfollowedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.UserBlockedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.UserUnblockedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.UserCreatedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.UserUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.fasterxml.jackson.databind.JsonNode,
-          com.founder.userservice.kafka.event.UserDeletedEvent:com.fasterxml.jackson.databind.JsonNode
+          com.founder.userservice.event.UserFollowedEvent:com.founder.notificationservice.kafka.inbound.UserFollowedEvent,
+          com.founder.userservice.event.UserUnfollowedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.UserBlockedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.UserUnblockedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.UserCreatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.UserUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.ProfileUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.UserSoftDeletedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.UserDeletedEvent:com.fasterxml.jackson.databind.JsonNode
     listener:
       auto-startup: false
   config:

@@ -1,0 +1,100 @@
+package com.founder.notificationservice.unit.mapper;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.founder.notificationservice.entity.notification.Notification;
+import com.founder.notificationservice.entity.notification.NotificationCategory;
+import com.founder.notificationservice.entity.notification.NotificationType;
+import com.founder.notificationservice.event.DebateStartedNotificationEvent;
+import com.founder.notificationservice.event.ParticipantInvitedNotificationEvent;
+import com.founder.notificationservice.event.UserFollowedNotificationEvent;
+import com.founder.notificationservice.mapper.NotificationEventMapper;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class NotificationEventMapperTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final NotificationEventMapper mapper = new NotificationEventMapper(objectMapper);
+
+    @Test
+    void toEvent_debateStarted_shouldCreateSpecificEventAndRenameSourceCreatedAt() {
+        var payload = objectMapper.createObjectNode()
+                .put("debateId", 42)
+                .put("title", "Debate")
+                .put("format", "ONE_VS_ONE")
+                .put("visibility", "PUBLIC")
+                .put("creatorId", 7)
+                .put("status", "LIVE")
+                .put("createdAt", "2026-08-24T11:00:00Z")
+                .put("startedAt", "2026-08-24T12:00:00Z")
+                .set("tags", objectMapper.valueToTree(List.of("tag")));
+        var notification = notification(NotificationType.DEBATE_STARTED, payload);
+
+        var mapping = mapper.toEvent(notification);
+
+        assertThat(mapping.type().name()).isEqualTo("DEBATE_STARTED");
+        assertThat(mapping.event()).isInstanceOf(DebateStartedNotificationEvent.class);
+        var event = (DebateStartedNotificationEvent) mapping.event();
+        assertThat(event.id()).isEqualTo(9);
+        assertThat(event.debateId()).isEqualTo(42);
+        assertThat(event.debateCreatedAt()).isEqualTo(Instant.parse("2026-08-24T11:00:00Z"));
+        assertThat(event.createdAt()).isEqualTo(notification.getCreatedAt());
+    }
+
+    @Test
+    void toEvent_participantAndFollow_shouldExcludeRecipientFields() {
+        var participantPayload = objectMapper.createObjectNode()
+                .put("participantId", 1)
+                .put("debateId", 42)
+                .put("userId", 7)
+                .put("firstName", "Jane")
+                .put("debateTitle", "Debate");
+        var participant = notification(NotificationType.PARTICIPANT_INVITED, participantPayload);
+
+        var participantEvent = mapper.toEvent(participant).event();
+        assertThat(participantEvent).isInstanceOf(ParticipantInvitedNotificationEvent.class);
+        var participantJson = objectMapper.valueToTree(participantEvent);
+        assertThat(participantJson.has("userId")).isFalse();
+        assertThat(((ParticipantInvitedNotificationEvent) participantEvent).firstName()).isEqualTo("Jane");
+
+        var followPayload = objectMapper.createObjectNode()
+                .put("sourceUserId", 3)
+                .put("targetUserId", 7)
+                .put("sourceUserName", "source-user");
+        var follow = notification(NotificationType.USER_FOLLOWED, followPayload);
+
+        var followEvent = mapper.toEvent(follow).event();
+        assertThat(followEvent).isInstanceOf(UserFollowedNotificationEvent.class);
+        var followJson = objectMapper.valueToTree(followEvent);
+        assertThat(followJson.has("targetUserId")).isFalse();
+        assertThat(((UserFollowedNotificationEvent) followEvent).sourceUserName()).isEqualTo("source-user");
+    }
+
+    @Test
+    void toEvent_allNotificationTypes_shouldHaveAnOutboxMapping() {
+        for (var type : NotificationType.values()) {
+            var mapping = mapper.toEvent(notification(type, objectMapper.createObjectNode()));
+
+            assertThat(mapping.type().name()).isEqualTo(type.name());
+            assertThat(mapping.event()).isNotNull();
+            var eventJson = objectMapper.valueToTree(mapping.event());
+            assertThat(eventJson.get("category").asText()).isEqualTo(type.getCategory().name());
+        }
+    }
+
+    private Notification notification(NotificationType type, com.fasterxml.jackson.databind.JsonNode payload) {
+        var notification = Notification.builder()
+                .id(9)
+                .category(type.getCategory())
+                .notificationType(type)
+                .actorUserId(type == NotificationType.USER_FOLLOWED ? 3 : null)
+                .payload(payload)
+                .build();
+        notification.setCreatedAt(Instant.parse("2026-08-24T13:00:00Z"));
+        return notification;
+    }
+}

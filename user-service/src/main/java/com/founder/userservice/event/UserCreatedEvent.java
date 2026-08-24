@@ -1,6 +1,6 @@
-package com.founder.userservice.kafka.event;
+package com.founder.userservice.event;
 
-public record UserUpdatedEvent(
+public record UserCreatedEvent(
         Integer userId,
         String email,
         String firstName,

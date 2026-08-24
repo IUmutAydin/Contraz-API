@@ -7,7 +7,7 @@ import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.exception.error.BlockedUserInteractionException;
 import com.founder.userservice.exception.error.SelfSocialInteractionException;
-import com.founder.userservice.kafka.event.UserFollowedEvent;
+import com.founder.userservice.event.UserFollowedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.UserMapper;
 import com.founder.userservice.repository.social.BlockRelationRepository;

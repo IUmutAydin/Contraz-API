@@ -20,13 +20,13 @@
 - `source_event_id` idempotency alanıdır; Kafka `__EventId__` header'ından okunur ve payload'a eklenmez.
 - Debate notification consumer group'u `notification-service-debate-sync`, user notification consumer group'u `notification-service-user-sync` değerini kullanır.
 - Participant event'lerinde `userId` recipient olarak kullanılır; actor alanı üretilmez. Actor yalnızca follow event'inde `sourceUserId` olarak tutulur.
-- `aggregate_type` ve `aggregate_id` tutulmaz; client hedef bilgisini `notification_type` ve event payload'ından üretir.
+- `aggregate_type` ve `aggregate_id` tutulmaz; client hedef bilgisini `notification_type` ve event data'sından üretir.
 - `recipientUserIds` event'ten okunur, fakat notification payload'ına serialize edilmez.
 - Unfollow/block/unblock event'leri notification kapsamı dışındadır ve inbox kaydı oluşturmaz.
 - Seçili olmayan event'ler typed consumer'ın default handler'ında yok sayılır.
 - `outbox_events` tablosu diğer servislerdeki Debezium EventRouter şemasını kullanır; `aggregateid` notification recipient key'idir.
 - Notification WebSocket endpoint'i `/ws`, gateway dış route'u `/ws/notifications` ve izin verilen STOMP destination yalnızca `/user/queue/notifications` değeridir.
-- WebSocket mesajı notification payload'ını tam taşır; inbox state'i ve REST sync source of truth olmaya devam eder.
+- WebSocket mesajı notification type'a özel event DTO'sunu tam taşır; recipient ve participant actor alanları dışarıda bırakılır, inbox state'i ve REST sync source of truth olmaya devam eder.
 - Kodda yorum yok; log mesajları İngilizcedir.
 
 ## Aşama 2 API

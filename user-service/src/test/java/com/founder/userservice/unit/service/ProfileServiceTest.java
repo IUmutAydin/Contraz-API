@@ -5,7 +5,7 @@ import com.founder.userservice.dto.response.ProfileResponse;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.UserProfile;
 import com.founder.userservice.exception.error.UserNotFoundException;
-import com.founder.userservice.kafka.event.ProfileUpdatedEvent;
+import com.founder.userservice.event.ProfileUpdatedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.ProfileMapper;

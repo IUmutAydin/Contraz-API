@@ -154,7 +154,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("sourceUserName", "source-user")
                 .put("sourceProfilePictureId", "picture-3");
 
-        publish(USER_TOPIC, "3:4", "com.founder.userservice.kafka.event.UserFollowedEvent", eventId, payload);
+        publish(USER_TOPIC, "3:4", "com.founder.userservice.event.UserFollowedEvent", eventId, payload);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var notification = notificationRepository.findAll().stream().findFirst().orElseThrow();
@@ -204,7 +204,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("occurredAt", "2026-08-23T12:00:00Z")
                 .put("sourceUserName", "source-user");
 
-        publish(USER_TOPIC, "3:4", "com.founder.userservice.kafka.event.UserBlockedEvent",
+        publish(USER_TOPIC, "3:4", "com.founder.userservice.event.UserBlockedEvent",
                 UUID.randomUUID(), payload);
 
         await().atMost(5, SECONDS).untilAsserted(() -> assertThat(notificationRepository.count()).isZero());
@@ -218,7 +218,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("occurredAt", "2026-08-23T12:00:00Z")
                 .put("sourceUserName", "source-user");
 
-        publish(USER_TOPIC, "3:4", "com.founder.userservice.kafka.event.UserUnfollowedEvent",
+        publish(USER_TOPIC, "3:4", "com.founder.userservice.event.UserUnfollowedEvent",
                 UUID.randomUUID(), payload);
 
         await().atMost(5, SECONDS).untilAsserted(() -> assertThat(notificationRepository.count()).isZero());
@@ -232,7 +232,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("occurredAt", "2026-08-23T12:00:00Z")
                 .put("sourceUserName", "source-user");
 
-        publish(USER_TOPIC, "3:4", "com.founder.userservice.kafka.event.UserUnblockedEvent",
+        publish(USER_TOPIC, "3:4", "com.founder.userservice.event.UserUnblockedEvent",
                 UUID.randomUUID(), payload);
 
         await().atMost(5, SECONDS).untilAsserted(() -> assertThat(notificationRepository.count()).isZero());

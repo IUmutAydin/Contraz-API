@@ -1,4 +1,4 @@
-package com.founder.userservice.kafka.event;
+package com.founder.userservice.event;
 
 public record UserDeletedEvent(
         Integer userId

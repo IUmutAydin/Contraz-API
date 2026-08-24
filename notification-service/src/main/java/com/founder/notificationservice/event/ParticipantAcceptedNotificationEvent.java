@@ -1,0 +1,23 @@
+package com.founder.notificationservice.event;
+
+import com.founder.notificationservice.entity.notification.NotificationCategory;
+
+import java.time.Instant;
+
+public record ParticipantAcceptedNotificationEvent(
+        Integer id,
+        NotificationCategory category,
+        Instant createdAt,
+        Instant readAt,
+        Integer participantId,
+        Integer debateId,
+        String firstName,
+        String lastName,
+        String userName,
+        String profilePictureId,
+        String side,
+        String role,
+        String status,
+        String debateTitle
+) {
+}

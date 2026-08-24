@@ -49,7 +49,7 @@ src/main/resources/
 | `/api/v1/presence/**` | `lb://debate-service` | JWT required |
 | `/api/v1/files/**` | `lb://file-service` | JWT required |
 | `/ws/notifications`, `/ws/notifications/**` | `lb://notification-service/api/v1/ws/**` | JWT required via Authorization Bearer (notification STOMP WebSocket + SockJS proxy) |
-| `/ws`, `/ws/**` | `lb://debate-service` | JWT required via Authorization Bearer (STOMP WebSocket + SockJS proxy) |
+| `/ws/debate`, `/ws/debate/**` | `lb://debate-service/api/v1/ws/debate/**` | JWT required via Authorization Bearer (STOMP WebSocket + SockJS proxy) |
 | `/v3/api-docs/user` | `lb://user-service/api/v1` | Public |
 | `/v3/api-docs/debate` | `lb://debate-service/api/v1` | Public |
 | `/v3/api-docs/file` | `lb://file-service/api/v1` | Public |
@@ -118,7 +118,7 @@ Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean o
 
 | Özellik | Durum |
 |---------|-------|
-| WebSocket proxy | ✅ Tamamlandı — notification `/ws/notifications/**` route'u notification-service'e, genel `/ws/**` route'u debate-service'e gider |
+| WebSocket proxy | ✅ Tamamlandı — notification `/ws/notifications/**`, debate `/ws/debate/**` route'ları ilgili servislere gider |
 | Swagger auth | Swagger UI'da JWT ile authorize support |
 
 ---

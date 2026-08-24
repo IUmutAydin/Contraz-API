@@ -13,8 +13,7 @@ public enum NotificationType {
     DEBATE_COMPLETED(NotificationCategory.DEBATE),
     DEBATE_CANCELLED(NotificationCategory.DEBATE),
     DEBATE_DEPLETED(NotificationCategory.DEBATE),
-    USER_FOLLOWED(NotificationCategory.SOCIAL),
-    APP_UPDATE_AVAILABLE(NotificationCategory.SYSTEM);
+    USER_FOLLOWED(NotificationCategory.SOCIAL);
 
     private final NotificationCategory category;
 

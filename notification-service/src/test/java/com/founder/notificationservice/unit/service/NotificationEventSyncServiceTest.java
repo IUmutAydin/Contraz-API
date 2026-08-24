@@ -5,9 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationType;
 import com.founder.notificationservice.entity.outbox.EventType;
+import com.founder.notificationservice.event.DebateStartedNotificationEvent;
+import com.founder.notificationservice.event.UserFollowedNotificationEvent;
 import com.founder.notificationservice.kafka.inbound.DebateStartedEvent;
 import com.founder.notificationservice.kafka.inbound.UserFollowedEvent;
 import com.founder.notificationservice.kafka.outbox.OutboxHelper;
+import com.founder.notificationservice.mapper.NotificationEventMapper;
+import com.founder.notificationservice.mapper.NotificationEventMapping;
 import com.founder.notificationservice.mapper.NotificationMapper;
 import com.founder.notificationservice.repository.NotificationRepository;
 import com.founder.notificationservice.service.sync.NotificationEventSyncService;
@@ -40,6 +44,8 @@ class NotificationEventSyncServiceTest {
     @Mock
     private NotificationMapper notificationMapper;
     @Mock
+    private NotificationEventMapper notificationEventMapper;
+    @Mock
     private NotificationRepository notificationRepository;
     @Mock
     private OutboxHelper outboxHelper;
@@ -50,7 +56,8 @@ class NotificationEventSyncServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         service = new NotificationEventSyncService(
-                new ObjectMapper().findAndRegisterModules(), notificationMapper, notificationRepository, outboxHelper);
+                new ObjectMapper().findAndRegisterModules(), notificationMapper, notificationEventMapper,
+                notificationRepository, outboxHelper);
     }
 
     @Test
@@ -67,13 +74,18 @@ class NotificationEventSyncServiceTest {
         when(notificationMapper.toEntity(
                 eq(11), eq(NotificationType.DEBATE_STARTED), eq(eventId), isNull(), any(JsonNode.class)))
                 .thenReturn(mappedNotification);
+        var deliveryEvent = new DebateStartedNotificationEvent(
+                12, null, Instant.now(), null, 42, "Debate", "ONE_VS_ONE",
+                "PUBLIC", List.of("tag"), 7, null, "LIVE", null);
+        when(notificationEventMapper.toEvent(mappedNotification))
+                .thenReturn(new NotificationEventMapping(EventType.DEBATE_STARTED, deliveryEvent));
 
         service.save(event, record(eventId), NotificationType.DEBATE_STARTED, event.recipientUserIds());
 
         verify(notificationMapper).toEntity(
                 eq(11), eq(NotificationType.DEBATE_STARTED), eq(eventId), isNull(), any(JsonNode.class));
         verify(notificationRepository).saveAll(List.of(mappedNotification));
-        verify(outboxHelper).saveOutbox(eq(11), eq(EventType.NOTIFICATION_CREATED), any());
+        verify(outboxHelper).saveOutbox(eq(11), eq(EventType.DEBATE_STARTED), eq(deliveryEvent));
         var payload = ArgumentCaptor.forClass(JsonNode.class);
         verify(notificationMapper).toEntity(
                 eq(11), eq(NotificationType.DEBATE_STARTED), eq(eventId), isNull(), payload.capture());
@@ -96,6 +108,7 @@ class NotificationEventSyncServiceTest {
 
         verify(notificationMapper, never()).toEntity(
                 any(), any(), any(), any(), any(JsonNode.class));
+        verify(notificationEventMapper, never()).toEvent(any());
         verify(notificationRepository, never()).saveAll(any());
         verify(outboxHelper, never()).saveOutbox(any(), any(), any());
     }
@@ -112,13 +125,18 @@ class NotificationEventSyncServiceTest {
         when(notificationMapper.toEntity(
                 eq(4), eq(NotificationType.USER_FOLLOWED), eq(eventId), eq(3), any(JsonNode.class)))
                 .thenReturn(mappedNotification);
+        var deliveryEvent = new UserFollowedNotificationEvent(
+                13, null, 3, Instant.now(), null, event.occurredAt(),
+                "Source", "User", "source-user", "picture-3");
+        when(notificationEventMapper.toEvent(mappedNotification))
+                .thenReturn(new NotificationEventMapping(EventType.USER_FOLLOWED, deliveryEvent));
 
         service.save(event, record(eventId), NotificationType.USER_FOLLOWED, 4, 3);
 
         verify(notificationMapper).toEntity(
                 eq(4), eq(NotificationType.USER_FOLLOWED), eq(eventId), eq(3), any(JsonNode.class));
         verify(notificationRepository).saveAll(List.of(mappedNotification));
-        verify(outboxHelper).saveOutbox(eq(4), eq(EventType.NOTIFICATION_CREATED), any());
+        verify(outboxHelper).saveOutbox(eq(4), eq(EventType.USER_FOLLOWED), eq(deliveryEvent));
     }
 
     private ConsumerRecord<String, String> record(UUID eventId) {

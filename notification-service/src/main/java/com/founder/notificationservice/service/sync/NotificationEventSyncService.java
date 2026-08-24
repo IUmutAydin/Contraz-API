@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationType;
-import com.founder.notificationservice.entity.outbox.EventType;
 import com.founder.notificationservice.kafka.outbox.OutboxHelper;
+import com.founder.notificationservice.mapper.NotificationEventMapper;
 import com.founder.notificationservice.mapper.NotificationMapper;
 import com.founder.notificationservice.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +31,7 @@ public class NotificationEventSyncService {
 
     private final ObjectMapper objectMapper;
     private final NotificationMapper notificationMapper;
+    private final NotificationEventMapper notificationEventMapper;
     private final NotificationRepository notificationRepository;
     private final OutboxHelper outboxHelper;
 
@@ -87,10 +88,11 @@ public class NotificationEventSyncService {
 
         notificationRepository.saveAll(notifications);
         for (var notification : notifications) {
+            var notificationEvent = notificationEventMapper.toEvent(notification);
             outboxHelper.saveOutbox(
                     notification.getRecipientUserId(),
-                    EventType.NOTIFICATION_CREATED,
-                    notificationMapper.toCreatedEvent(notification));
+                    notificationEvent.type(),
+                    notificationEvent.event());
         }
         log.debug("Processed notification event type={} eventId={} recipients={} created={}",
                 type, eventId, recipients.size(), notifications.size());

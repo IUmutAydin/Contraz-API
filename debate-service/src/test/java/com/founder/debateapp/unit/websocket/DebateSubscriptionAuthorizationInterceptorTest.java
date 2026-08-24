@@ -51,12 +51,12 @@ class DebateSubscriptionAuthorizationInterceptorTest {
     }
 
     @Test
-    void preSend_exactUserNotificationDestinationWithPrincipal_shouldAllowWithoutDatabaseAccess() {
+    void preSend_userNotificationDestination_shouldRejectWithoutDatabaseAccess() {
         Message<?> message = subscribe("/user/queue/notifications", "10");
 
         Message<?> result = interceptor.preSend(message, null);
 
-        assertThat(result).isSameAs(message);
+        assertThat(result).isNull();
         verify(debateDocumentHelper, never()).ensureReadAccess(org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt());
     }
 

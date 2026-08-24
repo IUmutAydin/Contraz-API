@@ -5,7 +5,6 @@ import com.founder.notificationservice.dto.response.NotificationPageResponse;
 import com.founder.notificationservice.dto.response.NotificationResponse;
 import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationType;
-import com.founder.notificationservice.event.NotificationCreatedEvent;
 import org.mapstruct.Mapper;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapping;
@@ -20,8 +19,6 @@ import java.util.UUID;
 public interface NotificationMapper {
 
     NotificationResponse toResponse(Notification notification);
-
-    NotificationCreatedEvent toCreatedEvent(Notification notification);
 
     List<NotificationResponse> toResponses(List<Notification> notifications);
 

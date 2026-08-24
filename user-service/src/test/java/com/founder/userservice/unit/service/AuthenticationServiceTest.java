@@ -2,7 +2,6 @@ package com.founder.userservice.unit.service;
 
 import com.founder.userservice.dto.request.AuthenticationRequest;
 import com.founder.userservice.dto.request.RegistrationRequest;
-import com.founder.userservice.dto.response.AuthenticationResponse;
 import com.founder.userservice.entity.role.Role;
 import com.founder.userservice.entity.user.RefreshToken;
 import com.founder.userservice.entity.user.Token;
@@ -13,8 +12,8 @@ import com.founder.userservice.exception.error.AccountAlreadyActivatedException;
 import com.founder.userservice.exception.error.ActivationTokenException;
 import com.founder.userservice.exception.error.RefreshTokenException;
 import com.founder.userservice.exception.error.UserAlreadyExistsException;
-import com.founder.userservice.kafka.event.UserCreatedEvent;
-import com.founder.userservice.kafka.event.UserUpdatedEvent;
+import com.founder.userservice.event.UserCreatedEvent;
+import com.founder.userservice.event.UserUpdatedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.UserMapper;

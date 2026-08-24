@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class DebateSubscriptionAuthorizationInterceptor implements ChannelInterceptor {
 
-    private static final String USER_NOTIFICATION_DESTINATION = "/user/queue/notifications";
     private static final Pattern TOPIC_PATTERN = Pattern.compile("^/topic/debate/([1-9]\\d*)$");
 
     private final DebateDocumentHelper debateDocumentHelper;
@@ -41,10 +40,6 @@ public class DebateSubscriptionAuthorizationInterceptor implements ChannelInterc
         if (principal == null) {
             log.warn("STOMP SUBSCRIBE rejected: missing principal");
             return null;
-        }
-
-        if (USER_NOTIFICATION_DESTINATION.equals(destination)) {
-            return message;
         }
 
         var matcher = TOPIC_PATTERN.matcher(destination);

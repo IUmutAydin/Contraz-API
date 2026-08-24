@@ -2,7 +2,7 @@ package com.founder.userservice.mapper;
 
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.UserProfile;
-import com.founder.userservice.kafka.event.*;
+import com.founder.userservice.event.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;

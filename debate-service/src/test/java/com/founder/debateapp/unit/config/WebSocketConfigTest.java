@@ -50,7 +50,7 @@ class WebSocketConfigTest {
                 authChannelInterceptor,
                 subscriptionAuthorizationInterceptor,
                 presenceChannelInterceptor);
-        when(messageBrokerRegistry.enableSimpleBroker("/topic", "/queue"))
+        when(messageBrokerRegistry.enableSimpleBroker("/topic"))
                 .thenReturn(simpleBrokerRegistration);
         when(simpleBrokerRegistration.setHeartbeatValue(new long[]{30000, 30000}))
                 .thenReturn(simpleBrokerRegistration);

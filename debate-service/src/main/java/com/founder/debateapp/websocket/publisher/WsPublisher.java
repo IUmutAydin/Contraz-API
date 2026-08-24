@@ -6,7 +6,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -21,15 +20,4 @@ public class WsPublisher {
         messagingTemplate.convertAndSend(TOPIC_DEBATE.formatted(debateId), envelope);
     }
 
-    public <T> void notifyUser(Integer userId, String event, Integer debateId, T data) {
-        var envelope = new WsEnvelope<T>(event, debateId, Instant.now(), data);
-        messagingTemplate.convertAndSendToUser(String.valueOf(userId), "/queue/notifications", envelope);
-    }
-
-    public <T> void notifyUsers(List<Integer> userIds, String event, Integer debateId, T data) {
-        var envelope = new WsEnvelope<T>(event, debateId, Instant.now(), data);
-        for (var userId : userIds) {
-            messagingTemplate.convertAndSendToUser(String.valueOf(userId), "/queue/notifications", envelope);
-        }
-    }
 }

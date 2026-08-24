@@ -22,7 +22,7 @@ CREATOR kaldırılamaz. Kapasite: max 20 (observer hariç).
 
 ## WS Event'leri
 
-İki kanal tipi: debate broadcast (herkese) ve user-specific (kişiye). Detay: 08-websocket.md
+Participant değişiklikleri debate broadcast kanalında yayınlanır. Kişisel bildirimler notification-service WebSocket'inden gelir. Detay: 08-websocket.md ve 10-client-social-and-notifications.md
 
 ### Broadcast (`/topic/debate/{id}`)
 
@@ -38,25 +38,19 @@ Hepsi `ParticipantResponse` data tipi ile.
 | PARTICIPANT_MODERATOR_REMOVED | DELETE /debates/{id}/moderator/{userId} |
 | PARTICIPANT_SIDE_CHANGED | PATCH /debates/{id}/side/{userId} |
 
-### User-Specific (`/user/queue/notifications`)
+`decline` işlemi participant durumunu günceller; debate oda topic'ine broadcast yapılmaz. Creator ve kabul edilmiş moderatörlere notification WebSocket'i üzerinden `PARTICIPANT_DECLINED` gönderilir.
 
-Client bu sabit kanala subscribe olur. Server hedef user ID ile `convertAndSendToUser` kullanır; client destination içine user ID eklemez.
+### Kişisel notification (`/ws/notifications` → `/user/queue/notifications`)
 
-Hepsi `WsNotification` data tipi ile.
-
-| Event | Kim Alır |
-|-------|---------|
+| Event | Alıcı |
+|-------|-------|
 | PARTICIPANT_INVITED | Davet edilen kullanıcı |
-| PARTICIPANT_JOIN_REQUESTED | Creator + Moderator'lar |
+| PARTICIPANT_JOIN_REQUESTED | Creator ve kabul edilmiş moderatörler |
+| PARTICIPANT_DECLINED | Creator ve kabul edilmiş moderatörler |
 | PARTICIPANT_ACCEPTED | Kabul edilen kullanıcı |
-| PARTICIPANT_KICKED | Atılan kullanıcı |
-| PARTICIPANT_MODERATOR_ASSIGNED | Atanan kullanıcı |
-| PARTICIPANT_MODERATOR_REMOVED | Kaldırılan kullanıcı |
-| PARTICIPANT_SIDE_CHANGED | Tarafı değiştirilen kullanıcı |
-
-**WsNotification:** participantId, userId, firstName, lastName, userName, profilePictureId, side, role, status
-
-`decline` işlemi participant durumunu günceller ancak mevcut consumer `PARTICIPANT_DECLINED` için WebSocket bildirimi yayınlamaz.
+| PARTICIPANT_KICKED | Kicked edilen kullanıcı |
+| PARTICIPANT_MODERATOR_ASSIGNED/REMOVED | İlgili kullanıcı |
+| PARTICIPANT_SIDE_CHANGED | İlgili kullanıcı |
 
 ## Listeleme
 

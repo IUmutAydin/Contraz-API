@@ -188,7 +188,7 @@ class RateLimiterFilterTest {
         when(properties.getRoutes()).thenReturn(routes);
         when(rateLimitService.isAllowed("websocket", "42")).thenReturn(Mono.just(true));
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/ws/123/abc/websocket").header("X-User-Id", "42").build());
+        MockServerHttpRequest.get("/ws/debate/123/abc/websocket").header("X-User-Id", "42").build());
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
         StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
@@ -210,9 +210,9 @@ class RateLimiterFilterTest {
         when(rateLimitService.isAllowed("websocket", "42")).thenReturn(Mono.just(true));
         when(rateLimitService.isAllowed("websocket", "43")).thenReturn(Mono.just(true));
         MockServerWebExchange first = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/ws/info").header("X-User-Id", "42").build());
+        MockServerHttpRequest.get("/ws/debate/info").header("X-User-Id", "42").build());
         MockServerWebExchange second = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/ws/info").header("X-User-Id", "43").build());
+        MockServerHttpRequest.get("/ws/debate/info").header("X-User-Id", "43").build());
         when(chain.filter(first)).thenReturn(Mono.empty());
         when(chain.filter(second)).thenReturn(Mono.empty());
 

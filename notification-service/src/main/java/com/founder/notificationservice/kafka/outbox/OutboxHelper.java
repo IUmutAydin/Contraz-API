@@ -3,7 +3,6 @@ package com.founder.notificationservice.kafka.outbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.notificationservice.entity.outbox.EventType;
 import com.founder.notificationservice.entity.outbox.OutboxEvent;
-import com.founder.notificationservice.event.NotificationCreatedEvent;
 import com.founder.notificationservice.repository.outbox.OutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -19,7 +18,7 @@ public class OutboxHelper {
 
     public void saveOutbox(Integer recipientUserId,
                            EventType eventType,
-                           NotificationCreatedEvent event) {
+                           Object event) {
         try {
             outboxEventRepository.save(OutboxEvent.builder()
                     .id(UUID.randomUUID())

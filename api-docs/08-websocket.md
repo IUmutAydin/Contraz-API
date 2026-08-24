@@ -1,10 +1,12 @@
 # WebSocket (STOMP)
 
+Bu dosya debate-service'in oda WebSocket'ini anlatır. Kişisel notification bağlantısı ve event sözleşmeleri için `10-client-social-and-notifications.md` esas alınmalıdır.
+
 ## Bağlantı
 
 | Özellik | Değer |
 |---------|-------|
-| Endpoint | `/ws` (SockJS fallback) |
+| Endpoint | `/ws/debate` (SockJS fallback) |
 | Allowed origins | Configurable (default `localhost:3000`, `localhost:5173`) |
 | Heartbeat | 30s/30s (SimpleBroker) |
 | Auth | HTTP `Authorization: Bearer <token>` |
@@ -13,10 +15,10 @@ Detay: `WebSocketConfig.java`
 
 ## Auth
 
-Token **HTTP handshake** sırasında gateway tarafından işlenir. Mobil/native istemci `/ws` upgrade isteğinde ve kullandığı her `/ws/**` SockJS transport isteğinde `Authorization: Bearer <token>` göndermelidir. Query parameter JWT desteklenmez; STOMP CONNECT frame'inde token gönderilmez.
+Token **HTTP handshake** sırasında gateway tarafından işlenir. Mobil/native istemci `/ws/debate` upgrade isteğinde ve kullandığı her `/ws/debate/**` SockJS transport isteğinde `Authorization: Bearer <token>` göndermelidir. Query parameter JWT desteklenmez; STOMP CONNECT frame'inde token gönderilmez.
 
 ```
-Client ──HTTP Authorization Bearer──▶ Gateway ──/api/v1/ws──▶ debate-service
+Client ──HTTP Authorization Bearer──▶ Gateway ──/api/v1/ws/debate──▶ debate-service
                             │
                  1. JWT validate
                  2. Header ekle: X-Gateway-Secret, X-User-Id, X-User-Email, X-User-Roles
@@ -74,11 +76,11 @@ Native browser WebSocket ve SockJS API'leri handshake sırasında arbitrary `Aut
 | Debate güncelle | PUT/PATCH /debates/{id} (REST) | DEBATE_UPDATED |
 | Debate sil | DELETE /debates/{id} (REST) | DEBATE_DELETED |
 | Debate deplete | (otomatik timer) | DEBATE_DEPLETED |
-| Katıl | POST /debates/{id}/join (REST) | PARTICIPANT_JOINED |
-| Davet | POST /debates/{id}/invite (REST) | PARTICIPANT_INVITED (user-specific) |
-| Kabul | POST /debates/{id}/accept (REST) | PARTICIPANT_ACCEPTED |
-| Onayla | POST /debates/{id}/approve/{userId} (REST) | PARTICIPANT_ACCEPTED |
-| Reddet | POST /debates/{id}/decline (REST) | WS event yayınlanmaz |
+| Katıl | POST /debates/{id}/join (REST) | PUBLIC: PARTICIPANT_JOINED; INVITE_ONLY: kişisel PARTICIPANT_JOIN_REQUESTED |
+| Davet | POST /debates/{id}/invite (REST) | Kişisel PARTICIPANT_INVITED |
+| Kabul | POST /debates/{id}/accept (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
+| Onayla | POST /debates/{id}/approve/{userId} (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
+| Reddet | POST /debates/{id}/decline (REST) | Kişisel PARTICIPANT_DECLINED; oda broadcast'i yok |
 | Ayrıl | POST /debates/{id}/leave (REST) | PARTICIPANT_LEFT |
 | At | DELETE /debates/{id}/kick/{userId} (REST) | PARTICIPANT_KICKED |
 | Mod ata | POST /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_ASSIGNED |
@@ -113,27 +115,25 @@ Bu ayar global bir iş sırası oluşturmaz. Eşzamanlı REST istekleri, farklı
 | Kanal | Tip | Amaç |
 |-------|-----|------|
 | `/topic/debate/{debateId}` | Broadcast | Debate'e abone olan herkese |
-| `/user/queue/notifications` | User-specific | Authenticated kullanıcının bildirimleri |
-
-Client user-specific bildirimler için her zaman `/user/queue/notifications` kanalına subscribe olur. Server `convertAndSendToUser(String.valueOf(userId), "/queue/notifications", payload)` çağrısıyla hedef kullanıcıyı seçer; client destination içine user ID yazmaz.
 
 `/topic/debate/{debateId}` subscription'ı yalnız tam integer debate ID ile kabul edilir. Public debate okunabilir; invite-only debate için authenticated kullanıcının katılımcı olması gerekir. Eksik veya malformed destination, eksik principal ve erişim reddi subscription'ı durdurur.
 
-Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` ve `/user/queue/notifications` destination'larını içerir. `/topic/**` veya `/queue/**` wildcard'ları, diğer broker destination'ları ve broker'ın resolve ettiği `/queue/notifications-user...` adresleri client tarafından doğrudan kullanılamaz.
+Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ını içerir. `/topic/**`, `/queue/**` wildcard'ları ve diğer broker destination'ları client tarafından kullanılamaz.
 
 | Prefix | Anlamı |
 |--------|--------|
 | `/topic` | Broadcast (tüm aboneler) |
-| `/user` | User-specific (tek kullanıcı) |
 | `/app` | Kullanılmıyor (server-push mimarisi) |
 
 ## Event → Data Tipi Referansı
 
 | Event | Kanal | data Tipi | Detay |
 |-------|-------|-----------|-------|
-| DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} + accepted kullanıcılara /user/queue/notifications | WsSessionPayload | 02-debate-lifecycle.md |
+| DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
 | DEBATE_UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
-| PARTICIPANT_* | /topic/debate/{id} veya /user/queue/notifications | ParticipantResponse / WsNotification | 03-participant-flow.md |
+| PARTICIPANT_JOINED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | 03-participant-flow.md |
+| PARTICIPANT_ACCEPTED/KICKED/MODERATOR_ASSIGNED/MODERATOR_REMOVED/SIDE_CHANGED | /topic/debate/{id} | ParticipantResponse | Ayrıca hedef kullanıcıya personal notification gönderilebilir |
+| PARTICIPANT_INVITED/JOIN_REQUESTED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | 10-client-social-and-notifications.md |
 | CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 04-interactions.md |
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 04-interactions.md |
 | REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 04-interactions.md |
@@ -153,20 +153,6 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` ve `/user/queue/
 | `tags` | List\<String\ |
 | `startedAt` | Instant |
 | `endedAt` | Instant |
-
-### WsNotification
-
-| Alan | Tip |
-|------|-----|
-| `participantId` | Integer |
-| `userId` | Integer |
-| `firstName` | String |
-| `lastName` | String |
-| `userName` | String |
-| `profilePictureId` | String |
-| `side` | String |
-| `role` | String |
-| `status` | String |
 
 ### ReactionSnapshot
 

@@ -24,18 +24,28 @@ Notification WebSocket'i mevcut debate WebSocket'inden ayrıdır:
 
 | Amaç | Client bağlantısı |
 |------|-------------------|
-| Debate, chat, participant, vote ve presence | `/ws` |
+| Debate, chat, participant, vote ve presence | `/ws/debate` |
 | Personal notification delivery | `/ws/notifications` |
 
-Client yeni bağlantıda gateway üzerindeki `/ws/notifications` adresini kullanır. Gateway bunu notification-service'in internal `/api/v1/ws` endpoint'ine yönlendirir. Mevcut `/ws` bağlantısı ve subscription'ları değişmez.
+Client debate akışında gateway üzerindeki `/ws/debate` adresini, personal notification akışında `/ws/notifications` adresini kullanır. Gateway bunları sırasıyla debate-service'in internal `/api/v1/ws/debate` ve notification-service'in internal `/api/v1/ws` endpoint'lerine yönlendirir.
 
 Bağlantı akışı:
 
 1. HTTP WebSocket/SockJS handshake sırasında `Authorization: Bearer <access-token>` gönderilir.
 2. STOMP `CONNECT` frame'i gönderilir; token query parameter veya STOMP header olarak tekrar gönderilmez.
 3. Yalnızca `/user/queue/notifications` destination'ına subscribe olunur. Client destination içine user ID eklemez.
-4. Server `NOTIFICATION_CREATED` event'ini `event`, `timestamp` ve `data` alanlarından oluşan envelope ile gönderir.
+4. Server notification type adını (`DEBATE_STARTED`, `PARTICIPANT_INVITED`, `USER_FOLLOWED` gibi) `event` alanında, ilgili somut notification event DTO'sunu `data` alanında gönderir.
 5. Reconnect sonrasında REST sync ile kaçırılan unread kayıtlar tamamlanır.
+
+Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data` alanı artık genel bir `payload` nesnesi değildir. Her event kendi DTO sözleşmesine sahiptir; tüm event'lerde notification `id`, `category`, `createdAt` ve `readAt` bulunur. `USER_FOLLOWED` ayrıca `actorUserId` ve takip eden kullanıcının snapshot alanlarını taşır. Debate event'leri debate snapshot'ını, participant event'leri event'e göre `participantId`, `debateId`, durum/side ve güvenli profil snapshot'ını taşır; recipient ID'leri ve participant actor alanları gönderilmez.
+
+| `event` grubu | Client data modeli |
+|---|---|
+| `DEBATE_STARTED`, `DEBATE_COMPLETED`, `DEBATE_CANCELLED`, `DEBATE_DEPLETED` | İlgili `Debate*NotificationEvent` modeli |
+| `PARTICIPANT_INVITED`, `PARTICIPANT_ACCEPTED`, `PARTICIPANT_JOIN_REQUESTED`, `PARTICIPANT_DECLINED`, `PARTICIPANT_KICKED`, `PARTICIPANT_MODERATOR_ASSIGNED`, `PARTICIPANT_MODERATOR_REMOVED`, `PARTICIPANT_SIDE_CHANGED` | İlgili `Participant*NotificationEvent` modeli |
+| `USER_FOLLOWED` | `UserFollowedNotificationEvent` modeli |
+
+Client envelope'ı `event` alanına göre ayrıştırmalı ve `data` alanını ilgili union/DTO tipine dönüştürmelidir. Yeni bir notification type eklendiğinde yeni event modeli ve discriminator branch eklenir; mevcut modellerin genel map alanına bağımlılığı yoktur.
 
 Notification WebSocket server-push-only'dir. Client application message göndermez; notification üretme, okundu işaretleme ve silme işlemleri REST üzerinden yapılır. WebSocket arka planda aktif değilse inbox çalışmaya devam eder.
 

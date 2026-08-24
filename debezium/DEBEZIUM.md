@@ -369,7 +369,7 @@ curl -X POST http://localhost:8080/api/v1/auth/register \
 docker exec debate-app-postgres-user psql -U admin -d user_db \
   -c "SELECT id, aggregateid, payload_type, created_at FROM outbox_events"
 
-# Beklenen: 1 satır, event_type=USER_CREATED, payload_type=com.founder.userservice.kafka.event.UserCreatedEvent
+# Beklenen: 1 satır, event_type=USER_CREATED, payload_type=com.founder.userservice.event.UserCreatedEvent
 
 # 3. Replication slot'u kontrol et
 docker exec debate-app-postgres-user psql -U admin -d user_db \

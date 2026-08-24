@@ -48,9 +48,9 @@ class JwtAuthenticationFilterTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "/ws",
-            "/ws/info",
-            "/ws/123/abc/websocket",
+            "/ws/debate",
+            "/ws/debate/info",
+            "/ws/debate/123/abc/websocket",
             "/ws/notifications",
             "/ws/notifications/info",
             "/ws/notifications/123/abc/websocket"
@@ -83,7 +83,7 @@ class JwtAuthenticationFilterTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "Basic abc", "Bearer"})
     void filter_missingOrMalformedAuthorizationOnWebSocketPath_shouldReturnUnauthorized(String authorization) {
-        MockServerHttpRequest.BaseBuilder<?> request = MockServerHttpRequest.get("/ws");
+        MockServerHttpRequest.BaseBuilder<?> request = MockServerHttpRequest.get("/ws/debate");
         if (!authorization.isEmpty()) {
             request.header(HttpHeaders.AUTHORIZATION, authorization);
         }
@@ -98,7 +98,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void filter_invalidOrExpiredTokenOnSockJsTransport_shouldReturnUnauthorized() {
         when(jwtService.isTokenValid("expired-token")).thenReturn(false);
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/ws/123/abc/xhr")
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/ws/debate/123/abc/xhr")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer expired-token")
                 .build());
 
@@ -111,7 +111,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void filter_queryTokenWithoutAuthorizationOnWebSocketPath_shouldReturnUnauthorized() {
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/ws?token=valid-token").build());
+                MockServerHttpRequest.get("/ws/debate?token=valid-token").build());
 
         StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
 

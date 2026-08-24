@@ -26,7 +26,7 @@
 - Notification delivery outbox'ı diğer servislerle aynı `outbox_events` şemasını kullanır.
 - Delivery outbox Kafka key'i `recipientUserId` değeridir; aynı kullanıcının event'leri aynı partition'da sıralanır.
 - Kaynak notification kaydı ile delivery outbox kaydı aynı PostgreSQL transaction'ında oluşturulur.
-- WebSocket mesajı tam notification bilgisini `data` alanında taşır; recipient ve Kafka teknik alanları gönderilmez.
+- WebSocket mesajı notification type'a özel event DTO'sunu `data` alanında taşır; recipient ve Kafka teknik alanları gönderilmez.
 
 ## Bildirim mapping'i
 
@@ -64,11 +64,12 @@ DELETE /notifications/{id}
 - Kafka hata akışı üç retry, iki saniye aralık ve DLT kullanır.
 - Typed consumer dışında kalan event'ler notification üretmeden yok sayılır.
 - Notification outbox topic'i `notification.events`, WebSocket consumer group'u `notification-service-ws-sync` değerini kullanır.
-- Gateway'de `/ws/notifications/**` notification-service'e, genel `/ws/**` route'u debate-service'e gider.
+- Gateway'de `/ws/notifications/**` notification-service'e, `/ws/debate/**` route'u debate-service'e gider.
+- Notification delivery event'leri `DEBATE_STARTED`, `PARTICIPANT_INVITED`, `USER_FOLLOWED` gibi spesifik event type'ları ve type'a özel DTO'ları kullanır; genel `NotificationCreatedEvent.payload` kaldırılmıştır.
 
 ## Test durumu
 
-- Unit test: **23/23**
+- Unit test: **25/25**
   - MapStruct entity/response mapping
   - JSON payload mapping
   - batch recipient ve duplicate davranışı
@@ -81,12 +82,12 @@ DELETE /notifications/{id}
   - Seçili tüm debate event mapping'leri
   - Follow, unfollow, block, unblock davranışı
   - Header event ID, fan-out ve replay idempotency
-- Son commit: `e4d2451 Expand notification test coverage`
+- Son commit: `7b734ab Align WebSocket notification contracts`
 
 ## Sıradaki aşama — Aşama 4: client inbox ve sync
 
-- [ ] Client tek `NotificationResponse` modelini kullanır.
-- [ ] UI davranışı `category + notificationType + payload` üzerinden belirlenir.
+- [ ] Client REST sync için `NotificationResponse`, WebSocket için event discriminator + type'a özel DTO kullanır.
+- [ ] UI davranışı `event + data` üzerinden, REST inbox davranışı `category + notificationType + payload` üzerinden belirlenir.
 - [ ] İlk açılışta `GET /notifications?before=&limit=` ile inbox alınır.
 - [ ] Yeni veya kopma sonrası kayıtlar `GET /notifications/sync?after=&before=&limit=` ile tamamlanır.
 - [ ] Client pagination cursor'ı, sync cursor'ı ve read state'i ayrı tutar.
@@ -114,10 +115,10 @@ DELETE /notifications/{id}
 
 ### Aşama 6 — Queue cutover
 
-- [ ] Notification WebSocket'i feature flag veya shadow kullanıcı grubuyla aç.
+- [ ] Client release'inde `/ws/debate` ve `/ws/notifications` bağlantıları birlikte doğrulanır.
 - [ ] Duplicate, gecikme ve kayıp metriklerini izle.
-- [ ] Client doğrulamasından sonra debate-service kişisel queue producer'ını kaldır.
-- [ ] `/topic/debate/{id}` canlı oda akışını koru.
+- [x] Debate-service kişisel queue broker'ı ve producer'ları kaldırıldı; kişisel notification akışı notification-service WS'e taşındı.
+- [x] `/topic/debate/{id}` canlı oda akışı korundu.
 
 ### Aşama 8 — Push
 

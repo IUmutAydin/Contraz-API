@@ -49,15 +49,15 @@ spring:
       enable-auto-commit: false
       properties:
         spring.json.type.mapping: >
-          com.founder.userservice.kafka.event.UserCreatedEvent:com.founder.debateapp.kafka.inbound.UserCreatedEvent,
-          com.founder.userservice.kafka.event.UserUpdatedEvent:com.founder.debateapp.kafka.inbound.UserUpdatedEvent,
-          com.founder.userservice.kafka.event.ProfileUpdatedEvent:com.founder.debateapp.kafka.inbound.ProfileUpdatedEvent,
-          com.founder.userservice.kafka.event.UserSoftDeletedEvent:com.founder.debateapp.kafka.inbound.UserSoftDeletedEvent,
-          com.founder.userservice.kafka.event.UserDeletedEvent:com.founder.debateapp.kafka.inbound.UserDeletedEvent,
-          com.founder.userservice.kafka.event.UserFollowedEvent:com.founder.debateapp.kafka.inbound.UserFollowedEvent,
-          com.founder.userservice.kafka.event.UserUnfollowedEvent:com.founder.debateapp.kafka.inbound.UserUnfollowedEvent,
-          com.founder.userservice.kafka.event.UserBlockedEvent:com.founder.debateapp.kafka.inbound.UserBlockedEvent,
-          com.founder.userservice.kafka.event.UserUnblockedEvent:com.founder.debateapp.kafka.inbound.UserUnblockedEvent
+          com.founder.userservice.event.UserCreatedEvent:com.founder.debateapp.kafka.inbound.UserCreatedEvent,
+          com.founder.userservice.event.UserUpdatedEvent:com.founder.debateapp.kafka.inbound.UserUpdatedEvent,
+          com.founder.userservice.event.ProfileUpdatedEvent:com.founder.debateapp.kafka.inbound.ProfileUpdatedEvent,
+          com.founder.userservice.event.UserSoftDeletedEvent:com.founder.debateapp.kafka.inbound.UserSoftDeletedEvent,
+          com.founder.userservice.event.UserDeletedEvent:com.founder.debateapp.kafka.inbound.UserDeletedEvent,
+          com.founder.userservice.event.UserFollowedEvent:com.founder.debateapp.kafka.inbound.UserFollowedEvent,
+          com.founder.userservice.event.UserUnfollowedEvent:com.founder.debateapp.kafka.inbound.UserUnfollowedEvent,
+          com.founder.userservice.event.UserBlockedEvent:com.founder.debateapp.kafka.inbound.UserBlockedEvent,
+          com.founder.userservice.event.UserUnblockedEvent:com.founder.debateapp.kafka.inbound.UserUnblockedEvent
     listener:
       ack-mode: record
   task:

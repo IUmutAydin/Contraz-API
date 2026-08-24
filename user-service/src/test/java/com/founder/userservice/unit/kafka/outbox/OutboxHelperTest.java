@@ -3,6 +3,7 @@ package com.founder.userservice.unit.kafka.outbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.outbox.OutboxEvent;
+import com.founder.userservice.event.UserFollowedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.repository.outbox.OutboxEventRepository;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class OutboxHelperTest {
         var helper = new OutboxHelper(repository, new ObjectMapper().findAndRegisterModules());
 
         helper.saveOutbox("1:2", "social_relation", EventType.USER_FOLLOWED,
-                new com.founder.userservice.kafka.event.UserFollowedEvent(
+                new UserFollowedEvent(
                         1, 2, Instant.parse("2026-08-19T00:00:00Z"),
                         "First", "Source", "source", "picture-1"));
 

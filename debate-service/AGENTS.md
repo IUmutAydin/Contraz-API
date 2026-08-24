@@ -16,7 +16,7 @@
 - **Redis OM Spring:** Document repository — `RedisRepository` extend edilir, Redis Hash tabanlı
 - **Event enrichment:** Consumer'lar MongoDB okumaz — veri event payload'da taşınır
 - **Cache bağımsızlığı:** Cache servisleri asla MongoDB'ye erişmez. İstisna: `UserProfileCacheService`
-- **WebSocket STOMP:** Gateway `/ws` + `/ws/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → Principal; subscription allowlist `/topic/debate/{positiveId}` + `/user/queue/notifications`, debate topic MongoDB read access kontrolünden geçer
+- **WebSocket STOMP:** Gateway `/ws/debate` + `/ws/debate/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → Principal; subscription allowlist yalnız `/topic/debate/{positiveId}`, debate topic MongoDB read access kontrolünden geçer
 - **Oy kuralı:** SADECE `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir
 - **Deleted user:** PG dokunulmaz, MongoDB UserEmbed → `[Deleted User]`, Redis invalidate
 
@@ -97,7 +97,7 @@ com.founder.debateapp/
 ├── util/
 │   └── PageUtils.java              ← MongoDB + in-memory paging utilities
 └── websocket/
-    ├── dto/                        ← WsEnvelope, WsNotification, WsSessionPayload, ReactionSnapshot
+    ├── dto/                        ← WsEnvelope, WsSessionPayload, ReactionSnapshot
     ├── handler/
     │   └── WebSocketDisconnectHandler ← Disconnect → offline + depletion timer
     ├── interceptor/
@@ -106,7 +106,7 @@ com.founder.debateapp/
     │   ├── PresenceChannelInterceptor  ← SUBSCRIBE/UNSUBSCRIBE → online/offline
     │   └── WebSocketHandshakeInterceptor ← Gateway secret verify + user header → session
     └── publisher/
-        └── WsPublisher.java            ← /topic/debate/{id} broadcast + convertAndSendToUser
+        └── WsPublisher.java            ← /topic/debate/{id} broadcast
 
 src/main/resources/
 ├── application.yml                 ← spring.application.name + config.import
@@ -174,9 +174,8 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 | POST | `/debates/{id}/mic/team` | Tüm tarafa mic ver (FOR/AGAINST) |
 | POST | `/debates/{id}/mic/mute-all` | Moderator dışındakilerin hepsini sustur |
 | POST/GET | `/presence/heartbeat` `/presence/online` | Presence |
-| WS | `/ws` | STOMP endpoint (SockJS fallback) |
+| WS | `/ws/debate` | STOMP endpoint (SockJS fallback) |
 | SUBSCRIBE | `/topic/debate/{id}` | Debate event broadcast |
-| SUBSCRIBE | `/user/queue/notifications` | Authenticated user's notifications |
 
 ### Redis Key Yapısı
 

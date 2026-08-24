@@ -26,7 +26,7 @@ format, visibility, maxParticipants (max 20, observer hariç), tags (sadece mevc
 
 ## WS Event'leri
 
-Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayınlanır. `DEBATE_STARTED`, `DEBATE_COMPLETED`, `DEBATE_CANCELLED` ve `DEBATE_DEPLETED` ayrıca accepted kullanıcılara `/user/queue/notifications` üzerinden gönderilir. Detay: 08-websocket.md
+Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayınlanır. Kişisel lifecycle bildirimleri notification-service tarafından ayrı notification WebSocket'inde gönderilir. Detay: 08-websocket.md ve 10-client-social-and-notifications.md
 
 | Event | Tetikleyici REST |
 |-------|-----------------|

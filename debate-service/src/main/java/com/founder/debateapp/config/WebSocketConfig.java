@@ -34,16 +34,15 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
         config.setPreservePublishOrder(true);
-        config.enableSimpleBroker("/topic", "/queue")
+        config.enableSimpleBroker("/topic")
                 .setHeartbeatValue(new long[]{30000, 30000})
                 .setTaskScheduler(heartbeatScheduler());
         config.setApplicationDestinationPrefixes("/app");
-        config.setUserDestinationPrefix("/user");
     }
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws")
+        registry.addEndpoint("/ws/debate")
                 .setAllowedOriginPatterns(allowedOrigins.split(","))
                 .addInterceptors(handshakeInterceptor)
                 .withSockJS();
