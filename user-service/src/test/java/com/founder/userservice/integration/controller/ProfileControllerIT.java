@@ -143,6 +143,8 @@ class ProfileControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.education").value("MIT"))
                 .andExpect(jsonPath("$.location").value("Istanbul"))
                 .andExpect(jsonPath("$.profilePictureId").value("pic-123"))
+                .andExpect(jsonPath("$.followers.content").isEmpty())
+                .andExpect(jsonPath("$.following.content").isEmpty())
                 .andExpect(jsonPath("$.relationship.self").value(true))
                 .andExpect(jsonPath("$.relationship.following").value(false))
                 .andExpect(jsonPath("$.relationship.followedBy").value(false))
@@ -178,7 +180,9 @@ class ProfileControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.relationship.following").value(true))
                 .andExpect(jsonPath("$.relationship.followedBy").value(true))
                 .andExpect(jsonPath("$.relationship.blocking").value(false))
-                .andExpect(jsonPath("$.relationship.blockedBy").value(false));
+                .andExpect(jsonPath("$.relationship.blockedBy").value(false))
+                .andExpect(jsonPath("$.followers.content[0].userId").value(requester.getId()))
+                .andExpect(jsonPath("$.following.content[0].userId").value(requester.getId()));
     }
 
     @Test
@@ -254,7 +258,9 @@ class ProfileControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.bio").isEmpty())
                 .andExpect(jsonPath("$.education").isEmpty())
                 .andExpect(jsonPath("$.location").isEmpty())
-                .andExpect(jsonPath("$.profilePictureId").value("private-picture"));
+                .andExpect(jsonPath("$.profilePictureId").value("private-picture"))
+                .andExpect(jsonPath("$.followers").doesNotExist())
+                .andExpect(jsonPath("$.following").doesNotExist());
     }
 
     @Test

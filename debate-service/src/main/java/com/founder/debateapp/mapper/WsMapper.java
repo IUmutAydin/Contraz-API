@@ -54,6 +54,14 @@ public interface WsMapper {
                 event.side(), event.role(), event.status());
     }
 
+    default ParticipantResponse toParticipantResponse(ParticipantJoinRequestedEvent event) {
+        return new ParticipantResponse(
+                event.participantId(),
+                new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
+                        event.lastName(), event.userName(), event.profilePictureId()),
+                event.side(), event.role(), event.status());
+    }
+
     default ParticipantResponse toParticipantResponse(ParticipantAcceptedEvent event) {
         return new ParticipantResponse(
                 event.participantId(),

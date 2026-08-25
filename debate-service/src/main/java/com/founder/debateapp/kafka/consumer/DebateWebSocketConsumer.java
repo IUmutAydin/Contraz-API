@@ -65,6 +65,12 @@ public class DebateWebSocketConsumer {
     }
 
     @KafkaHandler
+    public void handleParticipantJoinRequested(ParticipantJoinRequestedEvent event) {
+        wsPublisher.publishToDebate(event.debateId(),
+                "PARTICIPANT_JOIN_REQUESTED", wsMapper.toParticipantResponse(event));
+    }
+
+    @KafkaHandler
     public void handleParticipantAccepted(ParticipantAcceptedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
                 "PARTICIPANT_ACCEPTED", wsMapper.toParticipantResponse(event));

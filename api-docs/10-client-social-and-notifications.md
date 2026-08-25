@@ -8,6 +8,8 @@ Client tarafında takip, takipten çıkma, takipçiyi kaldırma, block ve unbloc
 
 Public profil response'unda ilişki durumu artık `relationship` alanında gelir. Bu alan profil sahibinin requester ile ilişkisini `self`, `following`, `followedBy`, `blocking` ve `blockedBy` durumlarıyla verir. Profil ekranı ve kullanıcı kartları bu alanı local state üretmek yerine temel ilişki kaynağı olarak kullanmalıdır.
 
+Public profil response'u ayrıca sayfalı `followers` ve `following` alanlarını taşır. `page` ve `size` query parametreleri iki listeye de uygulanır; restricted profil response'unda bu alanlar bulunmaz.
+
 Block işlemi mevcut takip ilişkilerini iki yönde kaldırır. Başarılı block/unblock/follow/unfollow response'undan sonra ilgili profil veya liste state'i yenilenmelidir. Profil sahibi requester'ı blockladıysa profil response'u kısıtlı olabilir; bu durumda Swagger'daki profil şeması ve server davranışı esas alınmalıdır.
 
 Sosyal event'lerden yalnızca follow işlemi notification üretir. Unfollow, block ve unblock için notification veya sosyal graph WebSocket state akışı beklenmemelidir.

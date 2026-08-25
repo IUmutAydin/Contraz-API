@@ -9,6 +9,7 @@ import com.founder.debateapp.event.DebateUpdatedEvent;
 import com.founder.debateapp.event.ParticipantAcceptedEvent;
 import com.founder.debateapp.event.ParticipantDeclinedEvent;
 import com.founder.debateapp.event.ParticipantJoinedEvent;
+import com.founder.debateapp.event.ParticipantJoinRequestedEvent;
 import com.founder.debateapp.event.ParticipantKickedEvent;
 import com.founder.debateapp.event.ParticipantLeftEvent;
 import com.founder.debateapp.event.ParticipantModeratorAssignedEvent;
@@ -125,6 +126,20 @@ class DebateWebSocketConsumerTest {
         consumer.handleParticipantJoined(event);
 
         verify(wsPublisher).publishToDebate(10, "PARTICIPANT_JOINED", response);
+    }
+
+    @Test
+    void handleParticipantJoinRequested_shouldPublishToDebate() {
+        var event = new ParticipantJoinRequestedEvent(1, 10, 20, "John", "Doe", "johndoe",
+                "picture-20", "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED", List.of(10), "Test Debate");
+        var response = new ParticipantResponse(1,
+                new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
+                "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED");
+        when(wsMapper.toParticipantResponse(event)).thenReturn(response);
+
+        consumer.handleParticipantJoinRequested(event);
+
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_JOIN_REQUESTED", response);
     }
 
     @Test

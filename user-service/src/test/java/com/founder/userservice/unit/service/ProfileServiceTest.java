@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.Optional;
 
@@ -147,7 +148,7 @@ class ProfileServiceTest {
         when(socialGraphService.isBlocking(USER_ID, 2)).thenReturn(true);
         when(profileMapper.toRestrictedResponse(profile)).thenReturn(response);
 
-        var result = profileService.getPublicProfile(USER_ID, 2);
+        var result = profileService.getPublicProfile(USER_ID, 2, PageRequest.of(0, 20));
 
         assertThat(result).isEqualTo(response);
         verify(profileMapper).toRestrictedResponse(profile);

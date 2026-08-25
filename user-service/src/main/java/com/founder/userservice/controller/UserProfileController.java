@@ -50,7 +50,7 @@ public class UserProfileController {
     }
 
     @Operation(summary = "Get public profile by user id",
-            description = "Returns the public profile of any user by id. If the profile owner has blocked the requester, only generic identity fields and the profile picture are returned. Email is never exposed.")
+            description = "Returns the public profile of any user by id with paginated followers and following lists. If the profile owner has blocked the requester, only generic identity fields and the profile picture are returned; social lists are omitted. Email is never exposed.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Public profile retrieved successfully"),
             @ApiResponse(responseCode = "400", description = "Validation error in path parameter",
@@ -75,7 +75,8 @@ public class UserProfileController {
     })
     @GetMapping("/{id}/profile")
     public ResponseEntity<ProfileResponse> getPublicProfile(@PathVariable Integer id,
-                                                             @AuthenticationPrincipal UserPrincipal currentUser) {
-        return ResponseEntity.ok(profileService.getPublicProfile(id, currentUser.id()));
+                                                             @AuthenticationPrincipal UserPrincipal currentUser,
+                                                             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(profileService.getPublicProfile(id, currentUser.id(), pageable));
     }
 }

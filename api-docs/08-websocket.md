@@ -76,7 +76,7 @@ Native browser WebSocket ve SockJS API'leri handshake sırasında arbitrary `Aut
 | Debate güncelle | PUT/PATCH /debates/{id} (REST) | DEBATE_UPDATED |
 | Debate sil | DELETE /debates/{id} (REST) | DEBATE_DELETED |
 | Debate deplete | (otomatik timer) | DEBATE_DEPLETED |
-| Katıl | POST /debates/{id}/join (REST) | PUBLIC: PARTICIPANT_JOINED; INVITE_ONLY: kişisel PARTICIPANT_JOIN_REQUESTED |
+| Katıl | POST /debates/{id}/join (REST) | PUBLIC: PARTICIPANT_JOINED; INVITE_ONLY: debate kanalında PARTICIPANT_JOIN_REQUESTED + kişisel notification |
 | Davet | POST /debates/{id}/invite (REST) | Kişisel PARTICIPANT_INVITED |
 | Kabul | POST /debates/{id}/accept (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
 | Onayla | POST /debates/{id}/approve/{userId} (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
@@ -131,13 +131,15 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ın�
 |-------|-------|-----------|-------|
 | DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
 | DEBATE_UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 02-debate-lifecycle.md |
-| PARTICIPANT_JOINED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | 03-participant-flow.md |
+| PARTICIPANT_JOINED/JOIN_REQUESTED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | 03-participant-flow.md |
 | PARTICIPANT_ACCEPTED/KICKED/MODERATOR_ASSIGNED/MODERATOR_REMOVED/SIDE_CHANGED | /topic/debate/{id} | ParticipantResponse | Ayrıca hedef kullanıcıya personal notification gönderilebilir |
-| PARTICIPANT_INVITED/JOIN_REQUESTED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | 10-client-social-and-notifications.md |
+| PARTICIPANT_INVITED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | 10-client-social-and-notifications.md |
 | CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 04-interactions.md |
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 04-interactions.md |
 | REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 04-interactions.md |
 | VOTE_OPENED/CAST/CLOSED | /topic/debate/{id} | Map / VoteCountResponse | 04-interactions.md |
+
+`PARTICIPANT_JOIN_REQUESTED` debate topic'inin broadcast event'idir. Client bu event'i yalnız creator veya moderator rolündeki katılımcılara göstermeli; diğer katılımcılar event'i yok saymalıdır. Notification event'inde kullanılan `recipientUserIds` debate WS payload'ına taşınmaz.
 
 ## WS Payload Şemaları
 

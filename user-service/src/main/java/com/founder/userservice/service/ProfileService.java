@@ -12,14 +12,17 @@ import com.founder.userservice.mapper.EventMapper;
 import com.founder.userservice.mapper.ProfileMapper;
 import com.founder.userservice.repository.user.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
-import com.founder.userservice.service.SocialGraphService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class ProfileService {
+
+    private static final int PROFILE_SOCIAL_PAGE_SIZE = 20;
 
     private final UserProfileRepository userProfileRepository;
     private final UserRepository userRepository;
@@ -38,7 +41,7 @@ public class ProfileService {
     }
 
     @Transactional(readOnly = true)
-    public ProfileResponse getPublicProfile(Integer userId, Integer requesterId) {
+    public ProfileResponse getPublicProfile(Integer userId, Integer requesterId, Pageable pageable) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
         UserProfile profile = userProfileRepository.findByUser_Id(userId)
@@ -54,7 +57,11 @@ public class ProfileService {
                 .blocking(!userId.equals(requesterId) && socialGraphService.isBlocking(requesterId, userId))
                 .blockedBy(!userId.equals(requesterId) && socialGraphService.isBlocking(userId, requesterId))
                 .build();
-        return profileMapper.toResponse(profile, relationship);
+        var profilePageable = PageRequest.of(pageable.getPageNumber(),
+                Math.min(pageable.getPageSize(), PROFILE_SOCIAL_PAGE_SIZE));
+        var followers = socialGraphService.getFollowers(userId, profilePageable);
+        var following = socialGraphService.getFollowing(userId, profilePageable);
+        return profileMapper.toResponse(profile, relationship, followers, following);
     }
 
     @Transactional

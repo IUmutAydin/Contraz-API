@@ -29,13 +29,15 @@ Kullanıcı/Profil: Swagger → User / Profile
 | GET /user/me/profile | Kendi profilini getir |
 | PUT /user/me/profile | Kendi profilini güncelle |
 | GET /users/search | Kullanıcı ara |
-| GET /users/{id}/profile | Public kullanıcı profilini getir |
+| GET /users/{id}/profile | Public kullanıcı profilini ve sayfalı takipçi/takip edilen listelerini getir |
 
 ## Profil Güncelleme
 
 `PUT /user/me/profile` ile güncellenebilen alanlar: **bio, education, location**.
 
 `profilePictureId` artık bu endpoint'te **YOK** — profil resmi sadece file-service event bridge üzerinden otomatik set edilir (Detay: 05-file-upload.md). `ProfileResponse.profilePictureId` read-only'dir ve değeri public CDN URL'sidir (eski metadata ID değil).
+
+Public profile response'unda `followers` ve `following` alanları sayfalıdır; `page` ve `size` parametreleriyle kontrol edilir. Restricted profile response'unda bu iki alan serialize edilmez.
 
 ## Token Refresh Rotation
 Refresh token kullanıldığında rotate edilir: eski refresh token revoke edilir, yeni token çifti (access + refresh) verilir. Access token blacklist yok — doğal expire olur (15dk).

@@ -1,7 +1,9 @@
 package com.founder.userservice.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
+import org.springframework.data.domain.Page;
 
 @Builder
 public record ProfileResponse(
@@ -21,5 +23,11 @@ public record ProfileResponse(
         String profilePictureId,
         @Schema(description = "Geographic location", example = "Istanbul, Turkey")
         String location,
+        @Schema(description = "Paginated followers of the profile owner")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Page<UserSearchResponse> followers,
+        @Schema(description = "Paginated users followed by the profile owner")
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Page<UserSearchResponse> following,
         ProfileRelationshipResponse relationship
 ) {}
