@@ -15,6 +15,7 @@ import com.founder.debateapp.event.ParticipantLeftEvent;
 import com.founder.debateapp.event.ParticipantModeratorAssignedEvent;
 import com.founder.debateapp.event.ParticipantModeratorRemovedEvent;
 import com.founder.debateapp.event.ParticipantSideChangedEvent;
+import com.founder.debateapp.event.ParticipantUnkickedEvent;
 import com.founder.debateapp.event.VoteOpenedEvent;
 import com.founder.debateapp.kafka.consumer.DebateWebSocketConsumer;
 import com.founder.debateapp.mapper.WsMapper;
@@ -175,8 +176,22 @@ class DebateWebSocketConsumerTest {
         var response = org.mockito.ArgumentCaptor.forClass(ParticipantResponse.class);
         verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_LEFT"), response.capture());
         assertThat(response.getValue().user().userId()).isEqualTo(20);
+        assertThat(response.getValue().side()).isEqualTo("OBSERVER");
         assertThat(response.getValue().status()).isEqualTo("LEFT");
         verify(webSocketSessionRegistry).close(20, 10, CloseStatus.NORMAL);
+    }
+
+    @Test
+    void handleParticipantUnkicked_shouldPublishObserverSide() {
+        var event = new ParticipantUnkickedEvent(7, 10, 20, "LEFT");
+
+        consumer.handleParticipantUnkicked(event);
+
+        var response = org.mockito.ArgumentCaptor.forClass(ParticipantResponse.class);
+        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_UNKICKED"), response.capture());
+        assertThat(response.getValue().side()).isEqualTo("OBSERVER");
+        assertThat(response.getValue().role()).isEqualTo("PARTICIPANT");
+        assertThat(response.getValue().status()).isEqualTo("LEFT");
     }
 
     @Test

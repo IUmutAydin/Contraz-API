@@ -55,12 +55,16 @@ public class RateLimiterFilter implements WebFilter {
 
     private MatchResult findRoute(String path) {
         Map<String, RouteLimit> routes = properties.getRoutes();
+        MatchResult bestMatch = null;
         for (Map.Entry<String, RouteLimit> entry : routes.entrySet()) {
-            if (pathMatcher.match(entry.getValue().getPathPattern(), path)) {
-                return new MatchResult(entry.getKey(), entry.getValue());
+            var routeLimit = entry.getValue();
+            if (pathMatcher.match(routeLimit.getPathPattern(), path)
+                    && (bestMatch == null
+                    || routeLimit.getPathPattern().length() > bestMatch.routeLimit.getPathPattern().length())) {
+                bestMatch = new MatchResult(entry.getKey(), routeLimit);
             }
         }
-        return null;
+        return bestMatch;
     }
 
     private record MatchResult(String routeName, RouteLimit routeLimit) {

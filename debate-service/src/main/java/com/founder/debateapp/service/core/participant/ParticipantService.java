@@ -54,18 +54,21 @@ public class ParticipantService {
             if (isActiveStatus(participant.getStatus())) {
                 throw new AlreadyParticipantException("User is already a participant or has a pending request");
             }
-            var status = resolveJoinStatus(debate);
+            var creator = debate.getCreatorId().equals(userId);
+            var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate);
             participant.setStatus(status);
             participant.setSide(ParticipantSide.OBSERVER);
+            participant.setRole(creator ? ParticipantRole.CREATOR : ParticipantRole.PARTICIPANT);
             return saveParticipant(participant, status);
         }
 
-        var status = debate.getVisibility() == DebateVisibility.PUBLIC
+        var creator = debate.getCreatorId().equals(userId);
+        var status = creator || debate.getVisibility() == DebateVisibility.PUBLIC
                 ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
         var participant = DebateParticipant.builder()
                 .debate(debate).userId(userId)
                 .side(ParticipantSide.OBSERVER)
-                .role(ParticipantRole.PARTICIPANT)
+                .role(creator ? ParticipantRole.CREATOR : ParticipantRole.PARTICIPANT)
                 .status(status)
                 .build();
         return saveParticipant(participant, status);
@@ -159,6 +162,7 @@ public class ParticipantService {
             return;
         }
         participant.setStatus(ParticipantStatus.LEFT);
+        participant.setSide(ParticipantSide.OBSERVER);
         if (participant.getRole() == ParticipantRole.MODERATOR) {
             participant.setRole(ParticipantRole.PARTICIPANT);
         }
@@ -180,6 +184,7 @@ public class ParticipantService {
         if (participant.getRole() == ParticipantRole.MODERATOR) {
             participant.setRole(ParticipantRole.PARTICIPANT);
         }
+        participant.setSide(ParticipantSide.OBSERVER);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_KICKED,
                 eventMapper.toParticipantKickedEvent(
@@ -197,6 +202,7 @@ public class ParticipantService {
             throw new ParticipantNotKickedException();
         }
         participant.setStatus(ParticipantStatus.LEFT);
+        participant.setSide(ParticipantSide.OBSERVER);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_UNKICKED,
                 eventMapper.toParticipantUnkickedEvent(participant));

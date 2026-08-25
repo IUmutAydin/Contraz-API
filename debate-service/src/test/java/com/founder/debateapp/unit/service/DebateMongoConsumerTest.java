@@ -212,16 +212,18 @@ class DebateMongoConsumerTest {
         consumer.handleParticipantLeft(event);
 
         verify(participantDocumentService).updateParticipantStatusAndRole(10, 5, "LEFT", "PARTICIPANT");
+        verify(participantDocumentService).updateParticipantSide(10, 5, "OBSERVER");
     }
 
     @Test
-    void handleParticipantKicked_shouldUpdateStatus() {
+    void handleParticipantKicked_shouldUpdateStatusRoleAndSide() {
         var event = new ParticipantKickedEvent(6, 10, 20, "John", "Doe", "johndoe", "picture-20",
                 "OBSERVER", "PARTICIPANT", "KICKED", "Test Debate");
 
         consumer.handleParticipantKicked(event);
 
-        verify(participantDocumentService).updateParticipantStatus(10, 6, "KICKED");
+        verify(participantDocumentService).updateParticipantStatusAndRole(10, 6, "KICKED", "PARTICIPANT");
+        verify(participantDocumentService).updateParticipantSide(10, 6, "OBSERVER");
     }
 
     @Test
@@ -231,6 +233,7 @@ class DebateMongoConsumerTest {
         consumer.handleParticipantUnkicked(event);
 
         verify(participantDocumentService).updateParticipantStatus(10, 7, "LEFT");
+        verify(participantDocumentService).updateParticipantSide(10, 7, "OBSERVER");
     }
 
     @Test

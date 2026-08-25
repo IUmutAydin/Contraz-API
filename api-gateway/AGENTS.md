@@ -87,7 +87,7 @@ Request → JwtAuthenticationFilter (@Order(1)):
 
 Request → RateLimiterFilter (@Order(2)):
     1. gateway.rate-limit.enabled == false → skip
-    2. Path'i configured route pattern'leri ile eşleştir (AntPathMatcher)
+    2. Path'i configured route pattern'leri ile eşleştir (AntPathMatcher), örtüşen eşleşmelerde en spesifik pattern'i seç
     3. Eşleşme yoksa → skip
     4. Key resolve: USER → X-User-Id header, IP → X-Forwarded-For / remote address
     5. Redis Lua script: INCR + conditional EXPIRE → fixed window counter
@@ -106,11 +106,11 @@ Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean o
 
 | Route | Capacity | Refill (s) | Key Strategy | Açıklama |
 |-------|----------|------------|-------------|----------|
-| auth | 10 | 60 | IP | Brute-force koruması, JWT yok |
-| user | 120 | 60 | USER | Profil CRUD, generous |
-| debate | 60 | 60 | USER | Debate CRUD, moderate |
-| presence | 30 | 60 | USER | Heartbeat/presence, leaky |
-| websocket | 120 | 60 | USER | WebSocket handshake + SockJS transport |
+| auth | 30 | 60 | IP | Brute-force koruması, JWT yok |
+| user | 600 | 60 | USER | Profil CRUD, generous |
+| debate | 600 | 60 | USER | Debate CRUD, generous |
+| presence | 300 | 60 | USER | Presence REST read, generous |
+| websocket | 600 | 60 | USER | WebSocket handshake + SockJS transport |
 
 ---
 
@@ -128,7 +128,7 @@ Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean o
 | # | Konu | Açıklama |
 |---|------|----------|
 | 1 | **Redis managed servis** | ElastiCache / Upstash / Redis Cloud. Rate-limit için ayrı DB numarası (`database: 1`) veya ayrı instance — cache flush rate-limit'i etkilememeli |
-| 2 | **Limit değerleri** | Load test sonrası ayarla. auth: 5-8/60s, user: 200-300/60s, debate: 100-150/60s, presence: 20-40/60s önerilen aralıklar |
+| 2 | **Limit değerleri** | Cömert başlangıç baseline'ı: auth 30/60s, user/users 600/60s, debate 600/60s, presence 300/60s; gerçek trafik ve load test sonrası daraltılabilir |
 | 3 | **X-Forwarded-For** | Prod'da load balancer/CDN arkasında IP extraction `X-Forwarded-For` header'ından yapılmalı — mevcut kod destekliyor |
 | 4 | **Secrets** | `gateway.secret`, `JWT_SECRET` env'den vault/secrets manager'a taşınacak |
 | 5 | **Monitoring** | 429 response'larına Micrometer + Prometheus metric, alert tanımla |

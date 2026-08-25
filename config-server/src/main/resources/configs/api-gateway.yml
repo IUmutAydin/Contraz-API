@@ -30,56 +30,56 @@ gateway:
     routes:
       auth:
         path-pattern: /api/v1/auth/**
-        capacity: 10
+        capacity: 30
         refill-seconds: 60
         key-strategy: IP
       user:
         path-pattern: /api/v1/user/**
-        capacity: 120
+        capacity: 600
         refill-seconds: 60
         key-strategy: USER
       users:
         path-pattern: /api/v1/users/**
-        capacity: 120
+        capacity: 600
         refill-seconds: 60
         key-strategy: USER
       debate:
         path-pattern: /api/v1/debates/**
-        capacity: 60
+        capacity: 600
         refill-seconds: 60
         key-strategy: USER
       presence:
         path-pattern: /api/v1/presence/**
-        capacity: 30
+        capacity: 300
         refill-seconds: 60
         key-strategy: USER
       websocket:
         path-pattern: /ws/**
-        capacity: 120
+        capacity: 600
         refill-seconds: 60
         key-strategy: USER
       file:
         path-pattern: /api/v1/files/**
-        capacity: 30
+        capacity: 120
         refill-seconds: 60
         key-strategy: USER
       notifications:
         path-pattern: /api/v1/notifications/**
-        capacity: 120
+        capacity: 600
         refill-seconds: 60
         key-strategy: USER
       swagger:
         path-pattern: /swagger-ui/**
-        capacity: 30
+        capacity: 120
         refill-seconds: 60
         key-strategy: IP
       api-docs:
         path-pattern: /v3/api-docs/**
-        capacity: 30
+        capacity: 120
         refill-seconds: 60
         key-strategy: IP
       catch-all:
         path-pattern: /**
-        capacity: 30
+        capacity: 120
         refill-seconds: 60
         key-strategy: IP

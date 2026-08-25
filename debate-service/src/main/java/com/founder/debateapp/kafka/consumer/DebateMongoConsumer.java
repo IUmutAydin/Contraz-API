@@ -115,16 +115,22 @@ public class DebateMongoConsumer {
     public void handleParticipantLeft(ParticipantLeftEvent event) {
         participantDocumentService.updateParticipantStatusAndRole(
                 event.debateId(), event.participantId(), event.status(), ParticipantRole.PARTICIPANT.name());
+        participantDocumentService.updateParticipantSide(
+                event.debateId(), event.participantId(), ParticipantSide.OBSERVER.name());
     }
 
     @KafkaHandler
     public void handleParticipantKicked(ParticipantKickedEvent event) {
-        participantDocumentService.updateParticipantStatus(event.debateId(), event.participantId(), event.status());
+        participantDocumentService.updateParticipantStatusAndRole(
+                event.debateId(), event.participantId(), event.status(), event.role());
+        participantDocumentService.updateParticipantSide(event.debateId(), event.participantId(), event.side());
     }
 
     @KafkaHandler
     public void handleParticipantUnkicked(ParticipantUnkickedEvent event) {
         participantDocumentService.updateParticipantStatus(event.debateId(), event.participantId(), event.status());
+        participantDocumentService.updateParticipantSide(
+                event.debateId(), event.participantId(), ParticipantSide.OBSERVER.name());
     }
 
     @KafkaHandler

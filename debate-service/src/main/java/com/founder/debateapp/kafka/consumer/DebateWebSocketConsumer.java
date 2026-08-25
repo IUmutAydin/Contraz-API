@@ -1,6 +1,8 @@
 package com.founder.debateapp.kafka.consumer;
 
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
+import com.founder.debateapp.entity.debate.ParticipantRole;
+import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.mapper.WsMapper;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
@@ -88,7 +90,7 @@ public class DebateWebSocketConsumer {
                 "PARTICIPANT_LEFT", new ParticipantResponse(
                         event.participantId(),
                         new ParticipantResponse.UserInfo(event.userId(), null, null, null, null),
-                        null, null, event.status()));
+                        ParticipantSide.OBSERVER.name(), null, event.status()));
         webSocketSessionRegistry.close(event.userId(), event.debateId(), CloseStatus.NORMAL);
     }
 
@@ -105,7 +107,7 @@ public class DebateWebSocketConsumer {
                 "PARTICIPANT_UNKICKED", new ParticipantResponse(
                         event.participantId(),
                         new ParticipantResponse.UserInfo(event.userId(), null, null, null, null),
-                        null, null, event.status()));
+                        ParticipantSide.OBSERVER.name(), ParticipantRole.PARTICIPANT.name(), event.status()));
     }
 
     @KafkaHandler

@@ -167,11 +167,53 @@ class ParticipantServiceTest {
     void join_kickedUser_rejoin_shouldThrowKickedParticipant() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
-        var kicked = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER, ParticipantRole.PARTICIPANT, ParticipantStatus.KICKED);
+        var kicked = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.KICKED);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(kicked));
         assertThatThrownBy(() -> participantService.join(1, 20))
                 .isInstanceOf(KickedParticipantException.class);
         verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper, debateMapper);
+    }
+
+    @Test
+    void join_leftParticipant_publicDebate_shouldRejoinAsParticipantObserver() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.LEFT);
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
+        when(debateMapper.toParticipantResponse(participant))
+                .thenReturn(buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED"));
+
+        var result = participantService.join(1, 20);
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.side()).isEqualTo("OBSERVER");
+        assertThat(result.role()).isEqualTo("PARTICIPANT");
+        assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.ACCEPTED);
+        assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
+        assertThat(participant.getRole()).isEqualTo(ParticipantRole.PARTICIPANT);
+    }
+
+    @Test
+    void join_creatorAfterLeave_privateDebate_shouldAcceptAsCreator() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        var creator = buildParticipant(1, 1, 10, ParticipantSide.FOR,
+                ParticipantRole.CREATOR, ParticipantStatus.LEFT);
+        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(creator));
+        when(debateMapper.toParticipantResponse(creator))
+                .thenReturn(buildParticipantResponse(1, 10, "OBSERVER", "CREATOR", "ACCEPTED"));
+
+        var result = participantService.join(1, 10);
+
+        assertThat(result.status()).isEqualTo("ACCEPTED");
+        assertThat(result.side()).isEqualTo("OBSERVER");
+        assertThat(result.role()).isEqualTo("CREATOR");
+        assertThat(creator.getStatus()).isEqualTo(ParticipantStatus.ACCEPTED);
+        assertThat(creator.getSide()).isEqualTo(ParticipantSide.OBSERVER);
+        assertThat(creator.getRole()).isEqualTo(ParticipantRole.CREATOR);
+        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_JOINED, null);
     }
 
     @Test
@@ -377,6 +419,7 @@ class ParticipantServiceTest {
         participantService.leave(1, 20);
 
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.LEFT);
+        assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
     }
 
@@ -389,6 +432,7 @@ class ParticipantServiceTest {
 
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.LEFT);
         assertThat(participant.getRole()).isEqualTo(ParticipantRole.PARTICIPANT);
+        assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
     }
 
     @Test
@@ -400,6 +444,7 @@ class ParticipantServiceTest {
 
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.LEFT);
         assertThat(participant.getRole()).isEqualTo(ParticipantRole.CREATOR);
+        assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
     }
 
@@ -413,6 +458,7 @@ class ParticipantServiceTest {
         participantService.kick(1, 20, 10);
 
         assertThat(target.getStatus()).isEqualTo(ParticipantStatus.KICKED);
+        assertThat(target.getSide()).isEqualTo(ParticipantSide.OBSERVER);
     }
 
     @Test
@@ -426,6 +472,7 @@ class ParticipantServiceTest {
 
         assertThat(target.getStatus()).isEqualTo(ParticipantStatus.KICKED);
         assertThat(target.getRole()).isEqualTo(ParticipantRole.PARTICIPANT);
+        assertThat(target.getSide()).isEqualTo(ParticipantSide.OBSERVER);
     }
 
     @Test
@@ -450,6 +497,7 @@ class ParticipantServiceTest {
         participantService.unkickParticipant(1, 20, 10);
 
         assertThat(target.getStatus()).isEqualTo(ParticipantStatus.LEFT);
+        assertThat(target.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         verify(participantRepository).save(target);
         verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_UNKICKED, null);
     }

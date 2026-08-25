@@ -21,6 +21,7 @@ import java.util.Map;
 
 import static com.founder.gateway.ratelimit.RateLimitProperties.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -174,6 +175,29 @@ class RateLimiterFilterTest {
         var result = filter.filter(exchange, chain);
 
         StepVerifier.create(result).verifyComplete();
+    }
+
+    @Test
+    void filter_shouldPreferMostSpecificRouteOverCatchAll() {
+        RouteLimit catchAllLimit = new RouteLimit();
+        catchAllLimit.setPathPattern("/**");
+        catchAllLimit.setCapacity(120);
+        catchAllLimit.setRefillSeconds(60);
+        catchAllLimit.setKeyStrategy(KeyStrategy.IP);
+        routes.put("catch-all", catchAllLimit);
+        when(properties.isEnabled()).thenReturn(true);
+        when(properties.getRoutes()).thenReturn(routes);
+        when(rateLimitService.isAllowed("debate", "42")).thenReturn(Mono.just(true));
+        when(chain.filter(any())).thenReturn(Mono.empty());
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/debates/1")
+                        .header("X-User-Id", "42")
+                        .build());
+
+        StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
+
+        verify(rateLimitService).isAllowed("debate", "42");
     }
 
     @Test
