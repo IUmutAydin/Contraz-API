@@ -512,14 +512,16 @@ class DebateServiceTest {
     }
 
     @Test
-    void deplete_debateNotFoundAfterUpdate_shouldStillSaveOutbox() {
+    void deplete_debateNotFoundAfterUpdate_shouldThrowAndSkipOutbox() {
         when(debateRepository.depleteIfValid(eq(1), any())).thenReturn(1);
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.empty());
 
-        debateService.deplete(1);
+        assertThatThrownBy(() -> debateService.deplete(1))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Debate not found after depletion");
 
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DEPLETED), any());
+        verify(outboxHelper, never()).saveOutbox(anyInt(), eq(EventType.DEBATE_DEPLETED), any());
     }
 
     @Test

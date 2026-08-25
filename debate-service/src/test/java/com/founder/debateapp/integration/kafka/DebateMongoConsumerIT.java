@@ -3,6 +3,7 @@ package com.founder.debateapp.integration.kafka;
 import com.founder.debateapp.config.KafkaBaseIT;
 import com.founder.debateapp.document.debate.DebateParticipantDocument;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
+import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.event.*;
@@ -355,6 +356,35 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
             assertThat(doc.getParticipants()).anySatisfy(p -> {
                 assertThat(p.getParticipantId()).isEqualTo(60);
                 assertThat(p.getStatus()).isEqualTo("LEFT");
+                assertThat(p.getRole()).isEqualTo("PARTICIPANT");
+            });
+        });
+    }
+
+    @Test
+    void participantLeft_creatorShouldPreserveCreatorRole() {
+        var debateId = 1250;
+        var document = DebateParticipantDocument.builder()
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .participants(List.of(ParticipantItem.builder()
+                        .participantId(61)
+                        .user(UserEmbed.builder().userId(1).build())
+                        .role("CREATOR")
+                        .status("ACCEPTED")
+                        .build()))
+                .build();
+        mongoTemplate.save(document);
+
+        kafkaTemplate.send(TOPIC, String.valueOf(debateId), new ParticipantLeftEvent(61, debateId, 1, "LEFT"));
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var doc = mongoTemplate.findOne(
+                    new Query(Criteria.where("session.debateId").is(debateId)), DebateParticipantDocument.class);
+            assertThat(doc).isNotNull();
+            assertThat(doc.getParticipants()).anySatisfy(p -> {
+                assertThat(p.getParticipantId()).isEqualTo(61);
+                assertThat(p.getStatus()).isEqualTo("LEFT");
+                assertThat(p.getRole()).isEqualTo("CREATOR");
             });
         });
     }

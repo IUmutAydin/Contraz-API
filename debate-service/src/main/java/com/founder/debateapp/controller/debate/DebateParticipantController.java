@@ -442,21 +442,9 @@ public class DebateParticipantController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Leave a debate", description = "Authenticated non-creator leaves the debate. A moderator may leave and is demoted to PARTICIPANT as their status becomes LEFT.")
+    @Operation(summary = "Leave a debate", description = "An accepted participant leaves the debate. A moderator is demoted to PARTICIPANT; the creator keeps the CREATOR role while their status becomes LEFT.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Left debate successfully"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "The creator cannot leave the debate",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "CANNOT_REMOVE_CREATOR_ROLE",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":410,\"businessErrorDescription\":\"Cannot remove creator role\",\"error\":\"Creator cannot leave the debate\"}"
-                            )
-                    )
-            ),
             @ApiResponse(
                     responseCode = "401",
                     description = "Unauthorized — missing or invalid gateway headers",

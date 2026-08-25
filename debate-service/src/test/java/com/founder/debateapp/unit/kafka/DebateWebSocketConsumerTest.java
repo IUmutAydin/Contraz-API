@@ -20,11 +20,13 @@ import com.founder.debateapp.mapper.WsMapper;
 import com.founder.debateapp.websocket.dto.WsSessionPayload;
 import com.founder.debateapp.websocket.dto.WsVotePayload;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
+import com.founder.debateapp.websocket.session.WebSocketSessionRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.socket.CloseStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -43,6 +45,9 @@ class DebateWebSocketConsumerTest {
 
     @Mock
     private WsMapper wsMapper;
+
+    @Mock
+    private WebSocketSessionRegistry webSocketSessionRegistry;
 
     @InjectMocks
     private DebateWebSocketConsumer consumer;
@@ -156,6 +161,7 @@ class DebateWebSocketConsumerTest {
         verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_LEFT"), response.capture());
         assertThat(response.getValue().user().userId()).isEqualTo(20);
         assertThat(response.getValue().status()).isEqualTo("LEFT");
+        verify(webSocketSessionRegistry).close(20, 10, CloseStatus.NORMAL);
     }
 
     @Test
@@ -170,6 +176,17 @@ class DebateWebSocketConsumerTest {
         consumer.handleParticipantKicked(event);
 
         verify(wsPublisher).publishToDebate(10, "PARTICIPANT_KICKED", response);
+        verify(webSocketSessionRegistry).close(20, 10, CloseStatus.POLICY_VIOLATION);
+    }
+
+    @Test
+    void handleParticipantLeft_shouldPassDebateIdToSessionRegistry() {
+        var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
+
+        consumer.handleParticipantLeft(event);
+
+        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_LEFT"), org.mockito.ArgumentMatchers.any());
+        verify(webSocketSessionRegistry).close(20, 10, CloseStatus.NORMAL);
     }
 
     @Test

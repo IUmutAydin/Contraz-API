@@ -46,6 +46,13 @@ class ParticipantDocumentServiceTest {
     }
 
     @Test
+    void updateParticipantStatusAndRole_delegatesToRepository() {
+        service.updateParticipantStatusAndRole(1, 10, "LEFT", "PARTICIPANT");
+
+        verify(repository).updateParticipantStatusAndRole(1, 10, "LEFT", "PARTICIPANT");
+    }
+
+    @Test
     void updateParticipantRole_delegatesToRepository() {
         service.updateParticipantRole(1, 10, "MODERATOR");
 

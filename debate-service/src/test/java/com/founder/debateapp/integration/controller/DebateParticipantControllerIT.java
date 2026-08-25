@@ -268,6 +268,32 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void leave_creator_returns200AndPreservesCreatorRole() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (128, 'Creator Leave Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (228, 128, 1, 'OBSERVER', 'CREATOR', 'ACCEPTED', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/128/leave")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "creator@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var participant = jdbcTemplate.queryForMap(
+                "SELECT status::text AS status, role::text AS role FROM debate_participants WHERE participant_id = 228");
+        assertThat(participant.get("status")).isEqualTo("LEFT");
+        assertThat(participant.get("role")).isEqualTo("CREATOR");
+    }
+
+    @Test
     void kick_byModerator_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)

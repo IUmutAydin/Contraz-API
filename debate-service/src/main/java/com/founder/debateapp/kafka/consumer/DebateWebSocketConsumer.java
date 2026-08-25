@@ -4,11 +4,13 @@ import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.event.*;
 import com.founder.debateapp.mapper.WsMapper;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
+import com.founder.debateapp.websocket.session.WebSocketSessionRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
 
 @Slf4j
 @Component
@@ -18,6 +20,7 @@ public class DebateWebSocketConsumer {
 
     private final WsPublisher wsPublisher;
     private final WsMapper wsMapper;
+    private final WebSocketSessionRegistry webSocketSessionRegistry;
 
     @KafkaHandler
     public void handleDebateStarted(DebateStartedEvent event) {
@@ -80,12 +83,14 @@ public class DebateWebSocketConsumer {
                         event.participantId(),
                         new ParticipantResponse.UserInfo(event.userId(), null, null, null, null),
                         null, null, event.status()));
+        webSocketSessionRegistry.close(event.userId(), event.debateId(), CloseStatus.NORMAL);
     }
 
     @KafkaHandler
     public void handleParticipantKicked(ParticipantKickedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
                 "PARTICIPANT_KICKED", wsMapper.toParticipantResponse(event));
+        webSocketSessionRegistry.close(event.userId(), event.debateId(), CloseStatus.POLICY_VIOLATION);
     }
 
     @KafkaHandler

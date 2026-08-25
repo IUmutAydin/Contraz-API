@@ -2,6 +2,7 @@ package com.founder.debateapp.unit.websocket;
 
 import com.founder.debateapp.service.redis.PresenceService;
 import com.founder.debateapp.websocket.interceptor.PresenceChannelInterceptor;
+import com.founder.debateapp.websocket.session.WebSocketSessionRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,11 +26,15 @@ class PresenceChannelInterceptorTest {
     @Mock
     private PresenceService presenceService;
 
+    @Mock
+    private WebSocketSessionRegistry webSocketSessionRegistry;
+
     @InjectMocks
     private PresenceChannelInterceptor interceptor;
 
     private Message<?> createSubscribeMessage(String destination, String principalName) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
+        accessor.setSessionId("session-10");
         accessor.setDestination(destination);
         if (principalName != null) {
             accessor.setUser(new UsernamePasswordAuthenticationToken(principalName, null, List.of()));
@@ -48,7 +53,8 @@ class PresenceChannelInterceptorTest {
 
         interceptor.preSend(message, null);
 
-        verify(presenceService).setOnline(10, 42);
+        verify(webSocketSessionRegistry).bindDebate(10, "session-10", 42);
+        verify(presenceService).setOnline(10, 42, "session-10");
     }
 
     @Test
@@ -58,7 +64,7 @@ class PresenceChannelInterceptorTest {
         interceptor.preSend(message, null);
 
         verify(presenceService, never()).setOnline(org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt());
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -68,7 +74,7 @@ class PresenceChannelInterceptorTest {
         interceptor.preSend(message, null);
 
         verify(presenceService, never()).setOnline(org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt());
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -78,7 +84,7 @@ class PresenceChannelInterceptorTest {
         interceptor.preSend(message, null);
 
         verify(presenceService, never()).setOnline(org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt());
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -88,7 +94,7 @@ class PresenceChannelInterceptorTest {
         interceptor.preSend(message, null);
 
         verify(presenceService, never()).setOnline(org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt());
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -98,7 +104,7 @@ class PresenceChannelInterceptorTest {
         interceptor.preSend(message, null);
 
         verify(presenceService, never()).setOnline(org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt());
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -108,18 +114,18 @@ class PresenceChannelInterceptorTest {
         interceptor.preSend(message, null);
 
         verify(presenceService, never()).setOnline(org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.anyInt());
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
-    void preSend_unsubscribeWithPrincipal_shouldSetOffline() {
+    void preSend_unsubscribeWithPrincipal_shouldNotChangePresence() {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.UNSUBSCRIBE);
         accessor.setUser(new UsernamePasswordAuthenticationToken("10", null, List.of()));
         var message = new GenericMessage<>(new byte[0], accessor.getMessageHeaders());
 
         interceptor.preSend(message, null);
 
-        verify(presenceService).setOffline(10);
+        verify(presenceService, never()).setOffline(anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -129,6 +135,6 @@ class PresenceChannelInterceptorTest {
 
         interceptor.preSend(message, null);
 
-        verify(presenceService, never()).setOffline(anyInt());
+        verify(presenceService, never()).setOffline(anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 }

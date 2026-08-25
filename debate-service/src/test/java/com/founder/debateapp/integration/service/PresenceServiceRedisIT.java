@@ -11,8 +11,10 @@ import com.founder.debateapp.service.redis.PresenceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 
 import java.time.Instant;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,6 +22,9 @@ class PresenceServiceRedisIT extends BaseIT {
 
     @Autowired
     private PresenceService presenceService;
+
+    @Autowired
+    private RedisTemplate<String, Object> redisTemplate;
 
     @Autowired
     private PresenceRedisRepository presenceRedisRepository;
@@ -109,5 +114,15 @@ class PresenceServiceRedisIT extends BaseIT {
         assertThat(result.get(0).lastName()).isEqualTo("Doe");
         assertThat(result.get(0).debateId()).isNull();
         assertThat(result.get(0).debateTitle()).isNull();
+    }
+
+    @Test
+    void setOnline_DoesNotExpirePresenceDocument() {
+        presenceService.setOnline(777, 100, "session-777");
+
+        var key = CachedPresenceDocument.class.getName() + ":777";
+        var ttl = redisTemplate.getExpire(key, TimeUnit.SECONDS);
+
+        assertThat(ttl).isEqualTo(-1L);
     }
 }

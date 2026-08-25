@@ -1,27 +1,27 @@
 package com.founder.debateapp.unit.websocket;
 
+import com.founder.debateapp.document.redis.CachedPresenceDocument;
 import com.founder.debateapp.document.redis.LiveParticipantDocument;
+import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
+import com.founder.debateapp.entity.debate.ParticipantRole;
+import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.PresenceService;
+import com.founder.debateapp.service.redis.PresenceTimerService;
+import com.founder.debateapp.service.core.participant.ParticipantService;
 import com.founder.debateapp.websocket.handler.WebSocketDisconnectHandler;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
-import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,21 +36,17 @@ class WebSocketDisconnectHandlerTest {
     private DebateParticipantCacheService participantCacheService;
 
     @Mock
-    private RedisTemplate<String, Object> redisTemplate;
+    private ParticipantService participantService;
 
     @Mock
-    private ValueOperations<String, Object> valueOps;
+    private PresenceTimerService presenceTimerService;
 
     @InjectMocks
     private WebSocketDisconnectHandler handler;
 
-    @BeforeEach
-    void setUp() {
-        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
-    }
-
     private SessionDisconnectEvent createDisconnectEvent(Integer userId) {
-        SessionDisconnectEvent event = mock(SessionDisconnectEvent.class);
+        SessionDisconnectEvent event = org.mockito.Mockito.mock(SessionDisconnectEvent.class);
+        when(event.getSessionId()).thenReturn("session-" + userId);
         if (userId != null) {
             var principal = new UsernamePasswordAuthenticationToken(userId.toString(), null, List.of());
             when(event.getUser()).thenReturn(principal);
@@ -60,80 +56,91 @@ class WebSocketDisconnectHandlerTest {
         return event;
     }
 
+    private void givenOfflinePresence(SessionDisconnectEvent event, Integer userId, Integer debateId) {
+        when(presenceService.setOffline(userId, event.getSessionId()))
+                .thenReturn(Optional.of(CachedPresenceDocument.builder()
+                        .userId(userId)
+                        .currentDebate(debateId)
+                        .build()));
+    }
+
     @Test
-    void handleDisconnect_moderatorDisconnects_noOtherMods_shouldSetDepleteKey() {
+    void handleDisconnect_moderatorDisconnects_noOtherMods_shouldStartBothTimers() {
         var event = createDisconnectEvent(42);
+        givenOfflinePresence(event, 42, 10);
         var participant = LiveParticipantDocument.builder()
-                .role("MODERATOR").build();
-        when(presenceService.getCurrentDebate(42)).thenReturn(10);
+                .role("MODERATOR")
+                .status("ACCEPTED")
+                .build();
         when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(participant);
         when(presenceService.getOnlineCreatorOrModeratorIds(10)).thenReturn(List.of());
 
         handler.handleDisconnect(event);
 
-        verify(presenceService).setOffline(42);
-        verify(valueOps).set(ArgumentMatchers.eq("debate:deplete:10"),
-                ArgumentMatchers.anyString(),
-                ArgumentMatchers.eq(Duration.ofSeconds(300)));
+        verify(presenceTimerService).startParticipantGrace(10, 42);
+        verify(presenceTimerService).startDebateDepletion(10);
     }
 
     @Test
-    void handleDisconnect_creatorDisconnects_noOtherMods_shouldSetDepleteKey() {
+    void handleDisconnect_creatorDisconnects_noOtherMods_shouldStartBothTimers() {
         var event = createDisconnectEvent(42);
+        givenOfflinePresence(event, 42, 10);
         var participant = LiveParticipantDocument.builder()
-                .role("CREATOR").build();
-        when(presenceService.getCurrentDebate(42)).thenReturn(10);
+                .role("CREATOR")
+                .status("ACCEPTED")
+                .build();
         when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(participant);
         when(presenceService.getOnlineCreatorOrModeratorIds(10)).thenReturn(List.of());
 
         handler.handleDisconnect(event);
 
-        verify(valueOps).set(ArgumentMatchers.eq("debate:deplete:10"),
-                ArgumentMatchers.anyString(),
-                ArgumentMatchers.eq(Duration.ofSeconds(300)));
+        verify(presenceTimerService).startParticipantGrace(10, 42);
+        verify(presenceTimerService).startDebateDepletion(10);
     }
 
     @Test
-    void handleDisconnect_regularParticipant_shouldNotSetDepleteKey() {
+    void handleDisconnect_regularParticipant_shouldStartParticipantGraceOnly() {
         var event = createDisconnectEvent(42);
+        givenOfflinePresence(event, 42, 10);
         var participant = LiveParticipantDocument.builder()
-                .role("PARTICIPANT").build();
-        when(presenceService.getCurrentDebate(42)).thenReturn(10);
+                .role("PARTICIPANT")
+                .status("ACCEPTED")
+                .build();
         when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(participant);
 
         handler.handleDisconnect(event);
 
-        verify(presenceService).setOffline(42);
-        verify(valueOps, never()).set(ArgumentMatchers.anyString(),
-                ArgumentMatchers.any(), ArgumentMatchers.any());
+        verify(presenceTimerService).startParticipantGrace(10, 42);
+        verify(presenceTimerService, never()).startDebateDepletion(anyInt());
+        verify(presenceService, never()).getOnlineCreatorOrModeratorIds(anyInt());
     }
 
     @Test
-    void handleDisconnect_otherModsOnline_shouldSkip() {
+    void handleDisconnect_otherModsOnline_shouldStartParticipantGraceButSkipDepletion() {
         var event = createDisconnectEvent(42);
+        givenOfflinePresence(event, 42, 10);
         var participant = LiveParticipantDocument.builder()
-                .role("CREATOR").build();
-        when(presenceService.getCurrentDebate(42)).thenReturn(10);
+                .role("MODERATOR")
+                .status("ACCEPTED")
+                .build();
         when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(participant);
         when(presenceService.getOnlineCreatorOrModeratorIds(10)).thenReturn(List.of(99));
 
         handler.handleDisconnect(event);
 
-        verify(presenceService).setOffline(42);
-        verify(valueOps, never()).set(ArgumentMatchers.anyString(),
-                ArgumentMatchers.any(), ArgumentMatchers.any());
+        verify(presenceTimerService).startParticipantGrace(10, 42);
+        verify(presenceTimerService, never()).startDebateDepletion(anyInt());
     }
 
     @Test
-    void handleDisconnect_noCurrentDebate_shouldNotSetDepleteKey() {
+    void handleDisconnect_noCurrentDebate_shouldNotStartTimer() {
         var event = createDisconnectEvent(42);
-        when(presenceService.getCurrentDebate(42)).thenReturn(null);
+        givenOfflinePresence(event, 42, null);
 
         handler.handleDisconnect(event);
 
-        verify(presenceService).setOffline(42);
-        verify(valueOps, never()).set(ArgumentMatchers.anyString(),
-                ArgumentMatchers.any(), ArgumentMatchers.any());
+        verify(presenceTimerService, never()).startParticipantGrace(anyInt(), anyInt());
+        verify(presenceTimerService, never()).startDebateDepletion(anyInt());
     }
 
     @Test
@@ -142,40 +149,75 @@ class WebSocketDisconnectHandlerTest {
 
         handler.handleDisconnect(event);
 
-        verify(presenceService, never()).setOffline(ArgumentMatchers.anyInt());
+        verify(presenceService, never()).setOffline(anyInt(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
     void handleDisconnect_invalidUserId_shouldReturnEarly() {
-        SessionDisconnectEvent event = mock(SessionDisconnectEvent.class);
+        SessionDisconnectEvent event = org.mockito.Mockito.mock(SessionDisconnectEvent.class);
         var principal = new UsernamePasswordAuthenticationToken("abc", null, List.of());
         when(event.getUser()).thenReturn(principal);
 
         handler.handleDisconnect(event);
 
-        verify(presenceService, never()).setOffline(ArgumentMatchers.anyInt());
+        verify(presenceService, never()).setOffline(anyInt(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
-    void handleDisconnect_participantNotFound_shouldNotSetDepleteKey() {
+    void handleDisconnect_staleSession_shouldNotStartTimer() {
         var event = createDisconnectEvent(42);
-        when(presenceService.getCurrentDebate(42)).thenReturn(10);
-        when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(null);
+        when(presenceService.setOffline(42, event.getSessionId())).thenReturn(Optional.empty());
 
         handler.handleDisconnect(event);
 
-        verify(presenceService).setOffline(42);
-        verify(valueOps, never()).set(ArgumentMatchers.anyString(),
-                ArgumentMatchers.any(), ArgumentMatchers.any());
+        verify(presenceTimerService, never()).startParticipantGrace(anyInt(), anyInt());
+        verify(presenceTimerService, never()).startDebateDepletion(anyInt());
     }
 
     @Test
-    void handleDisconnect_shouldAlwaysCallSetOffline() {
+    void handleDisconnect_participantNotFound_shouldNotStartTimer() {
         var event = createDisconnectEvent(42);
-        when(presenceService.getCurrentDebate(42)).thenReturn(null);
+        givenOfflinePresence(event, 42, 10);
+        when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(null);
+        when(participantService.findCurrentParticipant(10, 42)).thenReturn(Optional.empty());
 
-        assertThatCode(() -> handler.handleDisconnect(event)).doesNotThrowAnyException();
+        handler.handleDisconnect(event);
 
-        verify(presenceService).setOffline(42);
+        verify(presenceTimerService, never()).startParticipantGrace(anyInt(), anyInt());
+        verify(presenceTimerService, never()).startDebateDepletion(anyInt());
+    }
+
+    @Test
+    void handleDisconnect_cacheMiss_shouldUseDatabaseParticipant() {
+        var event = createDisconnectEvent(42);
+        givenOfflinePresence(event, 42, 10);
+        when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(null);
+        when(participantService.findCurrentParticipant(10, 42))
+                .thenReturn(Optional.of(ParticipantContextResponse.builder()
+                        .role(ParticipantRole.MODERATOR)
+                        .status(ParticipantStatus.ACCEPTED)
+                        .build()));
+        when(presenceService.getOnlineCreatorOrModeratorIds(10)).thenReturn(List.of());
+
+        handler.handleDisconnect(event);
+
+        verify(presenceTimerService).startParticipantGrace(10, 42);
+        verify(presenceTimerService).startDebateDepletion(10);
+    }
+
+    @Test
+    void handleDisconnect_nonAcceptedParticipant_shouldNotStartTimer() {
+        var event = createDisconnectEvent(42);
+        givenOfflinePresence(event, 42, 10);
+        var participant = LiveParticipantDocument.builder()
+                .role("PARTICIPANT")
+                .status("KICKED")
+                .build();
+        when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(participant);
+
+        handler.handleDisconnect(event);
+
+        verify(presenceTimerService, never()).startParticipantGrace(anyInt(), anyInt());
+        verify(presenceTimerService, never()).startDebateDepletion(anyInt());
     }
 }

@@ -2,14 +2,14 @@ package com.founder.debateapp.websocket.handler;
 
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.PresenceService;
+import com.founder.debateapp.service.redis.PresenceTimerService;
+import com.founder.debateapp.service.core.participant.ParticipantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
-import java.time.Duration;
 import java.util.List;
 
 @Slf4j
@@ -17,12 +17,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WebSocketDisconnectHandler {
 
-    private static final String DEPLETE_KEY_PREFIX = "debate:deplete:";
-    private static final long DEPLETE_TTL_SECONDS = 300;
-
     private final PresenceService presenceService;
     private final DebateParticipantCacheService participantCacheService;
-    private final RedisTemplate<String, Object> redisTemplate;
+    private final ParticipantService participantService;
+    private final PresenceTimerService presenceTimerService;
 
     @EventListener
     public void handleDisconnect(SessionDisconnectEvent event) {
@@ -39,23 +37,44 @@ public class WebSocketDisconnectHandler {
             return;
         }
 
-        Integer currentDebate = presenceService.getCurrentDebate(userId);
-        presenceService.setOffline(userId);
+        var offlinePresence = presenceService.setOffline(userId, event.getSessionId());
+        if (offlinePresence.isEmpty()) {
+            log.debug("Disconnect handler skipped: session is not the current presence session for userId={}", userId);
+            return;
+        }
+
+        Integer currentDebate = offlinePresence.get().getCurrentDebate();
 
         if (currentDebate == null) {
             log.debug("Disconnect handler skipped: no currentDebate for userId={}", userId);
             return;
         }
 
-        var participant = participantCacheService.findCachedParticipant(currentDebate, userId);
-        if (participant == null) {
-            log.debug("Disconnect handler skipped: participant cache miss for debateId={}, userId={}", currentDebate, userId);
-            return;
+        var cachedParticipant = participantCacheService.findCachedParticipant(currentDebate, userId);
+        String role;
+        String status;
+        if (cachedParticipant != null) {
+            role = cachedParticipant.getRole();
+            status = cachedParticipant.getStatus();
+        } else {
+            var databaseParticipant = participantService.findCurrentParticipant(currentDebate, userId);
+            if (databaseParticipant.isEmpty()) {
+                log.debug("Disconnect handler skipped: participant not found for debateId={}, userId={}", currentDebate, userId);
+                return;
+            }
+            role = databaseParticipant.get().role().name();
+            status = databaseParticipant.get().status().name();
+            log.debug("Participant cache miss resolved from PostgreSQL for debateId={}, userId={}", currentDebate, userId);
         }
 
-        String role = participant.getRole();
+        if (!"ACCEPTED".equals(status)) {
+            log.debug("Disconnect handler skipped: participant status {} is not accepted for userId={}",
+                    status, userId);
+            return;
+        }
+        presenceTimerService.startParticipantGrace(currentDebate, userId);
         if (!"CREATOR".equals(role) && !"MODERATOR".equals(role)) {
-            log.debug("Disconnect handler skipped: role {} not creator/moderator for userId={}", role, userId);
+            log.debug("Participant grace timer started for debateId={}, userId={}", currentDebate, userId);
             return;
         }
 
@@ -65,9 +84,8 @@ public class WebSocketDisconnectHandler {
             return;
         }
 
-        String key = DEPLETE_KEY_PREFIX + currentDebate;
-        redisTemplate.opsForValue().set(key, String.valueOf(System.currentTimeMillis()),
-                Duration.ofSeconds(DEPLETE_TTL_SECONDS));
-        log.info("Deplete timer started for debateId={}, last mod/creator userId={} disconnected", currentDebate, userId);
+        presenceTimerService.startDebateDepletion(currentDebate);
+        log.info("Deplete timer started for debateId={}, no online creator/moderator after userId={} disconnected",
+                currentDebate, userId);
     }
 }

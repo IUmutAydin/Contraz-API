@@ -2,6 +2,7 @@ package com.founder.debateapp.listener;
 
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.redis.PresenceService;
+import com.founder.debateapp.service.redis.PresenceTimerService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.listener.KeyExpirationEventMessageListener;
@@ -13,8 +14,6 @@ import java.util.List;
 @Slf4j
 @Component
 public class DebateDepletionListener extends KeyExpirationEventMessageListener {
-
-    private static final String DEPLETE_KEY_PREFIX = "debate:deplete:";
 
     private final DebateService debateService;
     private final PresenceService presenceService;
@@ -30,11 +29,11 @@ public class DebateDepletionListener extends KeyExpirationEventMessageListener {
     @Override
     public void onMessage(Message message, byte[] pattern) {
         String expiredKey = message.toString();
-        if (expiredKey == null || !expiredKey.startsWith(DEPLETE_KEY_PREFIX)) return;
+        if (expiredKey == null || !expiredKey.startsWith(PresenceTimerService.DEBATE_DEPLETE_KEY_PREFIX)) return;
 
         Integer debateId;
         try {
-            debateId = Integer.valueOf(expiredKey.substring(DEPLETE_KEY_PREFIX.length()));
+            debateId = Integer.valueOf(expiredKey.substring(PresenceTimerService.DEBATE_DEPLETE_KEY_PREFIX.length()));
         } catch (NumberFormatException e) {
             return;
         }

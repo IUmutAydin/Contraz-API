@@ -1,6 +1,7 @@
 package com.founder.debateapp.websocket.interceptor;
 
 import com.founder.debateapp.service.redis.PresenceService;
+import com.founder.debateapp.websocket.session.WebSocketSessionRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
@@ -18,6 +19,7 @@ public class PresenceChannelInterceptor implements ChannelInterceptor {
     private static final String TOPIC_PREFIX = "/topic/debate/";
 
     private final PresenceService presenceService;
+    private final WebSocketSessionRegistry webSocketSessionRegistry;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -30,17 +32,13 @@ public class PresenceChannelInterceptor implements ChannelInterceptor {
                     Integer userId = Integer.valueOf(principal.getName());
                     Integer debateId = parseDebateId(destination);
                     if (debateId != null) {
-                        presenceService.setOnline(userId, debateId);
-                        log.debug("Presence ONLINE via SUBSCRIBE: userId={}, debateId={}", userId, debateId);
+                        webSocketSessionRegistry.bindDebate(
+                                userId, accessor.getSessionId(), debateId);
+                        presenceService.setOnline(userId, debateId, accessor.getSessionId());
+                        log.debug("Presence ONLINE via SUBSCRIBE: userId={}, debateId={}, sessionId={}",
+                                userId, debateId, accessor.getSessionId());
                     }
                 }
-            }
-        } else if (StompCommand.UNSUBSCRIBE.equals(accessor.getCommand())) {
-            var principal = accessor.getUser();
-            if (principal != null) {
-                Integer userId = Integer.valueOf(principal.getName());
-                presenceService.setOffline(userId);
-                log.debug("Presence OFFLINE via UNSUBSCRIBE: userId={}", userId);
             }
         }
         return message;

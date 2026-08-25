@@ -153,10 +153,10 @@ public class ParticipantService {
 
     @Transactional
     public void leave(Integer debateId, Integer userId) {
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+        var participant = participantRepository.findByDebateIdAndUserIdForUpdate(debateId, userId)
                 .orElseThrow(() -> new NotParticipantException("You are not a participant"));
-        if (participant.getRole() == ParticipantRole.CREATOR) {
-            throw new CreatorRoleCannotBeRemovedException("Creator cannot leave the debate");
+        if (participant.getStatus() == ParticipantStatus.LEFT || participant.getStatus() == ParticipantStatus.KICKED) {
+            return;
         }
         participant.setStatus(ParticipantStatus.LEFT);
         if (participant.getRole() == ParticipantRole.MODERATOR) {
@@ -271,7 +271,8 @@ public class ParticipantService {
         return debateMapper.toParticipantResponse(participant);
     }
 
-    private List<Integer> findCreatorAndModeratorIds(Integer debateId) {
+    @Transactional(readOnly = true)
+    public List<Integer> findCreatorAndModeratorIds(Integer debateId) {
         return participantRepository.findUserIdsByDebateIdAndRoleIn(
                 debateId, List.of(ParticipantRole.CREATOR, ParticipantRole.MODERATOR));
     }

@@ -113,7 +113,8 @@ public class DebateMongoConsumer {
 
     @KafkaHandler
     public void handleParticipantLeft(ParticipantLeftEvent event) {
-        participantDocumentService.updateParticipantStatus(event.debateId(), event.participantId(), event.status());
+        participantDocumentService.updateParticipantStatusAndRole(
+                event.debateId(), event.participantId(), event.status(), ParticipantRole.PARTICIPANT.name());
     }
 
     @KafkaHandler

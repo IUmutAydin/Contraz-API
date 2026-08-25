@@ -52,6 +52,20 @@ public class DebateParticipantMongoRepository {
                 DebateParticipantDocument.class);
     }
 
+    public void updateParticipantStatusAndRole(Integer debateId, Integer participantId, String status, String role) {
+        var nonCreatorQuery = new Query(Criteria.where("session.debateId").is(debateId)
+                .and("participants").elemMatch(Criteria.where("participantId").is(participantId)
+                        .and("role").ne(ParticipantRole.CREATOR.name())));
+        var updateResult = mongoTemplate.updateFirst(nonCreatorQuery,
+                new Update()
+                        .set("participants.$.status", status)
+                        .set("participants.$.role", role),
+                DebateParticipantDocument.class);
+        if (updateResult.getMatchedCount() == 0) {
+            updateParticipantStatus(debateId, participantId, status);
+        }
+    }
+
     public void updateParticipantRole(Integer debateId, Integer participantId, String role) {
         var query = new Query(Criteria.where("session.debateId").is(debateId)
                 .and("participants.participantId").is(participantId));

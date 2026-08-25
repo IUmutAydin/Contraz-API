@@ -206,12 +206,12 @@ class DebateMongoConsumerTest {
     }
 
     @Test
-    void handleParticipantLeft_shouldUpdateStatus() {
+    void handleParticipantLeft_shouldUpdateStatusAndResetRole() {
         var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
 
         consumer.handleParticipantLeft(event);
 
-        verify(participantDocumentService).updateParticipantStatus(10, 5, "LEFT");
+        verify(participantDocumentService).updateParticipantStatusAndRole(10, 5, "LEFT", "PARTICIPANT");
     }
 
     @Test

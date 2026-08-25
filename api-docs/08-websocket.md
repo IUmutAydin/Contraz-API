@@ -81,8 +81,8 @@ Native browser WebSocket ve SockJS API'leri handshake sırasında arbitrary `Aut
 | Kabul | POST /debates/{id}/accept (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
 | Onayla | POST /debates/{id}/approve/{userId} (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
 | Reddet | POST /debates/{id}/decline (REST) | Kişisel PARTICIPANT_DECLINED; oda broadcast'i yok |
-| Ayrıl | POST /debates/{id}/leave (REST) | PARTICIPANT_LEFT |
-| At | DELETE /debates/{id}/kick/{userId} (REST) | PARTICIPANT_KICKED |
+| Ayrıl | POST /debates/{id}/leave (REST) | PARTICIPANT_LEFT + hedef kullanıcının server-side WS bağlantısı kapanır |
+| At | DELETE /debates/{id}/kick/{userId} (REST) | PARTICIPANT_KICKED + hedef kullanıcının server-side WS bağlantısı kapanır |
 | Mod ata | POST /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_ASSIGNED |
 | Mod kaldır | DELETE /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_REMOVED |
 | Taraf değiştir | PATCH /debates/{id}/side/{userId} (REST) | PARTICIPANT_SIDE_CHANGED |
@@ -164,6 +164,10 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ın�
 
 `userReaction`, işlemi yapan kullanıcının o argümana ait reaksiyonudur ve `null` olabilir. Event debate topic'ine broadcast edildiği için bu alan her subscriber'ın kendi reaksiyonu olarak yorumlanmamalıdır; kişi bazlı kesin görünüm için REST reaction cevabı esas alınmalıdır.
 
+## Server-side Bağlantı Kapatma
+
+Leave ve kick işlemlerinde önce PostgreSQL participant durumu ve outbox kaydı commit edilir. Ardından WebSocket event'i yayınlanır ve session registry'deki güncel session hâlâ event'in ait olduğu debate'e bağlıysa hedef kullanıcının session'ı server tarafından kapatılır. Bu kapanış `SessionDisconnectEvent` üretir; participant zaten `LEFT` veya `KICKED` olduğu için disconnect grace timer'ı başlatılmaz. Kullanıcı bu sırada başka bir debate'e geçtiyse eski event yeni debate'teki session'ı kapatmaz.
+
 ### ChatMessageResponse / ArgumentResponse
 
 Chat ve argument oluşturma/düzenleme event'leri REST response ile aynı payload'u taşır. Her iki tipteki `replyTo` alanı parent UUID değil, `ReplyPreviewResponse` nesnesidir.
@@ -172,4 +176,4 @@ Chat ve argument oluşturma/düzenleme event'leri REST response ile aynı payloa
 
 ## Presence
 
-Presence (online/offline) WS **SUBSCRIBE/UNSUBSCRIBE** ile tetiklenir. Detay: `09-presence.md`.
+Presence, `/topic/debate/{debateId}` SUBSCRIBE ve gerçek WS disconnect olaylarıyla tetiklenir. `UNSUBSCRIBE` tek başına offline anlamına gelmez; bağlantı kapandığında session ID doğrulanarak kullanıcı offline yapılır. Detay: `09-presence.md`.

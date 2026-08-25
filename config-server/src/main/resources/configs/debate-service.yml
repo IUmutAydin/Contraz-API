@@ -68,6 +68,8 @@ spring:
 
 redis:
   debate-ttl-seconds: 43200
+  debate-depletion-grace-seconds: 300
+  participant-grace-seconds: 180
 
 debate:
   scheduler:

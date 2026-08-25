@@ -372,7 +372,7 @@ class ParticipantServiceTest {
     @Test
     void leave_participant_shouldSetLeft() {
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 20);
 
@@ -383,7 +383,7 @@ class ParticipantServiceTest {
     @Test
     void leave_moderator_shouldStripModeratorRole() {
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.MODERATOR, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 20);
 
@@ -392,12 +392,15 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void leave_creator_shouldThrowCreatorRoleCannotBeRemoved() {
+    void leave_creator_shouldSetLeftAndPreserveCreatorRole() {
         var participant = buildParticipant(1, 1, 10, ParticipantSide.FOR, ParticipantRole.CREATOR, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 10)).thenReturn(Optional.of(participant));
 
-        assertThatThrownBy(() -> participantService.leave(1, 10))
-                .isInstanceOf(CreatorRoleCannotBeRemovedException.class);
+        participantService.leave(1, 10);
+
+        assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.LEFT);
+        assertThat(participant.getRole()).isEqualTo(ParticipantRole.CREATOR);
+        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
     }
 
     @Test

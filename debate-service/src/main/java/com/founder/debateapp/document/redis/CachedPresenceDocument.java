@@ -26,4 +26,6 @@ public class CachedPresenceDocument {
     private Instant lastSeen;
 
     private Integer currentDebate;
+
+    private String sessionId;
 }

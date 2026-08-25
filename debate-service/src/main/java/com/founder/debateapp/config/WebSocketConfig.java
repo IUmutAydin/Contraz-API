@@ -4,6 +4,8 @@ import com.founder.debateapp.websocket.interceptor.AuthChannelInterceptor;
 import com.founder.debateapp.websocket.interceptor.DebateSubscriptionAuthorizationInterceptor;
 import com.founder.debateapp.websocket.interceptor.PresenceChannelInterceptor;
 import com.founder.debateapp.websocket.interceptor.WebSocketHandshakeInterceptor;
+import com.founder.debateapp.websocket.session.WebSocketSessionRegistry;
+import com.founder.debateapp.websocket.session.WebSocketSessionRegistryDecorator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +17,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
 import java.util.Arrays;
 
@@ -27,6 +30,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final AuthChannelInterceptor authChannelInterceptor;
     private final DebateSubscriptionAuthorizationInterceptor subscriptionAuthorizationInterceptor;
     private final PresenceChannelInterceptor presenceChannelInterceptor;
+    private final WebSocketSessionRegistry webSocketSessionRegistry;
 
     @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:*}")
     private String allowedOrigins;
@@ -54,6 +58,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 authChannelInterceptor,
                 subscriptionAuthorizationInterceptor,
                 presenceChannelInterceptor);
+    }
+
+    @Override
+    public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
+        registration.addDecoratorFactory(handler ->
+                new WebSocketSessionRegistryDecorator(handler, webSocketSessionRegistry));
     }
 
     @Bean

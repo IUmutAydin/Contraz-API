@@ -10,4 +10,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class RedisProperties {
 
     private long debateTtlSeconds = 7200;
+    private long debateDepletionGraceSeconds = 300;
+    private long participantGraceSeconds = 180;
 }

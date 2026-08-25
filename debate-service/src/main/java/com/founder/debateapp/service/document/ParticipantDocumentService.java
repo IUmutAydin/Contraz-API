@@ -31,6 +31,10 @@ public class ParticipantDocumentService {
         repository.updateParticipantStatus(debateId, participantId, status);
     }
 
+    public void updateParticipantStatusAndRole(Integer debateId, Integer participantId, String status, String role) {
+        repository.updateParticipantStatusAndRole(debateId, participantId, status, role);
+    }
+
     public void updateParticipantRole(Integer debateId, Integer participantId, String role) {
         repository.updateParticipantRole(debateId, participantId, role);
     }
