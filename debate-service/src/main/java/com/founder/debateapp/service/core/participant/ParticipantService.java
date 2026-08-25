@@ -74,9 +74,9 @@ public class ParticipantService {
     @Transactional
     public ParticipantResponse invite(Integer debateId, Integer inviterId, ParticipantInviteRequest request) {
         var debate = helper.findActiveById(debateId);
-        blockAccessGuard.ensureAllowed(inviterId, debate.getCreatorId());
-        blockAccessGuard.ensureAllowed(request.userId(), debate.getCreatorId());
-        blockAccessGuard.ensureAllowed(request.userId(), inviterId);
+        blockAccessGuard.ensureInviteAllowed(inviterId, debate.getCreatorId());
+        blockAccessGuard.ensureInviteAllowed(request.userId(), debate.getCreatorId());
+        blockAccessGuard.ensureInviteAllowed(request.userId(), inviterId);
         helper.checkCreatorOrModerator(debate, inviterId);
 
         var participant = participantRepository.findByDebateIdAndUserId(debateId, request.userId())

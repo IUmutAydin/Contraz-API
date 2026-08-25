@@ -157,6 +157,33 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void invite_blockedUser_returns403WithGenericInviteError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (134, 'Blocked Invite Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(134, "Blocked Invite Test", "DRAFT", "PUBLIC");
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .sourceUserId(1)
+                .targetUserId(3)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(post("/debates/134/invite")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 3}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(423))
+                .andExpect(jsonPath("$.businessErrorDescription").value("User cannot be invited to this debate"))
+                .andExpect(jsonPath("$.error").value("User cannot be invited to this debate"));
+    }
+
+    @Test
     void invite_existingDeclinedParticipant_reusesRowAndReturns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)

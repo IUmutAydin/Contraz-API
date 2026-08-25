@@ -114,6 +114,11 @@ public class DebateExceptionHandler {
         return buildResponse(KICKED_PARTICIPANT, exp);
     }
 
+    @ExceptionHandler(UserCannotBeInvitedException.class)
+    public ResponseEntity<ExceptionResponse> handleException(UserCannotBeInvitedException exp) {
+        return buildResponse(USER_CANNOT_BE_INVITED, exp);
+    }
+
     private ResponseEntity<ExceptionResponse> buildResponse(BusinessErrorCodes code, RuntimeException exp) {
         return ResponseEntity.status(code.getHttpStatus()).body(
                 ExceptionResponse.builder()

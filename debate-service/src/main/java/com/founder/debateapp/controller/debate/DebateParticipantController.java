@@ -233,10 +233,16 @@ public class DebateParticipantController {
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "NOT_CREATOR_OR_MODERATOR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
-                            )
+                            examples = {
+                                    @ExampleObject(
+                                            name = "NOT_CREATOR_OR_MODERATOR",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":409,\"businessErrorDescription\":\"Only creator or moderator can perform this action\",\"error\":\"Only creator or moderator can perform this action\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "USER_CANNOT_BE_INVITED",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":423,\"businessErrorDescription\":\"User cannot be invited to this debate\",\"error\":\"User cannot be invited to this debate\"}"
+                                    )
+                            }
                     )
             ),
             @ApiResponse(

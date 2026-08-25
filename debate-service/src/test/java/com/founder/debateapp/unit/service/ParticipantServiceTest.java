@@ -242,15 +242,16 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void invite_blockedTarget_shouldThrowAccessDenied() {
+    void invite_blockedTarget_shouldThrowUserCannotBeInvited() {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doNothing().when(blockAccessGuard).ensureAllowed(10, 10);
-        doThrow(new DebateAccessDeniedException())
-                .when(blockAccessGuard).ensureAllowed(20, 10);
+        doNothing().when(blockAccessGuard).ensureInviteAllowed(10, 10);
+        doThrow(new UserCannotBeInvitedException())
+                .when(blockAccessGuard).ensureInviteAllowed(20, 10);
 
         assertThatThrownBy(() -> participantService.invite(1, 10, new ParticipantInviteRequest(20)))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(UserCannotBeInvitedException.class)
+                .hasMessage("User cannot be invited to this debate");
 
         verifyNoInteractions(participantRepository, eventMapper, outboxHelper, debateMapper);
     }
