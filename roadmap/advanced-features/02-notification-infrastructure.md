@@ -51,6 +51,7 @@ GET   /notifications/sync
 GET   /notifications/unread-count
 PATCH /notifications/{id}/read
 POST  /notifications/read-all
+DELETE /notifications
 DELETE /notifications/{id}
 ```
 
@@ -66,6 +67,7 @@ DELETE /notifications/{id}
 - Notification outbox topic'i `notification.events`, WebSocket consumer group'u `notification-service-ws-sync` değerini kullanır.
 - Gateway'de `/ws/notifications/**` notification-service'e, `/ws/debate/**` route'u debate-service'e gider.
 - Notification delivery event'leri `DEBATE_STARTED`, `PARTICIPANT_INVITED`, `USER_FOLLOWED` gibi spesifik event type'ları ve type'a özel DTO'ları kullanır; genel `NotificationCreatedEvent.payload` kaldırılmıştır.
+- Yedi günlük retention süresini aşan notification kayıtları mevcut outbox cleanup scheduler'ı tarafından fiziksel olarak temizlenir.
 
 ## Test durumu
 

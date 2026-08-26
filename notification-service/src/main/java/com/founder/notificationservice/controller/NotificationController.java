@@ -78,6 +78,14 @@ public class NotificationController {
         return ResponseEntity.ok(notificationInboxService.markAllRead(currentUser.id(), through));
     }
 
+    @DeleteMapping
+    @Operation(summary = "Delete all notifications", description = "Soft-deletes all active notifications belonging to the authenticated user.")
+    public ResponseEntity<Void> deleteAll(
+            @AuthenticationPrincipal UserPrincipal currentUser) {
+        notificationInboxService.deleteAll(currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete notification")
     public ResponseEntity<Void> delete(

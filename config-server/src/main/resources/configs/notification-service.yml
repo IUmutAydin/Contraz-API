@@ -81,6 +81,7 @@ notification:
   scheduler:
     outbox-cleanup-interval-ms: 3600000
     outbox-retention-hours: 1
+    notification-retention-days: 7
 
 logging:
   level:

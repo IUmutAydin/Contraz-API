@@ -53,4 +53,24 @@ public interface NotificationRepository extends JpaRepository<Notification, Inte
                              @Param("readAt") Instant readAt,
                              @Param("updatedAt") Instant updatedAt,
                              @Param("throughId") Integer throughId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query("""
+            update Notification n
+               set n.deleted = true,
+                   n.updatedAt = :updatedAt
+             where n.recipientUserId = :recipientUserId
+               and n.deleted = false
+            """)
+    int markAllAsDeleted(@Param("recipientUserId") Integer recipientUserId,
+                         @Param("updatedAt") Instant updatedAt);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
+    @Query("""
+            delete from Notification n
+             where n.createdAt < :cutoff
+            """)
+    int deleteBefore(@Param("cutoff") Instant cutoff);
 }

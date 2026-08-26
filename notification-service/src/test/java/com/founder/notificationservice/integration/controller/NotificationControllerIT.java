@@ -3,11 +3,14 @@ package com.founder.notificationservice.integration.controller;
 import com.founder.notificationservice.config.BaseIT;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
 import com.founder.notificationservice.entity.notification.NotificationType;
+import com.founder.notificationservice.kafka.outbox.OutboxCleanupScheduler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -22,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class NotificationControllerIT extends BaseIT {
+
+    @Autowired
+    private OutboxCleanupScheduler outboxCleanupScheduler;
 
     @Test
     void list_returnsNewestFirstAndBeforeCursor() throws Exception {
@@ -329,6 +335,66 @@ class NotificationControllerIT extends BaseIT {
 
         var deleted = notificationRepository.findById(second.getId()).orElseThrow();
         assertThat(deleted.isDeleted()).isTrue();
+    }
+
+    @Test
+    void deleteAll_softDeletesAllActiveNotificationsForAuthenticatedRecipientOnly() throws Exception {
+        var base = Instant.parse("2026-08-23T18:00:00Z");
+        var first = saveNotification(1, NotificationCategory.DEBATE, NotificationType.DEBATE_STARTED,
+                base.plusSeconds(1), null);
+        var second = saveNotification(1, NotificationCategory.SOCIAL, NotificationType.USER_FOLLOWED,
+                base.plusSeconds(2), base.plusSeconds(3));
+        var otherUser = saveNotification(2, NotificationCategory.DEBATE, NotificationType.DEBATE_COMPLETED,
+                base.plusSeconds(3), null);
+
+        mockMvc.perform(authenticated(delete("/notifications"), 1))
+                .andExpect(status().isNoContent());
+
+        assertThat(notificationRepository.findById(first.getId()).orElseThrow().isDeleted()).isTrue();
+        assertThat(notificationRepository.findById(second.getId()).orElseThrow().isDeleted()).isTrue();
+        assertThat(notificationRepository.findById(otherUser.getId()).orElseThrow().isDeleted()).isFalse();
+
+        mockMvc.perform(authenticated(get("/notifications"), 1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
+    void cleanup_hardDeletesNotificationsOlderThanRetentionOnly() {
+        var now = Instant.now();
+        var oldDeleted = saveNotification(1, NotificationCategory.DEBATE,
+                NotificationType.DEBATE_STARTED, now.minusSeconds(8 * 24 * 60 * 60L), null);
+        var recentDeleted = saveNotification(1, NotificationCategory.DEBATE,
+                NotificationType.DEBATE_COMPLETED, now.minusSeconds(6 * 24 * 60 * 60L), null);
+        var oldActive = saveNotification(1, NotificationCategory.SOCIAL,
+                NotificationType.USER_FOLLOWED, now.minusSeconds(8 * 24 * 60 * 60L), null);
+        var recentActive = saveNotification(1, NotificationCategory.SOCIAL,
+                NotificationType.USER_FOLLOWED, now.minusSeconds(6 * 24 * 60 * 60L), null,
+                UUID.randomUUID());
+
+        oldDeleted.setDeleted(true);
+        notificationRepository.save(oldDeleted);
+        recentDeleted.setDeleted(true);
+        notificationRepository.save(recentDeleted);
+        jdbcTemplate.update("""
+                update notifications
+                   set created_at = ?
+                 where id in (?, ?)
+                """, Timestamp.from(now.minusSeconds(8 * 24 * 60 * 60L)),
+                oldDeleted.getId(), oldActive.getId());
+
+        outboxCleanupScheduler.cleanup();
+
+        assertThat(notificationRepository.findById(oldDeleted.getId())).isEmpty();
+        assertThat(notificationRepository.findById(oldActive.getId())).isEmpty();
+        assertThat(notificationRepository.findById(recentDeleted.getId()))
+                .get()
+                .extracting(notification -> notification.isDeleted())
+                .isEqualTo(true);
+        assertThat(notificationRepository.findById(recentActive.getId()))
+                .get()
+                .extracting(notification -> notification.isDeleted())
+                .isEqualTo(false);
     }
 
     @Test

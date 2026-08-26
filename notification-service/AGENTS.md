@@ -27,6 +27,7 @@
 - `outbox_events` tablosu diğer servislerdeki Debezium EventRouter şemasını kullanır; `aggregateid` notification recipient key'idir.
 - Notification WebSocket endpoint'i `/ws`, gateway dış route'u `/ws/notifications` ve izin verilen STOMP destination yalnızca `/user/queue/notifications` değeridir.
 - WebSocket mesajı notification type'a özel event DTO'sunu tam taşır; recipient ve participant actor alanları dışarıda bırakılır, inbox state'i ve REST sync source of truth olmaya devam eder.
+- Notifications older than the configured seven-day retention period are physically purged by the existing outbox cleanup scheduler.
 - Kodda yorum yok; log mesajları İngilizcedir.
 
 ## Aşama 2 API
@@ -37,5 +38,6 @@ GET    /notifications/sync?after=&before=
 GET    /notifications/unread-count
 PATCH  /notifications/{id}/read
 POST   /notifications/read-all?through=
+DELETE /notifications
 DELETE /notifications/{id}
 ```

@@ -96,6 +96,11 @@ public class NotificationInboxService {
     }
 
     @Transactional
+    public int deleteAll(Integer recipientUserId) {
+        return notificationRepository.markAllAsDeleted(recipientUserId, Instant.now());
+    }
+
+    @Transactional
     public Notification save(Notification notification) {
         return notificationRepository.save(notification);
     }
