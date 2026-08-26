@@ -108,7 +108,7 @@ public class DebateQueryService {
     }
 
     public DebateDetailResponse detail(Integer debateId, Integer userId) {
-        var doc = helper.findForRead(debateId, userId);
+        var doc = helper.findForRoomRead(debateId, userId);
         int participantCount;
         int sideCount;
         if ("LIVE".equals(doc.getStatus()) && participantCacheService.isParticipantsCached(debateId)) {
@@ -156,7 +156,7 @@ public class DebateQueryService {
     public Page<ParticipantResponse> participants(Integer debateId, Integer userId,
                                                      ParticipantStatus status, ParticipantRole role, ParticipantSide side,
                                                      Pageable pageable) {
-        helper.ensureReadAccess(debateId, userId);
+        helper.ensureRoomReadAccess(debateId, userId);
         if (participantCacheService.isParticipantsCached(debateId)) {
             return participantCacheService.getLiveParticipants(debateId, status, role, side, pageable);
         }

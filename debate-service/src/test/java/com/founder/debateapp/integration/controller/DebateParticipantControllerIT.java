@@ -157,6 +157,32 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void invite_byCreatorAfterLeaving_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (135, 'Creator Invite After Leaving', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        seedMongoSessionWithCreator(135, "Creator Invite After Leaving", "DRAFT", "INVITE_ONLY", 1);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (230, 135, 1, 'OBSERVER', 'CREATOR', 'LEFT', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/135/invite")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INVITED"))
+                .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+    }
+
+    @Test
     void invite_blockedUser_returns403WithGenericInviteError() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
@@ -699,6 +725,38 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.content").isArray())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void getParticipants_privateDebate_creatorAfterLeaving_returnsPage() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (136, 'Private Creator Participants', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        seedMongoSessionWithCreator(136, "Private Creator Participants", "DRAFT", "INVITE_ONLY", 1);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (231, 136, 1, 'OBSERVER', 'CREATOR', 'LEFT', NOW())
+                """);
+        mongoTemplate.save(DebateParticipantDocument.builder()
+                .session(SessionEmbed.builder().debateId(136).build())
+                .participants(List.of(ParticipantItem.builder()
+                        .participantId(231)
+                        .user(UserEmbed.builder().userId(1).firstName("John").lastName("Doe").build())
+                        .side("OBSERVER").role("CREATOR").status("LEFT").build()))
+                .build());
+
+        mockMvc.perform(get("/debates/136/participants")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].role").value("CREATOR"))
+                .andExpect(jsonPath("$.content[0].status").value("LEFT"));
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {

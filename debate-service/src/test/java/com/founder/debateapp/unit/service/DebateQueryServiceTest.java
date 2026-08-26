@@ -159,7 +159,7 @@ class DebateQueryServiceTest {
                 .debateId(1)
                 .status("COMPLETED")
                 .build();
-        when(helper.findForRead(1, 10)).thenReturn(session);
+        when(helper.findForRoomRead(1, 10)).thenReturn(session);
         when(participantCacheService.isParticipantsCached(1)).thenReturn(false);
         when(participantDocumentService.countAcceptedParticipants(1)).thenReturn(30L);
         when(participantDocumentService.countAcceptedSideParticipants(1)).thenReturn(20L);
@@ -201,7 +201,7 @@ class DebateQueryServiceTest {
                 .debateId(2)
                 .status("LIVE")
                 .build();
-        when(helper.findForRead(2, 10)).thenReturn(session);
+        when(helper.findForRoomRead(2, 10)).thenReturn(session);
         when(participantCacheService.isParticipantsCached(2)).thenReturn(false);
         when(participantDocumentService.countAcceptedParticipants(2)).thenReturn(5L);
         when(participantDocumentService.countAcceptedSideParticipants(2)).thenReturn(3L);
@@ -226,7 +226,7 @@ class DebateQueryServiceTest {
                 .debateId(3)
                 .status("LIVE")
                 .build();
-        when(helper.findForRead(3, 10)).thenReturn(session);
+        when(helper.findForRoomRead(3, 10)).thenReturn(session);
         when(participantCacheService.isParticipantsCached(3)).thenReturn(true);
         when(participantCacheService.getCachedParticipantCount(3)).thenReturn(15);
         when(participantCacheService.getCachedSideCount(3)).thenReturn(10);
@@ -424,6 +424,7 @@ class DebateQueryServiceTest {
         var result = debateQueryService.participants(1, 10, null, null, null, pageable);
 
         assertThat(result).isNotNull();
+        verify(helper).ensureRoomReadAccess(1, 10);
         verify(participantCacheService).getLiveParticipants(1, null, null, null, pageable);
         verify(participantDocumentService, never()).getParticipantsPaginated(anyInt(), any(), any(), any(), any());
     }
@@ -439,6 +440,7 @@ class DebateQueryServiceTest {
         var result = debateQueryService.participants(1, 10, null, null, null, pageable);
 
         assertThat(result).isNotNull();
+        verify(helper).ensureRoomReadAccess(1, 10);
         verify(participantDocumentService).getParticipantsPaginated(1, null, null, null, pageable);
         verify(participantCacheService, never()).getLiveParticipants(anyInt(), any(), any(), any(), any());
     }
@@ -463,6 +465,7 @@ class DebateQueryServiceTest {
 
         debateQueryService.participants(1, 10, ParticipantStatus.ACCEPTED, ParticipantRole.MODERATOR, ParticipantSide.FOR, pageable);
 
+        verify(helper).ensureRoomReadAccess(1, 10);
         verify(participantCacheService).getLiveParticipants(1, ParticipantStatus.ACCEPTED, ParticipantRole.MODERATOR, ParticipantSide.FOR, pageable);
     }
 
@@ -475,6 +478,7 @@ class DebateQueryServiceTest {
 
         debateQueryService.participants(1, 10, ParticipantStatus.KICKED, null, null, pageable);
 
+        verify(helper).ensureRoomReadAccess(1, 10);
         verify(participantDocumentService).getParticipantsPaginated(1, ParticipantStatus.KICKED, null, null, pageable);
     }
 
@@ -487,6 +491,7 @@ class DebateQueryServiceTest {
 
         debateQueryService.participants(1, 10, null, ParticipantRole.CREATOR, ParticipantSide.FOR, pageable);
 
+        verify(helper).ensureRoomReadAccess(1, 10);
         verify(participantDocumentService).getParticipantsPaginated(1, null, ParticipantRole.CREATOR, ParticipantSide.FOR, pageable);
     }
 

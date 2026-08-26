@@ -193,6 +193,34 @@ class DebateDocumentHelperTest {
     }
 
     @Test
+    void ensureRoomReadAccess_inviteOnly_creatorAfterLeaving_shouldNotRequireAcceptedParticipant() {
+        var session = DebateSessionDocument.builder()
+                .debateId(1)
+                .visibility("INVITE_ONLY")
+                .creator(UserEmbed.builder().userId(5).build())
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+
+        helper.ensureRoomReadAccess(1, 5);
+
+        verifyNoInteractions(participantRepository);
+    }
+
+    @Test
+    void ensureReadAccess_inviteOnly_creatorAfterLeaving_shouldStillRequireAcceptedParticipant() {
+        var session = DebateSessionDocument.builder()
+                .debateId(1)
+                .visibility("INVITE_ONLY")
+                .creator(UserEmbed.builder().userId(5).build())
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(participantRepository.isParticipant(1, 5)).thenReturn(false);
+
+        assertThatThrownBy(() -> helper.ensureReadAccess(1, 5))
+                .isInstanceOf(DebateAccessDeniedException.class);
+    }
+
+    @Test
     void ensureReadAccess_inviteOnly_notParticipant_shouldThrowAccessDenied() {
         var session = DebateSessionDocument.builder().debateId(1).visibility("INVITE_ONLY").build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);

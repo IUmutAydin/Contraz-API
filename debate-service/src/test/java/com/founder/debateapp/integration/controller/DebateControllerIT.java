@@ -206,6 +206,30 @@ class DebateControllerIT extends BaseIT {
     }
 
     @Test
+    void detail_privateDebate_creatorAfterLeaving_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (68, 'Private Creator Detail', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        seedMongoSession(68, "Private Creator Detail", "DRAFT", "INVITE_ONLY", 1);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (230, 68, 1, 'OBSERVER', 'CREATOR', 'LEFT', NOW())
+                """);
+
+        mockMvc.perform(get("/debates/68")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Private Creator Detail"))
+                .andExpect(jsonPath("$.visibility").value("INVITE_ONLY"));
+    }
+
+    @Test
     void patch_draftDebate_owner_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
@@ -232,6 +256,37 @@ class DebateControllerIT extends BaseIT {
                         .content(patchJson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Patched Title"))
+                .andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @Test
+    void patch_draftDebate_creatorAfterLeaving_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (69, 'Creator Patch', 1, 'DRAFT', 'ONE_VS_ONE', 'INVITE_ONLY', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (231, 69, 1, 'OBSERVER', 'CREATOR', 'LEFT', NOW())
+                """);
+
+        mockMvc.perform(patch("/debates/69")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "settings": {
+                                        "title": "Creator Patch Updated"
+                                    }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Creator Patch Updated"))
                 .andExpect(jsonPath("$.status").value("DRAFT"));
     }
 

@@ -37,9 +37,20 @@ public class DebateDocumentHelper {
         checkReadAccess(doc, userId);
     }
 
+    public void ensureRoomReadAccess(Integer debateId, Integer userId) {
+        var doc = sessionService.findByDebateIdOrThrow(debateId);
+        checkReadAccess(doc, userId, true);
+    }
+
     public DebateSessionDocument findForRead(Integer debateId, Integer userId) {
         var doc = sessionService.findByDebateIdOrThrow(debateId);
         checkReadAccess(doc, userId);
+        return doc;
+    }
+
+    public DebateSessionDocument findForRoomRead(Integer debateId, Integer userId) {
+        var doc = sessionService.findByDebateIdOrThrow(debateId);
+        checkReadAccess(doc, userId, true);
         return doc;
     }
 
@@ -78,8 +89,13 @@ public class DebateDocumentHelper {
     }
 
     private void checkReadAccess(DebateSessionDocument doc, Integer userId) {
+        checkReadAccess(doc, userId, false);
+    }
+
+    private void checkReadAccess(DebateSessionDocument doc, Integer userId, boolean creatorIndependent) {
         var creatorId = doc.getCreator() == null ? null : doc.getCreator().getUserId();
         blockAccessGuard.ensureAllowed(userId, creatorId);
+        if (creatorIndependent && creatorId != null && creatorId.equals(userId)) return;
         if ("PUBLIC".equals(doc.getVisibility())) return;
         if ("INVITE_ONLY".equals(doc.getVisibility())) {
             if (!participantRepository.isParticipant(doc.getDebateId(), userId)) {
