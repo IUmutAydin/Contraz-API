@@ -69,7 +69,7 @@ spring:
           com.founder.userservice.event.club.ClubMemberUnkickedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
           com.founder.userservice.event.club.ClubMemberJoinRequestedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
           com.founder.userservice.event.club.ClubMemberModeratorAssignedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberModeratorRemovedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberModeratorRemovedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent
     listener:
       ack-mode: record
   task:
