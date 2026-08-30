@@ -19,6 +19,7 @@
 - Inbox sorguları notification identity `id` üzerinden keyset cursor kullanır.
 - `source_event_id` idempotency alanıdır; Kafka `__EventId__` header'ından okunur ve payload'a eklenmez.
 - Debate, social ve club notification consumer group'ları sırasıyla `notification-debate-sync`, `notification-social-sync` ve `notification-club-sync` değerlerini kullanır. WebSocket delivery group'u `notification-websocket-sync` değerini kullanır.
+- Club notification kapsamı join request, join request kararları, invite, moderator rol değişikliği ve kick olaylarıdır. Unkick ve Club profil lifecycle olayları inbox bildirimi üretmez; Club'a bağlı debate lifecycle bildirimleri debate event'lerindeki deduplicated recipient listesiyle işlenir.
 - Participant source event'lerinde `userId` recipient veya subject olarak kullanılır; notification DTO'larında actor alanı üretilmez. Join-requested ve declined DTO'larında `userId`, subject participant ID'si olarak korunur.
 - `aggregate_type` ve `aggregate_id` tutulmaz; client hedef bilgisini `notification_type` ve event data'sından üretir.
 - `recipientUserIds` event'ten okunur, fakat notification payload'ına serialize edilmez.
@@ -41,7 +42,7 @@ com.founder.notificationservice/
 ├── event/{club/,debate/,notification/,participant/,social/}
 ├── exception/{error/notification/,handler/}
 ├── kafka/
-│   ├── consumer/{debate/,notification/,user/}
+│   ├── consumer/{club/,debate/,notification/,social/}
 │   ├── inbound/{club/,debate/,participant/,social/}
 │   └── outbox/
 ├── mapper/{event/,notification/}
@@ -62,3 +63,7 @@ POST   /notifications/read-all?through=
 DELETE /notifications
 DELETE /notifications/{id}
 ```
+
+## Test Özeti
+
+**43 test** — 0 failure, 0 error. Kapsam; typed event mapping, Club/social/debate notification sync, idempotency, REST inbox ve WebSocket delivery akışlarını içerir.

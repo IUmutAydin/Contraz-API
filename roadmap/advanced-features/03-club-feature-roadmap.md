@@ -1,8 +1,8 @@
 # Club Feature Roadmap
 
-Durum: Planlama aşaması
+Durum: Uygulandı
 
-Bu doküman yalnızca mimari planı ve uygulama sırasını tanımlar. Bu revizyonda production kodu, migration veya mevcut davranış değiştirilmez.
+Bu doküman Club feature kapsamını, servis sınırlarını ve uygulama sonrası geçerli kararları tanımlar. Uygulama davranışı için servis kodu ve güncel API dokümanları esas alınır.
 
 ## 1. Kesinleşen temel kararlar
 
@@ -13,12 +13,14 @@ Bu doküman yalnızca mimari planı ve uygulama sırasını tanımlar. Bu revizy
 - Debate ile user-service'teki club arasında cross-service foreign key oluşturulmayacak. `debates.club_id` nullable olacak ve debate-service PostgreSQL'indeki yerel `clubs.club_id` alanına FK ile bağlanacak.
 - Club üyelik başvurusu ve daveti için `ClubJoinRequest` veya `ClubInvitation` entity/table oluşturulmayacak.
 - Üyelik lifecycle'ı, debate participant lifecycle'ını taklit eden tek `ClubMembership.status` alanında tutulacak.
-- Club hard delete edilmeyecek. Club `BaseEntity.deleted=true` ile soft delete edilecek; soft-deleted club ve içerikleri kullanıcıya gösterilmeyecek.
+- Club hard delete edilmeyecek. Club `BaseEntity.deleted=true` ile soft delete edilecek; user-service aktif Club listesi, profil ve katılım işlemlerinde silinmiş Club'ı kullanmayacak.
 - Creator ve moderator aynı club yönetim yetkilerine sahip olacak. Tek fark, club'ı soft delete etme yetkisinin yalnızca creator'da olmasıdır.
 - Creator club'dan ayrılamaz; club'ı soft delete edebilir.
 - Unkick işlemi `KICKED -> LEFT` status geçişidir. Kullanıcı otomatik olarak active member yapılmaz; normal join akışıyla tekrar katılabilir.
 - Unkick için kullanıcıya notification gönderilmeyecek.
 - Debate içindeki `JOIN_REQUESTED` ile club içindeki `JOIN_REQUESTED` ayrı lifecycle'lardır. Club moderator'ı debate join request'lerini yönetemez; oda creator/moderator'ı yönetir.
+- Club ve Club-scope debate okuma erişimi membership'den bağımsızdır. `PRIVATE` görünürlük yalnızca katılım kararını `JOIN_REQUESTED` yapar; kicked kullanıcı okuma yapabilir ancak accepted olmadığı için doğrudan katılamaz.
+- Kullanıcı hesabı silindiğinde user-service'teki membership FK'leri `ON DELETE CASCADE` ile temizlenir; Club kaydı creator kimliğini plain `Integer` tuttuğu için açık kalır.
 
 ## 2. Paket yerleşimi
 
@@ -42,11 +44,11 @@ Bu yapı mevcut `entity/user`, `entity/social`, `entity/outbox`, `kafka/event` v
 | Servis | Sorumluluk |
 |---|---|
 | `user-service` | Club profili, membership status/role lifecycle'ı, join, invite, kick/unkick, moderator yönetimi ve club event üretimi |
-| `debate-service` | Club genel bilgilerinin ve membership'lerin yerel `Club`/`ClubMembership` kayıtları, nullable `club_id`, club filtresi, club-scope oda erişimi ve lifecycle recipient merge'ü |
+| `debate-service` | Club genel bilgilerinin ve membership'lerin yerel `Club`/`ClubMembership` kayıtları, nullable `club_id`, club-scope oda katılımı ve lifecycle recipient merge'ü |
 | `notification-service` | Mevcut user/debate consumer kalıplarıyla club yönetimi ve club'a bağlı debate lifecycle notification'ları |
 | `file-service` | Banner için presigned upload, metadata, S3 lifecycle ve profile-picture akışına paralel event üretimi |
 
-Servisler arası senkron REST kullanılmayacak. Debate-service, club üyeliği ve club silinme durumunu yerel `Club`/`ClubMembership` kayıtlarından okuyacak. Event senkronizasyonu henüz tamamlanmadıysa güvenli varsayılan deny uygulanacak.
+Servisler arası senkron REST kullanılmayacak. Debate-service, Club üyeliği ve Club lifecycle durumunu yerel `Club`/`ClubMembership` kayıtlarından okuyacak. Event sync tamamlanmadan gelen membership işlemleri için yerel FK/projection hatası uygun business error olarak ele alınır; ayrıca senkron REST veya consumer içinde başka servise sorgu yapılmaz.
 
 ## 4. Club domain modeli
 
@@ -63,11 +65,11 @@ Servisler arası senkron REST kullanılmayacak. Debate-service, club üyeliği v
 - `visibility`: `PUBLIC` veya `PRIVATE`
 - `BaseEntity` audit alanları ve `deleted`
 
-`user-service` canonical club kaydının yanında, `debate-service` aynı alanları taşıyan yerel bir `Club` entity/table'ı tutacaktır. Club silme işleminde satır fiziksel olarak silinmeyecek. `deleted=true` olduktan sonra:
+`user-service` canonical club kaydının yanında, `debate-service` aynı alanları taşıyan yerel bir `Club` entity/table'ı tutar. Club silme işleminde satır fiziksel olarak silinmez. `deleted=true` olduktan sonra:
 
-- Club listeleme ve profil endpoint'leri club'ı döndürmeyecek.
+- User-service Club listeleme, profil ve yeni katılım işlemlerinde club'ı döndürmeyecek.
 - Debate-service yerel `Club` kaydı club'ın silinmiş durumunu taşıyacak.
-- Club'a bağlı debateler fiziksel olarak korunabilecek, ancak club filtrelerinde ve normal kullanıcı erişiminde gösterilmeyecek.
+- Club'a bağlı debateler fiziksel olarak korunabilecek; genel debate listesi Club filtresi veya ekstra Club scope kısıtlaması uygulamaz.
 - Silinmiş club üzerinden yeni debate oluşturma, join ve club-scope erişim reddedilecek.
 
 ### 4.2 `ClubMembership`
@@ -131,12 +133,13 @@ FK kararı güncellenmiştir:
 - `debate-service.debates.club_id -> debate-service.clubs.club_id` nullable local FK olarak kullanılacak. Bu, club'a bağlı debate üzerindeki Hibernate `Club` ilişkisinin doğrudan okunmasını sağlar.
 - `debate-service.club_memberships.club_id` plain `Integer` olacak; üyelik user-service event'leriyle senkronize edildiği için FK oluşturulmayacak.
 - `user_id`, `creator_user_id` gibi user-service sahipli ID'ler plain `Integer` kalacak; user-service PostgreSQL'ine cross-service FK kurulmayacak.
+- `user-service.club_memberships.club_id` ve `user-service.club_memberships.user_id` aynı PostgreSQL içindeki `Club` ve `User` tablolarına FK ile bağlanacak; iki ilişki de `FetchType.LAZY` olacak ve `ON DELETE CASCADE` kullanacak.
 - `Debate` entity'sinde club ilişkisi `@ManyToOne(fetch = FetchType.LAZY)` ile tutulacak. Ayrı bir explicit join sorgusu bu kararın parçası değildir.
 - Club soft delete edildiğinde local `Club` satırı korunur; debate geçmişinin silinmemesi için `ON DELETE CASCADE` kullanılmayacak.
 
 ## 5. Club API ve yetki sınırı
 
-Endpoint isimleri mevcut controller konvansiyonları incelendikten sonra kesinleştirilecek; işlevsel olarak aşağıdaki yüzey yeterlidir:
+Uygulanan endpoint yüzeyi aşağıdaki gibidir:
 
 | İşlev | Veri modeli |
 |---|---|
@@ -170,7 +173,7 @@ Club join request'leri club creator/moderator'ları tarafından yönetilir. Deba
 
 Yeni bir Kafka mekanizması, application-side publish yolu, generic envelope veya yeni CDC akışı eklenmeyecek. Mevcut outbox + Debezium EventRouter akışı aggregate type üzerinden `user.events`, `social.events` ve `club.events` topic'lerine route edilecek.
 
-Mevcut `user-service.kafka.outbox.OutboxHelper` zaten şu genel çağrıyı destekliyor:
+Mevcut `user-service.kafka.outbox.OutboxHelper` genel çağrısı şu imzayı kullanır:
 
 ```text
 saveOutbox(aggregateId, aggregateType, eventType, payload)
@@ -193,10 +196,10 @@ Event sözleşmesi mevcut debate event'lerini isim ve içerik disiplininde takli
 - `aggregateType` değeri `club`, `aggregateId` değeri club id olacak.
 - Outbox id mevcut `__EventId__` header'ında taşınmaya devam edecek.
 - Yeni generic `eventVersion`, nested context veya farklı bir envelope zorunlu hale getirilmeyecek.
-- Consumer'ın ihtiyaç duyduğu club/member/profile preview alanları event record'unda açıkça taşınacak.
+- Consumer'ın ihtiyaç duyduğu club/member/profile preview alanları event record'unda açıkça taşınır.
 - Debezium consumer'ları enrichment için MongoDB'ye veya başka bir servise gitmeyecek.
 - Mevcut `DefaultErrorHandler`, üç retry, iki saniye backoff ve DLT davranışı korunacak.
-- Yeni event'ler bilinmeyen event'leri yok sayan mevcut `@KafkaHandler(isDefault=true)` davranışıyla geriye dönük uyumlu olacak.
+- Yeni event'ler bilinmeyen event'leri yok sayan mevcut `@KafkaHandler(isDefault=true)` davranışıyla geriye dönük uyumludur.
 
 Önerilen debate-paralel event isimleri:
 
@@ -216,7 +219,7 @@ Event sözleşmesi mevcut debate event'lerini isim ve içerik disiplininde takli
 | `CLUB_MEMBER_MODERATOR_ASSIGNED` | `ClubMemberModeratorAssignedEvent` | Hedef kullanıcıya moderator bildirimi |
 | `CLUB_MEMBER_MODERATOR_REMOVED` | `ClubMemberModeratorRemovedEvent` | Role değişikliğini yerel `ClubMembership` kaydına taşıma |
 
-Membership event içerikleri debate participant event'lerine paralel olmalı: membership id, club id, user id, user preview alanları, role, status, club title ve yalnız ilgili event'lerde `recipientUserIds`. Club profile event'leri debate-service'teki yerel `Club` kaydı için title, description, rules, visibility, banner snapshot ve deleted durumunu taşımalı.
+Membership event içerikleri debate participant event'lerine paralel olarak membership id, club id, user id, user preview alanları, role, status, club title ve yalnız ilgili event'lerde `recipientUserIds` taşır. Club profile event'leri debate-service'teki yerel `Club` kaydı için title, description, rules, visibility, banner snapshot ve deleted durumunu taşır.
 
 `debate-service` yeni club event record'larını `club.events` topic'indeki `debate-club-sync` consumer'ıyla tüketmeli. `notification-service` aynı topic'i `notification-club-sync` grubuyla, file-service ise `file-club-sync` grubuyla tüketmeli. Sosyal event'ler `social.events` üzerinden ayrı consumer gruplarına route edilmeli. Topic ve group değişikliklerinde mevcut offset'lerin yeni group'lara taşınmayacağı ve `auto.offset.reset=earliest` nedeniyle yeni group'ların mevcut topic geçmişini replay edebileceği dikkate alınmalı.
 
@@ -224,16 +227,16 @@ Membership event içerikleri debate participant event'lerine paralel olmalı: me
 
 ### 7.1 Şema ve filtre
 
-- `Debate` entity, request/response DTO'ları ve mapper'lara nullable `clubId` eklenecek.
-- `debates.club_id` yeni Flyway migration ile nullable eklenecek ve debate-service içindeki `Club` tablosuna yerel FK verilecek; cross-service FK olmayacak.
+- `Debate` entity, request/response DTO'ları ve mapper'larda nullable `clubId` bulunur.
+- `debates.club_id` nullable local FK olarak debate-service içindeki `Club` tablosuna bağlanır; cross-service FK yoktur.
 - Club'a bağlı olmayan mevcut debateler değişmeden çalışacak.
-- Club debate listeleme için mevcut genel listeye `clubId` filtresi veya mevcut URL konvansiyonuna uygun `club/{clubId}/debates` endpoint'i eklenebilir.
-- Gerçek repository sorgularına göre `club_id`, `club_id + deleted` ve sıralama alanları için index eklenecek.
-- Uygulanmış migration'lar değiştirilmeyecek.
+- Debate listeleri geneldir; `GET /debates` ve `GET /debates/live` için Club scope'a özel filtre veya ekstra liste kısıtlaması uygulanmaz.
+- Gerçek repository sorgularına göre `club_id`, `club_id + deleted` ve sıralama alanları için index eklenmiştir.
+- Uygulanmış migration'lar değiştirilmez.
 
 ### 7.2 Visibility ve erişim
 
-Mevcut `DebateVisibility` değerleri `PUBLIC` ve `INVITE_ONLY`. Bunlara yeni `CLUB` scope'u eklenmesi planlanıyor.
+`DebateVisibility` değerleri `PUBLIC`, `INVITE_ONLY` ve `CLUB` olarak uygulanır.
 
 - `clubId=null` ise mevcut public/invite-only davranışı korunur.
 - `clubId` verilen debate'in creator'ı yerel `ClubMembership` kaydında `status=ACCEPTED` olan bir club member olmalıdır.
@@ -242,11 +245,11 @@ Mevcut `DebateVisibility` değerleri `PUBLIC` ve `INVITE_ONLY`. Bunlara yeni `CL
 - Bu debate request'ini yalnız debate creator/moderator'ı kabul veya reddedebilir. Club moderator'ı, club moderator olsa bile oda request'ini yönetemez.
 - Club status'u `KICKED`, `LEFT`, `DECLINED` veya yerel `ClubMembership` kaydı bulunmayan kullanıcı active club member değildir.
 - `KICKED -> LEFT` unkick sonrası kullanıcı otomatik olarak odaya alınmaz; club'a normal şekilde yeniden katıldıktan sonra club-scope debate erişebilir.
-- Club soft-deleted ise club'a bağlı debate yaratma, filtreleme, join ve normal kullanıcı okuması kapatılır.
+- Club membership ve Club scope kararları yerel projection üzerinden yürütülür; Club read erişimi membership veya kick durumuyla sınırlandırılmaz.
 
 ### 7.3 Debate lifecycle recipient'ları
 
-Mevcut `DebateStartedEvent`, `DebateCompletedEvent`, `DebateCancelledEvent` ve `DebateDepletedEvent` record'larında bulunan `recipientUserIds` alanı kullanılmaya devam edecek. Club'a bağlı event record'larına nullable `clubId` ve gerekiyorsa güvenli club title snapshot'ı additive alan olarak eklenecek; club'sız event'lerde bu alan null kalacak.
+Mevcut `DebateStartedEvent`, `DebateCompletedEvent`, `DebateCancelledEvent` ve `DebateDepletedEvent` record'larında bulunan `recipientUserIds` alanı kullanılmaya devam eder. Club snapshot alanları yalnız ihtiyaç duyulan event sözleşmesine eklenir; mevcut başlangıç event'i club id, title ve banner ref taşır. Club'sız event'lerde bu alanlar null kalır.
 
 Club'a bağlı debate lifecycle event'i üretilirken:
 
@@ -254,10 +257,10 @@ Club'a bağlı debate lifecycle event'i üretilirken:
 mevcut debate katılımcıları
     + yerel `ClubMembership` kayıtlarındaki ACCEPTED club member id'leri
     -> duplicate id'leri kaldır
-    -> recipientUserIds
+    -> `recipientUserIds`
 ```
 
-Club üyesi sayısı için business limit konulmayacak. Ancak mevcut `recipientUserIds` modelinin Kafka payload boyutu yüksek üyeli club senaryosuyla test edilecek. Mevcut mekanizma kapasiteyi karşılamazsa ayrı bir RFC açılacak; bu roadmap yeni bir fan-out mekanizmasını varsayılan olarak eklemiyor.
+Club üyesi sayısı için business limit konulmayacak. Ancak mevcut `recipientUserIds` modelinin Kafka payload boyutu yüksek üyeli Club senaryosuyla test edilecek. Mevcut mekanizma kapasiteyi karşılamazsa ayrı bir RFC açılacak; bu roadmap yeni bir fan-out mekanizmasını varsayılan olarak eklemiyor.
 
 ### 7.4 `DebateDetailResponse` read model join kararı
 
@@ -267,39 +270,35 @@ Club bilgisi request sırasında user-service'e veya başka bir servise gidilere
 |---|---|
 | Debate-service PostgreSQL `Club` | Create/update/patch yetki kontrolü ve PostgreSQL'den dönen write response mapping'i |
 | Debate-service PostgreSQL `ClubMembership` | Club üyeliği, role/status kontrolü ve lifecycle recipient listesi |
-| MongoDB `DebateSessionDocument.club` | Normal detail/list read path'i için full club snapshot; club update event'iyle propagation yapılmayacak |
-| Redis `LiveDebateDocument` | Club propagation kapsamı dışında; LIVE cache club detail'in source of truth'u değil |
+| MongoDB `DebateSessionDocument.club` | Normal detail/list read path'i için yalnız `clubId`, `title` ve `bannerRef` snapshot'ı; bağımsız Club update event'iyle propagation yapılmayacak |
+| Redis `LiveDebateDocument` | LIVE list/read path'inde yalnız `clubId`, `clubTitle` ve `clubBannerRef`; bağımsız Club update event'iyle propagation yapılmayacak |
 
-Mevcut kodda `GET /debates/{id}` session gövdesini MongoDB'den alır; LIVE durumda Redis yalnızca participant ve side count'larına dahil olur. Buna karşılık LIVE list/read path'i `LiveDebateDocument` üzerinden map edilir. Club içeren `DebateDetailResponse` MongoDB'deki `ClubEmbed` üzerinden üretilecektir. Redis'ten doğrudan dönen LIVE response club detayını garanti etmeyecek; aksi bir ürün kararı verilirse club snapshot'ının update propagation olmadan stale kalacağı kabul edilmelidir.
+Mevcut kodda `GET /debates/{id}` session gövdesini MongoDB'den alır; LIVE list/read path'i Redis `LiveDebateDocument` üzerinden map edilir. Club içeren response'larda MongoDB `ClubEmbed` veya Redis'in üç alanlı Club snapshot'ı kullanılır. Redis cache source of truth değildir ve Club description, rules, visibility veya deleted alanlarını taşımaz.
 
-MongoDB session document'ına response seviyesinde bir `ClubEmbed` eklenmeli:
+MongoDB session document'ındaki `ClubEmbed` yalnız şu alanları taşır:
 
 ```text
 clubId
 title
-description
-rules
-bannerRef veya bannerUrl
-visibility
-deleted
+bannerRef
 ```
 
-Redis OM tarafında mevcut `LiveDebateDocument` düz alan yaklaşımı korunmalı. Club detail alanları Redis'e eklenmeyecek ve `ClubUpdatedEvent`/`ClubDeletedEvent` ile Redis update veya invalidation yapılmayacak. LIVE response ileride club detail döndürmek isterse bu, ayrı bir cache tutarlılığı kararı olarak ele alınmalı.
+Redis OM tarafında mevcut `LiveDebateDocument` düz alan yaklaşımı korunur. Club snapshot'ı `clubId`, `clubTitle` ve `clubBannerRef` alanlarıyla sınırlıdır; `ClubUpdatedEvent`/`ClubDeletedEvent` ile Redis update veya invalidation yapılmaz.
 
-`DebateArgumentDocument`, `DebateMessageDocument`, `DebateReactionDocument`, `DebateParticipantDocument` ve `LiveParticipantDocument` içine full club embed eklenmeyecek. Bu document'lar zaten debate id/session scope'u üzerinden okunuyor. `SessionEmbed` içine yalnızca child-level club filtresi gerçekten gerekirse `clubId` eklenebilir.
+`DebateArgumentDocument`, `DebateMessageDocument`, `DebateReactionDocument`, `DebateParticipantDocument` ve `LiveParticipantDocument` içine full Club embed eklenmez. Bu document'lar zaten debate id/session scope'u üzerinden okunur; `SessionEmbed` içinde de Club alanı bulunmaz.
 
 ### 7.5 Club event sync ve indexler
 
-Club event'leri için `ClubEventHandler` yalnızca debate-service PostgreSQL'indeki yerel entity'leri güncellemelidir:
+Club event'leri için `ClubEventConsumer` event'i `ClubSyncService`'e iletir; servis yalnızca debate-service PostgreSQL'indeki yerel entity'leri günceller:
 
 1. `ClubCreatedEvent`, `ClubUpdatedEvent` ve `ClubDeletedEvent` ile yerel `Club` kaydı güncellenir.
 2. Debate oluşturma/güncelleme event'inin taşıdığı club snapshot'ı, ilgili `DebateSessionDocument.club` alanına yazılır.
 3. `ClubUpdatedEvent` veya `ClubDeletedEvent` sonrasında MongoDB `updateMulti` çalıştırılmaz; mevcut `ClubEmbed` snapshot'ı bilinçli olarak propagation edilmez.
 4. Redis'teki LIVE cache'e club update veya invalidation uygulanmaz.
 
-`ClubEmbed` bu nedenle oluşturulma/güncellenme anındaki snapshot'tır; club profilindeki sonraki değişiklikler Mongo detail document'ına otomatik yansıtılmaz. Soft-deleted club erişim ve listeleme kararları snapshot'a güvenmemeli, güncel yerel `Club.deleted` kaydı üzerinden kontrol edilmelidir.
+`ClubEmbed` ve Redis Club alanları bu nedenle debate event'i işlendiği andaki snapshot'tır; Club profilindeki sonraki değişiklikler Mongo detail document'ına veya Redis LIVE cache'e otomatik yansıtılmaz. Club okuma ve katılım kararları snapshot'taki genişletilmiş alanlara dayanmaz.
 
-MongoDB indexleri gerçek filtre ve sıralama sorgularıyla birlikte yeniden gözden geçirilmeli. Club filtresi için en azından `club.clubId` ve kullanılan `status/createdAt` alanlarının birlikte sorgulanıp sorgulanmadığı incelenmeli; uygun compound index yeni index tanımıyla eklenmeli. `club.deleted` snapshot alanı propagation edilmeyeceği için güncel silinme kontrolünün tek kaynağı olarak kullanılmamalı. Redis'te club filtresi veya club alanı tutulmayacağı için club'a özel Redis index'i eklenmeyecek.
+MongoDB indexleri gerçek filtre ve sıralama sorgularıyla birlikte düzenlenmiştir. Debate session sorguları için `club.clubId`, `status` ve `createdAt` alanlarını kapsayan compound index bulunur. Redis'te Club filtresi veya genişletilmiş Club alanı tutulmadığı için Club'a özel Redis index'i yoktur.
 
 Başlangıç kararı: Debate detail join'i için ayrıca Mongo `ClubDocument` oluşturulmayacak. `ClubEmbed`, `DebateSessionDocument` içinde snapshot olarak yeterli kabul edilecek. Ayrı collection yalnızca debate-service bağımsız club arama/browse read modelinin sahibi olursa yeniden değerlendirilecek.
 
@@ -344,81 +343,81 @@ presigned upload URL
 
 Mevcut file-service profile-picture metadata'sı doğrudan user'a bağlıdır (`user_id`, `object_key`, `FileStatus`). Bu yüzden `user_id` alanını club id gibi sessizce kullanmak doğru kabul edilmeyecek.
 
-Club banner için file-service içinde profile-picture tablosundan ayrı `ClubBannerMetadata` entity/table'ı tutulacak. Bu tabloda en az `club_id`, `object_key`, `status` ve audit alanları bulunacak; `club_id` user-service'e ait olduğu için cross-service FK kurulmayacak.
+Club banner için file-service içinde profile-picture tablosundan ayrı `ClubBannerMetadata` entity/table'ı tutulur. Bu tabloda `club_id`, `object_key`, `status` ve audit alanları bulunur; `club_id` user-service'e ait olduğu için cross-service FK kurulmaz.
 
-Profile-picture ve club-banner metadata cleanup işlemleri tek `FileCleanupScheduler` tarafından yürütülecek. Club için ikinci scheduler oluşturulmayacak. Banner event'i için mevcut profile-picture event/consumer düzeni taklit edilecek, ayrı bir publish mekanizması eklenmeyecek.
+Profile-picture ve club-banner metadata cleanup işlemleri tek `FileCleanupScheduler` tarafından yürütülür. Club için ikinci scheduler yoktur. Banner event'i mevcut profile-picture event/consumer düzenine paralel çalışır; ayrı bir publish mekanizması eklenmez.
 
 ## 10. Uygulama fazları
 
-### Phase 0 — Mevcut kod ve karar envanteri
+### Phase 0 — Mevcut kod ve karar envanteri ✅
 
-- `ParticipantStatus`, participant service transition'ları ve debate moderator authorization akışı belgelenir.
-- `OutboxHelper`, `EventType`, outbox migration, Debezium EventRouter, `__EventId__` header ve mevcut topic/group değerleri çıkarılır.
-- `club.events` içindeki debate, file ve notification club consumer'ları ile `social.events` içindeki social consumer'lar doğrulanır.
-- `recipientUserIds` üretim noktası, notification idempotency ve yüksek recipient payload sınırı ölçülür.
-- `ClubBannerMetadata`, presigned flow ve mevcut `FileCleanupScheduler` ile ortak cleanup sorguları doğrulanır.
-- Club list/filter endpoint'i ve `CLUB` visibility adı kesinleştirilir.
-- LIVE response'un club detail içermediği ve `LiveDebateDocument`'ın club read modeline dönüştürülmediği doğrulanır.
-- MongoDB `debate_sessions` club filtresi, soft-delete filtresi ve sıralama sorguları gözden geçirilerek compound index taslağı hazırlanır.
+- `ParticipantStatus`, participant service transition'ları ve debate moderator authorization akışı belgelenmiştir.
+- `OutboxHelper`, `EventType`, outbox migration, Debezium EventRouter, `__EventId__` header ve mevcut topic/group değerleri çıkarılmıştır.
+- `club.events` içindeki debate, file ve notification Club consumer'ları ile `social.events` içindeki social consumer'lar doğrulanmıştır.
+- `recipientUserIds` üretim noktası, notification idempotency ve recipient payload sınırı için test kapsamı eklenmiştir.
+- `ClubBannerMetadata`, presigned flow ve mevcut `FileCleanupScheduler` ile ortak cleanup yolu doğrulanmıştır.
+- Club listesi için ayrı debate filtresi eklenmemiş, `CLUB` visibility uygulanmıştır.
+- LIVE response Club snapshot'ının `LiveDebateDocument` üzerinde id, title ve banner ile sınırlı olduğu doğrulanmıştır.
+- MongoDB `debate_sessions` için Club, status ve createdAt alanlarını kapsayan compound index eklenmiştir.
 
-Çıkış kriteri: Varsayılan Kafka veya file-service tasarımı değil, gerçek mevcut kodla uyumlu net bir ADR seti bulunmalı.
+Çıkış kriteri: Gerçek mevcut kodla uyumlu Club kapsamı ve event sözleşmesi karşılanmıştır.
 
-### Phase 1 — User-service Club ve Membership
+### Phase 1 — User-service Club ve Membership ✅
 
-- `Club` ve `ClubMembership` entity/repository/mapper/service/controller katmanları eklenir.
-- Membership status enum'u participant lifecycle ile paralel uygulanır.
-- Club, membership, status ve gerekli index/unique constraint migration'ları eklenir.
-- Public/private join, invite, request, accept/decline, kick/unkick, role ve soft delete uygulanır.
-- Creator/moderator authorization ile creator'ın leave/delete kuralları test edilir.
+- `Club` ve `ClubMembership` entity/repository/mapper/service/controller katmanları eklendi.
+- Membership status enum'u participant lifecycle ile paralel uygulandı.
+- Club, membership, status ve gerekli index/unique constraint migration'ları eklendi.
+- Public/private join, invite, request, accept/decline, kick/unkick, role ve soft delete uygulandı.
+- Creator/moderator authorization ile creator'ın leave/delete kuralları test edildi.
 
 Çıkış kriteri: User-service, ayrı request/invitation entity'si olmadan club source of truth olarak tutarlı çalışır.
 
-### Phase 2 — Mevcut Kafka outbox genişletmesi
+### Phase 2 — Mevcut Kafka outbox genişletmesi ✅
 
-- User-service `EventType` enum'una club event class'ları eklenir.
-- `OutboxHelper` mevcut genel overload'ı ile `aggregateType=club`, `aggregateId=clubId` kullanacak şekilde genişletilir.
+- User-service `EventType` enum'una Club event class'ları eklendi.
+- `OutboxHelper` mevcut genel metodu ile `aggregateType=club`, `aggregateId=clubId` kullanır.
 - Club ve membership değişikliği aynı transaction içinde outbox'a yazılır.
-- Debate create/update/lifecycle event'lerine gerekli nullable `clubId` ve club snapshot alanları eklenir.
-- Debate-service `ClubEventHandler` ve notification user consumer'ı mevcut topic/handler/error flow'u taklit eder.
-- Serialization, key, header, duplicate, retry ve DLT testleri eklenir.
+- Gerekli debate event'lerine Club snapshot alanları eklendi.
+- Debate-service `ClubEventConsumer` event'i servis seviyesindeki `ClubSyncService`'e aktarır; notification consumer'ı mevcut topic/error flow'unu kullanır.
+- Serialization, key, header, duplicate, retry ve DLT testleri eklendi.
 
-Çıkış kriteri: Yeni bir Kafka mekanizması olmadan club değişiklikleri `user.events` üzerinden güvenilir biçimde tüketilir.
+Çıkış kriteri: Yeni bir Kafka mekanizması olmadan club değişiklikleri `club.events` üzerinden güvenilir biçimde tüketilir.
 
-### Phase 3 — Debate local Club entity'leri ve şema
+### Phase 3 — Debate local Club entity'leri ve şema ✅
 
-- Debate-service `Club`/`ClubMembership` tabloları ve idempotent event handler eklenir.
+- Debate-service `Club`/`ClubMembership` tabloları ve idempotent event sync servisi eklendi.
 - Club deleted/status/role/membership bilgileri yerel entity'lerde tutulur.
-- Nullable `debates.club_id`, yerel Club FK'si, `CLUB` visibility ve gerekli index migration'ları eklenir.
-- `DebateSessionDocument` içine debate oluşturma/güncelleme event'inden gelen `ClubEmbed` eklenir; `LiveDebateDocument` içine club alanı eklenmez.
-- Club event'lerinin yerel `Club` entity'sini güncellemesi eklenir; MongoDB `ClubEmbed` veya Redis için club update propagation eklenmez.
-- `club.clubId` ve kullanılan debate status/sıralama alanları için gözden geçirilen MongoDB index'leri eklenir.
-- DTO/mapper/repository/list filter değişiklikleri yapılır.
+- Nullable `debates.club_id`, yerel Club FK'si, `CLUB` visibility ve gerekli index migration'ları eklendi.
+- `DebateSessionDocument` içine `ClubEmbed`, `LiveDebateDocument` içine yalnız id/title/banner alanları eklendi.
+- Club event'leri yerel `Club` entity'sini günceller; MongoDB Club snapshot'ı veya Redis için bağımsız update propagation yapılmaz.
+- `club.clubId`, status ve createdAt alanlarını kapsayan MongoDB index eklendi.
+- DTO, mapper ve repository değişiklikleri uygulandı; debate listeleri genel kaldı.
 
 Çıkış kriteri: Debate-service user-service'e REST çağrısı yapmadan club erişim kararını verebilir; club'sız debate regresyonu yoktur.
 
-### Phase 4 — Club-aware debate ve request ayrımı
+### Phase 4 — Club-aware debate ve request ayrımı ✅
 
-- Active club member'ın club üzerinden debate açması uygulanır.
+- Accepted Club member'ın Club üzerinden debate açması uygulanır.
 - `CLUB` scope direct join davranışı uygulanır.
-- Member olmayan kullanıcının request'i `DebateParticipant` üzerinde tutulur.
-- Debate request kararı debate creator/moderator'ına bırakılır; club moderator'ı bu akışa dahil edilmez.
-- Club soft delete, kicked/left membership ve event senkronizasyon gecikmesi senaryoları test edilir.
+- Accepted olmayan kullanıcının request'i `DebateParticipant` üzerinde tutulur.
+- Debate request kararı debate creator/moderator'ına bırakılır; Club moderator'ı bu akışa dahil edilmez.
+- Club read erişimi membership/kick durumundan bağımsızdır; kick yalnız doğrudan katılımı etkiler.
 
-### Phase 5 — Notification ve lifecycle merge
+### Phase 5 — Notification ve lifecycle merge ✅
 
-- Club management event'leri notification mapping'e eklenir.
-- Unkick için notification mapping eklenmez.
-- Debate lifecycle event'lerinde participant + active club member recipient merge/dedup uygulanır.
-- Club update event'inin PostgreSQL `Club` kaydını güncellediği; MongoDB `ClubEmbed` ve Redis LIVE cache'in güncellenmediği doğrulanır.
-- Inbox idempotency, WebSocket event mapping ve yüksek recipient sayısı test edilir.
+- Club management event'leri notification mapping'e eklendi.
+- Unkick için notification mapping eklenmedi.
+- Debate lifecycle event'lerinde participant + accepted Club member recipient merge/dedup uygulanır.
+- Club update event'i PostgreSQL `Club` kaydını günceller; MongoDB `ClubEmbed` ve Redis LIVE cache bağımsız Club event'iyle güncellenmez.
+- Inbox idempotency, WebSocket event mapping ve recipient listesi test edildi.
 
-### Phase 6 — Banner ve rollout
+### Phase 6 — Banner ve rollout ✅
 
-- Ayrı `ClubBannerMetadata` tablosu ve mevcut `FileCleanupScheduler` ile ortak cleanup yolu uygulanır.
-- Presigned upload, confirm, cleanup ve banner event bridge test edilir.
-- Önce shadow entity-sync/consumer doğrulaması yapılır; mevcut club'sız debate ve notification akışları korunur.
-- Event senkronizasyon gecikmesi, DLT, duplicate event, soft-deleted club visibility ve payload boyutu metrikleri eklenir.
-- Club debate yaratma ve `CLUB` scope feature flag ile kademeli açılır.
+- Ayrı `ClubBannerMetadata` tablosu ve mevcut `FileCleanupScheduler` ile ortak cleanup yolu uygulandı.
+- Presigned upload, confirm, cleanup ve banner event bridge test edildi.
+- Club'sız debate ve notification akışları korunur.
+- Event retry, DLT, duplicate event ve payload davranışları mevcut Kafka standardı ile doğrulanır.
+- Club debate yaratma ve `CLUB` scope mevcut endpoint'lerle kullanıma açıktır; ayrı feature flag gerektirmez.
 
 ## 11. Test kapsamı
 
@@ -426,12 +425,13 @@ Profile-picture ve club-banner metadata cleanup işlemleri tek `FileCleanupSched
 - Public/private join, invite, accept/decline, leave, kick/unkick testleri
 - `KICKED -> LEFT` unkick sonrası yeniden join davranışı
 - Creator/moderator aynı yetki seti ve creator-only soft delete testleri
-- Soft-deleted club ve club'a bağlı debate'lerin kullanıcıya görünmemesi
+- Soft-deleted Club'ın user-service aktif işlemlerinden çıkarılması; mevcut Club/debate kayıtlarının fiziksel olarak korunması
 - Outbox transaction, `aggregateid`, `aggregatetype=club`, event record serialization ve `__EventId__` header testleri
-- Debate local `Club`/`ClubMembership` replay/idempotency ve `ClubEventHandler` testleri
-- Nullable `clubId`, `CLUB` visibility, club filter ve index sorgu testleri
-- `DebateSessionDocument.club` snapshot yazımı, soft-deleted club filtreleri ve Mongo `updateMulti` kullanılmadığı doğrulanır
-- LIVE response'un club detail içermeyen `LiveDebateDocument` cache sözleşmesine uygunluğu test edilir
+- Debate local `Club`/`ClubMembership` replay/idempotency ve `ClubEventConsumer`/`ClubSyncService` testleri
+- Nullable `clubId`, `CLUB` visibility, genel debate listesi ve index sorgu testleri
+- `DebateSessionDocument.club` snapshot yazımı ve Mongo `updateMulti` kullanılmadığı doğrulanır
+- LIVE response'un `LiveDebateDocument` içindeki yalnız id/title/banner cache sözleşmesine uygunluğu test edilir
+- Club ve Club-scope debate read erişiminin membership/kick durumundan bağımsız olduğu test edilir
 - Club update sonrası Mongo `ClubEmbed` ve Redis LIVE cache'in otomatik güncellenmediği doğrulanır
 - Club request ile debate participant request'inin ayrı authorization testleri
 - Participant + club member recipient merge, deduplication ve notification inbox idempotency testleri
@@ -441,12 +441,12 @@ Profile-picture ve club-banner metadata cleanup işlemleri tek `FileCleanupSched
 
 Build ve test doğrulaması proje kuralına uygun olarak yalnızca `scripts/dev.sh` üzerinden yapılmalı; her fazda en dar ilgili servis ve test pattern'i seçilmeli.
 
-## 12. Uygulamaya başlamadan kapatılacak son kararlar
+## 12. Kapatılan kararlar
 
-1. Yeni visibility enum değeri kesin olarak `CLUB` mı olacak, yoksa mevcut terminolojiye uygun başka bir isim mi kullanılacak?
-2. Club filter için mevcut debate liste endpoint'ine `clubId` parametresi mi, yoksa ayrı bir club-debate endpoint'i mi kullanılacak?
-3. Moderator invite'inde hedef membership satırı `role=MODERATOR, status=INVITED` olarak mı oluşturulacak ve kabul adımı hangi endpoint ile yapılacak?
-4. Club soft delete sonrası mevcut debateler yalnızca gizlenecek mi, yoksa ayrıca `CANCELLED`/başka bir debate state'e mi taşınacak? İlk varsayım: fiziksel olarak korunur ve kullanıcıya gösterilmez.
-5. Ayrı Mongo `ClubDocument` başlangıç kapsamına alınmayacak; `ClubEmbed` propagation yapılmayacak. Yalnızca bağımsız club browse ihtiyacı ortaya çıkarsa yeniden değerlendirilecek.
+1. Club-scope visibility değeri `CLUB` olarak uygulanmıştır.
+2. Debate listeleri genel kalır; `GET /debates` ve `GET /debates/live` için Club filtresi veya ekstra Club scope kısıtlaması yoktur.
+3. Moderator invite'inde hedef membership satırı `role=MODERATOR, status=INVITED` olabilir; kabul adımı mevcut membership accept endpoint'iyle yürür.
+4. Club soft delete mevcut Club ve debate satırlarını fiziksel olarak silmez. User-service aktif Club işlemlerinde silinmiş Club'ı dışarıda bırakır; kullanıcı hesabı silinince Club kaydı açık kalır.
+5. Ayrı Mongo `ClubDocument` yoktur. `ClubEmbed` ve Redis LIVE Club alanları yalnız id, title ve banner snapshot'ı taşır; bağımsız Club update propagation yapılmaz.
 
-Bu kararlar kapatıldıktan sonra ilk gerçek uygulama session'ı Phase 1'den önce yalnızca Phase 0 kod/sözleşme envanteri ve ADR'lerle başlatılmalı; bu roadmap revizyonu herhangi bir production davranışı uygulamaz.
+Bu kararlar ve fazlar uygulanmıştır. Ayrıntılı endpoint, event, error code ve cache sözleşmeleri için `api-docs/11-clubs.md` ve servis kılavuzları esas alınır.

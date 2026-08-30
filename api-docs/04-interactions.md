@@ -150,3 +150,5 @@ Açıklamalar: `07-error-codes.md`. Burada sadece numaralar + isim:
 | POST /debates/{id}/vote/close | 400, 409 NOT_CREATOR_OR_MODERATOR |
 
 Detay: Swagger → Debate Chat, Debate Action, Debate Vote
+
+Club-scope debate'de chat, argument, reaction ve vote yetkileri participant status/side kurallarıyla aynıdır; club membership yalnız debate'e ilk katılım durumunu etkiler. Club kuralları için `11-clubs.md`.

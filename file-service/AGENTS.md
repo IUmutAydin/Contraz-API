@@ -17,7 +17,8 @@
 - **PESSIMISTIC_WRITE YOK** — Application-level idempotency + PG UNIQUE constraint yeterli
 - **Presigned URL pattern** — Client S3'e direkt yükler (upload URL) / direkt indirir (download URL)
 - **Profile picture events:** confirm → `ProfilePictureUploadedEvent` publish (userId, profilePictureUrl, objectKey)
-- **S3 dual bucket** — `debateBucket` (reusable for LiveKit recordings) + `profilesBucket` (profile pictures)
+- **Club banner events:** confirm → `ClubBannerUploadedEvent` publish (clubId, fileId, bannerUrl, objectKey)
+- **S3-compatible storage** — profile picture ve Club banner metadata'sı aynı yapılandırılabilir profiles bucket içinde tutulur
 - **File lifecycle:** PENDING → (confirm → COMPLETED) | (cleanup → FAILED) | (delete → DELETED)
 - **FileValidator:** Extension + MIME compatibility + size validation. Sadece image types (png, jpeg, gif, webp)
 - **R2-ready:** S3Config separate presigner endpoint, configurable path-style access, conditional bucket auto-creation
@@ -49,16 +50,16 @@ com.founder.fileservice/
 │   ├── FileStatus.java                     ← PENDING, COMPLETED, FAILED, DELETED (PG native enum)
 │   └── outbox/
 │       ├── OutboxEvent.java                ← Outbox event entity
-│       └── EventType.java                  ← PROFILE_PICTURE_UPLOADED (has eventClass)
+│       └── EventType.java                  ← PROFILE_PICTURE_UPLOADED, CLUB_BANNER_UPLOADED (has eventClass)
 ├── event/
 │   ├── club/ClubBannerUploadedEvent.java   ← clubId, fileId, bannerUrl, objectKey
 │   └── profile/ProfilePictureUploadedEvent.java ← userId, profilePictureUrl, objectKey
 ├── exception/
 │   ├── error/
-│   │   ├── club/{ClubAccessDeniedException,ClubBannerAccessDeniedException,ClubBannerNotFoundException,ClubBannerStateInvalidException}.java
-│   │   └── profile/{FileNotFoundException,FileOwnershipException,FileTooLargeException,UnsupportedFileTypeException}.java
+│   │   ├── club/{ClubAccessDeniedException}.java
+│   │   └── file/{FileAccessDeniedException,FileNotFoundException,FileStateInvalidException,FileTooLargeException,UnsupportedFileTypeException}.java
 │   └── handler/
-│       ├── BusinessErrorCodes.java         ← 11 codes (500-510 range)
+│       ├── BusinessErrorCodes.java         ← 9 codes (500-508 range)
 │       ├── FileExceptionHandler.java       ← @Order(1), domain handler
 │       ├── GlobalExceptionHandler.java     ← @Order(), catch-all
 │       └── ExceptionResponse.java
@@ -89,7 +90,7 @@ com.founder.fileservice/
 └── service/
     ├── club/{ClubAccessService,ClubBannerService}.java
     ├── profile/ProfilePictureService.java ← FilePersistenceHelper kullanır, confirm sonrası eski resimleri temizler, outbox publish
-    ├── S3Service.java                     ← Dual bucket, presigned URLs, bucket adları s3Properties'den okunur
+    ├── S3Service.java                     ← Presigned URLs, bucket adı s3Properties'den okunur
     ├── FilePersistenceHelper.java         ← @Transactional DB işlemleri, @Lazy self-injection yerine
     ├── FileValidator.java                 ← Extension + MIME + size validation (image types only)
     └── FileCleanupService.java            ← Per-item TX, S3 delete outside TX, user delete cleanup
@@ -97,7 +98,8 @@ com.founder.fileservice/
 src/main/resources/
 ├── application.yml                        ← spring.application.name + config.import
 └── db/migration/
-    └── V1__create_file_metadata_and_outbox.sql  ← file_status enum, profile_picture_metadata, outbox_events
+    ├── V1__create_file_metadata_and_outbox.sql  ← file_status enum, profile_picture_metadata, outbox_events
+    └── V2__create_club_banner_metadata.sql      ← club_banner_metadata, club_membership_access ve index'ler
 ```
 
 ---
@@ -117,7 +119,7 @@ src/main/resources/
 
 ## 4. Servis İçeriği Hakkında Özet
 
-File-service; profil resmi yükleme/indirme işlemlerini presigned URL pattern'i ile yönetir. S3-compatible storage (MinIO dev / Cloudflare R2 prod) üzerinde dual bucket yapısı kullanır: `debateBucket` (reusable for LiveKit recordings) + `profilesBucket` (profil resimleri). Profil resmi onayı sırasında `ProfilePictureUploadedEvent` outbox pattern ile Kafka'ya publish edilir; user-service bu event'i consume ederek UserProfile'ı otomatik günceller.
+File-service; profil resmi ve Club banner yükleme/indirme işlemlerini presigned URL pattern'i ile yönetir. S3-compatible storage (MinIO dev / Cloudflare R2 prod) içinde yapılandırılabilir profiles bucket kullanır. Profil resmi onayı `ProfilePictureUploadedEvent`, Club banner onayı `ClubBannerUploadedEvent` üretir; user-service ilgili event'leri consume ederek UserProfile veya Club projection'ını günceller.
 
 ### API Endpoints
 
@@ -125,13 +127,17 @@ File-service; profil resmi yükleme/indirme işlemlerini presigned URL pattern'i
 |--------|------|------|----------|
 | POST | `/files/profile-pictures` | Header | Presigned upload URL oluştur (profil resmi) |
 | POST | `/files/profile-pictures/{fileId}/confirm` | Header | Profil resmi onayı |
-| DELETE | `/files/profile-pictures/{fileId}` | Header | Profil resmi sil |
+
+| POST | `/files/clubs/{clubId}/banner` | Header | Club banner için presigned upload URL oluştur |
+| POST | `/files/clubs/{clubId}/banner/{fileId}/confirm` | Header | Club banner upload'ını doğrula ve event üret |
 
 ### Entities
 
 | Entity | Key Fields |
 |--------|-----------|
 | ProfilePictureMetadata | id, userId, originalName, objectKey (unique), contentType, sizeBytes, status (FileStatus), expiresAt |
+| ClubBannerMetadata | id, clubId, uploadedByUserId, originalName, objectKey (unique), contentType, sizeBytes, status, expiresAt |
+| ClubMembershipAccess | clubId, userId, role, status — banner manager yetkisi için local projection |
 | OutboxEvent | id, aggregateId, aggregateType, payloadType, payload, createdAt |
 
 ### Kafka Events
@@ -139,21 +145,22 @@ File-service; profil resmi yükleme/indirme işlemlerini presigned URL pattern'i
 | Event | Trigger |
 |-------|---------|
 | ProfilePictureUploadedEvent | confirmProfilePicture() — S3 HEAD doğrulama sonrası |
+| ClubBannerUploadedEvent | confirmClubBanner() — S3 HEAD doğrulama sonrası |
 
 > Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
 
 ### Outbox Pattern
 
 ```
-ProfilePictureService.save() + OutboxHelper.saveOutbox() — same @Transactional
-    → Debezium CDC (PostgreSQL logical replication) → Kafka Connect → Kafka "profile-picture.events" topic
+ProfilePictureService veya ClubBannerService save() + OutboxHelper.saveOutbox() — same @Transactional
+    → Debezium CDC (PostgreSQL logical replication) → Kafka Connect → aggregate type'a göre `profile-picture.events` veya `club-banner.events`
     → OutboxCleanupScheduler: periodically deletes processed outbox events older than 7 days
 ```
 
 ### File Upload Flow
 
 ```
-1. Client → POST /files/profile-pictures → ProfilePictureService.requestUploadUrl()
+1. Client → POST /files/profile-pictures veya /files/clubs/{clubId}/banner → ilgili service requestUploadUrl()
    → FileValidator.preValidate() (extension + MIME + size, image types only)
    → saveNewMetadata() (PG, PENDING) — @Transactional via persistenceHelper
    → S3Service.generatePresignedUploadUrl() — OUTSIDE TX
@@ -161,13 +168,13 @@ ProfilePictureService.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 2. Client → PUT directly to S3 (presigned URL)
 
-3. Client → POST /files/profile-pictures/{fileId}/confirm → ProfilePictureService.confirmProfilePicture()
+3. Client → ilgili confirm endpoint'i → S3 HEAD doğrulaması
    → S3Service.headObject() verify existence — OUTSIDE TX
-   → confirmPendingAndPublish() (PG, COMPLETED + outbox ProfilePictureUploadedEvent) — @Transactional via persistenceHelper
+   → confirmPendingAndPublish() (PG, COMPLETED + ilgili outbox event'i) — @Transactional via persistenceHelper
    → S3Service.generatePresignedDownloadUrl() — OUTSIDE TX
    → Response: metadata + downloadUrl
 
-4. Kafka (profile-picture.events) → user-service consumer → UserProfile auto-update
+4. Kafka → user-service consumer → UserProfile veya Club.bannerRef auto-update
 ```
 
 ### BusinessErrorCodes
@@ -177,14 +184,12 @@ ProfilePictureService.save() + OutboxHelper.saveOutbox() — same @Transactional
 | 500 | 404 NOT_FOUND | File not found |
 | 501 | 413 CONTENT_TOO_LARGE | File exceeds maximum allowed size |
 | 502 | 415 UNSUPPORTED_MEDIA_TYPE | File type is not supported |
-| 503 | 403 FORBIDDEN | File ownership error |
+| 503 | 403 FORBIDDEN | File access denied |
 | 504 | 403 FORBIDDEN | Club access denied |
-| 505 | 404 NOT_FOUND | Club banner not found |
-| 506 | 400 BAD_REQUEST | Club banner state invalid |
-| 507 | 403 FORBIDDEN | Club banner access denied |
-| 508 | 400 BAD_REQUEST | Validation error |
-| 509 | 409 CONFLICT | Data integrity error |
-| 510 | 500 INTERNAL_SERVER_ERROR | Internal error |
+| 505 | 400 BAD_REQUEST | File state invalid |
+| 506 | 400 BAD_REQUEST | Validation error |
+| 507 | 409 CONFLICT | Data integrity error |
+| 508 | 500 INTERNAL_SERVER_ERROR | Internal error |
 
 ### File Cleanup Schedulers
 
@@ -199,12 +204,14 @@ ProfilePictureService.save() + OutboxHelper.saveOutbox() — same @Transactional
 | Type | Object Key Pattern |
 |------|--------------------|
 | Profile picture | `{userId}/{uuid}.{ext}` |
+| Club banner | `clubs/{clubId}/{uuid}.{ext}` |
 
 ### Cross-Service Communication
 
 | Direction | Protocol | Endpoint | Purpose |
 |-----------|----------|----------|---------|
 | file-service → Kafka | Async (Debezium CDC) | `profile-picture.events` topic | Profile picture uploaded events |
+| file-service → Kafka | Async (Debezium CDC) | `club-banner.events` topic | Club banner uploaded events |
 | user-service → Kafka | Async (Debezium CDC) | `user.events`, `club.events` topics | User hard-delete and club lifecycle events → file-service sync |
 
 ### S3Properties Configuration
@@ -216,16 +223,15 @@ file:
     presign-endpoint: ${STORAGE_PRESIGN_ENDPOINT:}
     access-key: ${STORAGE_ACCESS_KEY:minioadmin}
     secret-key: ${STORAGE_SECRET_KEY:minioadmin}
-    debate-bucket: ${STORAGE_DEBATE_BUCKET:debate-files}
-    profiles-bucket: ${STORAGE_PROFILES_BUCKET:profile-pictures}
+    profiles-bucket: ${STORAGE_PROFILES_BUCKET:debate-app-profiles}
     region: ${STORAGE_REGION:us-east-1}
     path-style-access: ${STORAGE_PATH_STYLE:true}
     auto-create-buckets: ${STORAGE_AUTO_CREATE:true}
   upload:
-    max-file-size-bytes: ${STORAGE_MAX_FILE_SIZE:52428800}
+    max-file-size-bytes: ${STORAGE_MAX_FILE_SIZE:5242880}
     presign:
       upload-expiry-seconds: 300
-      download-expiry-seconds: 3600
+      download-expiry-seconds: 900
   cleanup:
     batch-size: 50
     pending-interval-ms: 300000
@@ -245,14 +251,14 @@ file:
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-**93 test** — 0 failure
+**96 test** — 0 failure
 
 ### Mevcut Testler
 
 | Kategori | Sınıf | Test Sayısı | Kapsam |
 |----------|-------|-------------|--------|
 | Unit | FileValidatorTest | image validation, MIME, size, profile picture restrictions |
-| Unit | ProfilePictureServiceTest | Upload URL, confirm + cleanup + outbox publish, delete, ownership |
+| Unit | ProfilePictureServiceTest | Upload URL, confirm + cleanup + outbox publish, ownership |
 | Unit | ClubBannerServiceTest / ClubAccessServiceTest | Club banner upload/confirm and manager access |
 | Unit | FileCleanupServiceTest | Pending/failed cleanup, user cleanup, other profile cleanup, S3 delete outside TX |
 | Unit | UserEventConsumerTest | UserDeleted event handling, unknown event |

@@ -39,6 +39,7 @@ com.founder.userservice/
 │   ├── authentication/AuthenticationController.java ← /auth/** (public)
 │   ├── profile/{ProfileController,UserProfileController}.java
 │   ├── social/SocialGraphController.java ← /users/{id}/follow ve /users/{id}/block
+│   ├── club/ClubController.java ← /clubs/** (club ve membership lifecycle)
 │   └── user/UserController.java ← /user/me/** (authenticated)
 ├── dto/
 │   ├── request/{authentication,club,profile,user}/
@@ -70,7 +71,6 @@ com.founder.userservice/
 │   ├── outbox/
 │   │   ├── OutboxCleanupScheduler.java   ← @Scheduled(1h) outbox cleanup
 │   │   └── OutboxHelper.java             ← user, social ve club aggregate outbox kayıtları
-│   ├── event/social/                       ← legacy social event DTO'ları
 │   └── inbound/{club,profile}/            ← file-service event DTO'ları
 ├── mapper/{club,event,profile,user}/      ← DTO/entity/event mappings
 ├── repository/{authentication,club,outbox,profile,role,social,user}/
@@ -99,7 +99,7 @@ com.founder.userservice/
 | PostgreSQL 17 | Primary DB (user_db) |
 | Flyway | DB Migration |
 | MapStruct 1.6.3 | DTO ↔ Entity mapping |
-| Kafka 7.6.1 | Event producer (user.events) |
+| Kafka 7.6.1 | Event producer (`user.events`, `social.events`, `club.events`) + consumer (`profile-picture.events`, `club-banner.events`) |
 | jjwt 0.12.6 | JWT generation |
 | Thymeleaf | Email template'leri |
 | RestClient (Spring) | Resend HTTP API ile email gönderimi |
@@ -109,7 +109,7 @@ com.founder.userservice/
 
 ## 4. Servis İçeriği Hakkında Özet
 
-User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, email/password değişikliği ve hesap silme işlemlerini yönetir. Kafka üzerinden user event'leri publish eder. Email gönderimi Thymeleaf template'leri ile asenkron yapılır. file-service'ten gelen `profile-picture.events` topic'ini consume ederek UserProfile profilePictureId alanını otomatik günceller (event bridge).
+User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, social graph, Club/membership lifecycle'ı, email/password değişikliği ve hesap silme işlemlerini yönetir. Kafka üzerinden user, social ve club aggregate event'leri publish eder. Email gönderimi Thymeleaf template'leri ile asenkron yapılır. file-service'ten gelen `profile-picture.events` ve `club-banner.events` topic'lerini consume ederek UserProfile ve Club projection'larını günceller.
 
 ### API Endpoints
 
@@ -142,6 +142,26 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | POST | `/user/me/change-password` | Header | Şifre değişiklik talebi |
 | POST | `/user/me/confirm-password` | Header | Şifre değişiklik onayı |
 
+### Club Endpoints
+
+| Method | Path | Auth | Açıklama |
+|--------|------|------|----------|
+| POST | `/clubs` | Header | Club oluşturur ve creator membership'i açar |
+| GET | `/clubs` | Header | Soft-delete edilmemiş club'ları sayfalar; membership gerekmez |
+| GET | `/clubs/{clubId}` | Header | Club profilini döner; private club da okunabilir |
+| PATCH | `/clubs/{clubId}` | Header | Creator club profilini günceller |
+| DELETE | `/clubs/{clubId}` | Header | Creator club'ı soft-delete eder |
+| POST | `/clubs/{clubId}/join` | Header | Public join veya private join request |
+| POST | `/clubs/{clubId}/members/invite` | Header | Creator/moderator invite'i |
+| POST | `/clubs/{clubId}/members/{userId}/accept` | Header | Invite kabulü veya join request onayı |
+| POST | `/clubs/{clubId}/members/{userId}/decline` | Header | Invite/request reddi |
+| DELETE | `/clubs/{clubId}/members/me` | Header | Accepted üyelikten ayrılma |
+| POST | `/clubs/{clubId}/members/{userId}/kick` | Header | Accepted üyeyi kickleme |
+| POST | `/clubs/{clubId}/members/{userId}/unkick` | Header | Kicked üyeliği LEFT durumuna alma |
+| POST | `/clubs/{clubId}/members/{userId}/moderator` | Header | Moderator atama |
+| DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Header | Moderator rolünü kaldırma |
+| GET | `/clubs/{clubId}/members` | Header | Manager için status filtreli üyelik listesi |
+
 ### Entities
 
 | Entity | Key Fields |
@@ -151,6 +171,10 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | Token | id, token, type (TokenType), status (TokenStatus), createdAt, expiresAt, validatedAt, user (ManyToOne → User) |
 | RefreshToken | id, token (UUID), status (TokenStatus), createdAt, expiresAt, user (ManyToOne → User) |
 | Role | id, name (USER, ADMIN) |
+| Club | id, title, description, rules, bannerRef, visibility, creatorUserId, deleted |
+| ClubMembership | id, club (ManyToOne LAZY), user (ManyToOne LAZY), role, status |
+
+`ClubMembership.club` ve `ClubMembership.user` ilişkileri `FetchType.LAZY`'dir. User-service migration'ı her iki membership FK'sinde `ON DELETE CASCADE` kullanır. User hesabı hard-delete edilse bile Club satırı creator kimliğini plain integer olarak tuttuğu için silinmez; yalnız ilgili membership satırları cascade ile temizlenir.
 
 ### Kafka Events
 
@@ -165,6 +189,11 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 | UserUnfollowedEvent | Unfollow veya block sırasında follow temizliği |
 | UserBlockedEvent | Block komutu |
 | UserUnblockedEvent | Unblock komutu |
+| ClubCreatedEvent / ClubUpdatedEvent / ClubDeletedEvent | Club oluşturma, güncelleme, soft-delete |
+| ClubMemberJoinedEvent / ClubMemberJoinRequestedEvent | Public/private join lifecycle'ı |
+| ClubMemberInvitedEvent / ClubMemberAcceptedEvent / ClubMemberDeclinedEvent | Invite ve karar lifecycle'ı |
+| ClubMemberLeftEvent / ClubMemberKickedEvent / ClubMemberUnkickedEvent | Üyelikten ayrılma ve kick lifecycle'ı |
+| ClubMemberModeratorAssignedEvent / ClubMemberModeratorRemovedEvent | Moderator rol lifecycle'ı |
 
 > Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
 
@@ -187,6 +216,7 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 - `DELETE /user/me?permanent=true` → hard delete: fiziksel silme (password gerekli) → `UserDeletedEvent`
 - Soft delete follow/block kayıtlarını silmez; aktif sosyal sorgular silinmiş ilişkileri dışlar.
 - Hard delete PostgreSQL `ON DELETE CASCADE` ile sosyal ilişkileri fiziksel olarak temizler.
+- Hard delete PostgreSQL `ON DELETE CASCADE` ile club membership satırlarını da fiziksel olarak temizler; Club kaydı açık kalır.
 - Sosyal ilişki komutları follow/block kayıtlarını fiziksel olarak siler; soft delete ilişki lifecycle'ı olarak kullanılmaz.
 
 ### BusinessErrorCodes
@@ -227,7 +257,7 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ## 6. Test Özeti
 
-**125 test** (80 unit + 45 IT) — 0 failure
+**126 test** — 0 failure
 
 | Kategori | Sınıf | Test Sayısı | Kapsam |
 |----------|-------|-------------|--------|
@@ -239,6 +269,9 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 | Unit | UserMapperTest | toUser, toResponse, update, patch |
 | Unit | ProfilePictureEventConsumerTest | ProfilePictureUploadedEvent handling, UserProfile auto-update |
 | Unit | SocialGraphServiceTest | follow/unfollow/block/unblock, idempotency, self/block kuralları, follow cleanup ve outbox event'leri |
+| Unit | ClubServiceTest / ClubMembershipMappingTest | Club CRUD, public/private join, invite, accept/decline, leave, kick/unkick, moderator ve LAZY ilişki mapping'i |
+| Unit | ClubMapperTest / ClubEventMapperTest | Club response ve event mapping'leri |
+| Unit | ClubBannerEventConsumerTest | file-service banner event bridge ve Club.bannerRef güncellemesi |
 | Integration | AuthenticationControllerIT | register/authenticate/activate/refresh/logout endpoints |
 | Integration | UserControllerIT | GET/PUT/PATCH/DELETE /me |
 | Integration | ProfileControllerIT | GET/PUT /me/profile, GET /users/{id}/profile, follow/block relationship context ve domain error'ları |

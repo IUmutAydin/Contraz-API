@@ -23,8 +23,21 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 - LIVE → DEPLETED (otomatik, son creator/moderator 300sn sonra)
 - SİLİNMİŞ debate'ler soft-delete
 
+## Club
+- Club'lar `PUBLIC` veya `PRIVATE` olabilir; club listesi ve profili membership'den bağımsız olarak tüm kullanıcılara açıktır
+- `PUBLIC` club join işlemi membership'i doğrudan `ACCEPTED` yapar
+- `PRIVATE` club join işlemi `JOIN_REQUESTED` oluşturur
+- Club membership lifecycle'ı ile debate participant lifecycle'ı birbirinden bağımsızdır
+- Creator ve accepted moderator club yönetebilir; creator club'ı soft-delete eder ve creator club'tan ayrılamaz
+- User hesabı silindiğinde user-service FK cascade ilgili membership satırlarını siler; Club kaydı açık kalır
+- Club'tan kicked kullanıcı club'ı ve club-scope debate'i okuyabilir, fakat accepted olmadığı için debate'e doğrudan katılamaz
+- Club'tan kicked kullanıcı debate join request gönderebilir veya invite edilebilir
+- `CLUB` visibility'li debate'in club'ı olmalıdır; debate `clubId` değeri oluşturma sonrasında PUT/PATCH ile değiştirilemez
+- `GET /debates` ve `GET /debates/live` genel listeleridir; club scope için ek liste kısıtlaması yoktur
+- MongoDB `ClubEmbed` ve Redis `LiveDebateDocument` club için yalnız id, title ve banner taşır
+
 ## Dosya
-- Max 50 MB
+- Max 5 MB (config ile değiştirilebilir)
 - Profil resmi: sadece PNG, JPEG, GIF, WebP
 - Dosya adı max 30 karakter
 - Upload URL 5dk, Download URL 15dk geçerli

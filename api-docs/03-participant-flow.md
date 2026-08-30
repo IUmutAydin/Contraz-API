@@ -5,6 +5,8 @@
 PUBLIC:      join ──▶ ACCEPTED
 INVITE_ONLY: join ──▶ JOIN_REQUESTED ──▶ approve ──▶ ACCEPTED
              invite ──▶ INVITED ──▶ accept/decline
+CLUB:        accepted club member ──▶ ACCEPTED
+             other user ──▶ JOIN_REQUESTED ──▶ approve ──▶ ACCEPTED
              leave ──▶ LEFT
              kick ──▶ KICKED
 
@@ -19,6 +21,8 @@ INVITE_ONLY: join ──▶ JOIN_REQUESTED ──▶ approve ──▶ ACCEPTED
 | moderator ata/kaldır | CREATOR |
 
 CREATOR kaldırılamaz. Kapasite: max 20 (observer hariç).
+
+CLUB visibility'li debate'lerde club üyeliği ile debate participant lifecycle'ı ayrıdır. Accepted club member doğrudan accepted participant olur. Club'tan kicked veya accepted olmayan kullanıcı doğrudan katılamaz; join request gönderebilir veya creator/moderator tarafından invite edilebilir. Club üyeliği debate okuma erişimini kısıtlamaz.
 
 ## WS Event'leri
 
@@ -86,5 +90,7 @@ Açıklamalar → Detay: 07-error-codes.md
 | POST /debates/{id}/moderator/{userId} | 400, 410, 412 (NOT_CREATOR) |
 | DELETE /debates/{id}/moderator/{userId} | 400, 410, 412 |
 | PATCH /debates/{id}/side/{userId} | 400, 409 |
+
+CLUB visibility ve club membership hataları için `11-clubs.md` ve `07-error-codes.md` içindeki `423–427` aralığına bakın.
 
 Detay: Swagger → Debate Participant

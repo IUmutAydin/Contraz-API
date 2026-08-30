@@ -1,67 +1,80 @@
-# Profil Resmi Yükleme
+# Profil Resmi ve Club Banner Yükleme
 
-> file-service **sadece profil resmi** yönetir. Debate dosya işlevselliği kaldırıldı.
+file-service, profil resmi ve Club banner dosyalarını presigned URL üzerinden yönetir. Debate dosya zinciri bu kapsamda değildir.
 
-## Akış
+## Ortak akış
 
-1. `POST /files/profile-pictures` → presigned upload URL al
-2. `PUT <uploadUrl>` → S3'e direkt yükle (client tarafı)
-3. `POST /files/profile-pictures/{fileId}/confirm` → onayla + download URL al
+1. Client upload endpoint'inden presigned S3 upload URL alır.
+2. Client dosyayı doğrudan S3-compatible storage'a yükler.
+3. Client confirm endpoint'ini çağırır.
+4. file-service S3 `HEAD` ile nesneyi doğrular, metadata'yı `COMPLETED` yapar ve ilgili outbox event'ini kaydeder.
+5. Debezium CDC event'i ilgili topic'e taşır.
 
-5 dk içinde confirm yapılmazsa dosya cleanup ile FAILED olur.
+Upload URL 5 dakika, download URL 15 dakika geçerlidir. Varsayılan maksimum dosya boyutu 5 MB'tır ve config ile değiştirilebilir. Desteklenen image MIME türleri PNG, JPEG, GIF ve WebP'dir.
 
-Confirm başarılı olunca file-service `ProfilePictureUploadedEvent` Kafka'ya publish eder → user-service consume eder → `UserProfile.profilePictureId` (artık URL) otomatik güncellenir → mevcut `ProfileUpdatedEvent` flow'u → debate-service'e yayılır. **Client'ın ayrıca `PUT /user/me/profile` çağırmasına gerek yoktur.**
+## Profil resmi
 
+| Method | Endpoint | Açıklama |
+|--------|----------|----------|
+| POST | `/files/profile-pictures` | Presigned upload URL oluşturur |
+| POST | `/files/profile-pictures/{fileId}/confirm` | S3 nesnesini doğrular ve profile picture event'i üretir |
+
+Profil dosyasının confirm edilmesiyle eski profile picture cleanup edilir. `ProfilePictureUploadedEvent`, `profile-picture.events` topic'ine gider; user-service event'i tüketerek `UserProfile.profilePictureId` alanını public CDN URL'i ile günceller. Bu güncelleme user-service'in `ProfileUpdatedEvent` akışıyla debate-service'e yayılır. Client `PUT /user/me/profile` ile `profilePictureId` gönderemez.
+
+```text
+client -> file-service confirm
+       -> profile-picture.events
+       -> user-service UserProfile güncellemesi
+       -> user.events / ProfileUpdatedEvent
+       -> debate-service user projection ve cache güncellemesi
 ```
-client → POST /files/profile-pictures/{id}/confirm
-        → file-service publishes ProfilePictureUploadedEvent
-        → user-service consume → UserProfile.profilePictureId = URL
-        → ProfileUpdatedEvent → debate-service (cache + MongoDB sync)
+
+## Club banner
+
+| Method | Endpoint | Açıklama |
+|--------|----------|----------|
+| POST | `/files/clubs/{clubId}/banner` | Club creator veya accepted moderator için presigned upload URL oluşturur |
+| POST | `/files/clubs/{clubId}/banner/{fileId}/confirm` | Banner nesnesini doğrular, tamamlar ve event üretir |
+
+Banner metadata'sı profile picture metadata'sından ayrı `club_banner_metadata` tablosunda tutulur. `clubId` cross-service FK değildir. Object key biçimi `clubs/{clubId}/{uuid}.{extension}` şeklindedir.
+
+```text
+presigned upload URL
+    -> client doğrudan storage'a yükler
+    -> confirm + S3 HEAD
+    -> ClubBannerMetadata COMPLETED + outbox
+    -> club-banner.events
+    -> user-service Club.bannerRef güncellemesi
 ```
 
-## Domain
+Club banner ve profile picture cleanup işlemleri tek `FileCleanupScheduler` tarafından yürütülür. User hard-delete event'i profile picture kayıtlarını, ClubDeleted event'i ise club access kayıtlarını ve banner dosyalarını temizler.
 
-| Domain | Kullanım |
-|--------|----------|
-| api.contraz.app | REST API |
-| media.contraz.app | Upload/Download (S3 presigned) |
+## Event ve consumer matrisi
 
-## Kısıtlar
+| Event | Producer | Topic | Consumer | Payload |
+|-------|----------|-------|----------|---------|
+| `ProfilePictureUploadedEvent` | file-service | `profile-picture.events` | user-service (`user-file-profile-sync`) | `userId`, `profilePictureUrl`, `objectKey` |
+| `ClubBannerUploadedEvent` | file-service | `club-banner.events` | user-service (`user-file-club-sync`) | `clubId`, `fileId`, `bannerUrl`, `objectKey` |
 
-| Kural | Değer |
-|-------|-------|
-| Max boyut | 50 MB |
-| Türler (profil) | PNG, JPEG, GIF, WebP |
-| Dosya adı | Max 30 karakter |
-| Upload URL | 5 dk |
-| Download URL | 15 dk |
-| Confirm penceresi | 5 dk |
+Producer akışı `OutboxHelper.saveOutbox(aggregateId, aggregateType, eventType, payload)` ile tek genel method kullanır. `profile-picture` ve `club-banner` aggregate type değerleri Debezium EventRouter tarafından aynı isimli topic'lere route edilir. Consumer hatalarında standart 3 retry, 2 saniye backoff ve DLT akışı kullanılır.
 
-## Profil Resmi Otomatik Senkronizasyon
+## Dosya yaşam döngüsü
 
-Confirm başarılı olduğunda, eski profil resmi otomatik temizlenir ve yeni URL `UserProfile.profilePictureId` alanına yazılır. Bu işlem **event-driven**'dır:
+```text
+PENDING -> COMPLETED
+        -> FAILED  (süre aşımı veya cleanup)
+        -> DELETED (silme/soft delete)
+```
 
-- Client `PUT /user/me/profile` ile `profilePictureId` set edemez (alan artık request'te yok)
-- Profil resmi sadece file-service → Kafka → user-service bridge ile güncellenir
-- `ProfileResponse.profilePictureId` read-only'dir ve public CDN URL'si içerir
+## Error code'lar
 
-## Event Bridge Detayı
-
-| Event | Producer | Consumer | Payload |
-|-------|----------|----------|---------|
-| `ProfilePictureUploadedEvent` | file-service (outbox + Debezium CDC) | user-service (`user-file-profile-sync`) | `userId`, `profilePictureUrl`, `objectKey` |
-
-Hata durumunda 3 retry (2s) → DLT.
-
-> Profil resmi işlemleri WebSocket event publish ETMEZ — debate-service'e profil güncellemesi mevcut `ProfileUpdatedEvent` (user.events topic) üzerinden yayılır.
-
-## Error Code Numaraları
-
-Açıklamalar: `07-error-codes.md`. Burada sadece numaralar + isim:
+Detay: [`07-error-codes.md`](07-error-codes.md)
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /files/profile-pictures | 501 FILE_TOO_LARGE, 502 UNSUPPORTED_FILE_TYPE |
-| POST /files/profile-pictures/{fileId}/confirm | 500 FILE_NOT_FOUND, 504 FILE_OWNERSHIP_ERROR |
+| POST `/files/profile-pictures` | `501 FILE_TOO_LARGE`, `502 UNSUPPORTED_FILE_TYPE`, `506 VALIDATION_ERROR` |
+| POST `/files/profile-pictures/{fileId}/confirm` | `500 FILE_NOT_FOUND`, `503 FILE_ACCESS_DENIED`, `505 FILE_STATE_INVALID` |
+| POST `/files/clubs/{clubId}/banner` | `501 FILE_TOO_LARGE`, `502 UNSUPPORTED_FILE_TYPE`, `504 CLUB_ACCESS_DENIED`, `506 VALIDATION_ERROR` |
+| POST `/files/clubs/{clubId}/banner/{fileId}/confirm` | `500 FILE_NOT_FOUND`, `503 FILE_ACCESS_DENIED`, `504 CLUB_ACCESS_DENIED`, `505 FILE_STATE_INVALID` |
 
-Detay: Swagger → Profile Pictures
+Swagger: **Profile Pictures** ve **Club Banner** tag'leri.

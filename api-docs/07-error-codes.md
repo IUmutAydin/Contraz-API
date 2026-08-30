@@ -2,13 +2,15 @@
 
 Business error kodları servis bazında ayrılmıştır. Kod aralıkları servisler arasında çakışmaz ve her servis kendi aralığında ardışık değerler kullanır.
 
+Aynı business anlamı taşıyan hatalarda servisler aynı HTTP status ve stable enum anlamını korur; sayısal code servis aralığına aittir ve servisler arasında aynı olmak zorunda değildir. Client code'u servis bağlamıyla birlikte değerlendirmelidir.
+
 ## Kod aralıkları
 
 | Aralık | Servis |
 |--------|--------|
 | 300–319 | user-service |
 | 400–430 | debate-service |
-| 500–510 | file-service |
+| 500–508 | file-service |
 | 600–604 | notification-service |
 | 700 | api-gateway |
 
@@ -95,6 +97,8 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 }
 ```
 
+429 gateway'de `RateLimiterFilter` tarafından üretilir. Route'a göre Redis fixed-window counter uygulanır; limit aşımında backend servislerine istek iletilmez.
+
 ## user-service (300–319)
 
 | Code | HTTP | Enum adı | Açıklama |
@@ -156,21 +160,19 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 | 429 | 400 | VALIDATION_ERROR | Validation error |
 | 430 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 
-## file-service (500–510)
+## file-service (500–508)
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
 | 500 | 404 | FILE_NOT_FOUND | File not found |
 | 501 | 413 | FILE_TOO_LARGE | File exceeds maximum allowed size |
 | 502 | 415 | UNSUPPORTED_FILE_TYPE | File type is not supported |
-| 503 | 403 | FILE_OWNERSHIP_ERROR | You do not have permission to access this file |
+| 503 | 403 | FILE_ACCESS_DENIED | You do not have permission to access this file |
 | 504 | 403 | CLUB_ACCESS_DENIED | Club access denied |
-| 505 | 404 | CLUB_BANNER_NOT_FOUND | Club banner not found |
-| 506 | 400 | CLUB_BANNER_STATE_INVALID | Club banner is not in a confirmable state |
-| 507 | 403 | CLUB_BANNER_ACCESS_DENIED | You do not have permission to access this club banner |
-| 508 | 400 | VALIDATION_ERROR | Validation error |
-| 509 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
-| 510 | 500 | INTERNAL_ERROR | An unexpected error occurred |
+| 505 | 400 | FILE_STATE_INVALID | File is not in a confirmable state |
+| 506 | 400 | VALIDATION_ERROR | Validation error |
+| 507 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
+| 508 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 
 ## notification-service (600–604)
 

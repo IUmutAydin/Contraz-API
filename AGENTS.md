@@ -48,9 +48,9 @@
 | config-server | 8888 | Merkezi konfigürasyon (native profile) | Yok |
 | eureka-server | 8761 | Service discovery | Yok |
 | api-gateway | 8080 | JWT validation, header enrichment, routing | Yok |
-| user-service | 8081 | Auth, user CRUD, profile, email, Kafka producer + consumer | PostgreSQL |
-| debate-service | 8088 | Debate, participant, vote, chat, argument, reaction, presence, voice | PG + MongoDB + Redis |
-| file-service | 8082 | Profile picture management via S3 presigned URLs | PostgreSQL + S3-compatible storage |
+| user-service | 8081 | Auth, user CRUD, profile, social graph, Club/membership, email, Kafka producer + consumer | PostgreSQL |
+| debate-service | 8088 | Debate, Club scope, participant, vote, chat, argument, reaction, presence, voice | PG + MongoDB + Redis |
+| file-service | 8082 | Profile picture and Club banner management via S3 presigned URLs | PostgreSQL + S3-compatible storage |
 | notification-service | 8090 | Persistent notification inbox REST API + notification WebSocket delivery | PostgreSQL |
 
 ---
@@ -131,7 +131,7 @@ docker compose up -d api-gateway user-service debate-service file-service
 cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
 ```
 
-Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
+Services: `debate-service`, `user-service`, `file-service`, `notification-service`, `api-gateway`, `all`
 
 ---
 
@@ -173,18 +173,22 @@ Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 | Phase 6 | Event Enrichment, EAGER→LAZY, PG Index, N+1 fix, Lua atomic, Pipeline | ✅ |
 | Phase 7 | Performance: Redis OM migration, Reaction bulk sync | ✅ |
 | Phase 8 | WebSocket: STOMP tabanlı real-time iletişim, depletion timer | ✅ |
-| Phase 9 | File Service: S3 presigned URLs, profile pictures, dual bucket | ✅ |
+| Phase 9 | File Service: S3 presigned URLs, profile pictures and Club banner | ✅ |
 | Phase 10 | User debate lookup: creator filter, participated endpoint | ✅ |
 | Phase 11 | LiveKit voice chat: token, mic management REST endpoints | ✅ |
 | Phase 12 | file-service cleanup: debate file chain removed, profile-picture event bridge to user-service | ✅ |
+| Phase 13 | Club: user-service canonical Club/membership, debate local projection and CLUB scope, banner event flow, notification integration | ✅ |
+| Phase 14 | File-service exception normalization: common file errors for profile picture and Club banner | ✅ |
 
 ---
 
 ## 5. Test Özeti
 
-- **user-service:** 99 test
-- **debate-service:** 697 test
-- **file-service:** 73 test
+- **user-service:** 126 test
+- **debate-service:** 833 test
+- **file-service:** 96 test
+- **notification-service:** 43 test
+- **api-gateway:** 26 test
 
 ### Social Graph ve Debate Access Durumu
 
@@ -192,6 +196,10 @@ Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 - Invite hedefi hem creator hem de inviter ile blok ilişkisi açısından kontrol edilir.
 - KICKED participant yeniden join veya invite ile erişim kazanamaz; yalnızca creator/moderator `unkickParticipant` ile durumu `LEFT` yapabilir.
 - `ParticipantNotKickedException` ve `KickedParticipantException` debate-service exception handler içinde business error code ile eşlenmiştir.
+- Club'lar tüm kullanıcılar tarafından okunabilir; `PRIVATE` görünürlük yalnız join sonucunu `JOIN_REQUESTED` yapar.
+- Club'tan kicked kullanıcı club-scope debate'i okuyabilir, fakat accepted olmadığı için doğrudan join olamaz; request/invite akışları ayrıdır.
+- `GET /debates` ve `GET /debates/live` genel listelerdir; club scope için ek liste kısıtlaması yoktur.
+- Kullanıcı hesabı silindiğinde user-service membership FK'leri cascade ile temizlenir; Club kaydı creatorUserId plain değer olduğu için açık kalır.
 
 ---
 
@@ -222,3 +230,9 @@ Services: `debate-service`, `user-service`, `file-service`, `api-gateway`, `all`
 | **Mongo-First** | Write → MongoDB direkt | Argument, Chat |
 | **Redis-First** | Write → Redis (LIVE) → scheduled flush → MongoDB | Reaction |
 | **Read** | GET → Redis → miss → MongoDB aggregation | Tüm read endpoint'leri |
+| **Club sync** | user-service PG → Debezium → `club.events` → local PG/read-side consumers | Club ve membership projection'ları |
+| **Club banner** | file-service PG + S3 → Debezium → `club-banner.events` → user-service | Club banner ref senkronizasyonu |
+
+### Club read model sözleşmesi
+
+Debate-service `DebateSessionDocument.club` ve Redis `LiveDebateDocument` içinde yalnız club id, title ve banner snapshot'ı taşır. Live debate listesi Redis cache üzerinden okunur; cache'e club description, rules, visibility veya deleted alanları yazılmaz. Bağımsız Club update event'i local PostgreSQL projection'ını günceller, MongoDB ve Redis snapshot'larını topluca propagate etmez.

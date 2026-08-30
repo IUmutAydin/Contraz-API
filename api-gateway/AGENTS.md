@@ -45,9 +45,11 @@ src/main/resources/
 | `/api/v1/auth/**` | `lb://user-service` | Public |
 | `/api/v1/user/**` | `lb://user-service` | JWT required |
 | `/api/v1/users/**` | `lb://user-service` | JWT required |
+| `/api/v1/clubs/**` | `lb://user-service` | JWT required |
 | `/api/v1/debates/**` | `lb://debate-service` | JWT required |
 | `/api/v1/presence/**` | `lb://debate-service` | JWT required |
 | `/api/v1/files/**` | `lb://file-service` | JWT required |
+| `/api/v1/notifications/**` | `lb://notification-service` | JWT required |
 | `/ws/notifications`, `/ws/notifications/**` | `lb://notification-service/api/v1/ws/**` | JWT required via Authorization Bearer (notification STOMP WebSocket + SockJS proxy) |
 | `/ws/debate`, `/ws/debate/**` | `lb://debate-service/api/v1/ws/debate/**` | JWT required via Authorization Bearer (STOMP WebSocket + SockJS proxy) |
 | `/v3/api-docs/user` | `lb://user-service/api/v1` | Public |
@@ -73,7 +75,7 @@ src/main/resources/
 
 API Gateway; JWT validation, header enrichment, rate limiting, Swagger aggregation ve routing yapar. WebFlux tabanlı (reactive), stateless session. `JwtAuthenticationFilter`(@Order(1)) her request'i yakalar: `/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**` → skip, diğerleri → JWT validate → header ekle → downstream'a ilet. `RateLimiterFilter`(@Order(2)) JWT filter sonrası çalışır: route bazlı rate limit kontrolü yapar, aşılırsa `429 Too Many Requests` döner. Routing Eureka-based load balancing ile.
 
-**Swagger:** Gateway'deki tek Swagger UI (`/swagger-ui.html`) user-service, debate-service ve **file-service** endpoint'lerini aggregated gösterir. Her servis kendi `/v3/api-docs/{name}` endpoint'ini expose eder.
+**Swagger:** Gateway'deki tek Swagger UI (`/swagger-ui.html`) user-service, debate-service, file-service ve notification-service endpoint'lerini aggregated gösterir. Her servis kendi `/v3/api-docs/{name}` endpoint'ini expose eder.
 
 ### Authentication Flow
 
@@ -108,9 +110,16 @@ Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean o
 |-------|----------|------------|-------------|----------|
 | auth | 30 | 60 | IP | Brute-force koruması, JWT yok |
 | user | 600 | 60 | USER | Profil CRUD, generous |
+| users | 600 | 60 | USER | Kullanıcı arama ve yönetim endpoint'leri |
+| clubs | 300 | 60 | USER | Club profil ve membership endpoint'leri |
 | debate | 600 | 60 | USER | Debate CRUD, generous |
 | presence | 300 | 60 | USER | Presence REST read, generous |
 | websocket | 600 | 60 | USER | WebSocket handshake + SockJS transport |
+| file | 120 | 60 | USER | Presigned file işlemleri |
+| notifications | 600 | 60 | USER | Notification inbox işlemleri |
+| swagger | 120 | 60 | IP | Swagger UI |
+| api-docs | 120 | 60 | IP | OpenAPI dokümanları |
+| catch-all | 120 | 60 | IP | Eşleşmeyen path'ler |
 
 ---
 
@@ -119,7 +128,7 @@ Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean o
 | Özellik | Durum |
 |---------|-------|
 | WebSocket proxy | ✅ Tamamlandı — notification `/ws/notifications/**`, debate `/ws/debate/**` route'ları ilgili servislere gider |
-| Swagger auth | Swagger UI'da JWT ile authorize support |
+| Swagger auth | ✅ Swagger UI'da JWT ile authorize desteği |
 
 ---
 
@@ -140,7 +149,7 @@ Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean o
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-Test yok.
+**26 test** — 0 failure, 0 error. JWT, route/filter ve rate-limit davranışları doğrulanır; Redis-backed rate-limit integration kapsamı ayrıca genişletilebilir.
 
 | Test Türü | Kapsam |
 |-----------|--------|
@@ -153,4 +162,4 @@ Test yok.
 
 | # | Sorun | Öncelik |
 |---|-------|---------|
-| 1 | Test yok — JwtService, JwtAuthenticationFilter, RateLimiterFilter, RateLimitService için unit test gerekli | MEDIUM |
+| 1 | Rate-limit sayaçları için production metric ve alarm tanımları eksik | MEDIUM |

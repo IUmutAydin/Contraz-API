@@ -19,6 +19,8 @@
 - **WebSocket STOMP:** Gateway `/ws/debate` + `/ws/debate/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → Principal; subscription allowlist yalnız `/topic/debate/{positiveId}`, debate topic MongoDB read access kontrolünden geçer
 - **Oy kuralı:** SADECE `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir
 - **Deleted user:** PG dokunulmaz, MongoDB UserEmbed → `[Deleted User]`, Redis invalidate
+- **Club scope:** Club okuma erişimi membership'den bağımsızdır; private/kicked durumları yalnız debate'e doğrudan katılımı etkiler
+- **Club read model:** MongoDB ve Redis club snapshot'ı yalnız id, title ve banner taşır
 
 ---
 
@@ -33,14 +35,14 @@ com.founder.debateapp/
 │   └── presence/                   ← PresenceController (heartbeat + online)
 ├── document/
 │   ├── debate/                     ← Session, Participant, Message, Argument, Reaction documents
-│   │   └── embed/                  ← ArgumentItem, MessageItem, ParticipantItem, ReactionItem, SessionEmbed, UserEmbed
-│   ├── redis/                      ← LiveDebateDocument, LiveParticipantDocument, CachedPresenceDocument, CachedUserProfileDocument
+│   │   └── embed/                  ← ArgumentItem, ClubEmbed, MessageItem, ParticipantItem, ReactionItem, SessionEmbed, UserEmbed
+│   ├── redis/                      ← LiveDebateDocument (clubId/title/banner), LiveParticipantDocument, CachedPresenceDocument, CachedUserProfileDocument
 │   ├── user/                       ← UserProfileDocument (Kafka upsert, userId unique)
 │   └── social/                     ← Follow ve Block projection document'ları
 ├── dto/
 │   ├── request/debate/             ← 11 request record
 │   ├── request/presence/           ← HeartbeatRequest
-│   └── response/debate/            ← 10 response record (@Builder)
+│   └── response/debate/            ← response record'ları (@Builder), ClubInfo dahil
 ├── entity/
 │   ├── BaseEntity                  ← createdAt, updatedAt, deleted | ID: Integer + IDENTITY
 │   ├── debate/                     ← Debate, DebateParticipant, Vote, Tag, DebateOutcome, 9 enum
@@ -92,7 +94,8 @@ com.founder.debateapp/
 │   └── outbox/OutboxEventRepository
 ├── security/                       ← HeaderAuthFilter, UserPrincipal, SecurityConfig
 ├── service/
-│   ├── core/                       ← DebateService (debate/ alt paket), ParticipantService, VoteService, DebateServiceHelper
+│   ├── core/                       ← DebateService, DebateServiceHelper, ParticipantService, VoteService
+│   │   └── club/                   ← ClubSyncService: club.events → local Club/ClubMembership projection
 │   ├── document/                   ← ArgumentService, ChatService, DebateDocumentHelper, ParticipantDocumentService, ReactionService, SessionService
 │   ├── livekit/                    ← VoiceService (mic management), LiveKitRoomService (room create), LiveKitTokenService (JWT token)
 │   ├── query/                      ← DebateQueryService (Redis → MongoDB)
@@ -126,7 +129,7 @@ com.founder.debateapp/
 src/main/resources/
 ├── application.yml                 ← spring.application.name + config.import
 ├── scripts/                        ← add_reaction.lua, update_reaction.lua, delete_reaction.lua, vote_delta.lua
-└── db/migration/                   ← V1-V4 (enums, tables+indexes, outbox, seed)
+└── db/migration/                   ← V1-V5 (enums, tables+indexes, outbox, seed, local club scope)
 ```
 
 ---
@@ -192,6 +195,8 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 | WS | `/ws/debate` | STOMP endpoint (SockJS fallback) |
 | SUBSCRIBE | `/topic/debate/{id}` | Debate event broadcast |
 
+Debate oluşturma ayarlarında nullable `clubId` bulunur. `CLUB` visibility için club gerekir; club id oluşturma sonrasında PUT/PATCH ile değiştirilemez. `GET /debates` ve `GET /debates/live` club scope filtresi olmadan genel listeleme yapar.
+
 ### Redis Key Yapısı
 
 | Key Pattern | Type | TTL | Açıklama |
@@ -215,7 +220,7 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 
 | Document | Collection | Key | Indexes |
 |----------|-----------|-----|---------|
-| DebateSessionDocument | `debate_sessions` | debateId (unique) | status+visibility+createdAt, creator.userId, tags+status |
+| DebateSessionDocument | `debate_sessions` | debateId (unique) | status+visibility+createdAt, creator.userId, tags+status, club.clubId+status+createdAt |
 | DebateArgumentDocument | `debate_arguments` | session.debateId + argumentId | userId, debateId+argumentId |
 | DebateMessageDocument | `debate_messages` | session.debateId + messageId | userId, debateId+messageId |
 | DebateReactionDocument | `debate_reactions` | session.debateId + argumentId + user.userId | userId, debateId+argId+userId |
@@ -231,6 +236,9 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 | `debate_outcomes` | PK, uq(debate_id) |
 | `tags` | PK, uq(name) |
 | `outbox_events` | PK, idx(created_at) |
+| `clubs` | PK, active(created_at), active(creator_user_id) |
+| `club_memberships` | PK, uq(club_id,user_id), idx(club_id,status), idx(club_id,status,role), idx(user_id,status) |
+| `debates` | idx(club_id,status,created_at) partial active |
 
 ---
 
@@ -243,6 +251,8 @@ CoreService.save() + OutboxHelper.saveOutbox() — same @Transactional
     → Debezium CDC → Kafka "debate.events" (3 partitions)
     → 5 consumer groups: debate-mongo-sync, debate-cache-sync, debate-websocket-sync, debate-livekit-sync, debate-reaction-sync
 ```
+
+`club.events` topic'i `debate-club-sync` consumer'ı ile yerel `Club` ve `ClubMembership` projection'larını günceller. Club event consumer'ı yalnız kendi servisindeki PostgreSQL projection'ını yönetir; MongoDB ve Redis'e bağımsız Club güncelleme propagation'ı yapmaz.
 
 ### Kafka Error Handling
 
@@ -260,6 +270,8 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 
 `social.events` topic'indeki sosyal event'ler `debate-social-sync` consumer'ı üzerinden tüketilir. `user.events` user profile, `club.events` club projection'ı için ayrı consumer'lara sahiptir. Debate-service yalnızca follow ve block edge projection'larını günceller; teknik event ID MongoDB'ye yazılmaz. Follow ve block edge document'ları unique compound index ile tutulur; unfollow/unblock işlemleri fiziksel delete ile idempotent biçimde uygulanır. Consumer retry ve DLT davranışı mevcut üç retry/iki saniye standardını kullanır.
 
+Club erişimi ile Club okuma erişimi ayrıdır: Club ve Club-scope debate read işlemleri membership veya kick durumundan bağımsızdır. Membership durumu yalnız Club'a veya Club-scope debate'e doğrudan katılım kararını etkiler.
+
 ---
 
 ## 6. Test & Fazlar
@@ -272,12 +284,13 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 | Phase 6 — Performance | Event enrichment, LAZY fetch, PG indexes, Lua atomic, Redis pipeline | ✅ |
 | Phase 7 — Redis OM | Redis OM migration, reaction bulk sync | ✅ |
 | Phase 8 — WebSocket | STOMP real-time, depletion timer, presence via subscribe | ✅ |
-| Phase 9 — File Service | S3 presigned URLs, profile pictures, dual bucket | ✅ |
+| Phase 9 — File Service | S3 presigned URLs, profile pictures ve Club banner | ✅ |
 | Phase 10 — User Debate Lookup | Creator filter, participated endpoint | ✅ |
 | Phase 11 — LiveKit Voice | Voice chat: token, mic grant/revoke/request/team/mute-all | ✅ |
 | Phase 12 — File Cleanup | Debate file chain removed, profile-picture event bridge to user-service | ✅ |
+| Phase 13 — Club Scope | Local Club/Membership projection, CLUB visibility, membership-aware join, lifecycle recipient merge, minimal read-model snapshot | ✅ |
 
-**703 test** — 0 failure, 0 error
+**833 test** — 0 failure, 0 error
 
 ---
 

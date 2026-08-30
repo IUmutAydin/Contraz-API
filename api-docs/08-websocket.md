@@ -116,7 +116,7 @@ Bu ayar global bir iş sırası oluşturmaz. Eşzamanlı REST istekleri, farklı
 |-------|-----|------|
 | `/topic/debate/{debateId}` | Broadcast | Debate'e abone olan herkese |
 
-`/topic/debate/{debateId}` subscription'ı yalnız tam integer debate ID ile kabul edilir. Public debate okunabilir; invite-only debate için authenticated kullanıcının katılımcı olması gerekir. Eksik veya malformed destination, eksik principal ve erişim reddi subscription'ı durdurur.
+`/topic/debate/{debateId}` subscription'ı yalnız tam integer debate ID ile kabul edilir. Public ve CLUB scope debate okunabilir; invite-only debate için authenticated kullanıcının katılımcı olması gerekir. Club membership, CLUB scope debate'in read access kararını kısıtlamaz. Eksik veya malformed destination, eksik principal ve erişim reddi subscription'ı durdurur.
 
 Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ını içerir. `/topic/**`, `/queue/**` wildcard'ları ve diğer broker destination'ları client tarafından kullanılamaz.
 

@@ -73,3 +73,21 @@ Client envelope'ı `event` alanına göre ayrıştırmalı ve `data` alanını i
 Notification WebSocket server-push-only'dir. Client application message göndermez; notification üretme, okundu işaretleme ve silme işlemleri REST üzerinden yapılır. WebSocket arka planda aktif değilse inbox çalışmaya devam eder.
 
 FCM/APNs device push entegrasyonu bu aşamada yoktur. Client REST + WebSocket sync'i tamamlandıktan sonra device token kaydı ve background push akışı ayrı bir aşama olarak eklenmelidir.
+
+## 3. Club bildirimleri
+
+Club management event'leri `club.events` topic'inden notification-service'e gelir ve kişisel inbox/WebSocket akışına aynı idempotency kurallarıyla yazılır.
+
+| Event | Alıcı |
+|-------|-------|
+| `CLUB_MEMBER_INVITED` | Davet edilen kullanıcı |
+| `CLUB_MEMBER_ACCEPTED` | Kabul edilen kullanıcı |
+| `CLUB_MEMBER_JOIN_REQUESTED` | Club creator ve accepted moderator'lar |
+| `CLUB_MEMBER_DECLINED` | Başvuru sahibi |
+| `CLUB_MEMBER_KICKED` | Kicked edilen kullanıcı |
+| `CLUB_MEMBER_MODERATOR_ASSIGNED` | Moderator yapılan kullanıcı |
+| `CLUB_MEMBER_MODERATOR_REMOVED` | Moderator rolü kaldırılan kullanıcı |
+
+`CLUB_MEMBER_UNKICKED`, `CLUB_MEMBER_JOINED` ve club profile create/update/delete event'leri notification consumer'ında notification oluşturmaz. Club profilinin okunması membership'den bağımsızdır; private club yalnız katılım akışını sınırlar. Club endpoint'leri ve debate CLUB scope kuralları için `11-clubs.md` esas alınmalıdır.
+
+Club notification data'sı event'ten gelen club id/title, membership id, user snapshot, role/status ve event'e göre actor alanlarını taşır. `recipientUserIds` client payload'ına yazılmaz.

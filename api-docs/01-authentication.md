@@ -31,6 +31,8 @@ Kullanıcı/Profil: Swagger → User / Profile
 | GET /users/search | Kullanıcı ara |
 | GET /users/{id}/profile | Public kullanıcı profilini ve sayfalı takipçi/takip edilen listelerini getir |
 
+Club ve membership endpoint'leri için `11-clubs.md` esas alınmalıdır. Club listesi ve profili membership gerektirmez; private görünürlük yalnız join sonucunu etkiler.
+
 ## Profil Güncelleme
 
 `PUT /user/me/profile` ile güncellenebilen alanlar: **bio, education, location**.
@@ -50,16 +52,16 @@ Endpoint başına dönebilecek error code numaraları (sadece numara, açıklama
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /auth/register | 309 (USER_ALREADY_EXISTS) |
-| GET /auth/activate-account | 305 (ACTIVATION_TOKEN_INVALID), 310 (ACCOUNT_ALREADY_ACTIVATED) |
-| POST /auth/authenticate | 304 (BAD_CREDENTIALS), 314 (ACCOUNT_DISABLED), 315 (ACCOUNT_LOCKED) |
-| POST /auth/refresh | 313 (REFRESH_TOKEN_INVALID) |
-| POST /auth/resend-activation | 307 (USER_NOT_FOUND), 310 |
-| PUT /user/me | 307 (USER_NOT_FOUND), 312 (INCORRECT_PASSWORD) |
-| PATCH /user/me | 307, 312 |
-| DELETE /user/me | 307, 312 |
-| PUT /user/me/profile | 307 |
-| POST /user/me/change-email | 307, 312 |
-| POST /user/me/confirm-email | 305, 312 |
-| POST /user/me/change-password | 307, 312 |
-| POST /user/me/confirm-password | 305, 312 |
+| POST /auth/register | 303 (USER_ALREADY_EXISTS) |
+| GET /auth/activate-account | 301 (ACTIVATION_TOKEN_INVALID), 304 (ACCOUNT_ALREADY_ACTIVATED) |
+| POST /auth/authenticate | 300 (BAD_CREDENTIALS), 308 (ACCOUNT_DISABLED), 309 (ACCOUNT_LOCKED) |
+| POST /auth/refresh | 307 (REFRESH_TOKEN_INVALID) |
+| POST /auth/resend-activation | 302 (USER_NOT_FOUND), 304 (ACCOUNT_ALREADY_ACTIVATED) |
+| PUT /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
+| PATCH /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
+| DELETE /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
+| PUT /user/me/profile | 302 (USER_NOT_FOUND) |
+| POST /user/me/change-email | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
+| POST /user/me/confirm-email | 301 (ACTIVATION_TOKEN_INVALID), 302 (USER_NOT_FOUND) |
+| POST /user/me/change-password | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
+| POST /user/me/confirm-password | 301 (ACTIVATION_TOKEN_INVALID), 306 (INCORRECT_PASSWORD) |

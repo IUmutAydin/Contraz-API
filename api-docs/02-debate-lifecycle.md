@@ -22,7 +22,7 @@ DEPLETED mekanizması için → Detay: 09-presence.md
 
 ## Oluşturma
 
-format, visibility, maxParticipants (max 20, observer hariç), tags (sadece mevcut tag'lerden)
+format, visibility, maxParticipants (max 20, observer hariç), tags (sadece mevcut tag'lerden) ve isteğe bağlı `clubId` alınır. `CLUB` visibility kullanıldığında `clubId` zorunludur; creator ilgili club'ta accepted member olmalıdır. Club id oluşturma sonrasında PUT/PATCH ile değiştirilemez.
 
 ## WS Event'leri
 
@@ -53,12 +53,15 @@ Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayı
 - Default sort: `createdAt,DESC`
 - Sort alanları: createdAt, scheduledAt, startedAt, title, debateId
 - Filtreler: status, visibility, format, tags (List\<String\>), search (title/description), creatorId
+- Club scope filtresi yoktur; liste genel ve herkese açıktır. Club membership veya club visibility ek bir liste kısıtlaması oluşturmaz.
 - Response: `Page<DebateListResponse>` (content, totalPages, totalElements, ...)
 
 **GET /debates/participated** — `userId` zorunludur; belirtilen kullanıcının `DECLINED` dışındaki participant kayıtlarına ait debate'leri sayfalı döner. `JOIN_REQUESTED` kayıtları dahildir.
 
 **GET /debates/live** — Filtreli liste (pagination yok)
 - Filtreler: format, visibility, tags, search
+- Kaynak Redis LIVE cache'tir. Cache'teki club özeti yalnız `clubId`, `clubTitle` ve `clubBannerRef` alanlarından oluşur.
+- Club'a özel scope, üyelik veya `clubId` filtresi uygulanmaz.
 
 **GET /debates/tags** — Tüm tag'ler, kullanım sayısı ile
 
@@ -75,6 +78,8 @@ Açıklamalar → Detay: 07-error-codes.md
 | POST /debates/{id}/cancel | 400, 409, 411 |
 
 Detay: Swagger → Debate, Debate Session
+
+Club modelinin, membership lifecycle'ının ve CLUB scope katılımının ayrıntıları için `11-clubs.md` dosyasına bakın.
 
 ---
 
