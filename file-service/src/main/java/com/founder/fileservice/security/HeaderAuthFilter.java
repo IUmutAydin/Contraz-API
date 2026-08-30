@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 @Component
 @RequiredArgsConstructor
@@ -27,7 +28,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         var secret = request.getHeader("X-Gateway-Secret");
-        if (secret == null || !secret.equals(gatewaySecret)) {
+        if (!Objects.equals(secret, gatewaySecret)) {
             filterChain.doFilter(request, response);
             return;
         }

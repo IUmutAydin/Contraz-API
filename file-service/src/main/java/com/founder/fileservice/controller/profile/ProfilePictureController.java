@@ -41,7 +41,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"error\":\"Bad Request\",\"code\":\"508\",\"message\":\"File name must be at most 30 characters\",\"path\":\"/files/profile-pictures\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"error\":\"Bad Request\",\"code\":\"506\",\"message\":\"File name must be at most 30 characters\",\"path\":\"/files/profile-pictures\"}"
                             )
                     )
             ),
@@ -88,7 +88,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"error\":\"Internal Server Error\",\"code\":\"510\",\"message\":\"An unexpected error occurred\",\"path\":\"/files/profile-pictures\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"error\":\"Internal Server Error\",\"code\":\"508\",\"message\":\"An unexpected error occurred\",\"path\":\"/files/profile-pictures\"}"
                             )
                     )
             )
@@ -113,7 +113,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"error\":\"Bad Request\",\"code\":\"508\",\"message\":\"confirm.fileId: must be greater than 0\",\"path\":\"/files/profile-pictures/0/confirm\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"error\":\"Bad Request\",\"code\":\"506\",\"message\":\"confirm.fileId: must be greater than 0\",\"path\":\"/files/profile-pictures/0/confirm\"}"
                             )
                     )
             ),
@@ -135,8 +135,8 @@ public class ProfilePictureController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "FILE_OWNERSHIP_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"error\":\"Forbidden\",\"code\":\"503\",\"message\":\"User 5 does not own file 42\",\"path\":\"/files/profile-pictures/42/confirm\"}"
+                                    name = "FILE_ACCESS_DENIED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"error\":\"Forbidden\",\"code\":\"503\",\"message\":\"User 5 does not have access to file 42\",\"path\":\"/files/profile-pictures/42/confirm\"}"
                             )
                     )
             ),
@@ -160,7 +160,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"error\":\"Internal Server Error\",\"code\":\"510\",\"message\":\"An unexpected error occurred\",\"path\":\"/files/profile-pictures/42/confirm\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"error\":\"Internal Server Error\",\"code\":\"508\",\"message\":\"An unexpected error occurred\",\"path\":\"/files/profile-pictures/42/confirm\"}"
                             )
                     )
             )

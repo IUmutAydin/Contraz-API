@@ -5,9 +5,9 @@ import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
 import com.founder.fileservice.exception.error.club.ClubAccessDeniedException;
-import com.founder.fileservice.exception.error.club.ClubBannerAccessDeniedException;
-import com.founder.fileservice.exception.error.club.ClubBannerNotFoundException;
-import com.founder.fileservice.exception.error.club.ClubBannerStateInvalidException;
+import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
+import com.founder.fileservice.exception.error.file.FileNotFoundException;
+import com.founder.fileservice.exception.error.file.FileStateInvalidException;
 import com.founder.fileservice.service.club.ClubAccessService;
 import com.founder.fileservice.service.club.ClubBannerService;
 import com.founder.fileservice.service.FileCleanupService;
@@ -133,9 +133,9 @@ class ClubBannerServiceTest {
         when(persistenceHelper.findClubBanner(12)).thenReturn(metadata);
 
         assertThatThrownBy(() -> clubBannerService.confirm(8, 12, 1))
-                .isInstanceOf(ClubBannerAccessDeniedException.class);
+                .isInstanceOf(FileAccessDeniedException.class);
         assertThatThrownBy(() -> clubBannerService.confirm(7, 12, 2))
-                .isInstanceOf(ClubBannerAccessDeniedException.class);
+                .isInstanceOf(FileAccessDeniedException.class);
 
         verify(s3Service, never()).headObject(anyString());
     }
@@ -148,7 +148,7 @@ class ClubBannerServiceTest {
                 .thenThrow(NoSuchKeyException.builder().build());
 
         assertThatThrownBy(() -> clubBannerService.confirm(7, 12, 1))
-                .isInstanceOf(ClubBannerNotFoundException.class);
+                .isInstanceOf(FileNotFoundException.class);
         verify(persistenceHelper, never()).confirmClubBannerAndPublish(anyInt(), any(ClubBannerUploadedEvent.class));
     }
 
@@ -159,7 +159,7 @@ class ClubBannerServiceTest {
         when(persistenceHelper.findClubBanner(12)).thenReturn(metadata);
 
         assertThatThrownBy(() -> clubBannerService.confirm(7, 12, 1))
-                .isInstanceOf(ClubBannerStateInvalidException.class);
+                .isInstanceOf(FileStateInvalidException.class);
         verify(s3Service, never()).headObject(anyString());
     }
 

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -90,7 +91,7 @@ public class FileCleanupService {
     public void cleanupOtherProfilePictures(Integer userId, Integer keepFileId) {
         List<ProfilePictureMetadata> pictures = profilePictureRepository.findAllByUserIdAndDeletedFalse(userId);
         for (var picture : pictures) {
-            if (!picture.getId().equals(keepFileId)) {
+            if (!Objects.equals(picture.getId(), keepFileId)) {
                 safeDeleteFromS3(picture.getObjectKey());
                 persistenceHelper.softDeleteProfilePictureById(picture.getId());
                 log.info("Cleaned up old profile picture: fileId={}, userId={}", picture.getId(), userId);
@@ -101,7 +102,7 @@ public class FileCleanupService {
     public void cleanupOtherClubBanners(Integer clubId, Integer keepFileId) {
         List<ClubBannerMetadata> banners = clubBannerRepository.findAllByClubIdAndDeletedFalse(clubId);
         for (var banner : banners) {
-            if (!banner.getId().equals(keepFileId)) {
+            if (!Objects.equals(banner.getId(), keepFileId)) {
                 safeDeleteClubBannerFromS3(banner.getObjectKey());
                 persistenceHelper.softDeleteClubBannerById(banner.getId());
                 log.info("Cleaned up old club banner: fileId={}, clubId={}", banner.getId(), clubId);

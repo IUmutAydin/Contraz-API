@@ -5,8 +5,9 @@ import com.founder.fileservice.dto.response.profile.ProfilePictureUploadResponse
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.profile.ProfilePictureMetadata;
 import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
-import com.founder.fileservice.exception.error.profile.FileNotFoundException;
-import com.founder.fileservice.exception.error.profile.FileOwnershipException;
+import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
+import com.founder.fileservice.exception.error.file.FileNotFoundException;
+import com.founder.fileservice.exception.error.file.FileStateInvalidException;
 import com.founder.fileservice.service.FileCleanupService;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.FileValidator;
@@ -164,7 +165,7 @@ class ProfilePictureServiceTest {
         when(persistenceHelper.findProfilePicture(FILE_ID)).thenReturn(metadata);
 
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, 999))
-                .isInstanceOf(FileOwnershipException.class);
+                .isInstanceOf(FileAccessDeniedException.class);
 
         verify(s3Service, never()).headObject(anyString());
     }
@@ -176,6 +177,16 @@ class ProfilePictureServiceTest {
 
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, USER_ID))
                 .isInstanceOf(FileNotFoundException.class);
+    }
+
+    @Test
+    void confirmProfilePicture_failedFile_throwsFileStateInvalidException() {
+        var metadata = buildPendingMetadata();
+        metadata.setStatus(FileStatus.FAILED);
+        when(persistenceHelper.findProfilePicture(FILE_ID)).thenReturn(metadata);
+
+        assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, USER_ID))
+                .isInstanceOf(FileStateInvalidException.class);
     }
 
     @Test

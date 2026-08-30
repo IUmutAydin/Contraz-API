@@ -6,8 +6,7 @@ import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.entity.outbox.EventType;
 import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
-import com.founder.fileservice.exception.error.club.ClubBannerNotFoundException;
-import com.founder.fileservice.exception.error.profile.FileNotFoundException;
+import com.founder.fileservice.exception.error.file.FileNotFoundException;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
 import com.founder.fileservice.repository.profile.ProfilePictureRepository;
 import com.founder.fileservice.repository.club.ClubBannerRepository;
@@ -94,7 +93,7 @@ public class FilePersistenceHelper {
     @Transactional
     public ClubBannerMetadata findClubBanner(Integer fileId) {
         return clubBannerRepository.findByIdAndDeletedFalse(fileId)
-                .orElseThrow(() -> new ClubBannerNotFoundException(fileId));
+                .orElseThrow(() -> new FileNotFoundException(fileId));
     }
 
     @Transactional

@@ -1,7 +1,7 @@
 package com.founder.fileservice.unit.service.file;
 
-import com.founder.fileservice.exception.error.profile.FileTooLargeException;
-import com.founder.fileservice.exception.error.profile.UnsupportedFileTypeException;
+import com.founder.fileservice.exception.error.file.FileTooLargeException;
+import com.founder.fileservice.exception.error.file.UnsupportedFileTypeException;
 import com.founder.fileservice.properties.S3Properties;
 import com.founder.fileservice.service.FileValidator;
 import org.junit.jupiter.api.Test;

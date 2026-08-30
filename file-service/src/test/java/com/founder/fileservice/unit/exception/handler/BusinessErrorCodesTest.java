@@ -38,22 +38,29 @@ class BusinessErrorCodesTest {
     }
 
     @Test
-    void fileOwnershipError_hasCorrectValues() {
-        assertThat(BusinessErrorCodes.FILE_OWNERSHIP_ERROR.getCode()).isEqualTo(503);
-        assertThat(BusinessErrorCodes.FILE_OWNERSHIP_ERROR.getHttpStatus()).isEqualTo(FORBIDDEN);
-        assertThat(BusinessErrorCodes.FILE_OWNERSHIP_ERROR.getDescription()).isEqualTo("You do not have permission to access this file");
+    void fileAccessDenied_hasCorrectValues() {
+        assertThat(BusinessErrorCodes.FILE_ACCESS_DENIED.getCode()).isEqualTo(503);
+        assertThat(BusinessErrorCodes.FILE_ACCESS_DENIED.getHttpStatus()).isEqualTo(FORBIDDEN);
+        assertThat(BusinessErrorCodes.FILE_ACCESS_DENIED.getDescription()).isEqualTo("You do not have permission to access this file");
+    }
+
+    @Test
+    void fileStateInvalid_hasCorrectValues() {
+        assertThat(BusinessErrorCodes.FILE_STATE_INVALID.getCode()).isEqualTo(505);
+        assertThat(BusinessErrorCodes.FILE_STATE_INVALID.getHttpStatus()).isEqualTo(BAD_REQUEST);
+        assertThat(BusinessErrorCodes.FILE_STATE_INVALID.getDescription()).isEqualTo("File is not in a confirmable state");
     }
 
     @Test
     void validationError_hasCorrectValues() {
-        assertThat(BusinessErrorCodes.VALIDATION_ERROR.getCode()).isEqualTo(508);
+        assertThat(BusinessErrorCodes.VALIDATION_ERROR.getCode()).isEqualTo(506);
         assertThat(BusinessErrorCodes.VALIDATION_ERROR.getHttpStatus()).isEqualTo(BAD_REQUEST);
         assertThat(BusinessErrorCodes.VALIDATION_ERROR.getDescription()).isEqualTo("Validation error");
     }
 
     @Test
     void internalError_hasCorrectValues() {
-        assertThat(BusinessErrorCodes.INTERNAL_ERROR.getCode()).isEqualTo(510);
+        assertThat(BusinessErrorCodes.INTERNAL_ERROR.getCode()).isEqualTo(508);
         assertThat(BusinessErrorCodes.INTERNAL_ERROR.getHttpStatus()).isEqualTo(INTERNAL_SERVER_ERROR);
         assertThat(BusinessErrorCodes.INTERNAL_ERROR.getDescription()).isEqualTo("An unexpected error occurred");
     }

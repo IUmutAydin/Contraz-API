@@ -5,8 +5,9 @@ import com.founder.fileservice.dto.response.profile.ProfilePictureUploadResponse
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.profile.ProfilePictureMetadata;
 import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
-import com.founder.fileservice.exception.error.profile.FileNotFoundException;
-import com.founder.fileservice.exception.error.profile.FileOwnershipException;
+import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
+import com.founder.fileservice.exception.error.file.FileNotFoundException;
+import com.founder.fileservice.exception.error.file.FileStateInvalidException;
 import com.founder.fileservice.service.FileCleanupService;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.FileValidator;
@@ -16,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
+import java.util.Objects;
 import java.util.UUID;
 
 @Slf4j
@@ -47,8 +49,8 @@ public class ProfilePictureService {
     public ProfilePictureConfirmResponse confirmProfilePicture(Integer fileId, Integer userId) {
         ProfilePictureMetadata metadata = persistenceHelper.findProfilePicture(fileId);
 
-        if (!metadata.getUserId().equals(userId)) {
-            throw new FileOwnershipException(fileId, userId);
+        if (!Objects.equals(metadata.getUserId(), userId)) {
+            throw new FileAccessDeniedException(fileId, userId);
         }
 
         if (metadata.getStatus() == FileStatus.COMPLETED) {
@@ -67,7 +69,7 @@ public class ProfilePictureService {
                     .build();
         }
 
-        throw new FileNotFoundException(metadata.getId());
+        throw new FileStateInvalidException(metadata.getId());
     }
 
     private void confirmPending(ProfilePictureMetadata metadata) {

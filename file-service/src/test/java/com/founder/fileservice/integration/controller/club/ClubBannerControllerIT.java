@@ -88,7 +88,7 @@ class ClubBannerControllerIT extends BaseIT {
         mockMvc.perform(post("/files/clubs/7/banner/{fileId}/confirm", upload.get("id").asInt())
                         .headers(authHeaders(1)))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("505"));
+                .andExpect(jsonPath("$.code").value("500"));
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT status FROM club_banner_metadata WHERE id = ?", String.class, upload.get("id").asInt()))

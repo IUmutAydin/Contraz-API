@@ -1,4 +1,4 @@
-package com.founder.fileservice.exception.error.profile;
+package com.founder.fileservice.exception.error.file;
 
 import com.founder.fileservice.exception.error.FileException;
 import com.founder.fileservice.exception.handler.BusinessErrorCodes;

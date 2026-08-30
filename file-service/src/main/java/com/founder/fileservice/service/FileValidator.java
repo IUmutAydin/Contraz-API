@@ -1,12 +1,13 @@
 package com.founder.fileservice.service;
 
-import com.founder.fileservice.exception.error.profile.FileTooLargeException;
-import com.founder.fileservice.exception.error.profile.UnsupportedFileTypeException;
+import com.founder.fileservice.exception.error.file.FileTooLargeException;
+import com.founder.fileservice.exception.error.file.UnsupportedFileTypeException;
 import com.founder.fileservice.properties.S3Properties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Component
@@ -79,7 +80,7 @@ public class FileValidator {
     
     private void validateExtensionMimeCompatibility(String extension, String contentType) {
         String expectedMime = EXTENSION_TO_MIME.get(extension);
-        if (expectedMime != null && !expectedMime.equals(contentType)) {
+        if (expectedMime != null && !Objects.equals(expectedMime, contentType)) {
             throw new UnsupportedFileTypeException(contentType, extension);
         }
     }
