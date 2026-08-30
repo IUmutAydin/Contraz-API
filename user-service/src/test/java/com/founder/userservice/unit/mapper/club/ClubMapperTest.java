@@ -5,6 +5,7 @@ import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
+import com.founder.userservice.entity.profile.UserProfile;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.mapper.club.ClubMapperImpl;
 import com.founder.userservice.mapper.club.ClubMembershipMapperImpl;
@@ -48,6 +49,10 @@ class ClubMapperTest {
         assertThat(response.membershipId()).isEqualTo(20);
         assertThat(response.clubId()).isEqualTo(10);
         assertThat(response.userId()).isEqualTo(2);
+        assertThat(response.userName()).isEqualTo("user2");
+        assertThat(response.firstName()).isEqualTo("First");
+        assertThat(response.lastName()).isEqualTo("Last");
+        assertThat(response.profilePictureId()).isEqualTo("picture-2");
         assertThat(response.role()).isEqualTo(ClubMembershipRole.MODERATOR);
         assertThat(response.status()).isEqualTo(ClubMembershipStatus.ACCEPTED);
     }
@@ -66,6 +71,8 @@ class ClubMapperTest {
 
     private User user(Integer id) {
         return User.builder().id(id).firstName("First").lastName("Last")
-                .email(id + "@example.com").enabled(true).accountLocked(false).build();
+                .userName("user" + id).email(id + "@example.com").enabled(true).accountLocked(false)
+                .profile(UserProfile.builder().profilePictureId("picture-" + id).build())
+                .build();
     }
 }

@@ -22,7 +22,7 @@ CLUB:        accepted club member ──▶ ACCEPTED
 
 CREATOR kaldırılamaz. Kapasite: max 20 (observer hariç).
 
-CLUB visibility'li debate'lerde club üyeliği ile debate participant lifecycle'ı ayrıdır. Accepted club member doğrudan accepted participant olur. Club'tan kicked veya accepted olmayan kullanıcı doğrudan katılamaz; join request gönderebilir veya creator/moderator tarafından invite edilebilir. Club üyeliği debate okuma erişimini kısıtlamaz.
+CLUB visibility'li debate'lerde club üyeliği ile debate participant lifecycle'ı ayrıdır. Accepted club member doğrudan accepted participant olur. Club'tan kicked veya accepted olmayan kullanıcı doğrudan katılamaz; join request gönderebilir veya creator/moderator tarafından invite edilebilir. Debate detayını accepted club member veya accepted debate participant okuyabilir; genel listeler açıktır.
 
 ## WS Event'leri
 

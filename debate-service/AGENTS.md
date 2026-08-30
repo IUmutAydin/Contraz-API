@@ -19,7 +19,7 @@
 - **WebSocket STOMP:** Gateway `/ws/debate` + `/ws/debate/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → Principal; subscription allowlist yalnız `/topic/debate/{positiveId}`, debate topic MongoDB read access kontrolünden geçer
 - **Oy kuralı:** SADECE `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir
 - **Deleted user:** PG dokunulmaz, MongoDB UserEmbed → `[Deleted User]`, Redis invalidate
-- **Club scope:** Club okuma erişimi membership'den bağımsızdır; private/kicked durumları yalnız debate'e doğrudan katılımı etkiler
+- **Club scope:** Club profili ve genel debate listeleri herkese açıktır; CLUB debate detayı yalnız accepted club member veya accepted debate participant tarafından okunabilir
 - **Club read model:** MongoDB ve Redis club snapshot'ı yalnız id, title ve banner taşır
 
 ---
@@ -270,7 +270,7 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 
 `social.events` topic'indeki sosyal event'ler `debate-social-sync` consumer'ı üzerinden tüketilir. `user.events` user profile, `club.events` club projection'ı için ayrı consumer'lara sahiptir. Debate-service yalnızca follow ve block edge projection'larını günceller; teknik event ID MongoDB'ye yazılmaz. Follow ve block edge document'ları unique compound index ile tutulur; unfollow/unblock işlemleri fiziksel delete ile idempotent biçimde uygulanır. Consumer retry ve DLT davranışı mevcut üç retry/iki saniye standardını kullanır.
 
-Club erişimi ile Club okuma erişimi ayrıdır: Club ve Club-scope debate read işlemleri membership veya kick durumundan bağımsızdır. Membership durumu yalnız Club'a veya Club-scope debate'e doğrudan katılım kararını etkiler.
+Club erişimi ile debate detay erişimi ayrıdır: Club profili ve genel debate listeleri membership veya kick durumundan bağımsızdır. CLUB debate detayında accepted club membership veya accepted debate participant şartı aranır. Membership durumu ayrıca Club'a veya CLUB debate'e doğrudan katılım kararını etkiler.
 
 ---
 

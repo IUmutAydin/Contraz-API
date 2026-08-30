@@ -4,6 +4,8 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.document.debate.embed.ClubEmbed;
+import com.founder.debateapp.entity.club.ClubMembershipStatus;
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
 import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
@@ -13,6 +15,7 @@ import com.founder.debateapp.exception.error.participant.ObserverNotAllowedExcep
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
+import com.founder.debateapp.repository.club.ClubMembershipRepository;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
@@ -41,6 +44,9 @@ class DebateDocumentHelperTest {
 
     @Mock
     private DebateParticipantMongoRepository participantRepository;
+
+    @Mock
+    private ClubMembershipRepository clubMembershipRepository;
 
     @Mock
     private DocumentMapper documentMapper;
@@ -182,9 +188,15 @@ class DebateDocumentHelperTest {
     }
 
     @Test
-    void ensureReadAccess_club_shouldNotDependOnClubMembership() {
-        var session = DebateSessionDocument.builder().debateId(1).visibility("CLUB").build();
+    void ensureReadAccess_clubAcceptedMember_shouldNotThrow() {
+        var session = DebateSessionDocument.builder()
+                .debateId(1)
+                .visibility("CLUB")
+                .club(ClubEmbed.builder().clubId(7).build())
+                .build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(clubMembershipRepository.existsByClubIdAndUserIdAndStatus(
+                7, 5, ClubMembershipStatus.ACCEPTED)).thenReturn(true);
 
         helper.ensureReadAccess(1, 5);
 
@@ -256,6 +268,53 @@ class DebateDocumentHelperTest {
     void findForRead_inviteOnly_notParticipant_shouldThrowAccessDenied() {
         var session = DebateSessionDocument.builder().debateId(1).visibility("INVITE_ONLY").build();
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(participantRepository.isParticipant(1, 99)).thenReturn(false);
+
+        assertThatThrownBy(() -> helper.findForRead(1, 99))
+                .isInstanceOf(DebateAccessDeniedException.class);
+    }
+
+    @Test
+    void findForRead_clubAcceptedMember_shouldReturnDocument() {
+        var session = DebateSessionDocument.builder()
+                .debateId(1)
+                .visibility("CLUB")
+                .club(ClubEmbed.builder().clubId(7).build())
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(clubMembershipRepository.existsByClubIdAndUserIdAndStatus(
+                7, 5, ClubMembershipStatus.ACCEPTED)).thenReturn(true);
+
+        assertThat(helper.findForRead(1, 5)).isEqualTo(session);
+
+        verify(participantRepository, never()).isParticipant(1, 5);
+    }
+
+    @Test
+    void findForRead_clubParticipant_shouldReturnDocument() {
+        var session = DebateSessionDocument.builder()
+                .debateId(1)
+                .visibility("CLUB")
+                .club(ClubEmbed.builder().clubId(7).build())
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(clubMembershipRepository.existsByClubIdAndUserIdAndStatus(
+                7, 5, ClubMembershipStatus.ACCEPTED)).thenReturn(false);
+        when(participantRepository.isParticipant(1, 5)).thenReturn(true);
+
+        assertThat(helper.findForRead(1, 5)).isEqualTo(session);
+    }
+
+    @Test
+    void findForRead_clubOutsider_shouldThrowAccessDenied() {
+        var session = DebateSessionDocument.builder()
+                .debateId(1)
+                .visibility("CLUB")
+                .club(ClubEmbed.builder().clubId(7).build())
+                .build();
+        when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
+        when(clubMembershipRepository.existsByClubIdAndUserIdAndStatus(
+                7, 99, ClubMembershipStatus.ACCEPTED)).thenReturn(false);
         when(participantRepository.isParticipant(1, 99)).thenReturn(false);
 
         assertThatThrownBy(() -> helper.findForRead(1, 99))

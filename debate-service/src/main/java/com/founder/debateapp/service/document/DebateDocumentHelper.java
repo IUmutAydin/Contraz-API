@@ -3,11 +3,13 @@ package com.founder.debateapp.service.document;
 import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.entity.club.ClubMembershipStatus;
 import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.participant.NotParticipantException;
 import com.founder.debateapp.exception.error.participant.ObserverNotAllowedException;
 import com.founder.debateapp.mapper.document.DocumentMapper;
+import com.founder.debateapp.repository.club.ClubMembershipRepository;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
@@ -23,6 +25,7 @@ public class DebateDocumentHelper {
     private final DocumentMapper documentMapper;
     private final SessionService sessionService;
     private final DebateBlockAccessGuard blockAccessGuard;
+    private final ClubMembershipRepository clubMembershipRepository;
 
     public UserEmbed resolveUserEmbed(Integer userId) {
         var profile = userProfileRepository.findByUserId(userId).orElse(null);
@@ -91,6 +94,13 @@ public class DebateDocumentHelper {
         var creatorId = doc.getCreator() == null ? null : doc.getCreator().getUserId();
         blockAccessGuard.ensureAllowed(userId, creatorId);
         if ("CLUB".equals(doc.getVisibility())) {
+            var clubId = doc.getClub() == null ? null : doc.getClub().getClubId();
+            if ((clubId == null || !clubMembershipRepository.existsByClubIdAndUserIdAndStatus(
+                    clubId, userId, ClubMembershipStatus.ACCEPTED))
+                    && !participantRepository.isParticipant(doc.getDebateId(), userId)) {
+                throw new DebateAccessDeniedException(
+                        "Only accepted club members or debate participants can view a CLUB debate");
+            }
             return;
         }
         if (creatorIndependent && creatorId != null && creatorId.equals(userId)) return;

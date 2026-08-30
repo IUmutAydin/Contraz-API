@@ -118,14 +118,21 @@ class ClubScopeControllerIT extends BaseIT {
     }
 
     @Test
-    void detail_clubDebate_isReadableWithoutClubMembership() throws Exception {
+    void detail_clubDebate_requiresClubMemberOrDebateParticipant() throws Exception {
+        seedClub(7, 1, "Technology Club");
+        seedMembership(10, 7, 2, "MEMBER", "ACCEPTED");
         seedMongoSession(31, "Readable Club Debate", "DRAFT", "CLUB", 7);
 
         mockMvc.perform(get("/debates/31")
-                        .headers(authHeaders(99)))
+                        .headers(authHeaders(2)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.club.clubId").value(7))
                 .andExpect(jsonPath("$.club.title").value("Technology Club"));
+
+        mockMvc.perform(get("/debates/31")
+                        .headers(authHeaders(99)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(402));
     }
 
     @Test

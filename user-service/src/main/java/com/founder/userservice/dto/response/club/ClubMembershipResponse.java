@@ -11,6 +11,10 @@ public record ClubMembershipResponse(
         Integer membershipId,
         Integer clubId,
         Integer userId,
+        String userName,
+        String firstName,
+        String lastName,
+        String profilePictureId,
         ClubMembershipRole role,
         ClubMembershipStatus status,
         Instant createdAt

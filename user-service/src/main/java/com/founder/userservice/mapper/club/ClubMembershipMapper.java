@@ -12,5 +12,9 @@ public interface ClubMembershipMapper {
     @Mapping(source = "id", target = "membershipId")
     @Mapping(source = "club.id", target = "clubId")
     @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.userNameField", target = "userName")
+    @Mapping(source = "user.firstName", target = "firstName")
+    @Mapping(source = "user.lastName", target = "lastName")
+    @Mapping(source = "user.profile.profilePictureId", target = "profilePictureId")
     ClubMembershipResponse toResponse(ClubMembership membership);
 }

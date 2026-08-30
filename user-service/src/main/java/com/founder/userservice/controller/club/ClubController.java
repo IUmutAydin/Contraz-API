@@ -135,10 +135,9 @@ public class ClubController {
 
     @GetMapping("/{clubId}/members")
     public ResponseEntity<Page<ClubMembershipResponse>> members(
-            @AuthenticationPrincipal UserPrincipal currentUser,
             @PathVariable Integer clubId,
             @RequestParam(required = false) ClubMembershipStatus status,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(clubService.members(currentUser.id(), clubId, status, pageable));
+        return ResponseEntity.ok(clubService.members(clubId, status, pageable));
     }
 }

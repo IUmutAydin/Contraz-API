@@ -149,11 +149,12 @@ class ClubServiceTest {
     @Test
     void update_acceptedModeratorCanUpdateClub() {
         var club = club(ClubVisibility.PUBLIC);
-        var moderator = membership(MEMBER_ID, ClubMembershipRole.MODERATOR, ClubMembershipStatus.ACCEPTED);
         var request = new ClubUpdateRequest("Updated", null, null, ClubVisibility.PUBLIC);
         var response = ClubResponse.builder().id(CLUB_ID).title("Updated").memberCount(2).build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club));
-        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(moderator));
+        when(membershipRepository.existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(
+                CLUB_ID, MEMBER_ID, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR))
+                .thenReturn(true);
         when(clubRepository.save(club)).thenReturn(club);
         when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(2L);
         when(clubMapper.toResponse(club, 2L)).thenReturn(response);
@@ -165,7 +166,6 @@ class ClubServiceTest {
     void update_nonManagerIsDenied() {
         var club = club(ClubVisibility.PUBLIC);
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club));
-        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> clubService.update(MEMBER_ID, CLUB_ID,
                 new ClubUpdateRequest("Updated", null, null, ClubVisibility.PUBLIC)))
@@ -359,7 +359,6 @@ class ClubServiceTest {
         var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.JOIN_REQUESTED);
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
-        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, 3)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> clubService.accept(3, CLUB_ID, MEMBER_ID))
                 .isInstanceOf(ClubAccessDeniedException.class);
@@ -408,7 +407,7 @@ class ClubServiceTest {
 
     @Test
     void kick_managerKicksAcceptedMember() {
-        var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.ACCEPTED);
+        var membership = membership(MEMBER_ID, ClubMembershipRole.MODERATOR, ClubMembershipStatus.ACCEPTED);
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
@@ -416,6 +415,7 @@ class ClubServiceTest {
 
         clubService.kick(CREATOR_ID, CLUB_ID, MEMBER_ID);
 
+        assertThat(membership.getRole()).isEqualTo(ClubMembershipRole.MEMBER);
         assertThat(membership.getStatus()).isEqualTo(ClubMembershipStatus.KICKED);
         verify(outboxHelper).saveOutbox(eq(String.valueOf(CLUB_ID)), eq("club"),
                 eq(EventType.CLUB_MEMBER_KICKED), any());
@@ -467,7 +467,7 @@ class ClubServiceTest {
     }
 
     @Test
-    void members_managerCanFilterByStatus() {
+    void members_canFilterByStatus() {
         var pageable = PageRequest.of(0, 20);
         var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.INVITED);
         var response = ClubMembershipResponse.builder().userId(MEMBER_ID).status(ClubMembershipStatus.INVITED).build();
@@ -477,7 +477,7 @@ class ClubServiceTest {
                 .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
         when(membershipMapper.toResponse(membership)).thenReturn(response);
 
-        var result = clubService.members(CREATOR_ID, CLUB_ID, ClubMembershipStatus.INVITED, pageable);
+        var result = clubService.members(CLUB_ID, ClubMembershipStatus.INVITED, pageable);
 
         assertThat(result.getContent()).containsExactly(response);
         verify(membershipRepository).findAllByClubIdAndStatusIn(
@@ -485,13 +485,22 @@ class ClubServiceTest {
     }
 
     @Test
-    void members_nonManagerIsDenied() {
+    void members_anyAuthenticatedUserCanList() {
+        var pageable = PageRequest.of(0, 20);
+        var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.ACCEPTED);
+        var response = ClubMembershipResponse.builder().clubId(CLUB_ID).userId(MEMBER_ID)
+                .role(ClubMembershipRole.MEMBER).status(ClubMembershipStatus.ACCEPTED).build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
-        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.empty());
+        when(membershipRepository.findAllByClubIdAndStatusIn(
+                eq(CLUB_ID), anyList(), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
+        when(membershipMapper.toResponse(membership)).thenReturn(response);
 
-        assertThatThrownBy(() -> clubService.members(MEMBER_ID, CLUB_ID, null, PageRequest.of(0, 20)))
-                .isInstanceOf(ClubAccessDeniedException.class);
-        verify(membershipRepository, never()).findAllByClubIdAndStatusIn(any(), any(), any(Pageable.class));
+        var result = clubService.members(CLUB_ID, null, pageable);
+
+        assertThat(result.getContent()).containsExactly(response);
+        verify(membershipRepository, never()).existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(
+                any(), any(), any(), any());
     }
 
     @Test

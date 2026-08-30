@@ -17,11 +17,25 @@ public interface ClubMembershipRepository extends JpaRepository<ClubMembership, 
 
     Optional<ClubMembership> findByClubIdAndUserId(Integer clubId, Integer userId);
 
-    Page<ClubMembership> findAllByClubIdAndStatusIn(Integer clubId,
-                                                      Collection<ClubMembershipStatus> statuses,
-                                                      Pageable pageable);
+    @Query("""
+            select membership
+            from ClubMembership membership
+            join membership.user user
+            where membership.club.id = :clubId
+              and membership.status in :statuses
+              and membership.deleted = false
+              and user.deleted = false
+            """)
+    Page<ClubMembership> findAllByClubIdAndStatusIn(@Param("clubId") Integer clubId,
+                                                     @Param("statuses") Collection<ClubMembershipStatus> statuses,
+                                                     Pageable pageable);
 
     long countByClubIdAndStatus(Integer clubId, ClubMembershipStatus status);
+
+    boolean existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(Integer clubId,
+                                                                    Integer userId,
+                                                                    ClubMembershipStatus status,
+                                                                    ClubMembershipRole role);
 
     @Query("select membership.user.id from ClubMembership membership where membership.club.id = :clubId and membership.status = :status and membership.role in :roles")
     List<Integer> findUserIdsByClubIdAndStatusAndRoleIn(@Param("clubId") Integer clubId,

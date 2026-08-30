@@ -30,7 +30,7 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 - Club membership lifecycle'ı ile debate participant lifecycle'ı birbirinden bağımsızdır
 - Creator ve accepted moderator club yönetebilir; creator club'ı soft-delete eder ve creator club'tan ayrılamaz
 - User hesabı silindiğinde user-service FK cascade ilgili membership satırlarını siler; Club kaydı açık kalır
-- Club'tan kicked kullanıcı club'ı ve club-scope debate'i okuyabilir, fakat accepted olmadığı için debate'e doğrudan katılamaz
+- Club'tan kicked kullanıcı club'ı ve genel debate listelerini okuyabilir; CLUB debate detayını yalnız accepted debate participant ise okuyabilir
 - Club'tan kicked kullanıcı debate join request gönderebilir veya invite edilebilir
 - `CLUB` visibility'li debate'in club'ı olmalıdır; debate `clubId` değeri oluşturma sonrasında PUT/PATCH ile değiştirilemez
 - `GET /debates` ve `GET /debates/live` genel listeleridir; club scope için ek liste kısıtlaması yoktur

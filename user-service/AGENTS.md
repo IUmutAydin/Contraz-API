@@ -160,7 +160,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, so
 | POST | `/clubs/{clubId}/members/{userId}/unkick` | Header | Kicked üyeliği LEFT durumuna alma |
 | POST | `/clubs/{clubId}/members/{userId}/moderator` | Header | Moderator atama |
 | DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Header | Moderator rolünü kaldırma |
-| GET | `/clubs/{clubId}/members` | Header | Manager için status filtreli üyelik listesi |
+| GET | `/clubs/{clubId}/members` | Header | Tüm authenticated kullanıcılar için status filtreli üyelik listesi; silinmiş kullanıcılar hariç |
 
 ### Entities
 

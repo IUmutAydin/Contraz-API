@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -151,7 +152,7 @@ class ClubControllerIT extends BaseIT {
     }
 
     @Test
-    void members_areManagerOnlyAndCanFilterByStatus() throws Exception {
+    void members_areVisibleToAllAuthenticatedUsersAndCanFilterByStatus() throws Exception {
         var creator = saveUser("members-owner@example.com", "Members", "Owner");
         var member = saveUser("members-user@example.com", "Members", "User");
         var outsider = saveUser("members-outsider@example.com", "Members", "Outsider");
@@ -164,10 +165,34 @@ class ClubControllerIT extends BaseIT {
                         .param("status", "ACCEPTED"), creator))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
-                .andExpect(jsonPath("$.content[0].status").value("ACCEPTED"));
+                .andExpect(jsonPath("$.content[0].status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.content[*].userName",
+                        containsInAnyOrder("members-owner", "members-user")));
 
         mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId), outsider))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2));
+    }
+
+    @Test
+    void members_doNotReturnSoftDeletedUsers() throws Exception {
+        var creator = saveUser("members-deleted-owner@example.com", "Members", "Owner");
+        var member = saveUser("members-deleted-user@example.com", "Members", "Deleted");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), member))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(authenticated(delete("/user/me"), member)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new DeleteAccountRequest("Password123!"))))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId), creator)
+                        .param("status", "ACCEPTED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].userId").value(creator.getId()));
     }
 
     @Test

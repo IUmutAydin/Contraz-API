@@ -197,7 +197,7 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 - KICKED participant yeniden join veya invite ile erişim kazanamaz; yalnızca creator/moderator `unkickParticipant` ile durumu `LEFT` yapabilir.
 - `ParticipantNotKickedException` ve `KickedParticipantException` debate-service exception handler içinde business error code ile eşlenmiştir.
 - Club'lar tüm kullanıcılar tarafından okunabilir; `PRIVATE` görünürlük yalnız join sonucunu `JOIN_REQUESTED` yapar.
-- Club'tan kicked kullanıcı club-scope debate'i okuyabilir, fakat accepted olmadığı için doğrudan join olamaz; request/invite akışları ayrıdır.
+- Club'tan kicked kullanıcı genel debate listelerini okuyabilir; CLUB debate detayını accepted debate participant değilse okuyamaz. Accepted olmadığı için doğrudan join olamaz; request/invite akışları ayrıdır.
 - `GET /debates` ve `GET /debates/live` genel listelerdir; club scope için ek liste kısıtlaması yoktur.
 - Kullanıcı hesabı silindiğinde user-service membership FK'leri cascade ile temizlenir; Club kaydı creatorUserId plain değer olduğu için açık kalır.
 

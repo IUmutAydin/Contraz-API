@@ -28,7 +28,7 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 - Creator ve kabul edilmiş moderator club yönetebilir.
 - Creator club'dan ayrılamaz ve yalnızca creator club'ı soft-delete edebilir.
 - `KICKED -> LEFT` unkick işlemi kullanıcıyı otomatik olarak tekrar active member yapmaz.
-- Club'tan kicklenen kullanıcı club profilini ve club-scope debate'i okuyabilir; üyeliği `ACCEPTED` olmadığı için debate'e doğrudan katılamaz. Debate join request gönderebilir veya debate'e davet edilebilir.
+- Club'tan kicklenen kullanıcı club profilini ve genel debate listelerini okuyabilir; üyeliği `ACCEPTED` olmadığı için CLUB debate detayını yalnız accepted debate participant olarak okuyabilir. Debate join request gönderebilir veya debate'e davet edilebilir.
 
 ## User-service Club API
 
@@ -48,7 +48,9 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 | POST | `/clubs/{clubId}/members/{userId}/unkick` | Kicked üyeyi `LEFT` durumuna alır |
 | POST | `/clubs/{clubId}/members/{userId}/moderator` | Accepted üyeye moderator rolü verir |
 | DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Moderator rolünü kaldırır |
-| GET | `/clubs/{clubId}/members` | Creator/moderator için status filtreli üyelik listesi |
+| GET | `/clubs/{clubId}/members` | Tüm authenticated kullanıcılar için status filtreli üyelik listesi; silinmiş kullanıcılar hariç |
+
+Membership response'ları `membershipId`, `clubId`, `userId`, `userName`, `firstName`, `lastName` ve `profilePictureId` alanlarını taşır. Kullanıcı ve profil ilişkileri `LAZY` yüklenir; liste sorgusu silinmiş kullanıcıları dışlar.
 
 `user-service` içindeki `ClubMembership.club` ve `ClubMembership.user` ilişkileri `LAZY`'dir. Bu servisteki iki FK de `ON DELETE CASCADE` kullanır. Kullanıcı hesabı fiziksel olarak silinse bile `Club` kaydı silinmez; ilgili membership satırları cascade ile silinir ve club açık kalır. Club creator kimliği cross-service olmayan plain bir alandır.
 
@@ -66,7 +68,7 @@ Club-scope debate katılımı:
 
 Club membership request'i ile debate participant request'i farklı lifecycle'lardır. Debate join request'ini yalnız debate creator'ı veya debate moderator'ı yönetir; club moderator'ı bu kararı veremez.
 
-Club bilgisi okuma erişimini kısıtlamaz. Kick, yalnızca accepted club üyeliğini düşürür ve doğrudan katılımı engeller. Debate read access, club üyeliğinden bağımsızdır; sosyal block kuralları ayrıca uygulanır.
+Club bilgisi okuma erişimini kısıtlamaz. Kick, accepted club üyeliğini düşürür ve doğrudan katılımı engeller. `GET /debates/{debateId}` CLUB detayında accepted club member veya accepted debate participant şartı vardır; sosyal block kuralları ayrıca uygulanır.
 
 `GET /debates` ve `GET /debates/live` herkese açık genel listeleme akışlarıdır. Bu listelerde club scope'a özel erişim filtresi, `clubId` zorunluluğu veya ek bir club limitation uygulanmaz.
 

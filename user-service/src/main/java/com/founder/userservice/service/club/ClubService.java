@@ -49,7 +49,7 @@ public class ClubService {
 
     @Transactional
     public ClubResponse create(Integer creatorUserId, ClubCreateRequest request) {
-        User creator = activeUser(creatorUserId);
+        User creator = user(creatorUserId);
         Club club = Club.builder()
                 .title(request.title())
                 .description(request.description())
@@ -113,7 +113,7 @@ public class ClubService {
 
     @Transactional
     public ClubMembershipResponse join(Integer userId, Integer clubId) {
-        User user = activeUser(userId);
+        User user = user(userId);
         Club club = activeClub(clubId);
         ClubMembershipStatus acceptedStatus = club.getVisibility() == ClubVisibility.PUBLIC
                 ? ClubMembershipStatus.ACCEPTED : ClubMembershipStatus.JOIN_REQUESTED;
@@ -154,7 +154,7 @@ public class ClubService {
 
     @Transactional
     public void invite(Integer requesterId, Integer clubId, ClubMemberInviteRequest request) {
-        User target = activeUser(request.userId());
+        User target = user(request.userId());
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
         if (request.userId().equals(club.getCreatorUserId())) {
@@ -192,12 +192,14 @@ public class ClubService {
         ClubMembership membership = membership(clubId, targetUserId);
         boolean selfAccept = requesterId.equals(targetUserId)
                 && membership.getStatus() == ClubMembershipStatus.INVITED;
-        boolean managerAccept = isManager(club, requesterId)
-                && membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED;
+        boolean managerAccept = membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED
+                && (club.getCreatorUserId().equals(requesterId)
+                || membershipRepository.existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(
+                clubId, requesterId, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR));
         if (!selfAccept && !managerAccept) {
             throw new ClubAccessDeniedException("The membership cannot be accepted by this user");
         }
-        User target = activeUser(targetUserId);
+        User target = user(targetUserId);
         membership.setStatus(ClubMembershipStatus.ACCEPTED);
         membership = membershipRepository.save(membership);
         outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
@@ -211,12 +213,14 @@ public class ClubService {
         ClubMembership membership = membership(clubId, targetUserId);
         boolean selfDecline = requesterId.equals(targetUserId)
                 && membership.getStatus() == ClubMembershipStatus.INVITED;
-        boolean managerDecline = isManager(club, requesterId)
-                && membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED;
+        boolean managerDecline = membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED
+                && (club.getCreatorUserId().equals(requesterId)
+                || membershipRepository.existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(
+                clubId, requesterId, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR));
         if (!selfDecline && !managerDecline) {
             throw new ClubAccessDeniedException("The membership cannot be declined by this user");
         }
-        User target = activeUser(targetUserId);
+        User target = user(targetUserId);
         membership.setStatus(ClubMembershipStatus.DECLINED);
         membership = membershipRepository.save(membership);
         outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
@@ -234,7 +238,7 @@ public class ClubService {
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubMembershipConflictException("Only an accepted member can leave the club");
         }
-        User user = activeUser(userId);
+        User user = user(userId);
         membership.setRole(ClubMembershipRole.MEMBER);
         membership.setStatus(ClubMembershipStatus.LEFT);
         membership = membershipRepository.save(membership);
@@ -253,7 +257,8 @@ public class ClubService {
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubMembershipConflictException("Only an accepted member can be kicked");
         }
-        User target = activeUser(targetUserId);
+        User target = user(targetUserId);
+        membership.setRole(ClubMembershipRole.MEMBER);
         membership.setStatus(ClubMembershipStatus.KICKED);
         membership = membershipRepository.save(membership);
         outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
@@ -269,7 +274,7 @@ public class ClubService {
         if (membership.getStatus() != ClubMembershipStatus.KICKED) {
             throw new ClubMembershipConflictException("Only a kicked member can be unkicked");
         }
-        User target = activeUser(targetUserId);
+        User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MEMBER);
         membership.setStatus(ClubMembershipStatus.LEFT);
         membership = membershipRepository.save(membership);
@@ -290,7 +295,7 @@ public class ClubService {
                 || membership.getRole() == ClubMembershipRole.MODERATOR) {
             throw new ClubMembershipConflictException("Only an accepted member can become a moderator");
         }
-        User target = activeUser(targetUserId);
+        User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MODERATOR);
         membership = membershipRepository.save(membership);
         outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
@@ -307,7 +312,7 @@ public class ClubService {
                 || membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubMembershipConflictException("Only an accepted moderator can be demoted");
         }
-        User target = activeUser(targetUserId);
+        User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MEMBER);
         membership = membershipRepository.save(membership);
         outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
@@ -316,12 +321,8 @@ public class ClubService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ClubMembershipResponse> members(Integer requesterId, Integer clubId,
-                                                 ClubMembershipStatus status, Pageable pageable) {
-        Club club = activeClub(clubId);
-        if (!isManager(club, requesterId)) {
-            throw new ClubAccessDeniedException("Only club managers can list memberships");
-        }
+    public Page<ClubMembershipResponse> members(Integer clubId, ClubMembershipStatus status, Pageable pageable) {
+        activeClub(clubId);
         List<ClubMembershipStatus> statuses = status == null
                 ? List.of(ClubMembershipStatus.INVITED, ClubMembershipStatus.JOIN_REQUESTED,
                 ClubMembershipStatus.ACCEPTED, ClubMembershipStatus.DECLINED,
@@ -357,26 +358,17 @@ public class ClubService {
                         "Club membership not found for club: " + clubId + " and user: " + userId));
     }
 
-    private User activeUser(Integer userId) {
+    private User user(Integer userId) {
         return userRepository.findById(userId)
-                .filter(user -> user.isEnabled() && !user.isDeleted() && !user.isAccountLocked())
                 .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
     }
 
     private void requireManager(Club club, Integer userId) {
-        if (!isManager(club, userId)) {
+        if (!club.getCreatorUserId().equals(userId)
+                && !membershipRepository.existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(
+                club.getId(), userId, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR)) {
             throw new ClubAccessDeniedException("Only the club creator or an active moderator can manage the club");
         }
-    }
-
-    private boolean isManager(Club club, Integer userId) {
-        if (club.getCreatorUserId().equals(userId)) {
-            return true;
-        }
-        return membershipRepository.findByClubIdAndUserId(club.getId(), userId)
-                .map(membership -> membership.getStatus() == ClubMembershipStatus.ACCEPTED
-                        && membership.getRole() == ClubMembershipRole.MODERATOR)
-                .orElse(false);
     }
 
 }
