@@ -4,12 +4,17 @@ import com.founder.debateapp.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.document.redis.CachedUserProfileDocument;
+import com.founder.debateapp.entity.club.Club;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.event.ParticipantJoinedEvent;
-import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.mapper.DebateMapper;
-import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.event.participant.ParticipantJoinedEvent;
+import com.founder.debateapp.exception.error.club.InvalidClubScopeException;
+import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
+import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
+import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
+import com.founder.debateapp.exception.error.participant.*;
+import com.founder.debateapp.mapper.debate.DebateMapper;
+import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
@@ -150,6 +155,23 @@ class ParticipantServiceTest {
 
         assertThat(result.status()).isEqualTo("JOIN_REQUESTED");
         assertThat(result.side()).isEqualTo("OBSERVER");
+    }
+
+    @Test
+    void join_kickedClubMember_shouldCreateJoinRequest() {
+        var debate = buildDebate(1, 10, DebateVisibility.CLUB, 10);
+        debate.setClub(Club.builder().id(50).build());
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(helper.findAcceptedClub(50, 20)).thenReturn(Optional.empty());
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
+        stubSaveWithId(null, 1);
+        when(debateMapper.toParticipantResponse(any())).thenReturn(
+                buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED"));
+
+        var result = participantService.join(1, 20);
+
+        assertThat(result.status()).isEqualTo("JOIN_REQUESTED");
+        verify(helper).findAcceptedClub(50, 20);
     }
 
     @Test
@@ -414,7 +436,7 @@ class ParticipantServiceTest {
     @Test
     void leave_participant_shouldSetLeft() {
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 20);
 
@@ -426,7 +448,7 @@ class ParticipantServiceTest {
     @Test
     void leave_moderator_shouldStripModeratorRole() {
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.MODERATOR, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
+        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 20);
 
@@ -438,7 +460,7 @@ class ParticipantServiceTest {
     @Test
     void leave_creator_shouldSetLeftAndPreserveCreatorRole() {
         var participant = buildParticipant(1, 1, 10, ParticipantSide.FOR, ParticipantRole.CREATOR, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 10)).thenReturn(Optional.of(participant));
+        when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 10);
 

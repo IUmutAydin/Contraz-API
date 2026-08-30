@@ -4,7 +4,7 @@ import com.founder.debateapp.document.debate.DebateReactionDocument;
 import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.document.user.UserProfileDocument;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.redis.ReactionCacheService;

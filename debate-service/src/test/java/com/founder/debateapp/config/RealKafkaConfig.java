@@ -42,7 +42,7 @@ public class RealKafkaConfig {
         return new DefaultKafkaConsumerFactory<>(
                 Map.of(
                         ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaTestContainer.getBootstrapServers(),
-                        ConsumerConfig.GROUP_ID_CONFIG, "debate-service-group-test",
+                        ConsumerConfig.GROUP_ID_CONFIG, "debate-test-sync",
                         ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
                         ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false),
                 new StringDeserializer(), deserializer);

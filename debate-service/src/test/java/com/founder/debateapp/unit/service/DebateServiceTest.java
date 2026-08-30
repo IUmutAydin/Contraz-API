@@ -6,10 +6,12 @@ import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.event.DebateDepletedEvent;
+import com.founder.debateapp.event.debate.DebateDepletedEvent;
+import com.founder.debateapp.exception.error.club.*;
 import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.mapper.DebateMapper;
-import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.exception.error.tag.TagNotFoundException;
+import com.founder.debateapp.mapper.debate.DebateMapper;
+import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
@@ -425,7 +427,7 @@ class DebateServiceTest {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
         when(eventMapper.toDebateCancelledEvent(any(Debate.class), anyList()))
-                .thenReturn(mock(com.founder.debateapp.event.DebateCancelledEvent.class));
+                .thenReturn(mock(com.founder.debateapp.event.debate.DebateCancelledEvent.class));
 
         debateService.cancel(1, 42);
 

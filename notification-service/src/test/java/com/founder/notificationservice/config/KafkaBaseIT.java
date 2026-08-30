@@ -1,6 +1,6 @@
 package com.founder.notificationservice.config;
 
-import com.founder.notificationservice.repository.NotificationRepository;
+import com.founder.notificationservice.repository.notification.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

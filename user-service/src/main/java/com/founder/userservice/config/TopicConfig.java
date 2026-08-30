@@ -27,4 +27,36 @@ public class TopicConfig {
                 .replicas(replicationFactor)
                 .build();
     }
+
+    @Bean
+    public NewTopic socialEvents() {
+        return TopicBuilder.name("social.events")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic socialEventsDlt() {
+        return TopicBuilder.name("social.events.DLT")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic clubEvents() {
+        return TopicBuilder.name("club.events")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic clubEventsDlt() {
+        return TopicBuilder.name("club.events.DLT")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
 }

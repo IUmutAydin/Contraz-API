@@ -1,6 +1,6 @@
 package com.founder.notificationservice.kafka.outbox;
 
-import com.founder.notificationservice.repository.NotificationRepository;
+import com.founder.notificationservice.repository.notification.NotificationRepository;
 import com.founder.notificationservice.repository.outbox.OutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

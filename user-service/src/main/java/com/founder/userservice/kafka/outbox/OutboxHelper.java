@@ -16,10 +16,6 @@ public class OutboxHelper {
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
 
-    public void saveOutbox(Integer userId, EventType eventType, Object payloadObj) {
-        saveOutbox(String.valueOf(userId), "user", eventType, payloadObj);
-    }
-
     public void saveOutbox(String aggregateId, String aggregateType, EventType eventType,
                            Object payloadObj) {
         var eventId = UUID.randomUUID();

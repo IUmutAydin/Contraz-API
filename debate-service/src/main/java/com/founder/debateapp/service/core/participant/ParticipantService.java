@@ -5,9 +5,15 @@ import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.mapper.DebateMapper;
-import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.exception.error.club.InvalidClubScopeException;
+import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
+import com.founder.debateapp.exception.error.participant.AlreadyParticipantException;
+import com.founder.debateapp.exception.error.participant.CreatorRoleCannotBeRemovedException;
+import com.founder.debateapp.exception.error.participant.KickedParticipantException;
+import com.founder.debateapp.exception.error.participant.NotParticipantException;
+import com.founder.debateapp.exception.error.participant.ParticipantNotKickedException;
+import com.founder.debateapp.mapper.debate.DebateMapper;
+import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
@@ -55,7 +61,7 @@ public class ParticipantService {
                 throw new AlreadyParticipantException("User is already a participant or has a pending request");
             }
             var creator = debate.getCreatorId().equals(userId);
-            var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate);
+            var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate, userId);
             participant.setStatus(status);
             participant.setSide(ParticipantSide.OBSERVER);
             participant.setRole(creator ? ParticipantRole.CREATOR : ParticipantRole.PARTICIPANT);
@@ -63,8 +69,7 @@ public class ParticipantService {
         }
 
         var creator = debate.getCreatorId().equals(userId);
-        var status = creator || debate.getVisibility() == DebateVisibility.PUBLIC
-                ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
+        var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate, userId);
         var participant = DebateParticipant.builder()
                 .debate(debate).userId(userId)
                 .side(ParticipantSide.OBSERVER)
@@ -156,7 +161,7 @@ public class ParticipantService {
 
     @Transactional
     public void leave(Integer debateId, Integer userId) {
-        var participant = participantRepository.findByDebateIdAndUserIdForUpdate(debateId, userId)
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
                 .orElseThrow(() -> new NotParticipantException("You are not a participant"));
         if (participant.getStatus() == ParticipantStatus.LEFT || participant.getStatus() == ParticipantStatus.KICKED) {
             return;
@@ -283,7 +288,14 @@ public class ParticipantService {
                 debateId, List.of(ParticipantRole.CREATOR, ParticipantRole.MODERATOR));
     }
 
-    private ParticipantStatus resolveJoinStatus(Debate debate) {
+    private ParticipantStatus resolveJoinStatus(Debate debate, Integer userId) {
+        if (debate.getVisibility() == DebateVisibility.CLUB) {
+            if (debate.getClub() == null) {
+                throw new InvalidClubScopeException("Club debate has no club reference");
+            }
+            return helper.findAcceptedClub(debate.getClub().getId(), userId).isPresent()
+                    ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
+        }
         return debate.getVisibility() == DebateVisibility.PUBLIC
                 ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
     }

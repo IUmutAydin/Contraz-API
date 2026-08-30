@@ -1,7 +1,7 @@
 package com.founder.notificationservice.unit.websocket;
 
 import com.founder.notificationservice.entity.notification.NotificationCategory;
-import com.founder.notificationservice.event.DebateStartedNotificationEvent;
+import com.founder.notificationservice.event.debate.DebateStartedNotificationEvent;
 import com.founder.notificationservice.websocket.dto.WsEnvelope;
 import com.founder.notificationservice.websocket.publisher.WsPublisher;
 import org.junit.jupiter.api.Test;

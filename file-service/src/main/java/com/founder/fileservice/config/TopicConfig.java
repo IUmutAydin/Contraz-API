@@ -27,4 +27,20 @@ public class TopicConfig {
                 .replicas(replicationFactor)
                 .build();
     }
+
+    @Bean
+    public NewTopic clubBannerEvents() {
+        return TopicBuilder.name("club-banner.events")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic clubBannerEventsDlt() {
+        return TopicBuilder.name("club-banner.events.DLT")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
 }

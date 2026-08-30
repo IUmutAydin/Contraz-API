@@ -2,12 +2,12 @@
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
-import com.founder.debateapp.kafka.inbound.ProfileUpdatedEvent;
-import com.founder.debateapp.kafka.inbound.UserCreatedEvent;
-import com.founder.debateapp.kafka.inbound.UserDeletedEvent;
-import com.founder.debateapp.kafka.inbound.UserSoftDeletedEvent;
-import com.founder.debateapp.kafka.inbound.UserUpdatedEvent;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserSoftDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import com.founder.debateapp.service.sync.user.UserProfileSyncService;

@@ -13,6 +13,13 @@ public enum NotificationType {
     DEBATE_COMPLETED(NotificationCategory.DEBATE),
     DEBATE_CANCELLED(NotificationCategory.DEBATE),
     DEBATE_DEPLETED(NotificationCategory.DEBATE),
+    CLUB_MEMBER_INVITED(NotificationCategory.CLUB),
+    CLUB_MEMBER_ACCEPTED(NotificationCategory.CLUB),
+    CLUB_MEMBER_JOIN_REQUESTED(NotificationCategory.CLUB),
+    CLUB_MEMBER_DECLINED(NotificationCategory.CLUB),
+    CLUB_MEMBER_KICKED(NotificationCategory.CLUB),
+    CLUB_MEMBER_MODERATOR_ASSIGNED(NotificationCategory.CLUB),
+    CLUB_MEMBER_MODERATOR_REMOVED(NotificationCategory.CLUB),
     USER_FOLLOWED(NotificationCategory.SOCIAL);
 
     private final NotificationCategory category;

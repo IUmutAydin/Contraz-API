@@ -11,8 +11,8 @@
 Service → OutboxHelper.saveOutbox() → @Transactional COMMIT
     → PostgreSQL WAL (logical replication)
     → Debezium Source Connector → EventRouter SMT
-    → Kafka topic (user.events / debate.events / notification.events)
-    → Consumers (değişiklik yok)
+    → Kafka topic (aggregate type üzerinden route)
+    → Topic-specific consumers
 ```
 
 ### Kaldırılan Bileşenler
@@ -77,6 +77,19 @@ CREATE TABLE outbox_events (
 
 Notification delivery event'lerinde `aggregateid` recipient user ID olarak kullanılır. Aynı kullanıcının delivery event'leri bu sayede aynı Kafka partition'ında sıralanır.
 
+### file-service (`file_db.outbox_events`)
+
+```sql
+CREATE TABLE outbox_events (
+    id            UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    aggregateid   VARCHAR(255) NOT NULL,
+    aggregatetype VARCHAR(255) NOT NULL,
+    payload_type  VARCHAR(255) NOT NULL,
+    payload       JSONB NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
+
 ---
 
 ## 3. EventRouter SMT Transformasyonu
@@ -89,10 +102,10 @@ aggregateid = 5                      →  Key: "5"
 payload_type = "com...DebateCreatedEvent" →  Header: __TypeId__
 payload = {"debateId":5,...}         →  Value: {"debateId":5,...}
 
-Topic: debate.events (route.topic.replacement)
+aggregatetype = "debate"              → Topic: debate.events
 ```
 
-Consumer'lar `__TypeId__` header'ından deserialization yapar. Notification consumer'ları idempotency için `__EventId__` header'ını kullanır — mevcut `spring_json.type.mapping` ve `@KafkaListener`'lar **değişmez**.
+EventRouter `aggregatetype` alanını route değeri olarak kullanır. `aggregateid` Kafka key olarak korunur; `payload_type` ve outbox UUID'si sırasıyla `__TypeId__` ve `__EventId__` header'larına taşınır. Consumer'lar `__TypeId__` header'ından deserialization yapar, notification consumer'ları idempotency için `__EventId__` header'ını kullanır.
 
 ---
 
@@ -106,13 +119,47 @@ Consumer'lar `__TypeId__` header'ından deserialization yapar. Notification cons
 | `slot.name` | debezium_user | debezium_debate | debezium_file | debezium_notification |
 | `publication.name` | dbz_user_outbox_pub | dbz_debate_outbox_pub | dbz_file_outbox_pub | dbz_notification_outbox_pub |
 | `publication.autocreate.mode` | disabled | disabled | disabled | disabled |
-| `route.topic.replacement` | user.events | debate.events | profile-picture.events | notification.events |
+| `route.by.field` | aggregatetype | aggregatetype | aggregatetype | aggregatetype |
+| `route.topic.replacement` | `${routedByValue}.events` | `${routedByValue}.events` | `${routedByValue}.events` | `${routedByValue}.events` |
 | `plugin.name` | pgoutput | pgoutput | pgoutput | pgoutput |
 | `snapshot.mode` | never | never | never | never |
 
-Event Router, outbox `id` değerini `__EventId__`, `payload_type` değerini `__TypeId__` Kafka header'larına taşır. Event ID domain payload'ına eklenmez.
+Aggregate type değerleri topic'e şu şekilde route edilir:
 
-Notification connector'ı `postgres-notification/notification_db` veritabanındaki `outbox_events` tablosunu `dbz_notification_outbox_pub` publication'ı üzerinden okur, `notification.events` topic'ine yazar ve `aggregateid` değerini Kafka key olarak korur.
+| Service | `aggregatetype` | Kafka topic |
+|---------|-----------------|-------------|
+| user-service | `user` | `user.events` |
+| user-service | `social` | `social.events` |
+| user-service | `club` | `club.events` |
+| debate-service | `debate` | `debate.events` |
+| file-service | `profile-picture` | `profile-picture.events` |
+| file-service | `club-banner` | `club-banner.events` |
+| notification-service | `notification` | `notification.events` |
+
+`docker-compose.yaml` içindeki inline connector konfigürasyonunda `${routedByValue}` ifadesi Compose interpolation'ını engellemek için `$${routedByValue}` olarak yazılır.
+
+Notification connector'ı `postgres-notification/notification_db` veritabanındaki `outbox_events` tablosunu `dbz_notification_outbox_pub` publication'ı üzerinden okur, `aggregatetype=notification` kayıtlarını `notification.events` topic'ine yazar ve `aggregateid` değerini Kafka key olarak korur.
+
+### Consumer group matrisi
+
+| Consumer | Topic | Group ID |
+|----------|-------|----------|
+| debate user sync | `user.events` | `debate-user-sync` |
+| debate social sync | `social.events` | `debate-social-sync` |
+| debate club sync | `club.events` | `debate-club-sync` |
+| debate Mongo sync | `debate.events` | `debate-mongo-sync` |
+| debate cache sync | `debate.events` | `debate-cache-sync` |
+| debate WebSocket sync | `debate.events` | `debate-websocket-sync` |
+| debate LiveKit sync | `debate.events` | `debate-livekit-sync` |
+| debate reaction sync | `debate.events` | `debate-reaction-sync` |
+| file user sync | `user.events` | `file-user-sync` |
+| file club sync | `club.events` | `file-club-sync` |
+| user profile sync | `profile-picture.events` | `user-file-profile-sync` |
+| user club sync | `club-banner.events` | `user-file-club-sync` |
+| notification social sync | `social.events` | `notification-social-sync` |
+| notification club sync | `club.events` | `notification-club-sync` |
+| notification debate sync | `debate.events` | `notification-debate-sync` |
+| notification WebSocket sync | `notification.events` | `notification-websocket-sync` |
 
 ---
 
@@ -369,7 +416,7 @@ curl -X POST http://localhost:8080/api/v1/auth/register \
 docker exec debate-app-postgres-user psql -U admin -d user_db \
   -c "SELECT id, aggregateid, payload_type, created_at FROM outbox_events"
 
-# Beklenen: 1 satır, event_type=USER_CREATED, payload_type=com.founder.userservice.event.UserCreatedEvent
+# Beklenen: 1 satır, event_type=USER_CREATED, payload_type=com.founder.userservice.event.user.UserCreatedEvent
 
 # 3. Replication slot'u kontrol et
 docker exec debate-app-postgres-user psql -U admin -d user_db \
@@ -465,24 +512,15 @@ docker exec debate-app-postgres-user psql -U admin -d user_db \
 ## 10. Veri Akışı
 
 ```
-user-service                    debate-service
-──────────                      ──────────────
-register()                      create(debate)
-  → OutboxHelper.saveOutbox()    → OutboxHelper.saveOutbox()
-  → COMMIT (user_db)             → COMMIT (debate_db)
-       │                              │
-  Debezium (user-outbox)         Debezium (debate-outbox)
-       │                              │
-  user.events topic              debate.events topic
-       │                              │
-       │                    ┌─────────┼──────────┐
-       │                    │         │          │
-       ├─► debate-service   │         │          │
-       │   UserEventConsumer │         │          │
-       │                     │         │          │
-       │              DebateMongo  DebateCache  ReactionFlush
-       │              Consumer     Consumer     Consumer
-       │              (MongoDB)    (Redis)      (reaction flush)
-       │
+user-service outbox                     debate-service outbox                 file-service outbox
+        │                                        │                                  │
+        ├─ user.events                           ├─ debate.events                   ├─ profile-picture.events
+        ├─ social.events                          │   ├─ debate-mongo-sync           └─ club-banner.events
+        └─ club.events                            │   ├─ debate-cache-sync                    │
+             │                                    │   ├─ debate-websocket-sync                └─ user-service profile/club sync
+             ├─ debate-user/social/club sync      │   ├─ debate-livekit-sync
+             ├─ file-user/club sync               │   └─ debate-reaction-sync
+             └─ notification-social/club sync    └─ notification-debate-sync
+
   Cleanup: OutboxCleanupScheduler @Scheduled saatlik
 ```

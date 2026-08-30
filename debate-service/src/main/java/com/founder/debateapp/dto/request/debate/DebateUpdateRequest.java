@@ -29,6 +29,14 @@ public record DebateUpdateRequest(
         @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2099-07-01T18:00:00Z") Instant scheduledAt,
         @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
         @Size(max = 100) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims") String rules,
-        @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<@NotBlank String> tags
-    ) {}
+        @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]") List<@NotBlank String> tags,
+        @Schema(description = "Existing local club id; cannot be changed after debate creation", example = "12", nullable = true) Integer clubId
+    ) {
+        public Settings(String title, String description, DebateFormat format, DebateVisibility visibility,
+                        String language, Integer maxParticipants, Instant scheduledAt, Integer durationMinutes,
+                        String rules, List<@NotBlank String> tags) {
+            this(title, description, format, visibility, language, maxParticipants, scheduledAt,
+                    durationMinutes, rules, tags, null);
+        }
+    }
 }

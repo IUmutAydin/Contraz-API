@@ -59,12 +59,13 @@ DELETE /notifications/{id}
 - Sync yalnızca okunmamış kayıtları, yeniden eskiye (`id DESC`) döndürür.
 - `read-all?through=` ile bounded read işlemi desteklenir.
 - Kafka consumer'ları ayrı group'larla çalışır:
-  - `notification-service-debate-sync`
-  - `notification-service-user-sync`
+  - `notification-debate-sync`
+  - `notification-social-sync`
+  - `notification-club-sync`
 - Duplicate/replay event'leri unique constraint ve mevcut recipient sorgusuyla engellenir.
 - Kafka hata akışı üç retry, iki saniye aralık ve DLT kullanır.
 - Typed consumer dışında kalan event'ler notification üretmeden yok sayılır.
-- Notification outbox topic'i `notification.events`, WebSocket consumer group'u `notification-service-ws-sync` değerini kullanır.
+- Notification outbox topic'i `notification.events`, WebSocket consumer group'u `notification-websocket-sync` değerini kullanır.
 - Gateway'de `/ws/notifications/**` notification-service'e, `/ws/debate/**` route'u debate-service'e gider.
 - Notification delivery event'leri `DEBATE_STARTED`, `PARTICIPANT_INVITED`, `USER_FOLLOWED` gibi spesifik event type'ları ve type'a özel DTO'ları kullanır; genel `NotificationCreatedEvent.payload` kaldırılmıştır.
 - Yedi günlük retention süresini aşan notification kayıtları mevcut outbox cleanup scheduler'ı tarafından fiziksel olarak temizlenir.

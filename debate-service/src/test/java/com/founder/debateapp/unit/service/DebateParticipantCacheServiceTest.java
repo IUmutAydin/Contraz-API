@@ -6,7 +6,7 @@ import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
-import com.founder.debateapp.mapper.CacheMapper;
+import com.founder.debateapp.mapper.cache.CacheMapper;
 import com.founder.debateapp.repository.redis.LiveParticipantQueryRepository;
 import com.founder.debateapp.repository.redis.LiveParticipantRedisRepository;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;

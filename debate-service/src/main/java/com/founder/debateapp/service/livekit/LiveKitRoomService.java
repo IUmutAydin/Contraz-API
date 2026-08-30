@@ -1,6 +1,6 @@
 package com.founder.debateapp.service.livekit;
 
-import com.founder.debateapp.exception.error.debate.LiveKitApiException;
+import com.founder.debateapp.exception.error.voice.LiveKitApiException;
 import com.founder.debateapp.properties.LiveKitProperties;
 import io.livekit.server.RoomServiceClient;
 import livekit.LivekitModels;

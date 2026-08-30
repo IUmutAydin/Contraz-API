@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
 import com.founder.notificationservice.entity.notification.NotificationType;
-import com.founder.notificationservice.repository.NotificationRepository;
+import com.founder.notificationservice.repository.notification.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

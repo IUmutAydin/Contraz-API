@@ -14,9 +14,9 @@ import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.debate.ResultType;
-import com.founder.debateapp.mapper.CacheMapper;
-import com.founder.debateapp.mapper.DebateMapper;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.mapper.cache.CacheMapper;
+import com.founder.debateapp.mapper.debate.DebateMapper;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
@@ -122,9 +122,9 @@ class DebateQueryServiceTest {
     @Test
     void liveDebates_shouldReturnFromCache() {
         var listResponse = DebateListResponse.builder().debateId(1).title("Live Debate").participantCount(42).build();
-        when(liveCacheService.getLiveDebatesList(null, null, null, null)).thenReturn(List.of(listResponse));
+        when(liveCacheService.getLiveDebatesList(null, null, null, null, Set.of())).thenReturn(List.of(listResponse));
 
-        var result = debateQueryService.liveDebates(null, null, null, null);
+        var result = debateQueryService.liveDebates(null, null, null, null, null);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).debateId()).isEqualTo(1);
@@ -133,9 +133,9 @@ class DebateQueryServiceTest {
     @Test
     void liveDebates_noParticipantCache_shouldReturnNullCount() {
         var listResponse = DebateListResponse.builder().debateId(2).title("No Cache").participantCount(null).build();
-        when(liveCacheService.getLiveDebatesList(null, null, null, null)).thenReturn(List.of(listResponse));
+        when(liveCacheService.getLiveDebatesList(null, null, null, null, Set.of())).thenReturn(List.of(listResponse));
 
-        var result = debateQueryService.liveDebates(null, null, null, null);
+        var result = debateQueryService.liveDebates(null, null, null, null, null);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).participantCount()).isNull();
@@ -265,17 +265,17 @@ class DebateQueryServiceTest {
         var tags = List.of("science", "tech");
         var doc = DebateSessionDocument.builder().debateId(1).status("DRAFT").build();
         var docPage = new PageImpl<>(List.of(doc), pageable, 1);
-        when(sessionService.search(null, DebateStatus.DRAFT, DebateVisibility.PUBLIC, DebateFormat.ONE_VS_ONE, tags, "search", true, pageable))
+        when(sessionService.search(null, DebateStatus.DRAFT, DebateVisibility.PUBLIC, DebateFormat.ONE_VS_ONE, tags, "search", true, Set.of(), pageable))
                 .thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 5));
         when(participantDocumentService.countAcceptedSideParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 3));
         var response = DebateListResponse.builder().debateId(1).build();
         when(documentMapper.toListResponse(doc, 5, 3)).thenReturn(response);
 
-        var result = debateQueryService.list(DebateStatus.DRAFT, DebateVisibility.PUBLIC, DebateFormat.ONE_VS_ONE, tags, "search", null, pageable);
+        var result = debateQueryService.list(DebateStatus.DRAFT, DebateVisibility.PUBLIC, DebateFormat.ONE_VS_ONE, tags, "search", null, null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
-        verify(sessionService).search(null, DebateStatus.DRAFT, DebateVisibility.PUBLIC, DebateFormat.ONE_VS_ONE, tags, "search", true, pageable);
+        verify(sessionService).search(null, DebateStatus.DRAFT, DebateVisibility.PUBLIC, DebateFormat.ONE_VS_ONE, tags, "search", true, Set.of(), pageable);
     }
 
     @Test
@@ -283,14 +283,14 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         var doc = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
         var docPage = new PageImpl<>(List.of(doc), pageable, 1);
-        when(sessionService.search(null, null, null, null, null, null, true, pageable))
+        when(sessionService.search(null, null, null, null, null, null, true, Set.of(), pageable))
                 .thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 3));
         when(participantDocumentService.countAcceptedSideParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 2));
         var response = DebateListResponse.builder().debateId(1).participantCount(3).sideCount(2).build();
         when(documentMapper.toListResponse(doc, 3, 2)).thenReturn(response);
 
-        var result = debateQueryService.list(null, null, null, null, null, null, pageable);
+        var result = debateQueryService.list(null, null, null, null, null, null, null, pageable);
 
         assertThat(result.getContent().get(0).participantCount()).isEqualTo(3);
         assertThat(result.getContent().get(0).sideCount()).isEqualTo(2);
@@ -304,14 +304,14 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         var doc = DebateSessionDocument.builder().debateId(1).status("COMPLETED").build();
         var docPage = new PageImpl<>(List.of(doc), pageable, 1);
-        when(sessionService.search(null, null, null, null, null, null, true, pageable))
+        when(sessionService.search(null, null, null, null, null, null, true, Set.of(), pageable))
                 .thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 3));
         when(participantDocumentService.countAcceptedSideParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 2));
         var response = DebateListResponse.builder().debateId(1).participantCount(3).sideCount(2).build();
         when(documentMapper.toListResponse(doc, 3, 2)).thenReturn(response);
 
-        var result = debateQueryService.list(null, null, null, null, null, null, pageable);
+        var result = debateQueryService.list(null, null, null, null, null, null, null, pageable);
 
         assertThat(result.getContent().get(0).participantCount()).isEqualTo(3);
         assertThat(result.getContent().get(0).sideCount()).isEqualTo(2);
@@ -323,15 +323,15 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         var doc = DebateSessionDocument.builder().debateId(1).status("LIVE").build();
         var docPage = new PageImpl<>(List.of(doc), pageable, 1);
-        when(sessionService.search(null, null, null, DebateFormat.FREE_FOR_ALL, null, null, true, pageable)).thenReturn(docPage);
+        when(sessionService.search(null, null, null, DebateFormat.FREE_FOR_ALL, null, null, true, Set.of(), pageable)).thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 5));
         when(participantDocumentService.countAcceptedSideParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 3));
         when(documentMapper.toListResponse(doc, 5, 3)).thenReturn(DebateListResponse.builder().debateId(1).build());
 
-        var result = debateQueryService.list(null, null, DebateFormat.FREE_FOR_ALL, null, null, null, pageable);
+        var result = debateQueryService.list(null, null, DebateFormat.FREE_FOR_ALL, null, null, null, null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
-        verify(sessionService).search(null, null, null, DebateFormat.FREE_FOR_ALL, null, null, true, pageable);
+        verify(sessionService).search(null, null, null, DebateFormat.FREE_FOR_ALL, null, null, true, Set.of(), pageable);
     }
 
     @Test
@@ -339,14 +339,14 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         var doc = DebateSessionDocument.builder().debateId(1).status("DRAFT").build();
         var docPage = new PageImpl<>(List.of(doc), pageable, 1);
-        when(sessionService.search(null, null, DebateVisibility.INVITE_ONLY, null, null, null, true, pageable)).thenReturn(docPage);
+        when(sessionService.search(null, null, DebateVisibility.INVITE_ONLY, null, null, null, true, Set.of(), pageable)).thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 2));
         when(participantDocumentService.countAcceptedSideParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 1));
         when(documentMapper.toListResponse(doc, 2, 1)).thenReturn(DebateListResponse.builder().debateId(1).build());
 
-        debateQueryService.list(null, DebateVisibility.INVITE_ONLY, null, null, null, null, pageable);
+        debateQueryService.list(null, DebateVisibility.INVITE_ONLY, null, null, null, null, null, pageable);
 
-        verify(sessionService).search(null, null, DebateVisibility.INVITE_ONLY, null, null, null, true, pageable);
+        verify(sessionService).search(null, null, DebateVisibility.INVITE_ONLY, null, null, null, true, Set.of(), pageable);
     }
 
     @Test
@@ -355,7 +355,7 @@ class DebateQueryServiceTest {
         var doc1 = DebateSessionDocument.builder().debateId(1).status("COMPLETED").build();
         var doc2 = DebateSessionDocument.builder().debateId(2).status("DRAFT").build();
         var docPage = new PageImpl<>(List.of(doc1, doc2), pageable, 2);
-        when(sessionService.search(null, null, null, null, null, null, true, pageable))
+        when(sessionService.search(null, null, null, null, null, null, true, Set.of(), pageable))
                 .thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1, 2)))
                 .thenReturn(Map.of(1, 3, 2, 7));
@@ -364,7 +364,7 @@ class DebateQueryServiceTest {
         when(documentMapper.toListResponse(doc1, 3, 2)).thenReturn(DebateListResponse.builder().debateId(1).participantCount(3).sideCount(2).build());
         when(documentMapper.toListResponse(doc2, 7, 4)).thenReturn(DebateListResponse.builder().debateId(2).participantCount(7).sideCount(4).build());
 
-        var result = debateQueryService.list(null, null, null, null, null, null, pageable);
+        var result = debateQueryService.list(null, null, null, null, null, null, null, pageable);
 
         assertThat(result.getContent()).hasSize(2);
         assertThat(result.getContent().get(0).participantCount()).isEqualTo(3);
@@ -381,10 +381,10 @@ class DebateQueryServiceTest {
     void list_emptyBatch_shouldReturnEmptyMap() {
         var pageable = PageRequest.of(0, 10);
         var docPage = new PageImpl<DebateSessionDocument>(List.of(), pageable, 0);
-        when(sessionService.search(null, null, null, null, null, null, true, pageable))
+        when(sessionService.search(null, null, null, null, null, null, true, Set.of(), pageable))
                 .thenReturn(docPage);
 
-        var result = debateQueryService.list(null, null, null, null, null, null, pageable);
+        var result = debateQueryService.list(null, null, null, null, null, null, null, pageable);
 
         assertThat(result.getContent()).isEmpty();
         verify(participantDocumentService).countAcceptedParticipantsBatch(List.of());
@@ -448,12 +448,12 @@ class DebateQueryServiceTest {
     @Test
     void liveDebates_withFilters_shouldPassToCache() {
         var tags = List.of("tech");
-        when(liveCacheService.getLiveDebatesList(DebateFormat.TEAM, DebateVisibility.PUBLIC, tags, "search"))
+        when(liveCacheService.getLiveDebatesList(DebateFormat.TEAM, DebateVisibility.PUBLIC, tags, "search", Set.of()))
                 .thenReturn(List.of());
 
-        debateQueryService.liveDebates(DebateFormat.TEAM, DebateVisibility.PUBLIC, tags, "search");
+        debateQueryService.liveDebates(DebateFormat.TEAM, DebateVisibility.PUBLIC, tags, "search", null);
 
-        verify(liveCacheService).getLiveDebatesList(DebateFormat.TEAM, DebateVisibility.PUBLIC, tags, "search");
+        verify(liveCacheService).getLiveDebatesList(DebateFormat.TEAM, DebateVisibility.PUBLIC, tags, "search", Set.of());
     }
 
     @Test
@@ -500,17 +500,17 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         var doc = DebateSessionDocument.builder().debateId(1).status("DRAFT").build();
         var docPage = new PageImpl<>(List.of(doc), pageable, 1);
-        when(sessionService.search(5, null, null, null, null, null, true, pageable))
+        when(sessionService.search(5, null, null, null, null, null, true, Set.of(), pageable))
                 .thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 5));
         when(participantDocumentService.countAcceptedSideParticipantsBatch(List.of(1))).thenReturn(Map.of(1, 3));
         var response = DebateListResponse.builder().debateId(1).build();
         when(documentMapper.toListResponse(doc, 5, 3)).thenReturn(response);
 
-        var result = debateQueryService.list(null, null, null, null, null, 5, pageable);
+        var result = debateQueryService.list(null, null, null, null, null, 5, null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
-        verify(sessionService).search(5, null, null, null, null, null, true, pageable);
+        verify(sessionService).search(5, null, null, null, null, null, true, Set.of(), pageable);
     }
 
     @Test
@@ -518,11 +518,11 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         when(participantDocumentService.findDebateIdsByParticipantUserId(99)).thenReturn(List.of());
 
-        var result = debateQueryService.listParticipated(99, pageable);
+        var result = debateQueryService.listParticipated(99, null, pageable);
 
         assertThat(result.getContent()).isEmpty();
         assertThat(result.getTotalElements()).isZero();
-        verify(sessionService, never()).findByIds(any(), anyBoolean(), any());
+        verify(sessionService, never()).findByIds(any(), anyBoolean(), any(), any());
     }
 
     @Test
@@ -533,7 +533,7 @@ class DebateQueryServiceTest {
         var docPage = new PageImpl<>(List.of(doc1, doc2), pageable, 2);
 
         when(participantDocumentService.findDebateIdsByParticipantUserId(1)).thenReturn(List.of(1, 2));
-        when(sessionService.findByIds(List.of(1, 2), true, pageable)).thenReturn(docPage);
+        when(sessionService.findByIds(List.of(1, 2), true, Set.of(), pageable)).thenReturn(docPage);
         when(participantDocumentService.countAcceptedParticipantsBatch(List.of(1, 2)))
                 .thenReturn(Map.of(1, 3, 2, 7));
         when(participantDocumentService.countAcceptedSideParticipantsBatch(List.of(1, 2)))
@@ -541,13 +541,13 @@ class DebateQueryServiceTest {
         when(documentMapper.toListResponse(doc1, 3, 2)).thenReturn(DebateListResponse.builder().debateId(1).participantCount(3).sideCount(2).build());
         when(documentMapper.toListResponse(doc2, 7, 4)).thenReturn(DebateListResponse.builder().debateId(2).participantCount(7).sideCount(4).build());
 
-        var result = debateQueryService.listParticipated(1, pageable);
+        var result = debateQueryService.listParticipated(1, null, pageable);
 
         assertThat(result.getContent()).hasSize(2);
         assertThat(result.getContent().get(0).participantCount()).isEqualTo(3);
         assertThat(result.getContent().get(0).sideCount()).isEqualTo(2);
         assertThat(result.getContent().get(1).participantCount()).isEqualTo(7);
         assertThat(result.getContent().get(1).sideCount()).isEqualTo(4);
-        verify(sessionService).findByIds(List.of(1, 2), true, pageable);
+        verify(sessionService).findByIds(List.of(1, 2), true, Set.of(), pageable);
     }
 }

@@ -4,7 +4,7 @@ import com.founder.debateapp.document.redis.CachedPresenceDocument;
 import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.dto.response.presence.PresenceUserResponse;
-import com.founder.debateapp.mapper.PresenceMapper;
+import com.founder.debateapp.mapper.presence.PresenceMapper;
 import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import com.founder.debateapp.repository.redis.PresenceRedisRepository;
 import com.founder.debateapp.service.core.participant.ParticipantService;

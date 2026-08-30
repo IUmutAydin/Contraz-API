@@ -21,11 +21,6 @@ public class LiveDebateQueryRepository {
     private final EntityStream entityStream;
 
     public List<LiveDebateDocument> findByFilters(DebateFormat format, DebateVisibility visibility,
-                                                   List<String> tags, String search) {
-        return findByFilters(format, visibility, tags, search, Set.of());
-    }
-
-    public List<LiveDebateDocument> findByFilters(DebateFormat format, DebateVisibility visibility,
                                                    List<String> tags, String search,
                                                    Set<Integer> blockedCreatorIds) {
         try (SearchStream<LiveDebateDocument> stream = entityStream.of(LiveDebateDocument.class)) {

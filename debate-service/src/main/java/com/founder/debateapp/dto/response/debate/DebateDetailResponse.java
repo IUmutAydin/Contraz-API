@@ -29,7 +29,8 @@ public record DebateDetailResponse(
     @Schema(description = "Timestamp when the debate was last updated", example = "2026-06-15T12:00:00Z") Instant updatedAt,
     @Schema(description = "Number of participants currently in the debate", example = "7") Integer participantCount,
     @Schema(description = "Number of FOR and AGAINST accepted participants, excluding observers", example = "5") Integer sideCount,
-    @Schema(description = "Debate outcome, populated after the debate ends") Outcome outcome
+    @Schema(description = "Debate outcome, populated after the debate ends") Outcome outcome,
+    @Schema(description = "Club snapshot for club-scoped debates") ClubInfo club
 ) {
     @Builder
     public record CreatorInfo(

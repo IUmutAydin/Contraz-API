@@ -1,9 +1,11 @@
 package com.founder.fileservice.service;
 
 import com.founder.fileservice.entity.FileStatus;
-import com.founder.fileservice.entity.ProfilePictureMetadata;
+import com.founder.fileservice.entity.profile.ProfilePictureMetadata;
+import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.properties.S3Properties;
-import com.founder.fileservice.repository.ProfilePictureRepository;
+import com.founder.fileservice.repository.profile.ProfilePictureRepository;
+import com.founder.fileservice.repository.club.ClubBannerRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -19,6 +21,7 @@ import java.util.List;
 public class FileCleanupService {
 
     private final ProfilePictureRepository profilePictureRepository;
+    private final ClubBannerRepository clubBannerRepository;
     private final FilePersistenceHelper persistenceHelper;
     private final S3Service s3Service;
     private final S3Properties s3Properties;
@@ -38,6 +41,14 @@ public class FileCleanupService {
         if (!expiredProfilePictures.isEmpty()) {
             log.info("Cleaned up {} expired pending profile pictures", expiredProfilePictures.size());
         }
+
+        var expiredClubBanners = clubBannerRepository.findExpiredByStatus(FileStatus.PENDING, now, pageable);
+        for (var metadata : expiredClubBanners) {
+            safeDeleteClubBannerFromS3(metadata.getObjectKey());
+            persistenceHelper.markClubBannerAsFailed(metadata.getId());
+            log.info("Cleaned up expired pending club banner: fileId={}, clubId={}",
+                    metadata.getId(), metadata.getClubId());
+        }
     }
 
     public void cleanupFailedFiles() {
@@ -53,6 +64,14 @@ public class FileCleanupService {
 
         if (!failedProfilePictures.isEmpty()) {
             log.info("Cleaned up {} failed profile pictures", failedProfilePictures.size());
+        }
+
+        var failedClubBanners = clubBannerRepository.findAllFailed(pageable);
+        for (var metadata : failedClubBanners) {
+            safeDeleteClubBannerFromS3(metadata.getObjectKey());
+            persistenceHelper.softDeleteClubBannerById(metadata.getId());
+            log.info("Cleaned up failed club banner: fileId={}, clubId={}",
+                    metadata.getId(), metadata.getClubId());
         }
     }
 
@@ -79,11 +98,40 @@ public class FileCleanupService {
         }
     }
 
+    public void cleanupOtherClubBanners(Integer clubId, Integer keepFileId) {
+        List<ClubBannerMetadata> banners = clubBannerRepository.findAllByClubIdAndDeletedFalse(clubId);
+        for (var banner : banners) {
+            if (!banner.getId().equals(keepFileId)) {
+                safeDeleteClubBannerFromS3(banner.getObjectKey());
+                persistenceHelper.softDeleteClubBannerById(banner.getId());
+                log.info("Cleaned up old club banner: fileId={}, clubId={}", banner.getId(), clubId);
+            }
+        }
+    }
+
+    public void cleanupClubBannersByClubId(Integer clubId) {
+        List<ClubBannerMetadata> banners = clubBannerRepository.findAllByClubIdAndDeletedFalse(clubId);
+        for (var banner : banners) {
+            safeDeleteClubBannerFromS3(banner.getObjectKey());
+            persistenceHelper.softDeleteClubBannerById(banner.getId());
+            log.info("Cleaned up club banner for deleted club: fileId={}, clubId={}", banner.getId(), clubId);
+        }
+    }
+
     private void safeDeleteFromS3(String objectKey) {
         try {
             s3Service.deleteProfilesFile(objectKey);
         } catch (Exception e) {
             log.warn("Failed to delete S3 object (may not exist): objectKey={}, error={}", objectKey, e.getMessage());
+        }
+    }
+
+    private void safeDeleteClubBannerFromS3(String objectKey) {
+        try {
+            s3Service.deleteClubBannerFile(objectKey);
+        } catch (Exception e) {
+            log.warn("Failed to delete club banner S3 object (may not exist): objectKey={}, error={}",
+                    objectKey, e.getMessage());
         }
     }
 }

@@ -1,7 +1,7 @@
 package com.founder.debateapp.service.access;
 
 import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.debate.UserCannotBeInvitedException;
+import com.founder.debateapp.exception.error.participant.UserCannotBeInvitedException;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

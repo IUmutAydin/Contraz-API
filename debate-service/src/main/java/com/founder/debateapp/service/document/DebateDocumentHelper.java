@@ -5,9 +5,9 @@ import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
 import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.debate.NotParticipantException;
-import com.founder.debateapp.exception.error.debate.ObserverNotAllowedException;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.exception.error.participant.NotParticipantException;
+import com.founder.debateapp.exception.error.participant.ObserverNotAllowedException;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
@@ -71,11 +71,6 @@ public class DebateDocumentHelper {
         return participant;
     }
 
-    public ParticipantItem ensureLiveAccepted(Integer debateId, Integer userId) {
-        requireLive(debateId);
-        return ensureAccepted(debateId, userId);
-    }
-
     public ParticipantItem ensureLiveSideParticipant(Integer debateId, Integer userId) {
         requireLive(debateId);
         return ensureSideParticipant(debateId, userId);
@@ -95,6 +90,9 @@ public class DebateDocumentHelper {
     private void checkReadAccess(DebateSessionDocument doc, Integer userId, boolean creatorIndependent) {
         var creatorId = doc.getCreator() == null ? null : doc.getCreator().getUserId();
         blockAccessGuard.ensureAllowed(userId, creatorId);
+        if ("CLUB".equals(doc.getVisibility())) {
+            return;
+        }
         if (creatorIndependent && creatorId != null && creatorId.equals(userId)) return;
         if ("PUBLIC".equals(doc.getVisibility())) return;
         if ("INVITE_ONLY".equals(doc.getVisibility())) {
@@ -103,4 +101,5 @@ public class DebateDocumentHelper {
             }
         }
     }
+
 }

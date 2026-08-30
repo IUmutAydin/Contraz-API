@@ -41,12 +41,6 @@ public class DebateSessionMongoRepository {
 
     public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                                  List<String> tags, String search,
-                                                 boolean excludeDeleted, Pageable pageable) {
-        return search(creatorId, status, visibility, format, tags, search, excludeDeleted, Set.of(), pageable);
-    }
-
-    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                                 List<String> tags, String search,
                                                  boolean excludeDeleted, Set<Integer> blockedCreatorIds, Pageable pageable) {
         Criteria criteria = new Criteria();
         if (creatorId != null) criteria.and("creator.userId").is(creatorId);
@@ -70,10 +64,6 @@ public class DebateSessionMongoRepository {
         }
 
         return PageUtils.queryPage(mongoTemplate, query, DebateSessionDocument.class, pageable);
-    }
-
-    public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted, Pageable pageable) {
-        return findByIds(debateIds, excludeDeleted, Set.of(), pageable);
     }
 
     public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted,

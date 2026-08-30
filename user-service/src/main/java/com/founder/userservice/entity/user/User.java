@@ -1,6 +1,9 @@
 package com.founder.userservice.entity.user;
 
 import com.founder.userservice.entity.BaseEntity;
+import com.founder.userservice.entity.authentication.RefreshToken;
+import com.founder.userservice.entity.authentication.Token;
+import com.founder.userservice.entity.profile.UserProfile;
 import com.founder.userservice.entity.role.Role;
 import jakarta.persistence.*;
 import lombok.*;
@@ -43,7 +46,7 @@ public class User extends BaseEntity implements UserDetails {
     @Column(nullable = false)
     private String password;
 
-    @ManyToMany(fetch = FetchType.EAGER)
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "user_role",
             joinColumns = @JoinColumn(name = "user_id"),
@@ -57,7 +60,8 @@ public class User extends BaseEntity implements UserDetails {
     @Column(nullable = false)
     private boolean enabled;
 
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.LAZY)
     private List<Token> tokens;
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)

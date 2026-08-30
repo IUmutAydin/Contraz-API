@@ -1,5 +1,8 @@
 package com.founder.gateway.ratelimit;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.founder.gateway.exception.handler.ExceptionResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -11,6 +14,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
+import static com.founder.gateway.exception.handler.BusinessErrorCodes.RATE_LIMIT_EXCEEDED;
 import static com.founder.gateway.ratelimit.RateLimitProperties.*;
 
 @Slf4j
@@ -21,6 +25,7 @@ public class RateLimiterFilter implements WebFilter {
 
     private final RateLimitService rateLimitService;
     private final RateLimitProperties properties;
+    private final ObjectMapper objectMapper;
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
@@ -46,10 +51,25 @@ public class RateLimiterFilter implements WebFilter {
                         return chain.filter(exchange);
                     }
                     log.warn("Rate limit exceeded for route={}, key={}", routeName, key);
-                    exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+                    exchange.getResponse().setStatusCode(RATE_LIMIT_EXCEEDED.getHttpStatus());
                     exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER,
                             String.valueOf(routeLimit.getRefillSeconds()));
-                    return exchange.getResponse().setComplete();
+                    exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                    var response = ExceptionResponse.builder()
+                            .timestamp(java.time.Instant.now())
+                            .businessErrorCode(RATE_LIMIT_EXCEEDED.getCode())
+                            .businessErrorDescription(RATE_LIMIT_EXCEEDED.getDescription())
+                            .error(RATE_LIMIT_EXCEEDED.getDescription())
+                            .build();
+                    try {
+                        var body = objectMapper.writeValueAsBytes(response);
+                        exchange.getResponse().getHeaders().setContentLength(body.length);
+                        return exchange.getResponse().writeWith(
+                                Mono.just(exchange.getResponse().bufferFactory().wrap(body)));
+                    } catch (JsonProcessingException exception) {
+                        log.error("Failed to serialize rate limit response", exception);
+                        return exchange.getResponse().setComplete();
+                    }
                 });
     }
 

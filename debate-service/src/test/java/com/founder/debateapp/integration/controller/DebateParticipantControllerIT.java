@@ -204,7 +204,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\": 3}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(423))
+                .andExpect(jsonPath("$.businessErrorCode").value(422))
                 .andExpect(jsonPath("$.businessErrorDescription").value("User cannot be invited to this debate"))
                 .andExpect(jsonPath("$.error").value("User cannot be invited to this debate"));
     }
@@ -398,7 +398,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Email", "john@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(421));
+                .andExpect(jsonPath("$.businessErrorCode").value(420));
     }
 
     @Test
@@ -421,7 +421,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Email", "user2@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(422));
+                .andExpect(jsonPath("$.businessErrorCode").value(421));
     }
 
     @Test
@@ -444,7 +444,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Email", "user2@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(422));
+                .andExpect(jsonPath("$.businessErrorCode").value(421));
     }
 
     @Test
@@ -469,7 +469,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\": 2}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(422));
+                .andExpect(jsonPath("$.businessErrorCode").value(421));
     }
 
     @Test

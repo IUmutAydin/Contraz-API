@@ -2,7 +2,7 @@ package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ParticipantDocumentService;

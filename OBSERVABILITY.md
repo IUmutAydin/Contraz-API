@@ -172,7 +172,7 @@ docker exec $(docker ps --filter "name=kafka" -q) kafka-console-consumer --boots
 
 # Consumer group durumu (lag kontrolü)
 docker exec $(docker ps --filter "name=kafka" -q) kafka-consumer-groups --bootstrap-server localhost:9092 \
-  --describe --group debate-service-group
+  --describe --group debate-mongo-sync
 ```
 
 ### Kafka UI (görsel, isteğe bağlı)

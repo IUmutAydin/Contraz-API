@@ -54,7 +54,7 @@ public abstract class BaseIT {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE profile_picture_metadata RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE club_membership_access, club_banner_metadata, profile_picture_metadata, outbox_events RESTART IDENTITY CASCADE");
     }
 
     protected String toJson(Object obj) throws JsonProcessingException {

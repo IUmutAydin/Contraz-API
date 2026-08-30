@@ -49,7 +49,7 @@ Confirm başarılı olduğunda, eski profil resmi otomatik temizlenir ve yeni UR
 
 | Event | Producer | Consumer | Payload |
 |-------|----------|----------|---------|
-| `ProfilePictureUploadedEvent` | file-service (outbox + Debezium CDC) | user-service (`user-service-pp-sync`) | `userId`, `profilePictureUrl`, `objectKey` |
+| `ProfilePictureUploadedEvent` | file-service (outbox + Debezium CDC) | user-service (`user-file-profile-sync`) | `userId`, `profilePictureUrl`, `objectKey` |
 
 Hata durumunda 3 retry (2s) → DLT.
 

@@ -4,7 +4,6 @@ import com.founder.userservice.entity.social.FollowRelation;
 import com.founder.userservice.entity.user.User;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Page;
@@ -47,8 +46,4 @@ public interface FollowRelationRepository extends JpaRepository<FollowRelation, 
     @EntityGraph(attributePaths = "followerUser.profile")
     Page<User> findFollowerUsers(@Param("followedUserId") Integer followedUserId,
                                  Pageable pageable);
-
-    @Modifying
-    @Query("delete from FollowRelation relation where relation.followerUser.id = :userId or relation.followedUser.id = :userId")
-    void deleteAllByUserId(@Param("userId") Integer userId);
 }

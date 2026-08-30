@@ -27,13 +27,6 @@ public class DebateReactionMongoRepository {
         return mongoTemplate.save(document);
     }
 
-    public void updateReactionType(Integer debateId, String argumentId, Integer userId, String type) {
-        var query = Query.query(Criteria.where("session.debateId").is(debateId)
-                .and("argumentId").is(argumentId)
-                .and("user.userId").is(userId));
-        mongoTemplate.updateFirst(query, new Update().set("type", type), DebateReactionDocument.class);
-    }
-
     public void deleteByArgumentIdAndUserId(Integer debateId, String argumentId, Integer userId) {
         var query = Query.query(Criteria.where("session.debateId").is(debateId)
                 .and("argumentId").is(argumentId)

@@ -3,8 +3,13 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.dto.request.debate.VoteRequest;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.*;
-import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
+import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
+import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
+import com.founder.debateapp.exception.error.participant.NotParticipantException;
+import com.founder.debateapp.exception.error.vote.OnlyObserverCanVoteException;
+import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
+import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
@@ -70,7 +75,7 @@ class VoteServiceTest {
             ReflectionTestUtils.setField(v, "id", 1);
             return v;
         });
-        when(eventMapper.toVoteCastEvent(any(Vote.class))).thenReturn(mock(com.founder.debateapp.event.VoteCastEvent.class));
+        when(eventMapper.toVoteCastEvent(any(Vote.class))).thenReturn(mock(com.founder.debateapp.event.vote.VoteCastEvent.class));
 
         voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR));
 
@@ -87,7 +92,7 @@ class VoteServiceTest {
         var existingVote = Vote.builder().id(1).debate(debate).voterId(10).side(ParticipantSide.FOR).build();
         when(voteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.of(existingVote));
         when(voteRepository.save(any())).thenReturn(existingVote);
-        when(eventMapper.toVoteCastEvent(any(Vote.class), eq("FOR"))).thenReturn(mock(com.founder.debateapp.event.VoteCastEvent.class));
+        when(eventMapper.toVoteCastEvent(any(Vote.class), eq("FOR"))).thenReturn(mock(com.founder.debateapp.event.vote.VoteCastEvent.class));
 
         voteService.castVote(1, 10, new VoteRequest(ParticipantSide.AGAINST));
 
@@ -304,7 +309,7 @@ class VoteServiceTest {
         voteService.openVote(1, 1, 60);
 
         verify(debateRepository).openVoteIfValid(eq(1), argThat(endsAt -> endsAt != null));
-        var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.VoteOpenedEvent.class);
+        var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.vote.VoteOpenedEvent.class);
         verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
         assertThat(captor.getValue().voteEndsAt()).isNotNull();
     }
@@ -318,7 +323,7 @@ class VoteServiceTest {
         voteService.openVote(1, 1, null);
 
         verify(debateRepository).openVoteIfValid(eq(1), isNull());
-        var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.VoteOpenedEvent.class);
+        var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.vote.VoteOpenedEvent.class);
         verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
         assertThat(captor.getValue().voteEndsAt()).isNull();
     }

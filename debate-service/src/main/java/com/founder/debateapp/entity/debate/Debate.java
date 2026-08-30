@@ -1,6 +1,7 @@
 package com.founder.debateapp.entity.debate;
 
 import com.founder.debateapp.entity.BaseEntity;
+import com.founder.debateapp.entity.club.Club;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -34,6 +35,10 @@ public class Debate extends BaseEntity {
 
     @Column(name = "creator_id", nullable = false)
     private Integer creatorId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "club_id")
+    private Club club;
 
     @Builder.Default
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
@@ -90,11 +95,13 @@ public class Debate extends BaseEntity {
     @Builder.Default
     private Set<Tag> tags = new HashSet<>();
 
-    @OneToMany(mappedBy = "debate", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "debate", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.LAZY)
     @Builder.Default
     private List<DebateParticipant> participants = new ArrayList<>();
 
-    @OneToMany(mappedBy = "debate", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "debate", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.LAZY)
     @Builder.Default
     private List<Vote> votes = new ArrayList<>();
 

@@ -4,36 +4,49 @@ import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
+import com.founder.debateapp.event.debate.DebateUpdatedEvent;
 import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateSessionMongoRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SessionService {
 
     private final DebateSessionMongoRepository repository;
-
-    public Optional<DebateSessionDocument> findByDebateId(Integer debateId) {
-        return repository.findByDebateId(debateId);
-    }
+    private final DocumentMapper documentMapper;
 
     public DebateSessionDocument findByDebateIdOrThrow(Integer debateId) {
         return repository.findByDebateId(debateId)
                 .orElseThrow(DebateNotFoundException::new);
     }
 
-    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                                 List<String> tags, String search,
-                                                 boolean excludeDeleted, Pageable pageable) {
-        return repository.search(creatorId, status, visibility, format, tags, search, excludeDeleted, pageable);
+    public void updateFromEvent(DebateUpdatedEvent event) {
+        var document = repository.findByDebateIdIncludingDeleted(event.debateId()).orElse(null);
+        if (document == null) {
+            log.warn("DebateSessionDocument not found for debateId={}", event.debateId());
+            return;
+        }
+        documentMapper.updateFromEvent(event, document);
+        if (event.tags() != null) document.setTags(event.tags());
+        document.setDeleted(event.deleted());
+        if (event.clubId() == null) {
+            document.setClub(null);
+        } else if (document.getClub() == null) {
+            document.setClub(documentMapper.toClubEmbed(event));
+        } else {
+            documentMapper.updateClubFromEvent(event, document.getClub());
+        }
+        repository.save(document);
     }
 
     public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
@@ -41,10 +54,6 @@ public class SessionService {
                                                  Set<Integer> blockedCreatorIds, Pageable pageable) {
         return repository.search(creatorId, status, visibility, format, tags, search,
                 excludeDeleted, blockedCreatorIds, pageable);
-    }
-
-    public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted, Pageable pageable) {
-        return repository.findByIds(debateIds, excludeDeleted, pageable);
     }
 
     public Page<DebateSessionDocument> findByIds(List<Integer> debateIds, boolean excludeDeleted,

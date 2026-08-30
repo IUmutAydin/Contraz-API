@@ -4,7 +4,7 @@ import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateVisibility;
-import com.founder.debateapp.mapper.CacheMapper;
+import com.founder.debateapp.mapper.cache.CacheMapper;
 import com.founder.debateapp.repository.redis.LiveDebateQueryRepository;
 import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import lombok.RequiredArgsConstructor;
@@ -35,11 +35,6 @@ public class DebateLiveCacheService {
 
     public boolean isDebateCached(Integer debateId) {
         return liveDebateRepository.existsById(debateId);
-    }
-
-    public List<DebateListResponse> getLiveDebatesList(DebateFormat format, DebateVisibility visibility,
-                                                         List<String> tags, String search) {
-        return mapLiveDebates(liveDebateQueryRepository.findByFilters(format, visibility, tags, search));
     }
 
     public List<DebateListResponse> getLiveDebatesList(DebateFormat format, DebateVisibility visibility,

@@ -4,7 +4,6 @@ import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.user.User;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Page;
@@ -34,8 +33,4 @@ public interface BlockRelationRepository extends JpaRepository<BlockRelation, In
     @EntityGraph(attributePaths = "blockedUser.profile")
     Page<User> findBlockedUsers(@Param("blockerUserId") Integer blockerUserId,
                                 Pageable pageable);
-
-    @Modifying
-    @Query("delete from BlockRelation relation where relation.blockerUser.id = :userId or relation.blockedUser.id = :userId")
-    void deleteAllByUserId(@Param("userId") Integer userId);
 }

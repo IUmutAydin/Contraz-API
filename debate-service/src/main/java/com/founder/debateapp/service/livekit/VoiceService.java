@@ -5,7 +5,7 @@ import com.founder.debateapp.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
 import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
-import com.founder.debateapp.exception.error.debate.NotParticipantException;
+import com.founder.debateapp.exception.error.participant.NotParticipantException;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import lombok.RequiredArgsConstructor;

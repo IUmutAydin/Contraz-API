@@ -1,7 +1,7 @@
 package com.founder.fileservice.service;
 
-import com.founder.fileservice.exception.error.FileTooLargeException;
-import com.founder.fileservice.exception.error.UnsupportedFileTypeException;
+import com.founder.fileservice.exception.error.profile.FileTooLargeException;
+import com.founder.fileservice.exception.error.profile.UnsupportedFileTypeException;
 import com.founder.fileservice.properties.S3Properties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

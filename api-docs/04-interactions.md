@@ -101,7 +101,7 @@ ReactionSnapshot: `argumentId` (String), `reactionCounts` (Map<String,Integer>),
 | `VOTE_CAST` | POST /debates/{id}/vote | VoteCountResponse |
 | `VOTE_CLOSED` | POST /debates/{id}/vote/close | VoteCountResponse |
 
-Vote akışı REST ile PG'ye yazılır, outbox + Kafka üzerinden ilerler; `VOTE_OPENED` debate-ws-sync consumer'ından, `VOTE_CAST`/`VOTE_CLOSED` debate-redis-sync consumer'ından yayınlanır.
+Vote akışı REST ile PG'ye yazılır, outbox + Kafka üzerinden ilerler; `VOTE_OPENED` `debate-websocket-sync` consumer'ından, `VOTE_CAST`/`VOTE_CLOSED` `debate-cache-sync` consumer'ından yayınlanır.
 
 ## Cursor-Based Pagination
 

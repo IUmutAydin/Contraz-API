@@ -1,7 +1,7 @@
 # AGENTS.md — file-service
 
 > Port: 8082 | Package: `com.founder.fileservice` | DB: PostgreSQL (`file_db`) + S3-compatible storage (MinIO dev / Cloudflare R2 prod)
-> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `profile-picture.events` topic | Consumer: `user.events` (file-service-user-sync)
+> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `profile-picture.events`, `club-banner.events` | Consumer: `user.events`, `club.events`
 
 ---
 
@@ -35,47 +35,48 @@ com.founder.fileservice/
 │   ├── OpenApiConfig.java                  ← Swagger/OpenAPI configuration
 │   ├── S3Config.java                       ← S3Client + S3Presigner (dynamic path-style, separate presigner endpoint)
 │   ├── S3BucketInitializer.java            ← ApplicationRunner — bucket auto-create (dev only)
-│   └── TopicConfig.java                    ← profile-picture.events topic
+│   └── TopicConfig.java                    ← profile-picture/club-banner topic ve DLT tanımları
 ├── controller/
-│   └── FileController.java                 ← 3 endpoint under /files/profile-pictures
+│   ├── club/ClubBannerController.java      ← Club banner endpoints
+│   └── profile/ProfilePictureController.java ← Profile picture endpoints
 ├── dto/
-│   ├── request/
-│   │   └── ProfilePictureUploadRequest.java ← fileName, contentType, sizeBytes
-│   └── response/
-│       └── ProfilePictureResponse.java     ← @Builder record, uploadUrl/downloadUrl
+│   ├── request/{club,profile}/
+│   └── response/{club,profile}/
 ├── entity/
 │   ├── BaseEntity.java                     ← createdAt, updatedAt, deleted
-│   ├── ProfilePictureMetadata.java         ← @Table(name="profile_picture_metadata"), userId, objectKey, status, expiresAt
+│   ├── club/{ClubBannerMetadata,ClubMembershipAccess}.java
+│   ├── profile/ProfilePictureMetadata.java ← @Table(name="profile_picture_metadata"), userId, objectKey, status, expiresAt
 │   ├── FileStatus.java                     ← PENDING, COMPLETED, FAILED, DELETED (PG native enum)
 │   └── outbox/
 │       ├── OutboxEvent.java                ← Outbox event entity
 │       └── EventType.java                  ← PROFILE_PICTURE_UPLOADED (has eventClass)
 ├── event/
-│   └── ProfilePictureUploadedEvent.java    ← userId, profilePictureUrl, objectKey
+│   ├── club/ClubBannerUploadedEvent.java   ← clubId, fileId, bannerUrl, objectKey
+│   └── profile/ProfilePictureUploadedEvent.java ← userId, profilePictureUrl, objectKey
 ├── exception/
 │   ├── error/
-│   │   ├── FileNotFoundException.java
-│   │   ├── FileOwnershipException.java
-│   │   ├── FileTooLargeException.java
-│   │   └── UnsupportedFileTypeException.java
+│   │   ├── club/{ClubAccessDeniedException,ClubBannerAccessDeniedException,ClubBannerNotFoundException,ClubBannerStateInvalidException}.java
+│   │   └── profile/{FileNotFoundException,FileOwnershipException,FileTooLargeException,UnsupportedFileTypeException}.java
 │   └── handler/
-│       ├── BusinessErrorCodes.java         ← 6 code (500-599 range)
+│       ├── BusinessErrorCodes.java         ← 11 codes (500-510 range)
 │       ├── FileExceptionHandler.java       ← @Order(1), domain handler
 │       ├── GlobalExceptionHandler.java     ← @Order(), catch-all
 │       └── ExceptionResponse.java
 ├── kafka/
 │   ├── consumer/
-│   │   └── UserEventConsumer.java         ← @KafkaListener(user.events, groupId=file-service-user-sync)
+│   │   ├── user/UserEventConsumer.java     ← @KafkaListener(user.events, groupId=file-user-sync)
+│   │   └── club/ClubEventConsumer.java     ← @KafkaListener(club.events, groupId=file-club-sync)
 │   ├── inbound/
-│   │   └── UserDeletedEvent.java          ← record(userId) — inbound from user-service
+│   │   ├── club/{ClubDeletedEvent,ClubMembershipEvent}.java
+│   │   ├── profile/ProfileUpdatedEvent.java
+│   │   └── user/{UserCreatedEvent,UserDeletedEvent,UserSoftDeletedEvent,UserUpdatedEvent}.java
 │   └── outbox/
 │       └── OutboxHelper.java              ← Outbox DB kayıt (saveOutbox only)
-├── mapper/
-│   └── ProfilePictureMapper.java          ← MapStruct (toResponseWithUploadUrl, toResponseWithDownloadUrl, toUploadedEvent)
 ├── properties/
 │   └── S3Properties.java                  ← @ConfigurationProperties(prefix="file") — Storage, Upload, Presign, Cleanup records
 ├── repository/
-│   ├── ProfilePictureRepository.java      ← Pessimistic lock, expired/failed queries
+│   ├── club/{ClubBannerRepository,ClubMembershipAccessRepository}.java
+│   ├── profile/ProfilePictureRepository.java ← expired/failed queries
 │   └── outbox/
 │       └── OutboxEventRepository.java     ← deleteByCreatedAtBefore
 ├── scheduler/
@@ -86,7 +87,8 @@ com.founder.fileservice/
 │   ├── SecurityConfig.java                ← HeaderAuthFilter + Swagger public
 │   └── UserPrincipal.java                 ← record(id, email, authorities)
 └── service/
-    ├── ProfilePictureService.java         ← FilePersistenceHelper kullanır, confirm sonrası eski resimleri temizler, outbox publish
+    ├── club/{ClubAccessService,ClubBannerService}.java
+    ├── profile/ProfilePictureService.java ← FilePersistenceHelper kullanır, confirm sonrası eski resimleri temizler, outbox publish
     ├── S3Service.java                     ← Dual bucket, presigned URLs, bucket adları s3Properties'den okunur
     ├── FilePersistenceHelper.java         ← @Transactional DB işlemleri, @Lazy self-injection yerine
     ├── FileValidator.java                 ← Extension + MIME + size validation (image types only)
@@ -108,7 +110,7 @@ src/main/resources/
 | PostgreSQL 17 | Primary DB (file_db) |
 | Flyway | DB Migration |
 | MapStruct 1.6.3 | DTO ↔ Entity mapping |
-| Kafka 7.6.1 | Event producer (profile-picture.events) + consumer (user.events) |
+| Kafka 7.6.1 | Event producer (profile-picture.events, club-banner.events) + consumer (user.events, club.events) |
 | AWS SDK v2 2.31.8 | S3-compatible storage (MinIO / Cloudflare R2) |
 
 ---
@@ -175,9 +177,14 @@ ProfilePictureService.save() + OutboxHelper.saveOutbox() — same @Transactional
 | 500 | 404 NOT_FOUND | File not found |
 | 501 | 413 CONTENT_TOO_LARGE | File exceeds maximum allowed size |
 | 502 | 415 UNSUPPORTED_MEDIA_TYPE | File type is not supported |
-| 504 | 403 FORBIDDEN | File ownership error |
-| 510 | 400 BAD_REQUEST | Validation error |
-| 599 | 500 INTERNAL_SERVER_ERROR | Unexpected error |
+| 503 | 403 FORBIDDEN | File ownership error |
+| 504 | 403 FORBIDDEN | Club access denied |
+| 505 | 404 NOT_FOUND | Club banner not found |
+| 506 | 400 BAD_REQUEST | Club banner state invalid |
+| 507 | 403 FORBIDDEN | Club banner access denied |
+| 508 | 400 BAD_REQUEST | Validation error |
+| 509 | 409 CONFLICT | Data integrity error |
+| 510 | 500 INTERNAL_SERVER_ERROR | Internal error |
 
 ### File Cleanup Schedulers
 
@@ -198,7 +205,7 @@ ProfilePictureService.save() + OutboxHelper.saveOutbox() — same @Transactional
 | Direction | Protocol | Endpoint | Purpose |
 |-----------|----------|----------|---------|
 | file-service → Kafka | Async (Debezium CDC) | `profile-picture.events` topic | Profile picture uploaded events |
-| user-service → Kafka | Async (Debezium CDC) | `user.events` topic | User hard-delete events → file-service cleanup |
+| user-service → Kafka | Async (Debezium CDC) | `user.events`, `club.events` topics | User hard-delete and club lifecycle events → file-service sync |
 
 ### S3Properties Configuration
 
@@ -238,7 +245,7 @@ file:
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-**73 test** — 0 failure
+**93 test** — 0 failure
 
 ### Mevcut Testler
 
@@ -246,11 +253,12 @@ file:
 |----------|-------|-------------|--------|
 | Unit | FileValidatorTest | image validation, MIME, size, profile picture restrictions |
 | Unit | ProfilePictureServiceTest | Upload URL, confirm + cleanup + outbox publish, delete, ownership |
+| Unit | ClubBannerServiceTest / ClubAccessServiceTest | Club banner upload/confirm and manager access |
 | Unit | FileCleanupServiceTest | Pending/failed cleanup, user cleanup, other profile cleanup, S3 delete outside TX |
 | Unit | UserEventConsumerTest | UserDeleted event handling, unknown event |
 | Unit | BusinessErrorCodesTest | Error code enum verification |
-| Unit | ProfilePictureMapperTest | MapStruct mapping verification |
 | Integration | ProfilePictureControllerIT | All profile picture endpoints, real MinIO round-trip |
+| Integration | ClubBannerControllerIT | Club banner upload and confirmation endpoints |
 
 ### Test Altyapısı
 

@@ -3,7 +3,7 @@ package com.founder.debateapp.service.redis;
 import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.document.redis.LiveParticipantDocument;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
-import com.founder.debateapp.mapper.CacheMapper;
+import com.founder.debateapp.mapper.cache.CacheMapper;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;

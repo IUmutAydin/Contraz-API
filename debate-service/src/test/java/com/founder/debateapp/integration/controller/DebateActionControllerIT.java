@@ -605,7 +605,8 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
-                .andExpect(status().isInternalServerError())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.businessErrorCode").value(417))
                 .andExpect(jsonPath("$.error").value("Reaction not found"));
     }
 
@@ -626,7 +627,8 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Id", String.valueOf(userId))
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER"))
-                .andExpect(status().isInternalServerError())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.businessErrorCode").value(417))
                 .andExpect(jsonPath("$.error").value("Reaction not found"));
     }
 
@@ -676,7 +678,8 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(new ReactionRequest(ReactionType.FIRE))))
-                .andExpect(status().isInternalServerError())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.businessErrorCode").value(417))
                 .andExpect(jsonPath("$.error").value("Reaction not found"));
     }
 

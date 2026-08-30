@@ -1,6 +1,7 @@
 package com.founder.debateapp.document.debate;
 
 import com.founder.debateapp.document.debate.embed.UserEmbed;
+import com.founder.debateapp.document.debate.embed.ClubEmbed;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -22,6 +23,7 @@ import java.util.List;
 @CompoundIndex(name = "idx_status_visibility_createdAt", def = "{'status': 1, 'visibility': 1, 'createdAt': -1}")
 @CompoundIndex(name = "idx_creator_userId", def = "{'creator.userId': 1}")
 @CompoundIndex(name = "idx_tags_status", def = "{'tags': 1, 'status': 1}")
+@CompoundIndex(name = "idx_club_status_createdAt", def = "{'club.clubId': 1, 'status': 1, 'createdAt': -1}")
 public class DebateSessionDocument {
 
     @org.springframework.data.annotation.Id
@@ -40,6 +42,7 @@ public class DebateSessionDocument {
     private List<String> tags = new ArrayList<>();
 
     private UserEmbed creator;
+    private ClubEmbed club;
     private String status;
     private String format;
     private String visibility;

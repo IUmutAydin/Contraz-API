@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.userservice.entity.role.Role;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.repository.role.RoleRepository;
-import com.founder.userservice.repository.user.TokenRepository;
+import com.founder.userservice.repository.authentication.TokenRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,7 +55,7 @@ public abstract class BaseIT {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE refresh_tokens, tokens, user_profiles, user_role, users RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE club_memberships, clubs, outbox_events, refresh_tokens, tokens, user_profiles, user_role, users RESTART IDENTITY CASCADE");
         if (roleRepository.findByName("USER").isEmpty()) {
             roleRepository.save(Role.builder().name("USER").build());
         }

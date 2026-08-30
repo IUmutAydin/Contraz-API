@@ -44,10 +44,6 @@ public class UserProfileCacheService {
         log.debug("Invalidated profile cache for userId={}", userId);
     }
 
-    public boolean isProfileCached(Integer userId) {
-        return userProfileRedisRepository.existsById(userId);
-    }
-
     public CachedUserProfileDocument getOrLoad(Integer userId) {
         var cached = userProfileRedisRepository.findById(userId);
         if (cached.isPresent()) return cached.get();

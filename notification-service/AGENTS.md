@@ -7,7 +7,7 @@
 - Kalıcı kişisel notification inbox'ının sahibi notification-service'tir.
 - Notification verisi yalnızca bu servisin PostgreSQL veritabanında tutulur.
 - User referansları plain `Integer` değerleridir; cross-service foreign key yoktur.
-- Seçili `debate.events` ve `user.events` event'leri ayrı consumer group'larla inbox'a yazılır. Notification delivery outbox'ı Debezium üzerinden `notification.events` topic'ine akar ve WebSocket consumer'ı kişisel queue'ya yayınlar.
+- Seçili `debate.events`, `social.events` ve `club.events` event'leri ayrı consumer group'larla inbox'a yazılır. Notification delivery outbox'ı Debezium üzerinden `notification.events` topic'ine akar ve WebSocket consumer'ı kişisel queue'ya yayınlar.
 
 ## Kurallar
 
@@ -18,7 +18,7 @@
 - Soft delete `deleted=true` ile uygulanır.
 - Inbox sorguları notification identity `id` üzerinden keyset cursor kullanır.
 - `source_event_id` idempotency alanıdır; Kafka `__EventId__` header'ından okunur ve payload'a eklenmez.
-- Debate notification consumer group'u `notification-service-debate-sync`, user notification consumer group'u `notification-service-user-sync` değerini kullanır.
+- Debate, social ve club notification consumer group'ları sırasıyla `notification-debate-sync`, `notification-social-sync` ve `notification-club-sync` değerlerini kullanır. WebSocket delivery group'u `notification-websocket-sync` değerini kullanır.
 - Participant source event'lerinde `userId` recipient veya subject olarak kullanılır; notification DTO'larında actor alanı üretilmez. Join-requested ve declined DTO'larında `userId`, subject participant ID'si olarak korunur.
 - `aggregate_type` ve `aggregate_id` tutulmaz; client hedef bilgisini `notification_type` ve event data'sından üretir.
 - `recipientUserIds` event'ten okunur, fakat notification payload'ına serialize edilmez.
@@ -29,6 +29,27 @@
 - WebSocket mesajı notification type'a özel event DTO'sunu tam taşır; recipient ve participant actor alanları dışarıda bırakılır, inbox state'i ve REST sync source of truth olmaya devam eder.
 - Notifications older than the configured seven-day retention period are physically purged by the existing outbox cleanup scheduler.
 - Kodda yorum yok; log mesajları İngilizcedir.
+
+## Dizin Yapısı
+
+```text
+com.founder.notificationservice/
+├── config/
+├── controller/notification/NotificationController.java
+├── dto/response/notification/
+├── entity/{BaseEntity.java,notification/,outbox/}
+├── event/{club/,debate/,notification/,participant/,social/}
+├── exception/{error/notification/,handler/}
+├── kafka/
+│   ├── consumer/{debate/,notification/,user/}
+│   ├── inbound/{club/,debate/,participant/,social/}
+│   └── outbox/
+├── mapper/{event/,notification/}
+├── repository/{notification/,outbox/}
+├── security/
+├── service/notification/
+└── websocket/{dto/,interceptor/,publisher/}
+```
 
 ## Aşama 2 API
 

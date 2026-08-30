@@ -45,27 +45,42 @@ com.founder.debateapp/
 │   ├── BaseEntity                  ← createdAt, updatedAt, deleted | ID: Integer + IDENTITY
 │   ├── debate/                     ← Debate, DebateParticipant, Vote, Tag, DebateOutcome, 9 enum
 │   └── outbox/                     ← OutboxEvent, EventType (26 değer, her biri eventClass taşır)
-├── event/                          ← 26 outbox event record
+├── event/
+│   ├── argument/                   ← Argument event records
+│   ├── chat/                       ← Chat event records
+│   ├── debate/                     ← Debate lifecycle event records
+│   ├── participant/                ← Participant event records
+│   ├── reaction/                   ← Reaction event records
+│   └── vote/                       ← Vote event records
 ├── exception/
-│   ├── error/debate/               ← 20 domain exception
-│   └── handler/                    ← BusinessErrorCodes (400-416), DebateExceptionHandler @Order(1), GlobalExceptionHandler @Order()
+│   ├── error/{argument,chat,club,debate,participant,reaction,tag,voice,vote}/
+│   └── handler/                    ← BusinessErrorCodes (400-430), DebateExceptionHandler @Order(1), GlobalExceptionHandler @Order()
 ├── kafka/
 │   ├── TopicConfig.java            ← NewTopic (debate.events, 3 partitions) — config/ içinde
 │   ├── outbox/
 │   │   ├── OutboxHelper.java       ← Event publish + outbox save (same @Transactional)
 │   │   └── OutboxCleanupScheduler.java ← @Scheduled outbox cleanup
 │   ├── consumer/
-│   │   ├── UserEventConsumer       ← user.events → UserProfileSyncService
-│   │   ├── DebateMongoConsumer     ← debate.events (debate-mongo-sync) → MongoDB
-│   │   ├── DebateCacheConsumer     ← debate.events (debate-redis-sync) → Redis
-│   │   ├── DebateWebSocketConsumer ← debate.events (debate-ws-sync) → WebSocket broadcast
-│   │   └── ReactionFlushConsumer   ← debate.events (debate-reaction-sync) → reaction final flush
-│   └── inbound/                    ← 5 Kafka inbound event (user only)
-│       ├── UserCreatedEvent, UserUpdatedEvent, ProfileUpdatedEvent, UserSoftDeletedEvent, UserDeletedEvent
-│       └── UserFollowedEvent, UserUnfollowedEvent, UserBlockedEvent, UserUnblockedEvent
+│   │   ├── club/                   ← ClubEventConsumer
+│   │   ├── debate/                 ← DebateMongoConsumer, DebateCacheConsumer, DebateWebSocketConsumer
+│   │   ├── reaction/               ← ReactionFlushConsumer
+│   │   ├── social/                 ← SocialEventConsumer
+│   │   ├── user/                   ← UserEventConsumer
+│   │   └── voice/                  ← DebateVoiceConsumer
+│   └── inbound/
+│       ├── club/                   ← Club inbound event records
+│       ├── social/                 ← User social inbound event records
+│       └── user/                   ← User/profile inbound event records
 ├── listener/
 │   └── DebateDepletionListener.java ← Redis key expire listener → debate depletion
-├── mapper/                         ← DebateMapper, CacheMapper, DocumentMapper, EventMapper, WsMapper
+├── mapper/
+│   ├── cache/                      ← CacheMapper
+│   ├── debate/                     ← DebateMapper
+│   ├── document/                   ← DocumentMapper
+│   ├── event/                      ← EventMapper
+│   ├── presence/                   ← PresenceMapper
+│   ├── social/                     ← SocialRelationMapper
+│   └── websocket/                  ← WsMapper
 ├── properties/
 │   ├── DebateProperties.java       ← Debate business config
 │   ├── RedisProperties.java        ← Redis-specific config
@@ -226,7 +241,7 @@ COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
 ```
 CoreService.save() + OutboxHelper.saveOutbox() — same @Transactional
     → Debezium CDC → Kafka "debate.events" (3 partitions)
-    → 4 consumer groups: debate-mongo-sync, debate-redis-sync, debate-ws-sync, debate-reaction-sync
+    → 5 consumer groups: debate-mongo-sync, debate-cache-sync, debate-websocket-sync, debate-livekit-sync, debate-reaction-sync
 ```
 
 ### Kafka Error Handling
@@ -243,7 +258,7 @@ Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 
 ### Social Graph Projection
 
-`user.events` içindeki sosyal event'ler mevcut `debate-service-group` consumer'ı üzerinden tüketilir. Debate-service yalnızca follow ve block edge projection'larını günceller; teknik event ID MongoDB'ye yazılmaz. Follow ve block edge document'ları unique compound index ile tutulur; unfollow/unblock işlemleri fiziksel delete ile idempotent biçimde uygulanır. Consumer retry ve DLT davranışı mevcut üç retry/iki saniye standardını kullanır.
+`social.events` topic'indeki sosyal event'ler `debate-social-sync` consumer'ı üzerinden tüketilir. `user.events` user profile, `club.events` club projection'ı için ayrı consumer'lara sahiptir. Debate-service yalnızca follow ve block edge projection'larını günceller; teknik event ID MongoDB'ye yazılmaz. Follow ve block edge document'ları unique compound index ile tutulur; unfollow/unblock işlemleri fiziksel delete ile idempotent biçimde uygulanır. Consumer retry ve DLT davranışı mevcut üç retry/iki saniye standardını kullanır.
 
 ---
 

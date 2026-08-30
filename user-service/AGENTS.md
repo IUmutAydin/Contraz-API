@@ -1,7 +1,7 @@
 # AGENTS.md — user-service
 
 > Port: 8081 | Package: `com.founder.userservice` | DB: PostgreSQL (`user_db`)
-> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `user.events` topic | Consumer: `profile-picture.events` (user-service-pp-sync)
+> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `user.events`, `social.events`, `club.events` | Consumer: `profile-picture.events`, `club-banner.events`
 
 ---
 
@@ -30,94 +30,50 @@
 com.founder.userservice/
 ├── UserServiceApplication.java
 ├── config/
-│   ├── BeanConfig.java                    ← Bean tanımları
-│   ├── KafkaConfig.java                   ← user.events topic (compact)
+│   ├── JacksonConfig.java
+│   ├── KafkaConfig.java                   ← user, social ve club event topic ayarları
+│   ├── OpenApiConfig.java
 │   ├── ResendConfig.java                  ← RestClient bean (Resend HTTP API)
-│   └── TopicConfig.java                   ← user.events topic (DLT)
+│   └── TopicConfig.java                   ← user, social ve club topic/DLT tanımları
 ├── controller/
-│   ├── AuthenticationController.java      ← /auth/** (public)
-│   ├── ProfileController.java             ← /user/me/profile/** (authenticated)
-│   ├── SocialGraphController.java         ← /users/{id}/follow ve /users/{id}/block (authenticated)
-│   ├── UserProfileController.java           ← /users/{id}/profile (authenticated, public lookup by id)
-│   └── UserController.java                ← /user/me/** (authenticated)
+│   ├── authentication/AuthenticationController.java ← /auth/** (public)
+│   ├── profile/{ProfileController,UserProfileController}.java
+│   ├── social/SocialGraphController.java ← /users/{id}/follow ve /users/{id}/block
+│   └── user/UserController.java ← /user/me/** (authenticated)
 ├── dto/
-│   ├── request/
-│   │   ├── AuthenticationRequest.java     ← Login
-│   │   ├── RegistrationRequest.java       ← Kayıt
-│   │   ├── RefreshTokenRequest.java       ← Refresh/Logout
-│   │   ├── DeleteAccountRequest.java      ← Hesap silme (password)
-│   │   ├── EmailChangeRequest.java        ← Email değişiklik talebi
-│   │   ├── EmailChangeConfirmRequest.java ← Email onayı
-│   │   ├── PasswordChangeRequest.java     ← Şifre değişiklik talebi
-│   │   ├── PasswordChangeConfirmRequest.java ← Şifre onayı
-│   │   ├── ProfileUpdateRequest.java      ← Profil güncelleme (bio, education, location) — profilePictureId YOK
-│   │   ├── UserUpdateRequest.java         ← Full update
-│   │   ├── UserPatchRequest.java          ← Partial update
-│   │   └── ResendEmailRequest.java        ← Resend API request body
-│   └── response/
-│       ├── AuthenticationResponse.java    ← JWT token
-│       ├── ProfileRelationshipResponse.java ← requester'a göre sosyal ilişki durumu
-│       ├── ProfileResponse.java           ← @Builder, profil ve ilişki bilgisi
-│       └── UserResponse.java              ← User info
+│   ├── request/{authentication,club,profile,user}/
+│   └── response/{authentication,club,profile,user}/
 ├── entity/
 │   ├── BaseEntity.java                    ← createdAt, updatedAt, deleted
-│   ├── user/
-│   │   ├── User.java                      ← implements UserDetails
-│   │   ├── UserProfile.java               ← bio, education, location, profilePictureId
-│   │   ├── RefreshToken.java              ← Opaque UUID refresh token
-│   │   ├── Token.java                     ← Aktivasyon/reset token'ları
-│   │   ├── TokenType.java                 ← ACTIVATION, PASSWORD_RESET, EMAIL_CHANGE
-│   │   └── TokenStatus.java              ← PENDING, USED, EXPIRED, REVOKED
-│   ├── role/
-│   │   └── Role.java                      ← USER, ADMIN
+│   ├── authentication/{RefreshToken,Token,TokenStatus,TokenType}.java
+│   ├── club/                              ← Club ve membership entity'leri
+│   ├── outbox/{OutboxEvent,EventType}.java
+│   ├── profile/UserProfile.java
+│   ├── role/Role.java
+│   ├── social/{FollowRelation,BlockRelation}.java
+│   └── user/User.java                     ← implements UserDetails
+├── event/
+│   ├── club/
+│   ├── profile/ProfileUpdatedEvent.java
 │   ├── social/
-│   │   ├── FollowRelation.java             ← follower → followed ilişkisi
-│   │   └── BlockRelation.java              ← blocker → blocked ilişkisi
-│   └── outbox/
-│       ├── OutboxEvent.java               ← Outbox event entity
-│       └── EventType.java                 ← user, profile ve social event tipleri
+│   └── user/
 ├── exception/
-│   ├── error/                             ← domain exception'lar
+│   ├── error/{authentication,club,email,social,user}/
 │   └── handler/
-│       ├── BusinessErrorCodes.java        ← 13 error code (304-317 range)
+│       ├── BusinessErrorCodes.java        ← 20 error code (300-319 range)
 │       ├── GlobalExceptionHandler.java    ← Validation + generic
 │       ├── UserExceptionHandler.java      ← User domain handler @Order(1)
 │       └── ExceptionResponse.java
 ├── kafka/
-│   ├── consumer/
-│   │   └── ProfilePictureEventConsumer.java ← @KafkaListener(profile-picture.events, groupId=user-service-pp-sync) → UserProfile auto-update
+│   ├── consumer/profile/ProfilePictureEventConsumer.java ← @KafkaListener(profile-picture.events, groupId=user-file-profile-sync) → UserProfile auto-update
+│   ├── consumer/club/ClubBannerEventConsumer.java ← @KafkaListener(club-banner.events, groupId=user-file-club-sync) → Club banner sync
 │   ├── outbox/
 │   │   ├── OutboxCleanupScheduler.java   ← @Scheduled(1h) outbox cleanup
-│   │   └── OutboxHelper.java             ← user ve social_relation aggregate outbox kayıtları
-│   ├── inbound/
-│   │   └── ProfilePictureUploadedEvent.java ← record(userId, profilePictureUrl, objectKey) — inbound from file-service
-│   └── event/                            ← user, profile ve social event record'ları
-│       ├── UserCreatedEvent.java
-│       ├── UserUpdatedEvent.java
-│       ├── ProfileUpdatedEvent.java
-│       ├── UserSoftDeletedEvent.java
-│       ├── UserDeletedEvent.java
-│       ├── UserFollowedEvent.java
-│       ├── UserUnfollowedEvent.java
-│       ├── UserBlockedEvent.java
-│       └── UserUnblockedEvent.java
-├── mapper/
-│   ├── UserMapper.java                    ← DTO ↔ Entity
-│   ├── ProfileMapper.java                 ← ProfileUpdateRequest → UserProfile, UserProfile → ProfileResponse
-│   └── EventMapper.java                   ← Entity → Kafka event record
-├── repository/
-│   ├── user/
-│   │   ├── UserRepository.java            ← findByEmail, existsByEmail
-│   │   ├── UserProfileRepository.java     ← findByUserId
-│   │   ├── RefreshTokenRepository.java    ← findByTokenAndStatus, revokeAllByUserId
-│   │   └── TokenRepository.java           ← token CRUD
-│   ├── role/
-│   │   └── RoleRepository.java            ← findByName
-│   └── outbox/
-│       └── OutboxEventRepository.java     ← Outbox event JPA
-│   ├── social/
-│   │   ├── FollowRelationRepository.java  ← aktif follow sorguları
-│   │   └── BlockRelationRepository.java   ← aktif block sorguları
+│   │   └── OutboxHelper.java             ← user, social ve club aggregate outbox kayıtları
+│   ├── event/social/                       ← legacy social event DTO'ları
+│   └── inbound/{club,profile}/            ← file-service event DTO'ları
+├── mapper/{club,event,profile,user}/      ← DTO/entity/event mappings
+├── repository/{authentication,club,outbox,profile,role,social,user}/
 ├── security/
 │   ├── HeaderAuthFilter.java              ← X-Gateway-Secret doğrula
 │   ├── UserPrincipal.java                 ← record(id, email, authorities)
@@ -125,13 +81,12 @@ com.founder.userservice/
 │   ├── SecurityConfig.java                ← HeaderAuthFilter + public /auth/**
 │   └── UserDetailsServiceImpl.java        ← Email ile User yükle
 └── service/
-    ├── AuthenticationService.java         ← register, authenticate, activate, resendActivation, refreshToken, logout
-    ├── RefreshTokenService.java           ← create, validateAndRotate, revoke, revokeAll
-    ├── UserService.java                   ← CRUD, email/password change, soft/hard delete
-    ├── ProfileService.java                ← profile CRUD, requester relationship context, profile picture event bridge
-    ├── SocialGraphService.java             ← follow, unfollow, block, unblock ve social outbox event'leri
-    ├── EmailService.java                  ← Email via Resend HTTP API (Thymeleaf)
-    └── TokenCleanupScheduler.java         ← @Scheduled(1h) expired/old token cleanup
+    ├── authentication/{AuthenticationService,RefreshTokenService,RefreshTokenCleanupScheduler,TokenCleanupScheduler}.java
+    ├── club/ClubService.java
+    ├── email/EmailService.java
+    ├── profile/ProfileService.java
+    ├── social/SocialGraphService.java
+    └── user/UserService.java
 ```
 
 ---
@@ -213,7 +168,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, em
 
 > Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
 
-Social event outbox kayıtlarında `aggregateType=social_relation`, `aggregateId=minUserId:maxUserId` kullanılır. Bu değer Kafka key olarak aynı kullanıcı çifti arasındaki event sırasını korur. Outbox UUID'si Debezium tarafından `__EventId__` Kafka header'ına taşınır; teknik event ID sosyal payload'a eklenmez.
+Social event outbox kayıtlarında `aggregateType=social`, `aggregateId=minUserId:maxUserId` kullanılır. Bu değer Kafka key olarak aynı kullanıcı çifti arasındaki event sırasını korur. Debezium EventRouter bu aggregate type'ı `social.events` topic'ine route eder. Outbox UUID'si Debezium tarafından `__EventId__` Kafka header'ına taşınır; teknik event ID sosyal payload'a eklenmez.
 
 ### Profile Picture Event Bridge
 
@@ -222,7 +177,7 @@ file-service `profile-picture.events` topic'ine `ProfilePictureUploadedEvent(use
 ### Outbox Pattern
 ```
 Service.save() + OutboxHelper.saveOutbox() — same @Transactional
-    → Debezium CDC (PostgreSQL logical replication) → Kafka Connect → Kafka "user.events" topic
+    → Debezium CDC (PostgreSQL logical replication) → Kafka Connect → aggregate type'a göre `user.events`, `social.events` veya `club.events`
     → OutboxCleanupScheduler: periodically deletes processed outbox events older than 7 days
 ```
 
@@ -238,18 +193,26 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 | Code | HTTP Status | Description |
 |------|-------------|-------------|
-| 304 | 401 | Bad credentials |
-| 305 | 400 | Activation token invalid |
-| 307 | 404 | User not found |
-| 309 | 409 | User already exists |
-| 310 | 400 | Account already activated |
-| 311 | 400 | Password mismatch |
-| 312 | 400 | Incorrect password |
-| 313 | 401 | Refresh token invalid/expired |
-| 314 | 403 | Account disabled |
-| 315 | 403 | Account locked |
-| 316 | 400 | Self social interaction |
-| 317 | 403 | Blocked user interaction |
+| 300 | 401 | Bad credentials |
+| 301 | 400 | Activation token invalid |
+| 302 | 404 | User not found |
+| 303 | 409 | User already exists |
+| 304 | 400 | Account already activated |
+| 305 | 400 | Password mismatch |
+| 306 | 400 | Incorrect password |
+| 307 | 401 | Refresh token invalid/expired |
+| 308 | 403 | Account disabled |
+| 309 | 403 | Account locked |
+| 310 | 400 | Self social interaction |
+| 311 | 403 | Blocked user interaction |
+| 312 | 404 | Club not found |
+| 313 | 403 | Club access denied |
+| 314 | 404 | Club membership not found |
+| 315 | 409 | Club membership conflict |
+| 316 | 500 | Email send failed |
+| 317 | 400 | Validation error |
+| 318 | 409 | Data integrity error |
+| 319 | 500 | Internal error |
 
 ---
 

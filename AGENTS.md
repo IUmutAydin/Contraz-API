@@ -85,10 +85,13 @@ Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-
 
 | Topic | Producer | Consumer | Error Handling |
 |-------|----------|----------|----------------|
-| `user.events` | user-service | debate-service, file-service | 3 retry (2s) → DLT |
-| `debate.events` | debate-service | debate-service (3 consumer groups) | 3 retry (2s) → DLT |
-| `profile-picture.events` | file-service | user-service (user-service-pp-sync) | 3 retry (2s) → DLT |
-| `notification.events` | notification-service outbox | notification-service (notification-service-ws-sync) | 3 retry (2s) → DLT |
+| `user.events` | user-service (`user`) | debate-service, file-service | 3 retry (2s) → DLT |
+| `social.events` | user-service (`social`) | debate-service, notification-service | 3 retry (2s) → DLT |
+| `club.events` | user-service (`club`) | debate-service, file-service, notification-service | 3 retry (2s) → DLT |
+| `debate.events` | debate-service (`debate`) | debate-service, notification-service | 3 retry (2s) → DLT |
+| `profile-picture.events` | file-service (`profile-picture`) | user-service | 3 retry (2s) → DLT |
+| `club-banner.events` | file-service (`club-banner`) | user-service | 3 retry (2s) → DLT |
+| `notification.events` | notification-service (`notification`) | notification-service | 3 retry (2s) → DLT |
 
 ### Development Commands
 

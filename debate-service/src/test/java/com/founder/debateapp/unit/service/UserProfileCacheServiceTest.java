@@ -118,15 +118,6 @@ class UserProfileCacheServiceTest {
     }
 
     @Test
-    void isProfileCached_trueAndFalse_shouldReturnCorrectly() {
-        when(userProfileRedisRepository.existsById(1)).thenReturn(true);
-        when(userProfileRedisRepository.existsById(42)).thenReturn(false);
-
-        assertThat(service.isProfileCached(1)).isTrue();
-        assertThat(service.isProfileCached(42)).isFalse();
-    }
-
-    @Test
     void getOrLoad_cached_shouldReturnFromCache() {
         var cached = createCachedProfile(1, "John", "Doe", "johndoe", "pp-1");
         when(userProfileRedisRepository.findById(1)).thenReturn(Optional.of(cached));

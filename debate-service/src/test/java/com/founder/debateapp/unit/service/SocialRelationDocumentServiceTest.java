@@ -2,11 +2,11 @@ package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.social.BlockRelationDocument;
 import com.founder.debateapp.document.social.FollowRelationDocument;
-import com.founder.debateapp.kafka.inbound.UserBlockedEvent;
-import com.founder.debateapp.kafka.inbound.UserFollowedEvent;
-import com.founder.debateapp.kafka.inbound.UserUnblockedEvent;
-import com.founder.debateapp.kafka.inbound.UserUnfollowedEvent;
-import com.founder.debateapp.mapper.SocialRelationMapper;
+import com.founder.debateapp.kafka.inbound.social.UserBlockedEvent;
+import com.founder.debateapp.kafka.inbound.social.UserFollowedEvent;
+import com.founder.debateapp.kafka.inbound.social.UserUnblockedEvent;
+import com.founder.debateapp.kafka.inbound.social.UserUnfollowedEvent;
+import com.founder.debateapp.mapper.social.SocialRelationMapper;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import com.founder.debateapp.service.document.SocialRelationDocumentService;
 import org.junit.jupiter.api.Test;

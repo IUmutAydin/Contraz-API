@@ -1,13 +1,26 @@
 package com.founder.debateapp.service.core;
 
 import com.founder.debateapp.entity.debate.*;
-import com.founder.debateapp.exception.error.debate.*;
+import com.founder.debateapp.entity.club.Club;
+import com.founder.debateapp.entity.club.ClubMembershipStatus;
+import com.founder.debateapp.exception.error.debate.DebateFullException;
+import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
+import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
+import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
+import com.founder.debateapp.exception.error.debate.NotCreatorException;
+import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
+import com.founder.debateapp.exception.error.participant.NotParticipantException;
+import com.founder.debateapp.exception.error.vote.OnlyObserverCanVoteException;
+import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
+import com.founder.debateapp.repository.club.ClubMembershipRepository;
+import com.founder.debateapp.repository.club.ClubRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -27,6 +40,8 @@ public class DebateServiceHelper {
 
     private final DebateRepository debateRepository;
     private final DebateParticipantRepository participantRepository;
+    private final ClubRepository clubRepository;
+    private final ClubMembershipRepository clubMembershipRepository;
 
     public Debate findActiveById(Integer id) {
         return debateRepository.findByIdAndDeletedFalse(id)
@@ -60,6 +75,14 @@ public class DebateServiceHelper {
             throw new InvalidDebateStatusException(
                     "Cannot join a debate with status " + debate.getStatus().name());
         }
+    }
+
+    public Optional<Club> findAcceptedClub(Integer clubId, Integer userId) {
+        if (!clubMembershipRepository.existsByClubIdAndUserIdAndStatus(
+                clubId, userId, ClubMembershipStatus.ACCEPTED)) {
+            return Optional.empty();
+        }
+        return Optional.of(clubRepository.getReferenceById(clubId));
     }
 
     public void checkCapacity(Debate debate) {

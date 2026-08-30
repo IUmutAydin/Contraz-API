@@ -3,7 +3,7 @@ package com.founder.fileservice.unit.kafka.outbox;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.fileservice.entity.outbox.EventType;
 import com.founder.fileservice.entity.outbox.OutboxEvent;
-import com.founder.fileservice.event.ProfilePictureUploadedEvent;
+import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
 import com.founder.fileservice.repository.outbox.OutboxEventRepository;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ class OutboxHelperTest {
         var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg", "1/uuid.jpg");
         when(objectMapper.writeValueAsString(event)).thenReturn("{\"userId\":1}");
 
-        outboxHelper.saveOutbox(1, EventType.PROFILE_PICTURE_UPLOADED, event);
+        outboxHelper.saveOutbox("1", "profile-picture", EventType.PROFILE_PICTURE_UPLOADED, event);
 
         var captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(captor.capture());
@@ -47,7 +47,8 @@ class OutboxHelperTest {
         var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg", "1/uuid.jpg");
         when(objectMapper.writeValueAsString(event)).thenThrow(new RuntimeException("serialization error"));
 
-        assertThatThrownBy(() -> outboxHelper.saveOutbox(1, EventType.PROFILE_PICTURE_UPLOADED, event))
+        assertThatThrownBy(() -> outboxHelper.saveOutbox(
+                "1", "profile-picture", EventType.PROFILE_PICTURE_UPLOADED, event))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("serialize");
 

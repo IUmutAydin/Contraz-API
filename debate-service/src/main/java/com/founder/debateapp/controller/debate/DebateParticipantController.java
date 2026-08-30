@@ -240,7 +240,7 @@ public class DebateParticipantController {
                                     ),
                                     @ExampleObject(
                                             name = "USER_CANNOT_BE_INVITED",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":423,\"businessErrorDescription\":\"User cannot be invited to this debate\",\"error\":\"User cannot be invited to this debate\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":422,\"businessErrorDescription\":\"User cannot be invited to this debate\",\"error\":\"User cannot be invited to this debate\"}"
                                     )
                             }
                     )

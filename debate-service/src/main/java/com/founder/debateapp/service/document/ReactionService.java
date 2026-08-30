@@ -2,7 +2,7 @@ package com.founder.debateapp.service.document;
 
 import com.founder.debateapp.document.debate.DebateReactionDocument;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateReactionMongoRepository;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import lombok.RequiredArgsConstructor;
@@ -31,10 +31,6 @@ public class ReactionService {
 
     public void save(DebateReactionDocument document) {
         repository.save(document);
-    }
-
-    public void updateType(Integer debateId, String argumentId, Integer userId, String type) {
-        repository.updateReactionType(debateId, argumentId, userId, type);
     }
 
     public void delete(Integer debateId, String argumentId, Integer userId) {

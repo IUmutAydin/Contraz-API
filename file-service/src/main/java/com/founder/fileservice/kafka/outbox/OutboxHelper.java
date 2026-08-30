@@ -14,11 +14,11 @@ public class OutboxHelper {
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
 
-    public void saveOutbox(Integer userId, EventType eventType, Object payloadObj) {
+    public void saveOutbox(String aggregateId, String aggregateType, EventType eventType, Object payloadObj) {
         try {
             outboxEventRepository.save(OutboxEvent.builder()
-                    .aggregateId(String.valueOf(userId))
-                    .aggregateType("profile-picture")
+                    .aggregateId(aggregateId)
+                    .aggregateType(aggregateType)
                     .payloadType(eventType.getEventClass().getName())
                     .payload(objectMapper.writeValueAsString(payloadObj))
                     .build());

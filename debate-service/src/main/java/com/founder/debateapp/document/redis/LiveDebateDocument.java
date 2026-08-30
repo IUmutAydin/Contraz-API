@@ -40,5 +40,11 @@ public class LiveDebateDocument {
     @Indexed
     private Integer creatorId;
 
+    @Indexed
+    private Integer clubId;
+
+    private String clubTitle;
+    private String clubBannerRef;
+
     private Instant createdAt;
 }

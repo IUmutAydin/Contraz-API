@@ -10,6 +10,8 @@ import java.util.Set;
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record ExceptionResponse(
         Instant timestamp,
+        Integer businessErrorCode,
+        String businessErrorDescription,
         String error,
         String description,
         Set<String> validationErrors

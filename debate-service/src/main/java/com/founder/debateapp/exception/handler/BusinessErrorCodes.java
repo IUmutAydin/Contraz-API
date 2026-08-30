@@ -7,8 +7,6 @@ import static org.springframework.http.HttpStatus.*;
 
 public enum BusinessErrorCodes {
 
-    NO_CODE(0, NOT_IMPLEMENTED, "No code"),
-
     DEBATE_NOT_FOUND(400, NOT_FOUND, "Debate not found"),
     DEBATE_NOT_LIVE(401, FORBIDDEN, "Debate is not live"),
     DEBATE_ACCESS_DENIED(402, FORBIDDEN, "You do not have access to this debate"),
@@ -30,10 +28,17 @@ public enum BusinessErrorCodes {
     VOTING_NOT_OPEN(418, FORBIDDEN, "Voting is not open for this debate"),
 
     LIVEKIT_API_ERROR(419, SERVICE_UNAVAILABLE, "LiveKit API call failed"),
-    VOICE_NOT_AVAILABLE(420, SERVICE_UNAVAILABLE, "Voice chat is not available for this debate"),
-    PARTICIPANT_NOT_KICKED(421, BAD_REQUEST, "Participant is not kicked"),
-    KICKED_PARTICIPANT(422, FORBIDDEN, "Kicked participants cannot rejoin this debate"),
-    USER_CANNOT_BE_INVITED(423, FORBIDDEN, "User cannot be invited to this debate"),
+    PARTICIPANT_NOT_KICKED(420, BAD_REQUEST, "Participant is not kicked"),
+    KICKED_PARTICIPANT(421, FORBIDDEN, "Kicked participants cannot rejoin this debate"),
+    USER_CANNOT_BE_INVITED(422, FORBIDDEN, "User cannot be invited to this debate"),
+    CLUB_NOT_FOUND(423, NOT_FOUND, "Club not found"),
+    CLUB_ACCESS_DENIED(424, FORBIDDEN, "Club access denied"),
+    INVALID_CLUB_SCOPE(425, BAD_REQUEST, "Invalid club debate scope"),
+    CLUB_ID_IMMUTABLE(426, BAD_REQUEST, "Club id cannot be changed after debate creation"),
+    CLUB_NOT_SYNCHRONIZED(427, SERVICE_UNAVAILABLE, "Club is not synchronized yet"),
+    DATA_INTEGRITY_ERROR(428, CONFLICT, "Data integrity violation"),
+    VALIDATION_ERROR(429, BAD_REQUEST, "Validation error"),
+    INTERNAL_ERROR(430, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
     ;
 
     @Getter

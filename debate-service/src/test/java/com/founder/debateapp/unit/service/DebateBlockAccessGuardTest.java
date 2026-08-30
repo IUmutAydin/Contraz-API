@@ -1,7 +1,7 @@
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.debate.UserCannotBeInvitedException;
+import com.founder.debateapp.exception.error.participant.UserCannotBeInvitedException;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
 import org.junit.jupiter.api.Test;

@@ -1,6 +1,32 @@
 package com.founder.debateapp.entity.outbox;
 
-import com.founder.debateapp.event.*;
+import com.founder.debateapp.event.argument.ArgumentAddedEvent;
+import com.founder.debateapp.event.argument.ArgumentUpdatedEvent;
+import com.founder.debateapp.event.chat.ChatMessageDeletedEvent;
+import com.founder.debateapp.event.chat.ChatMessageEditedEvent;
+import com.founder.debateapp.event.chat.ChatMessageSentEvent;
+import com.founder.debateapp.event.debate.DebateCancelledEvent;
+import com.founder.debateapp.event.debate.DebateCompletedEvent;
+import com.founder.debateapp.event.debate.DebateCreatedEvent;
+import com.founder.debateapp.event.debate.DebateDeletedEvent;
+import com.founder.debateapp.event.debate.DebateDepletedEvent;
+import com.founder.debateapp.event.debate.DebateStartedEvent;
+import com.founder.debateapp.event.debate.DebateUpdatedEvent;
+import com.founder.debateapp.event.participant.ParticipantAcceptedEvent;
+import com.founder.debateapp.event.participant.ParticipantDeclinedEvent;
+import com.founder.debateapp.event.participant.ParticipantInvitedEvent;
+import com.founder.debateapp.event.participant.ParticipantJoinedEvent;
+import com.founder.debateapp.event.participant.ParticipantJoinRequestedEvent;
+import com.founder.debateapp.event.participant.ParticipantKickedEvent;
+import com.founder.debateapp.event.participant.ParticipantLeftEvent;
+import com.founder.debateapp.event.participant.ParticipantModeratorAssignedEvent;
+import com.founder.debateapp.event.participant.ParticipantModeratorRemovedEvent;
+import com.founder.debateapp.event.participant.ParticipantSideChangedEvent;
+import com.founder.debateapp.event.participant.ParticipantUnkickedEvent;
+import com.founder.debateapp.event.reaction.ReactionAddedEvent;
+import com.founder.debateapp.event.vote.VoteCastEvent;
+import com.founder.debateapp.event.vote.VoteClosedEvent;
+import com.founder.debateapp.event.vote.VoteOpenedEvent;
 
 public enum EventType {
 

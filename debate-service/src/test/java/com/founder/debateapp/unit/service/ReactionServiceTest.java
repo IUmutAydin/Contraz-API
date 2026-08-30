@@ -7,7 +7,7 @@ import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse.UserInfo;
 import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateReactionMongoRepository;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ReactionService;
@@ -116,13 +116,6 @@ class ReactionServiceTest {
         service.save(doc);
 
         verify(repository).save(doc);
-    }
-
-    @Test
-    void updateType_shouldDelegate() {
-        service.updateType(1, "arg1", 10, "LIKE");
-
-        verify(repository).updateReactionType(1, "arg1", 10, "LIKE");
     }
 
     @Test

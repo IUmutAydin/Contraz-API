@@ -1,0 +1,228 @@
+package com.founder.userservice.integration.controller.club;
+
+import com.founder.userservice.config.BaseIT;
+import com.founder.userservice.dto.request.club.ClubCreateRequest;
+import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
+import com.founder.userservice.dto.request.club.ClubUpdateRequest;
+import com.founder.userservice.dto.request.user.DeleteAccountRequest;
+import com.founder.userservice.entity.club.ClubMembershipRole;
+import com.founder.userservice.entity.club.ClubMembershipStatus;
+import com.founder.userservice.entity.club.ClubVisibility;
+import com.founder.userservice.repository.club.ClubMembershipRepository;
+import com.founder.userservice.repository.club.ClubRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ClubControllerIT extends BaseIT {
+
+    @Autowired
+    private ClubRepository clubRepository;
+    @Autowired
+    private ClubMembershipRepository membershipRepository;
+
+    @Test
+    void createClub_createsCreatorMembershipAndPrivateClubIsReadableByAnotherUser() throws Exception {
+        var creator = saveUser("creator@example.com", "Club", "Creator");
+        var reader = saveUser("reader@example.com", "Club", "Reader");
+        var clubId = createClub(creator, ClubVisibility.PRIVATE);
+
+        var membership = membershipRepository.findByClubIdAndUserId(clubId, creator.getId());
+        assertThat(membership).isPresent();
+        assertThat(membership.get().getRole()).isEqualTo(ClubMembershipRole.CREATOR);
+        assertThat(membership.get().getStatus()).isEqualTo(ClubMembershipStatus.ACCEPTED);
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}", clubId), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(clubId))
+                .andExpect(jsonPath("$.visibility").value("PRIVATE"))
+                .andExpect(jsonPath("$.memberCount").value(1));
+    }
+
+    @Test
+    void listClubs_returnsPublicAndPrivateClubsWithoutMembershipScope() throws Exception {
+        var firstCreator = saveUser("first-creator@example.com", "First", "Creator");
+        var secondCreator = saveUser("second-creator@example.com", "Second", "Creator");
+        var reader = saveUser("list-reader@example.com", "List", "Reader");
+        createClub(firstCreator, ClubVisibility.PUBLIC);
+        createClub(secondCreator, ClubVisibility.PRIVATE);
+
+        mockMvc.perform(authenticated(get("/clubs").param("size", "20"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    void updateAndDelete_areRestrictedToCreatorOrManager() throws Exception {
+        var creator = saveUser("owner@example.com", "Club", "Owner");
+        var outsider = saveUser("outsider@example.com", "Club", "Outsider");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+        var update = new ClubUpdateRequest("Updated Club", "Description", "Rules", ClubVisibility.PRIVATE);
+
+        mockMvc.perform(authenticated(patch("/clubs/{clubId}", clubId), outsider)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(update)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(authenticated(patch("/clubs/{clubId}", clubId), creator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(update)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Updated Club"))
+                .andExpect(jsonPath("$.visibility").value("PRIVATE"));
+
+        mockMvc.perform(authenticated(delete("/clubs/{clubId}", clubId), outsider))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(authenticated(delete("/clubs/{clubId}", clubId), creator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}", clubId), outsider))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void join_publicAcceptsAndPrivateRequiresManagerApproval() throws Exception {
+        var publicCreator = saveUser("public-creator@example.com", "Public", "Creator");
+        var privateCreator = saveUser("private-creator@example.com", "Private", "Creator");
+        var member = saveUser("join-member@example.com", "Join", "Member");
+        var publicClubId = createClub(publicCreator, ClubVisibility.PUBLIC);
+        var privateClubId = createClub(privateCreator, ClubVisibility.PRIVATE);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", publicClubId), member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", privateClubId), member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/accept", privateClubId, member.getId()), privateCreator))
+                .andExpect(status().isNoContent());
+
+        assertThat(membershipRepository.findByClubIdAndUserId(privateClubId, member.getId()))
+                .get()
+                .extracting(membership -> membership.getStatus())
+                .isEqualTo(ClubMembershipStatus.ACCEPTED);
+    }
+
+    @Test
+    void inviteModeratorKickAndUnkick_followMembershipRules() throws Exception {
+        var creator = saveUser("moderator-owner@example.com", "Moderator", "Owner");
+        var target = saveUser("moderator-target@example.com", "Moderator", "Target");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/invite", clubId), creator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ClubMemberInviteRequest(target.getId(), ClubMembershipRole.MEMBER))))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/accept", clubId, target.getId()), target))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/moderator", clubId, target.getId()), creator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(delete("/clubs/{clubId}/members/{userId}/moderator", clubId, target.getId()), creator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/kick", clubId, target.getId()), creator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), target))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/unkick", clubId, target.getId()), creator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), target))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void members_areManagerOnlyAndCanFilterByStatus() throws Exception {
+        var creator = saveUser("members-owner@example.com", "Members", "Owner");
+        var member = saveUser("members-user@example.com", "Members", "User");
+        var outsider = saveUser("members-outsider@example.com", "Members", "Outsider");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), member))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId)
+                        .param("status", "ACCEPTED"), creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("ACCEPTED"));
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId), outsider))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void permanentUserDeletion_cascadesMembershipsButKeepsClub() throws Exception {
+        var creator = saveUser("delete-owner@example.com", "Delete", "Owner");
+        var member = saveUser("delete-member@example.com", "Delete", "Member");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), member))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(authenticated(delete("/user/me"), creator)
+                        .param("permanent", "true")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new DeleteAccountRequest("Password123!"))))
+                .andExpect(status().isNoContent());
+
+        assertThat(userRepository.findById(creator.getId())).isEmpty();
+        assertThat(clubRepository.findById(clubId)).isPresent();
+        assertThat(membershipRepository.findByClubIdAndUserId(clubId, creator.getId())).isEmpty();
+        assertThat(membershipRepository.findByClubIdAndUserId(clubId, member.getId())).isPresent();
+    }
+
+    @Test
+    void create_invalidRequestIsRejectedAndClubReadsRequireAuthentication() throws Exception {
+        var user = saveUser("validation@example.com", "Validation", "User");
+        var request = new ClubCreateRequest("", null, null, null);
+
+        mockMvc.perform(authenticated(post("/clubs"), user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors").isArray());
+
+        mockMvc.perform(get("/clubs"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private int createClub(com.founder.userservice.entity.user.User creator,
+                           ClubVisibility visibility) throws Exception {
+        var request = new ClubCreateRequest("Club " + creator.getId(), "Description", "Rules", visibility);
+        var result = mockMvc.perform(authenticated(post("/clubs"), creator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberCount").value(1))
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asInt();
+    }
+
+    private MockHttpServletRequestBuilder authenticated(MockHttpServletRequestBuilder request,
+                                                        com.founder.userservice.entity.user.User user) {
+        return request
+                .header("X-Gateway-Secret", "test-gateway-secret")
+                .header("X-User-Id", user.getId().toString())
+                .header("X-User-Email", user.getEmail())
+                .header("X-User-Roles", "USER");
+    }
+}

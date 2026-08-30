@@ -43,6 +43,11 @@ gateway:
         capacity: 600
         refill-seconds: 60
         key-strategy: USER
+      clubs:
+        path-pattern: /api/v1/clubs/**
+        capacity: 300
+        refill-seconds: 60
+        key-strategy: USER
       debate:
         path-pattern: /api/v1/debates/**
         capacity: 600

@@ -5,15 +5,21 @@ import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
+import com.founder.debateapp.entity.club.ClubMembershipStatus;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.mapper.DebateMapper;
-import com.founder.debateapp.mapper.EventMapper;
+import com.founder.debateapp.exception.error.club.ClubIdImmutableException;
+import com.founder.debateapp.exception.error.club.ClubAccessDeniedException;
+import com.founder.debateapp.exception.error.club.InvalidClubScopeException;
+import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
+import com.founder.debateapp.exception.error.tag.TagNotFoundException;
+import com.founder.debateapp.mapper.debate.DebateMapper;
+import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.repository.debate.TagRepository;
-import com.founder.debateapp.event.DebateDeletedEvent;
+import com.founder.debateapp.repository.club.ClubMembershipRepository;
+import com.founder.debateapp.event.debate.DebateDeletedEvent;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +30,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.LinkedHashSet;
 
 @Service
 @RequiredArgsConstructor
@@ -37,12 +44,21 @@ public class DebateService {
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
+    private final ClubMembershipRepository clubMembershipRepository;
 
     @Transactional
     public DebateDetailResponse create(Integer creatorId, DebateCreateRequest request) {
         var debate = debateMapper.toEntity(request.settings());
         debate.setCreatorId(creatorId);
         debate.setStatus(request.settings().scheduledAt() != null ? DebateStatus.SCHEDULED : DebateStatus.DRAFT);
+        if (request.settings().clubId() != null) {
+            debate.setClub(helper.findAcceptedClub(request.settings().clubId(), creatorId)
+                    .orElseThrow(() -> new ClubAccessDeniedException(
+                            "The debate creator must be an accepted club member")));
+        }
+        if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
+            throw new InvalidClubScopeException("A CLUB debate requires a club");
+        }
         debate.setTags(resolveTags(request.settings().tags()));
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
@@ -69,7 +85,17 @@ public class DebateService {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, userId);
         helper.checkUpdatableStatus(debate);
+        Integer currentClubId = debate.getClub() == null ? null : debate.getClub().getId();
+        Integer requestedClubId = request.settings().clubId();
+        if ((currentClubId == null && requestedClubId != null)
+                || (currentClubId != null
+                && (requestedClubId == null || currentClubId.intValue() != requestedClubId.intValue()))) {
+            throw new ClubIdImmutableException();
+        }
         debateMapper.updateFromRequest(request.settings(), debate);
+        if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
+            throw new InvalidClubScopeException("A CLUB debate requires a club");
+        }
         debate.setTags(resolveTags(request.settings().tags()));
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
@@ -85,7 +111,16 @@ public class DebateService {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, userId);
         helper.checkUpdatableStatus(debate);
+        if (request.settings().clubId() != null) {
+            Integer currentClubId = debate.getClub() == null ? null : debate.getClub().getId();
+            if (currentClubId == null || currentClubId.intValue() != request.settings().clubId().intValue()) {
+                throw new ClubIdImmutableException();
+            }
+        }
         debateMapper.patchFromRequest(request.settings(), debate);
+        if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
+            throw new InvalidClubScopeException("A CLUB debate requires a club");
+        }
         if (request.settings().tags() != null) {
             debate.setTags(resolveTags(request.settings().tags()));
         }
@@ -125,7 +160,7 @@ public class DebateService {
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_STARTED,
                 eventMapper.toDebateStartedEvent(
-                        debate, now, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
+                        debate, now, recipientUserIds(debate)));
     }
 
     @Transactional
@@ -152,7 +187,7 @@ public class DebateService {
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_COMPLETED,
                 eventMapper.toDebateCompletedEvent(
-                        debate, now, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
+                        debate, now, recipientUserIds(debate)));
     }
 
     @Transactional
@@ -169,7 +204,7 @@ public class DebateService {
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CANCELLED,
                 eventMapper.toDebateCancelledEvent(
-                        debate, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
+                        debate, recipientUserIds(debate)));
     }
 
     @Transactional
@@ -195,7 +230,7 @@ public class DebateService {
         }
         outboxHelper.saveOutbox(debateId, EventType.DEBATE_DEPLETED,
                 eventMapper.toDebateDepletedEvent(
-                        debate, now, participantRepository.findAcceptedUserIdsByDebateId(debateId)));
+                        debate, now, recipientUserIds(debate)));
     }
 
     private void enforceFormatConstraints(Debate debate) {
@@ -225,5 +260,14 @@ public class DebateService {
         if (tags == null || tags.isEmpty()) return;
         tags.forEach(tag -> tag.setUsageCount(Math.max(0, tag.getUsageCount() - 1)));
         tagRepository.saveAll(tags);
+    }
+
+    private List<Integer> recipientUserIds(Debate debate) {
+        var recipientUserIds = new LinkedHashSet<>(participantRepository.findAcceptedUserIdsByDebateId(debate.getId()));
+        if (debate.getClub() != null) {
+            recipientUserIds.addAll(clubMembershipRepository.findUserIdsByClubIdAndStatus(
+                    debate.getClub().getId(), ClubMembershipStatus.ACCEPTED));
+        }
+        return List.copyOf(recipientUserIds);
     }
 }

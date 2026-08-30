@@ -18,12 +18,6 @@ import java.util.Optional;
 public interface DebateParticipantRepository extends JpaRepository<DebateParticipant, Integer> {
     Optional<DebateParticipant> findByDebateIdAndUserId(Integer debateId, Integer userId);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT p FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.userId = :userId")
-    Optional<DebateParticipant> findByDebateIdAndUserIdForUpdate(
-            @Param("debateId") Integer debateId,
-            @Param("userId") Integer userId);
-
     @Query("SELECT p FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.userId = :userId AND p.role IN :roles")
     Optional<DebateParticipant> findByDebateIdAndUserIdAndRoleIn(
             @Param("debateId") Integer debateId,
@@ -34,10 +28,6 @@ public interface DebateParticipantRepository extends JpaRepository<DebatePartici
     long countAcceptedByDebateIdAndSideNot(
             @Param("debateId") Integer debateId,
             @Param("excludeSide") ParticipantSide excludeSide);
-
-    List<DebateParticipant> findByDebateIdAndSide(Integer debateId, ParticipantSide side);
-
-    List<DebateParticipant> findByDebateId(Integer debateId);
 
     @Query("SELECT p.userId FROM DebateParticipant p WHERE p.debate.id = :debateId AND p.status = 'ACCEPTED'")
     List<Integer> findAcceptedUserIdsByDebateId(@Param("debateId") Integer debateId);

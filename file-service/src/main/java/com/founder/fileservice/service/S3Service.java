@@ -59,10 +59,23 @@ public class S3Service {
         return presignedRequest.url().toString();
     }
 
-    public HeadObjectResponse headProfilesObject(String objectKey) {
+    public HeadObjectResponse headObject(String objectKey) {
         return s3Client.headObject(HeadObjectRequest.builder()
                 .bucket(s3Properties.storage().profilesBucket())
                 .key(objectKey)
                 .build());
     }
+
+    public void deleteClubBannerFile(String objectKey) {
+        deleteProfilesFile(objectKey);
+    }
+
+    public String generateClubBannerDownloadUrl(String objectKey) {
+        return generateProfilesDownloadUrl(objectKey);
+    }
+
+    public String generateClubBannerPresignedUploadUrl(String objectKey, String contentType, long contentLength) {
+        return generateProfilesPresignedUploadUrl(objectKey, contentType, contentLength);
+    }
+
 }

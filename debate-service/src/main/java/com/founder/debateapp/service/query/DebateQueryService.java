@@ -12,8 +12,8 @@ import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
-import com.founder.debateapp.mapper.DebateMapper;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.mapper.debate.DebateMapper;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import com.founder.debateapp.service.core.vote.VoteService;
@@ -54,12 +54,6 @@ public class DebateQueryService {
     private final SocialRelationMongoRepository socialRelationRepository;
 
     public Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                          List<String> tags, String search, Integer creatorId, Pageable pageable) {
-        var page = sessionService.search(creatorId, status, visibility, format, tags, search, true, pageable);
-        return mapListPage(page);
-    }
-
-    public Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
                                           List<String> tags, String search, Integer creatorId, Integer requesterId,
                                           Pageable pageable) {
         return list(status, visibility, format, tags, search, creatorId,
@@ -84,14 +78,6 @@ public class DebateQueryService {
             int sc = sideCounts.getOrDefault(debateId, 0);
             return documentMapper.toListResponse(doc, pc, sc);
         });
-    }
-
-    public Page<DebateListResponse> listParticipated(Integer userId, Pageable pageable) {
-        var debateIds = participantDocumentService.findDebateIdsByParticipantUserId(userId);
-        if (debateIds.isEmpty()) {
-            return new PageImpl<>(List.of(), pageable, 0);
-        }
-        return mapListPage(sessionService.findByIds(debateIds, true, pageable));
     }
 
     public Page<DebateListResponse> listParticipated(Integer userId, Integer requesterId, Pageable pageable) {
@@ -136,11 +122,6 @@ public class DebateQueryService {
             }
         }
         return voteService.getVoteCounts(debateId);
-    }
-
-    public List<DebateListResponse> liveDebates(DebateFormat format, DebateVisibility visibility,
-                                                List<String> tags, String search) {
-        return liveCacheService.getLiveDebatesList(format, visibility, tags, search);
     }
 
     public List<DebateListResponse> liveDebates(DebateFormat format, DebateVisibility visibility,

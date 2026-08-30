@@ -1,111 +1,189 @@
 # Hata Kodları
 
-> Bu tablo kod tabanındaki `BusinessErrorCodes.java` enum'larından üretilmiştir.
+Business error kodları servis bazında ayrılmıştır. Kod aralıkları servisler arasında çakışmaz ve her servis kendi aralığında ardışık değerler kullanır.
 
-## ExceptionResponse Formatı
+## Kod aralıkları
 
-**debate-service** ve **user-service** aynı formatı döner:
+| Aralık | Servis |
+|--------|--------|
+| 300–319 | user-service |
+| 400–430 | debate-service |
+| 500–510 | file-service |
+| 600–604 | notification-service |
+| 700 | api-gateway |
+
+## Response formatları
+
+### user-service ve debate-service
 
 | Alan | Tip | Açıklama |
 |------|-----|----------|
 | `timestamp` | Instant | Hata zamanı |
-| `businessErrorCode` | Integer | Business kod (aşağıdaki tablolar) |
-| `businessErrorDescription` | String | Kod açıklaması |
-| `error` | String | HTTP hata mesajı |
-| `validationErrors` | Set\<String\> | Bean Validation hataları |
-| `errors` | Map\<String,String\> | Alan bazlı hatalar |
+| `businessErrorCode` | Integer | Servis business hata kodu |
+| `businessErrorDescription` | String | Kodun sabit açıklaması |
+| `error` | String | İşlem veya hata mesajı |
+| `validationErrors` | Set<String> | Bean Validation hataları |
+| `errors` | Map<String,String> | Alan bazlı hatalar |
 
-**file-service** farklı bir record formatı kullanır:
+### file-service
 
 | Alan | Tip | Açıklama |
 |------|-----|----------|
 | `timestamp` | Instant | Hata zamanı |
 | `status` | int | HTTP status kodu |
-| `error` | String | HTTP hata mesajı |
-| `code` | String | Business enum adı |
-| `message` | String | Açıklama |
+| `error` | String | HTTP hata adı |
+| `code` | String | Business hata kodunun sayısal değeri |
+| `message` | String | Hata mesajı |
 | `path` | String | İstek yolu |
 
-### Örnek — debate/user-service
+### notification-service
+
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `timestamp` | Instant | Hata zamanı |
+| `businessErrorCode` | Integer | Servis business hata kodu |
+| `businessErrorDescription` | String | Kodun sabit açıklaması |
+| `error` | String | Hata adı |
+| `description` | String | Hata mesajı |
+| `validationErrors` | Set<String> | Validation hataları |
+
+### api-gateway
+
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `timestamp` | Instant | Hata zamanı |
+| `businessErrorCode` | Integer | Gateway business hata kodu |
+| `businessErrorDescription` | String | Kodun sabit açıklaması |
+| `error` | String | Kullanıcıya dönen hata mesajı |
+
+## Örnekler
+
+### debate-service
 
 ```json
 {
   "timestamp": "2026-06-13T10:15:30Z",
   "businessErrorCode": 415,
   "businessErrorDescription": "Only observers can vote",
-  "error": "Forbidden"
+  "error": "Only observers can vote"
 }
 ```
 
-### Örnek — file-service
+### file-service
 
 ```json
 {
   "timestamp": "2026-06-13T10:15:30Z",
   "status": 404,
   "error": "Not Found",
-  "code": "FILE_NOT_FOUND",
-  "message": "File not found",
+  "code": "500",
+  "message": "File not found with id: 99",
   "path": "/files/profile-pictures/99"
 }
 ```
 
-## Code Range
+### api-gateway — HTTP 429
 
-| Range | Servis |
-|-------|--------|
-| 300 serisi | user-service |
-| 400 serisi | debate-service |
-| 500 serisi | file-service |
+Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşağıdaki body ile döner:
 
-## debate-service (400–420)
+```json
+{
+  "timestamp": "2026-06-13T10:15:30Z",
+  "businessErrorCode": 700,
+  "businessErrorDescription": "Too many requests",
+  "error": "Too many requests"
+}
+```
 
-| Code | HTTP Status | Enum Adı | Açıklama |
-|------|-------------|----------|----------|
-| 400 | 404 NOT_FOUND | DEBATE_NOT_FOUND | Debate not found |
-| 401 | 403 FORBIDDEN | DEBATE_NOT_LIVE | Debate is not live |
-| 402 | 403 FORBIDDEN | DEBATE_ACCESS_DENIED | You do not have access to this debate |
-| 403 | 403 FORBIDDEN | NOT_PARTICIPANT | You are not a participant of this debate |
-| 404 | 403 FORBIDDEN | OBSERVER_NOT_ALLOWED | Observers cannot perform this action |
-| 405 | 403 FORBIDDEN | NOT_OWNER | You can only modify your own content |
-| 406 | 404 NOT_FOUND | ARGUMENT_NOT_FOUND | Argument not found |
-| 407 | 404 NOT_FOUND | MESSAGE_NOT_FOUND | Message not found |
-| 408 | 400 BAD_REQUEST | JOIN_REQUEST_ALREADY_PENDING | You already have a pending join request |
-| 409 | 403 FORBIDDEN | NOT_CREATOR_OR_MODERATOR | Only creator or moderator can perform this action |
-| 410 | 400 BAD_REQUEST | CANNOT_REMOVE_CREATOR_ROLE | Cannot remove creator role |
-| 411 | 400 BAD_REQUEST | INVALID_DEBATE_STATUS | Invalid debate status for this operation |
-| 412 | 403 FORBIDDEN | NOT_CREATOR | Only the creator can perform this action |
-| 413 | 400 BAD_REQUEST | DEBATE_FULL | Debate has reached maximum participant capacity |
-| 414 | 404 NOT_FOUND | TAG_NOT_FOUND | Tag not found |
-| 415 | 403 FORBIDDEN | ONLY_OBSERVER_CAN_VOTE | Only observers can vote |
-| 416 | 400 BAD_REQUEST | DUPLICATE_REACTION | You have already reacted to this argument |
-| 417 | 404 NOT_FOUND | REACTION_NOT_FOUND | Reaction not found |
-| 418 | 403 FORBIDDEN | VOTING_NOT_OPEN | Voting is not open for this debate |
-| 419 | 503 SERVICE_UNAVAILABLE | LIVEKIT_API_ERROR | LiveKit API call failed |
-| 420 | 503 SERVICE_UNAVAILABLE | VOICE_NOT_AVAILABLE | Voice chat is not available for this debate |
+## user-service (300–319)
 
-## user-service (304–315)
+| Code | HTTP | Enum adı | Açıklama |
+|------|------|----------|----------|
+| 300 | 401 | BAD_CREDENTIALS | Login and / or Password is incorrect |
+| 301 | 400 | ACTIVATION_TOKEN_INVALID | Activation token is invalid |
+| 302 | 404 | USER_NOT_FOUND | User not found |
+| 303 | 409 | USER_ALREADY_EXISTS | User already exists |
+| 304 | 400 | ACCOUNT_ALREADY_ACTIVATED | Account is already activated |
+| 305 | 400 | PASSWORD_MISMATCH | Password confirmation does not match |
+| 306 | 400 | INCORRECT_PASSWORD | Current password is incorrect |
+| 307 | 401 | REFRESH_TOKEN_INVALID | Refresh token is invalid or expired |
+| 308 | 403 | ACCOUNT_DISABLED | Account is disabled |
+| 309 | 403 | ACCOUNT_LOCKED | Account is locked |
+| 310 | 400 | SELF_SOCIAL_INTERACTION | A user cannot follow or block themselves |
+| 311 | 403 | BLOCKED_USER_INTERACTION | This social interaction is blocked |
+| 312 | 404 | CLUB_NOT_FOUND | Club not found |
+| 313 | 403 | CLUB_ACCESS_DENIED | Club access denied |
+| 314 | 404 | CLUB_MEMBERSHIP_NOT_FOUND | Club membership not found |
+| 315 | 409 | CLUB_MEMBERSHIP_CONFLICT | Club membership operation is not allowed |
+| 316 | 500 | EMAIL_SEND_FAILED | Failed to send email |
+| 317 | 400 | VALIDATION_ERROR | Validation error |
+| 318 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
+| 319 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 
-| Code | HTTP Status | Enum Adı | Açıklama |
-|------|-------------|----------|----------|
-| 304 | 401 UNAUTHORIZED | BAD_CREDENTIALS | Login and / or Password is incorrect |
-| 305 | 400 BAD_REQUEST | ACTIVATION_TOKEN_INVALID | Activation token is invalid |
-| 307 | 404 NOT_FOUND | USER_NOT_FOUND | User not found |
-| 309 | 409 CONFLICT | USER_ALREADY_EXISTS | User already exists |
-| 310 | 400 BAD_REQUEST | ACCOUNT_ALREADY_ACTIVATED | Account is already activated |
-| 311 | 400 BAD_REQUEST | PASSWORD_MISMATCH | Password confirmation does not match |
-| 312 | 400 BAD_REQUEST | INCORRECT_PASSWORD | Current password is incorrect |
-| 313 | 401 UNAUTHORIZED | REFRESH_TOKEN_INVALID | Refresh token is invalid or expired |
-| 314 | 403 FORBIDDEN | ACCOUNT_DISABLED | Account is disabled |
-| 315 | 403 FORBIDDEN | ACCOUNT_LOCKED | Account is locked |
+## debate-service (400–430)
 
-## file-service (500–599)
+| Code | HTTP | Enum adı | Açıklama |
+|------|------|----------|----------|
+| 400 | 404 | DEBATE_NOT_FOUND | Debate not found |
+| 401 | 403 | DEBATE_NOT_LIVE | Debate is not live |
+| 402 | 403 | DEBATE_ACCESS_DENIED | You do not have access to this debate |
+| 403 | 403 | NOT_PARTICIPANT | You are not a participant of this debate |
+| 404 | 403 | OBSERVER_NOT_ALLOWED | Observers cannot perform this action |
+| 405 | 403 | NOT_OWNER | You can only modify your own content |
+| 406 | 404 | ARGUMENT_NOT_FOUND | Argument not found |
+| 407 | 404 | MESSAGE_NOT_FOUND | Message not found |
+| 408 | 400 | JOIN_REQUEST_ALREADY_PENDING | You already have a pending join request |
+| 409 | 403 | NOT_CREATOR_OR_MODERATOR | Only creator or moderator can perform this action |
+| 410 | 400 | CANNOT_REMOVE_CREATOR_ROLE | Cannot remove creator role |
+| 411 | 400 | INVALID_DEBATE_STATUS | Invalid debate status for this operation |
+| 412 | 403 | NOT_CREATOR | Only the creator can perform this action |
+| 413 | 400 | DEBATE_FULL | Debate has reached maximum participant capacity |
+| 414 | 404 | TAG_NOT_FOUND | Tag not found |
+| 415 | 403 | ONLY_OBSERVER_CAN_VOTE | Only observers can vote |
+| 416 | 400 | DUPLICATE_REACTION | You have already reacted to this argument |
+| 417 | 404 | REACTION_NOT_FOUND | Reaction not found |
+| 418 | 403 | VOTING_NOT_OPEN | Voting is not open for this debate |
+| 419 | 503 | LIVEKIT_API_ERROR | LiveKit API call failed |
+| 420 | 400 | PARTICIPANT_NOT_KICKED | Participant is not kicked |
+| 421 | 403 | KICKED_PARTICIPANT | Kicked participants cannot rejoin this debate |
+| 422 | 403 | USER_CANNOT_BE_INVITED | User cannot be invited to this debate |
+| 423 | 404 | CLUB_NOT_FOUND | Club not found |
+| 424 | 403 | CLUB_ACCESS_DENIED | Club access denied |
+| 425 | 400 | INVALID_CLUB_SCOPE | Invalid club debate scope |
+| 426 | 400 | CLUB_ID_IMMUTABLE | Club id cannot be changed after debate creation |
+| 427 | 503 | CLUB_NOT_SYNCHRONIZED | Club is not synchronized yet |
+| 428 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
+| 429 | 400 | VALIDATION_ERROR | Validation error |
+| 430 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 
-| Code | HTTP Status | Enum Adı | Açıklama |
-|------|-------------|----------|----------|
-| 500 | 404 NOT_FOUND | FILE_NOT_FOUND | File not found |
-| 501 | 413 CONTENT_TOO_LARGE | FILE_TOO_LARGE | File exceeds maximum allowed size |
-| 502 | 415 UNSUPPORTED_MEDIA_TYPE | UNSUPPORTED_FILE_TYPE | File type is not supported |
-| 504 | 403 FORBIDDEN | FILE_OWNERSHIP_ERROR | You do not have permission to access this file |
-| 510 | 400 BAD_REQUEST | VALIDATION_ERROR | Validation error |
-| 599 | 500 INTERNAL_SERVER_ERROR | INTERNAL_ERROR | An unexpected error occurred |
+## file-service (500–510)
+
+| Code | HTTP | Enum adı | Açıklama |
+|------|------|----------|----------|
+| 500 | 404 | FILE_NOT_FOUND | File not found |
+| 501 | 413 | FILE_TOO_LARGE | File exceeds maximum allowed size |
+| 502 | 415 | UNSUPPORTED_FILE_TYPE | File type is not supported |
+| 503 | 403 | FILE_OWNERSHIP_ERROR | You do not have permission to access this file |
+| 504 | 403 | CLUB_ACCESS_DENIED | Club access denied |
+| 505 | 404 | CLUB_BANNER_NOT_FOUND | Club banner not found |
+| 506 | 400 | CLUB_BANNER_STATE_INVALID | Club banner is not in a confirmable state |
+| 507 | 403 | CLUB_BANNER_ACCESS_DENIED | You do not have permission to access this club banner |
+| 508 | 400 | VALIDATION_ERROR | Validation error |
+| 509 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
+| 510 | 500 | INTERNAL_ERROR | An unexpected error occurred |
+
+## notification-service (600–604)
+
+| Code | HTTP | Enum adı | Açıklama |
+|------|------|----------|----------|
+| 600 | 404 | NOTIFICATION_NOT_FOUND | Notification not found |
+| 601 | 400 | INVALID_REQUEST | Notification request is invalid |
+| 602 | 400 | VALIDATION_ERROR | Validation error |
+| 603 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
+| 604 | 500 | INTERNAL_ERROR | An unexpected error occurred |
+
+## api-gateway (700)
+
+| Code | HTTP | Enum adı | Açıklama |
+|------|------|----------|----------|
+| 700 | 429 | RATE_LIMIT_EXCEEDED | Too many requests |

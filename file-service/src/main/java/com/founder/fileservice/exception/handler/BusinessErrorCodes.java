@@ -7,14 +7,17 @@ import static org.springframework.http.HttpStatus.*;
 
 public enum BusinessErrorCodes {
 
-    NO_CODE(0, NOT_IMPLEMENTED, "No code"),
-
     FILE_NOT_FOUND(500, NOT_FOUND, "File not found"),
     FILE_TOO_LARGE(501, CONTENT_TOO_LARGE, "File exceeds maximum allowed size"),
     UNSUPPORTED_FILE_TYPE(502, UNSUPPORTED_MEDIA_TYPE, "File type is not supported"),
-    FILE_OWNERSHIP_ERROR(504, FORBIDDEN, "You do not have permission to access this file"),
-    VALIDATION_ERROR(510, BAD_REQUEST, "Validation error"),
-    INTERNAL_ERROR(599, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
+    FILE_OWNERSHIP_ERROR(503, FORBIDDEN, "You do not have permission to access this file"),
+    CLUB_ACCESS_DENIED(504, FORBIDDEN, "Club access denied"),
+    CLUB_BANNER_NOT_FOUND(505, NOT_FOUND, "Club banner not found"),
+    CLUB_BANNER_STATE_INVALID(506, BAD_REQUEST, "Club banner is not in a confirmable state"),
+    CLUB_BANNER_ACCESS_DENIED(507, FORBIDDEN, "You do not have permission to access this club banner"),
+    VALIDATION_ERROR(508, BAD_REQUEST, "Validation error"),
+    DATA_INTEGRITY_ERROR(509, CONFLICT, "Data integrity violation"),
+    INTERNAL_ERROR(510, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
     ;
 
     @Getter

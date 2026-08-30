@@ -1,7 +1,11 @@
 package com.founder.debateapp.service.sync.user;
 
-import com.founder.debateapp.kafka.inbound.*;
-import com.founder.debateapp.mapper.DocumentMapper;
+import com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserSoftDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
+import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
 import lombok.RequiredArgsConstructor;

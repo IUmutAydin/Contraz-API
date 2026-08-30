@@ -17,6 +17,9 @@ public class RouteConfig {
                 .route("user-service", r -> r
                         .path("/api/v1/user/**", "/api/v1/users/**")
                         .uri("lb://user-service"))
+                .route("user-service-clubs", r -> r
+                        .path("/api/v1/clubs/**")
+                        .uri("lb://user-service"))
                 .route("debate-service", r -> r
                         .path("/api/v1/debates/**", "/api/v1/presence/**")
                         .uri("lb://debate-service"))
