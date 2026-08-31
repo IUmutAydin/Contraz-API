@@ -6,6 +6,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Setter
@@ -44,6 +45,10 @@ public class DebateOutcome {
     @Builder.Default
     @Column(name = "against_votes", nullable = false)
     private Integer againstVotes = 0;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "mvp_votes", columnDefinition = "jsonb")
+    private List<MvpVoteResult> mvpVotes;
 
     @Column(columnDefinition = "TEXT")
     private String summary;

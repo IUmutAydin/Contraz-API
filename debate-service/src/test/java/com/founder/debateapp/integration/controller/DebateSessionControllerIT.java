@@ -190,6 +190,7 @@ class DebateSessionControllerIT extends BaseIT {
                 OVERRIDING SYSTEM VALUE
                 VALUES (510, 502, 2, 'FOR', NOW())
                 """);
+        redisTemplate.opsForHash().increment("debate:votes:502", "FOR", 1);
 
         mockMvc.perform(post("/debates/502/vote/close")
                         .header("X-Gateway-Secret", GATEWAY_SECRET)

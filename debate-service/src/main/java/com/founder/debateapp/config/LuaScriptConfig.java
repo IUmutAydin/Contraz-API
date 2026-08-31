@@ -45,4 +45,13 @@ public class LuaScriptConfig {
         script.setResultType(Long.class);
         return script;
     }
+
+    @Bean
+    public RedisScript<Long> mvpVoteDeltaScript() {
+        var script = new DefaultRedisScript<Long>();
+        script.setScriptSource(new ResourceScriptSource(
+                new ClassPathResource("scripts/mvp_vote_delta.lua")));
+        script.setResultType(Long.class);
+        return script;
+    }
 }

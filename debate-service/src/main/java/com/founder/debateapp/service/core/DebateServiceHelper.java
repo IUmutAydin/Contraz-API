@@ -117,4 +117,13 @@ public class DebateServiceHelper {
         }
         return participant;
     }
+
+    public DebateParticipant requireAcceptedParticipant(Integer debateId, Integer userId) {
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(NotParticipantException::new);
+        if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
+            throw new NotParticipantException();
+        }
+        return participant;
+    }
 }

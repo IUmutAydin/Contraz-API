@@ -15,6 +15,7 @@ import com.founder.debateapp.event.participant.ParticipantSideChangedEvent;
 import com.founder.debateapp.event.vote.VoteCastEvent;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
+import com.founder.debateapp.event.vote.MvpVoteCastEvent;
 import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import com.founder.debateapp.repository.redis.LiveParticipantRedisRepository;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
 
     private static final String TOPIC = "debate.events";
     private static final String VOTES_KEY_PREFIX = "debate:votes:";
+    private static final String MVP_VOTES_KEY_PREFIX = "debate:mvp-votes:";
     private static final String PARTICIPANT_IDS_KEY_PREFIX = "debate:participants:";
 
     @Autowired
@@ -90,6 +92,33 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
             Map<Object, Object> votes = redisTemplate.opsForHash().entries(VOTES_KEY_PREFIX + "300");
             assertThat(votes.get("FOR").toString()).isEqualTo("4");
             assertThat(votes.get("AGAINST").toString()).isEqualTo("3");
+        });
+    }
+
+    @Test
+    void mvpVoteCast_shouldIncrementCandidateCount() {
+        var event = new MvpVoteCastEvent(3, 1200, 10, 20, null);
+        kafkaTemplate.send(TOPIC, "1200", event);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            Map<Object, Object> votes = redisTemplate.opsForHash().entries(MVP_VOTES_KEY_PREFIX + "1200");
+            assertThat(votes).isNotEmpty();
+            assertThat(votes.get("20").toString()).isEqualTo("1");
+        });
+    }
+
+    @Test
+    void mvpVoteCast_withPreviousCandidate_shouldDecrementOldAndIncrementNew() {
+        redisTemplate.opsForHash().increment(MVP_VOTES_KEY_PREFIX + "1300", "20", 5);
+        redisTemplate.opsForHash().increment(MVP_VOTES_KEY_PREFIX + "1300", "30", 2);
+
+        var event = new MvpVoteCastEvent(4, 1300, 10, 30, 20);
+        kafkaTemplate.send(TOPIC, "1300", event);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            Map<Object, Object> votes = redisTemplate.opsForHash().entries(MVP_VOTES_KEY_PREFIX + "1300");
+            assertThat(votes.get("20").toString()).isEqualTo("4");
+            assertThat(votes.get("30").toString()).isEqualTo("3");
         });
     }
 

@@ -9,6 +9,7 @@ import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
+import com.founder.debateapp.entity.debate.MvpVoteResult;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
@@ -16,12 +17,13 @@ import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
-import com.founder.debateapp.service.core.vote.VoteService;
+import com.founder.debateapp.service.core.vote.MvpVoteService;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.ParticipantDocumentService;
 import com.founder.debateapp.service.document.SessionService;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
+import com.founder.debateapp.service.redis.DebateMvpVoteCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import lombok.RequiredArgsConstructor;
@@ -44,8 +46,9 @@ public class DebateQueryService {
     private final DebateDocumentHelper helper;
     private final ArgumentService argumentService;
     private final ParticipantDocumentService participantDocumentService;
-    private final VoteService voteService;
+    private final MvpVoteService mvpVoteService;
     private final DebateLiveCacheService liveCacheService;
+    private final DebateMvpVoteCacheService mvpVoteCacheService;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
     private final DebateOutcomeRepository outcomeRepository;
@@ -110,6 +113,14 @@ public class DebateQueryService {
                 .map(debateMapper::toOutcome)
                 .orElse(null);
 
+        if ("LIVE".equals(doc.getStatus())) {
+            var mvpVotes = mvpVoteCacheService.getCachedMvpVotes(debateId);
+            if (mvpVotes != null) {
+                outcome = outcome == null
+                        ? DebateDetailResponse.Outcome.builder().mvpVotes(mvpVotes).build()
+                        : outcome.withMvpVotes(mvpVotes);
+            }
+        }
         return response.withOutcome(outcome);
     }
 
@@ -121,7 +132,18 @@ public class DebateQueryService {
                 return cached;
             }
         }
-        return voteService.getVoteCounts(debateId);
+        return outcomeRepository.findByDebateId(debateId)
+                .map(debateMapper::toVoteCountResponse)
+                .orElseGet(() -> VoteCountResponse.builder().build());
+    }
+
+    public List<MvpVoteResult> mvpVotes(Integer debateId, Integer userId) {
+        var session = helper.findForRead(debateId, userId);
+        if ("LIVE".equals(session.getStatus())) {
+            var cachedVotes = mvpVoteCacheService.getCachedMvpVotes(debateId);
+            return cachedVotes == null ? List.of() : cachedVotes;
+        }
+        return mvpVoteService.getResults(debateId);
     }
 
     public List<DebateListResponse> liveDebates(DebateFormat format, DebateVisibility visibility,

@@ -7,6 +7,7 @@ import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.dto.response.debate.ClubInfo;
 import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
+import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.Debate;
 import com.founder.debateapp.entity.debate.DebateOutcome;
 import com.founder.debateapp.entity.debate.DebateParticipant;
@@ -76,4 +77,9 @@ public interface DebateMapper {
     ParticipantContextResponse toParticipantContextResponse(DebateParticipant participant);
 
     DebateDetailResponse.Outcome toOutcome(DebateOutcome outcome);
+
+    @Mapping(source = "totalVotesCast", target = "totalVotes")
+    @Mapping(target = "voteStatus", ignore = true)
+    @Mapping(target = "voteEndsAt", ignore = true)
+    VoteCountResponse toVoteCountResponse(DebateOutcome outcome);
 }

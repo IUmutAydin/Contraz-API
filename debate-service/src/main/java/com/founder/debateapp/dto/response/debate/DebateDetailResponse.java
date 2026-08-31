@@ -1,5 +1,6 @@
 package com.founder.debateapp.dto.response.debate;
 
+import com.founder.debateapp.entity.debate.MvpVoteResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.With;
@@ -42,12 +43,14 @@ public record DebateDetailResponse(
     ) {}
 
     @Builder
+    @With
     public record Outcome(
         @Schema(description = "The side that won the debate", example = "FOR") String winningSide,
         @Schema(description = "How the result was determined", example = "MAJORITY_VOTE") String resultType,
         @Schema(description = "Total number of votes cast", example = "24") Integer totalVotesCast,
         @Schema(description = "Number of votes for the FOR side", example = "14") Integer forVotes,
         @Schema(description = "Number of votes for the AGAINST side", example = "10") Integer againstVotes,
-        @Schema(description = "Timestamp when the outcome was decided", example = "2026-07-01T19:00:05Z") Instant decidedAt
+        @Schema(description = "Timestamp when the outcome was decided", example = "2026-07-01T19:00:05Z") Instant decidedAt,
+        @Schema(description = "MVP vote results ordered by vote count descending") List<MvpVoteResult> mvpVotes
     ) {}
 }

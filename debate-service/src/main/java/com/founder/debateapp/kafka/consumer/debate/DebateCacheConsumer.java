@@ -3,6 +3,7 @@ package com.founder.debateapp.kafka.consumer.debate;
 import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.mapper.cache.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
+import com.founder.debateapp.service.redis.DebateMvpVoteCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.event.debate.DebateCancelledEvent;
@@ -24,6 +25,7 @@ import com.founder.debateapp.event.participant.ParticipantSideChangedEvent;
 import com.founder.debateapp.event.vote.VoteCastEvent;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
+import com.founder.debateapp.event.vote.MvpVoteCastEvent;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +43,7 @@ public class DebateCacheConsumer {
     private final DebateLiveCacheService liveCacheService;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
+    private final DebateMvpVoteCacheService mvpVoteCacheService;
     private final WsPublisher wsPublisher;
 
     @KafkaHandler
@@ -104,7 +107,18 @@ public class DebateCacheConsumer {
     public void handleVoteClosed(VoteClosedEvent event) {
         voteCacheService.cacheVoteStatus(event.debateId(), event.voteStatus(), null);
         publishVoteSnapshot(event.debateId(), "VOTE_CLOSED");
+        publishMvpVoteSnapshot(event.debateId(), "MVP_VOTE_CLOSED");
         log.info("Cached voteStatus=COMPLETED for debate id={}", event.debateId());
+    }
+
+    @KafkaHandler
+    public void handleMvpVoteCast(MvpVoteCastEvent event) {
+        if (event.previousCandidateId() != null) {
+            mvpVoteCacheService.decrementVote(event.debateId(), event.previousCandidateId());
+        }
+        mvpVoteCacheService.incrementVote(event.debateId(), event.candidateId());
+        publishMvpVoteSnapshot(event.debateId(), "MVP_VOTE_CAST");
+        log.debug("Updated MVP vote cache for debate id={}", event.debateId());
     }
 
     @KafkaHandler
@@ -171,6 +185,13 @@ public class DebateCacheConsumer {
 
     private void publishVoteSnapshot(Integer debateId, String eventType) {
         var snapshot = voteCacheService.getCachedVoteCounts(debateId);
+        if (snapshot != null) {
+            wsPublisher.publishToDebate(debateId, eventType, snapshot);
+        }
+    }
+
+    private void publishMvpVoteSnapshot(Integer debateId, String eventType) {
+        var snapshot = mvpVoteCacheService.getCachedMvpVotes(debateId);
         if (snapshot != null) {
             wsPublisher.publishToDebate(debateId, eventType, snapshot);
         }

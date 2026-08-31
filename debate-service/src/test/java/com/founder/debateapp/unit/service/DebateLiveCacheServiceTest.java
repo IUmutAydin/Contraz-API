@@ -9,6 +9,7 @@ import com.founder.debateapp.mapper.cache.CacheMapper;
 import com.founder.debateapp.repository.redis.LiveDebateQueryRepository;
 import com.founder.debateapp.repository.redis.LiveDebateRedisRepository;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
+import com.founder.debateapp.service.redis.DebateMvpVoteCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.service.redis.UserProfileCacheService;
@@ -37,6 +38,7 @@ class DebateLiveCacheServiceTest {
     @Mock private LiveDebateQueryRepository liveDebateQueryRepository;
     @Mock private DebateParticipantCacheService participantCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
+    @Mock private DebateMvpVoteCacheService mvpVoteCacheService;
     @Mock private UserProfileCacheService userProfileCacheService;
     @Mock private CacheMapper cacheMapper;
 
@@ -45,7 +47,8 @@ class DebateLiveCacheServiceTest {
     @BeforeEach
     void setUp() {
         service = new DebateLiveCacheService(liveDebateRepository, liveDebateQueryRepository,
-                participantCacheService, voteCacheService, userProfileCacheService, cacheMapper);
+                participantCacheService, voteCacheService, mvpVoteCacheService,
+                userProfileCacheService, cacheMapper);
     }
 
     private LiveDebateDocument createDoc(Integer id, String title, String format, String visibility, List<String> tags) {
@@ -278,6 +281,7 @@ class DebateLiveCacheServiceTest {
 
         verify(participantCacheService).invalidateParticipants(1);
         verify(voteCacheService).invalidateVotes(1);
+        verify(mvpVoteCacheService).invalidateMvpVotes(1);
         verify(liveDebateRepository).deleteById(1);
     }
 }

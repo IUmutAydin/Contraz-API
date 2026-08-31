@@ -4,6 +4,7 @@ import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.entity.debate.Debate;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateParticipant;
+import com.founder.debateapp.entity.debate.MvpVote;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
@@ -174,5 +175,41 @@ class EventMapperTest {
         assertThat(event.clubId()).isNull();
         assertThat(event.clubTitle()).isNull();
         assertThat(event.clubBannerRef()).isNull();
+    }
+
+    @Test
+    void toMvpVoteCastEvent_changedVote_shouldMapVoteAndPreviousCandidate() {
+        var vote = MvpVote.builder()
+                .id(7)
+                .debate(Debate.builder().id(10).build())
+                .voterId(20)
+                .candidateId(30)
+                .build();
+
+        var event = mapper.toMvpVoteCastEvent(vote, 25);
+
+        assertThat(event.voteId()).isEqualTo(7);
+        assertThat(event.debateId()).isEqualTo(10);
+        assertThat(event.voterId()).isEqualTo(20);
+        assertThat(event.candidateId()).isEqualTo(30);
+        assertThat(event.previousCandidateId()).isEqualTo(25);
+    }
+
+    @Test
+    void toMvpVoteCastEvent_newVote_shouldKeepPreviousCandidateNull() {
+        var vote = MvpVote.builder()
+                .id(8)
+                .debate(Debate.builder().id(11).build())
+                .voterId(21)
+                .candidateId(31)
+                .build();
+
+        var event = mapper.toMvpVoteCastEvent(vote, null);
+
+        assertThat(event.voteId()).isEqualTo(8);
+        assertThat(event.debateId()).isEqualTo(11);
+        assertThat(event.voterId()).isEqualTo(21);
+        assertThat(event.candidateId()).isEqualTo(31);
+        assertThat(event.previousCandidateId()).isNull();
     }
 }

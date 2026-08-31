@@ -2,6 +2,7 @@ package com.founder.debateapp.mapper.event;
 
 import com.founder.debateapp.entity.debate.Debate;
 import com.founder.debateapp.entity.debate.DebateParticipant;
+import com.founder.debateapp.entity.debate.MvpVote;
 import com.founder.debateapp.entity.debate.Vote;
 import com.founder.debateapp.document.redis.CachedUserProfileDocument;
 import com.founder.debateapp.event.debate.DebateCancelledEvent;
@@ -22,6 +23,7 @@ import com.founder.debateapp.event.participant.ParticipantModeratorRemovedEvent;
 import com.founder.debateapp.event.participant.ParticipantSideChangedEvent;
 import com.founder.debateapp.event.participant.ParticipantUnkickedEvent;
 import com.founder.debateapp.event.vote.VoteCastEvent;
+import com.founder.debateapp.event.vote.MvpVoteCastEvent;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -196,4 +198,11 @@ public interface EventMapper {
     @Mapping(source = "vote.side", target = "side")
     @Mapping(source = "previousSide", target = "previousSide")
     VoteCastEvent toVoteCastEvent(Vote vote, String previousSide);
+
+    @Mapping(source = "vote.id", target = "voteId")
+    @Mapping(source = "vote.debate.id", target = "debateId")
+    @Mapping(source = "vote.voterId", target = "voterId")
+    @Mapping(source = "vote.candidateId", target = "candidateId")
+    @Mapping(source = "previousCandidateId", target = "previousCandidateId")
+    MvpVoteCastEvent toMvpVoteCastEvent(MvpVote vote, Integer previousCandidateId);
 }

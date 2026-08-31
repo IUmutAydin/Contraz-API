@@ -2,6 +2,7 @@ package com.founder.debateapp.unit.kafka.consumer.debate;
 
 import com.founder.debateapp.document.redis.LiveDebateDocument;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
+import com.founder.debateapp.entity.debate.MvpVoteResult;
 import com.founder.debateapp.event.debate.DebateCancelledEvent;
 import com.founder.debateapp.event.debate.DebateCompletedEvent;
 import com.founder.debateapp.event.debate.DebateDeletedEvent;
@@ -21,9 +22,11 @@ import com.founder.debateapp.event.participant.ParticipantSideChangedEvent;
 import com.founder.debateapp.event.vote.VoteCastEvent;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
+import com.founder.debateapp.event.vote.MvpVoteCastEvent;
 import com.founder.debateapp.kafka.consumer.debate.DebateCacheConsumer;
 import com.founder.debateapp.mapper.cache.CacheMapper;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
+import com.founder.debateapp.service.redis.DebateMvpVoteCacheService;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
@@ -47,6 +50,7 @@ class DebateCacheConsumerTest {
     @Mock private DebateLiveCacheService liveCacheService;
     @Mock private DebateParticipantCacheService participantCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
+    @Mock private DebateMvpVoteCacheService mvpVoteCacheService;
     @Mock private WsPublisher wsPublisher;
 
     @InjectMocks private DebateCacheConsumer consumer;
@@ -139,6 +143,29 @@ class DebateCacheConsumerTest {
         verify(voteCacheService).decrementVote(10, "FOR");
         verify(voteCacheService).incrementVote(10, "AGAINST");
         verify(wsPublisher).publishToDebate(eq(10), eq("VOTE_CAST"), any(VoteCountResponse.class));
+    }
+
+    @Test
+    void handleMvpVoteCast_newVote_shouldIncrementCandidateAndPublishSnapshot() {
+        var event = new MvpVoteCastEvent(1, 10, 20, 30, null);
+        var snapshot = List.of(MvpVoteResult.builder().userId(30).voteCount(1).build());
+        when(mvpVoteCacheService.getCachedMvpVotes(10)).thenReturn(snapshot);
+
+        consumer.handleMvpVoteCast(event);
+
+        verify(mvpVoteCacheService).incrementVote(10, 30);
+        verify(wsPublisher).publishToDebate(10, "MVP_VOTE_CAST", snapshot);
+    }
+
+    @Test
+    void handleMvpVoteCast_changedVote_shouldMoveCandidateCount() {
+        var event = new MvpVoteCastEvent(1, 10, 20, 30, 25);
+        when(mvpVoteCacheService.getCachedMvpVotes(10)).thenReturn(List.of());
+
+        consumer.handleMvpVoteCast(event);
+
+        verify(mvpVoteCacheService).decrementVote(10, 25);
+        verify(mvpVoteCacheService).incrementVote(10, 30);
     }
 
     @Test
@@ -264,6 +291,21 @@ class DebateCacheConsumerTest {
     }
 
     @Test
+    void handleVoteClosed_shouldPublishMvpSnapshot() {
+        var event = new VoteClosedEvent(1, "COMPLETED");
+        var mvpSnapshot = List.of(MvpVoteResult.builder().userId(20).voteCount(4).build());
+        when(voteCacheService.getCachedVoteCounts(1)).thenReturn(VoteCountResponse.builder()
+                .forVotes(5).againstVotes(3).totalVotes(8).build());
+        when(mvpVoteCacheService.getCachedMvpVotes(1)).thenReturn(mvpSnapshot);
+
+        consumer.handleVoteClosed(event);
+
+        verify(wsPublisher).publishToDebate(1, "VOTE_CLOSED", VoteCountResponse.builder()
+                .forVotes(5).againstVotes(3).totalVotes(8).build());
+        verify(wsPublisher).publishToDebate(1, "MVP_VOTE_CLOSED", mvpSnapshot);
+    }
+
+    @Test
     void handleVoteCast_nullSnapshot_shouldNotPublish() {
         var event = new VoteCastEvent(1, 10, 20, "FOR", null);
         when(voteCacheService.getCachedVoteCounts(10)).thenReturn(null);
@@ -286,6 +328,7 @@ class DebateCacheConsumerTest {
     void handleVoteClosed_nullSnapshot_shouldNotPublish() {
         var event = new VoteClosedEvent(1, "COMPLETED");
         when(voteCacheService.getCachedVoteCounts(1)).thenReturn(null);
+        when(mvpVoteCacheService.getCachedMvpVotes(1)).thenReturn(null);
 
         consumer.handleVoteClosed(event);
 

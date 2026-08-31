@@ -27,6 +27,7 @@ import com.founder.debateapp.event.reaction.ReactionAddedEvent;
 import com.founder.debateapp.event.vote.VoteCastEvent;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
+import com.founder.debateapp.event.vote.MvpVoteCastEvent;
 
 public enum EventType {
 
@@ -53,6 +54,7 @@ public enum EventType {
     VOTE_CAST(VoteCastEvent.class),
     VOTE_OPENED(VoteOpenedEvent.class),
     VOTE_CLOSED(VoteClosedEvent.class),
+    MVP_VOTE_CAST(MvpVoteCastEvent.class),
 
     ARGUMENT_ADDED(ArgumentAddedEvent.class),
     ARGUMENT_UPDATED(ArgumentUpdatedEvent.class),

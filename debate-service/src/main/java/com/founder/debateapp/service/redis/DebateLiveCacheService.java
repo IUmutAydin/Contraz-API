@@ -25,6 +25,7 @@ public class DebateLiveCacheService {
     private final LiveDebateQueryRepository liveDebateQueryRepository;
     private final DebateParticipantCacheService participantCacheService;
     private final DebateVoteCacheService voteCacheService;
+    private final DebateMvpVoteCacheService mvpVoteCacheService;
     private final UserProfileCacheService userProfileCacheService;
     private final CacheMapper cacheMapper;
 
@@ -80,6 +81,7 @@ public class DebateLiveCacheService {
     public void invalidateDebate(Integer debateId) {
         participantCacheService.invalidateParticipants(debateId);
         voteCacheService.invalidateVotes(debateId);
+        mvpVoteCacheService.invalidateMvpVotes(debateId);
         liveDebateRepository.deleteById(debateId);
         log.debug("Invalidated cache for debateId={}", debateId);
     }

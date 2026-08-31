@@ -1,12 +1,16 @@
 package com.founder.debateapp.unit.mapper.debate;
 
 import com.founder.debateapp.entity.debate.DebateParticipant;
+import com.founder.debateapp.entity.debate.DebateOutcome;
+import com.founder.debateapp.entity.debate.MvpVoteResult;
 import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,5 +31,33 @@ class DebateMapperTest {
         assertThat(result.status()).isEqualTo(ParticipantStatus.LEFT);
         assertThat(result.role()).isEqualTo(ParticipantRole.PARTICIPANT);
         assertThat(result.side()).isEqualTo(ParticipantSide.OBSERVER);
+    }
+
+    @Test
+    void toVoteCountResponse_outcome_shouldMapPersistedCounts() {
+        var outcome = DebateOutcome.builder()
+                .forVotes(5)
+                .againstVotes(3)
+                .totalVotesCast(8)
+                .build();
+
+        var result = mapper.toVoteCountResponse(outcome);
+
+        assertThat(result.forVotes()).isEqualTo(5);
+        assertThat(result.againstVotes()).isEqualTo(3);
+        assertThat(result.totalVotes()).isEqualTo(8);
+    }
+
+    @Test
+    void toOutcome_shouldMapMvpResults() {
+        var mvpResults = List.of(
+                MvpVoteResult.builder().userId(20).voteCount(5).build());
+        var outcome = DebateOutcome.builder().mvpVotes(mvpResults).build();
+
+        var result = mapper.toOutcome(outcome);
+
+        assertThat(result.mvpVotes()).hasSize(1);
+        assertThat(result.mvpVotes().get(0).getUserId()).isEqualTo(20);
+        assertThat(result.mvpVotes().get(0).getVoteCount()).isEqualTo(5);
     }
 }

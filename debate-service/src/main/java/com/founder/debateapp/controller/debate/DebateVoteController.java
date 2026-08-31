@@ -2,10 +2,13 @@ package com.founder.debateapp.controller.debate;
 
 import com.founder.debateapp.dto.request.debate.OpenVoteRequest;
 import com.founder.debateapp.dto.request.debate.VoteRequest;
+import com.founder.debateapp.dto.request.debate.MvpVoteRequest;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
+import com.founder.debateapp.entity.debate.MvpVoteResult;
 import com.founder.debateapp.exception.handler.ExceptionResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.vote.VoteService;
+import com.founder.debateapp.service.core.vote.MvpVoteService;
 import com.founder.debateapp.service.query.DebateQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,6 +24,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/debates")
 @RequiredArgsConstructor
@@ -28,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
 public class DebateVoteController {
 
     private final VoteService voteService;
+    private final MvpVoteService mvpVoteService;
     private final DebateQueryService debateQueryService;
 
     @Operation(summary = "Cast a vote in a debate", description = "Allows an accepted observer participant to cast a vote (FOR or AGAINST) in a LIVE debate with an open voting period.")
@@ -111,6 +117,16 @@ public class DebateVoteController {
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
             @RequestBody @Valid VoteRequest request) {
         voteService.castVote(id, currentUser.id(), request);
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Cast an MVP vote", description = "Allows an accepted participant to vote for another accepted participant while voting is open.")
+    @PostMapping("/{id}/mvp-vote")
+    public ResponseEntity<Void> castMvpVote(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @RequestBody @Valid MvpVoteRequest request) {
+        mvpVoteService.castVote(id, currentUser.id(), request);
         return ResponseEntity.ok().build();
     }
 
@@ -319,5 +335,13 @@ public class DebateVoteController {
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
         return ResponseEntity.ok(debateQueryService.votes(id, currentUser.id()));
+    }
+
+    @Operation(summary = "Get MVP vote results", description = "Returns the MVP vote aggregation ordered by vote count descending.")
+    @GetMapping("/{id}/mvp-votes")
+    public ResponseEntity<List<MvpVoteResult>> mvpVotes(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        return ResponseEntity.ok(debateQueryService.mvpVotes(id, currentUser.id()));
     }
 }

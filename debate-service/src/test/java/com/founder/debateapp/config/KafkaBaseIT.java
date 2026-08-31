@@ -72,7 +72,7 @@ public abstract class KafkaBaseIT {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE outbox_events, club_memberships, clubs, votes, debate_outcomes, debate_tags, debate_participants, debates, tags RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE outbox_events, club_memberships, clubs, votes, mvp_votes, debate_outcomes, debate_tags, debate_participants, debates, tags RESTART IDENTITY CASCADE");
         Set<String> collections = mongoTemplate.getCollectionNames();
         for (String collection : collections) {
             if (!collection.startsWith("system.")) {

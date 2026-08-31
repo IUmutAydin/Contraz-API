@@ -7,17 +7,22 @@ import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
 import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
+import com.founder.debateapp.exception.error.vote.VotingTypeConflictException;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
+import com.founder.debateapp.repository.debate.MvpVoteRepository;
 import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
+import com.founder.debateapp.service.redis.DebateMvpVoteCacheService;
+import com.founder.debateapp.service.redis.DebateVoteCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -29,12 +34,18 @@ public class VoteService {
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
+    private final DebateMvpVoteCacheService mvpVoteCacheService;
+    private final DebateVoteCacheService voteCacheService;
+    private final MvpVoteRepository mvpVoteRepository;
 
     @Transactional
     public void castVote(Integer debateId, Integer voterId, VoteRequest request) {
         var debate = helper.findActiveById(debateId);
         helper.checkLiveStatus(debate);
         helper.checkVoteOpen(debate);
+        if (mvpVoteRepository.existsByDebateId(debateId)) {
+            throw new VotingTypeConflictException();
+        }
         helper.requireAcceptedObserver(debateId, voterId);
 
         var existingVote = voteRepository.findByDebateIdAndVoterId(debateId, voterId);
@@ -84,13 +95,25 @@ public class VoteService {
             throw new InvalidDebateStatusException("Voting is already closed");
         }
 
-        long forVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.FOR);
-        long againstVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.AGAINST);
+        var voteCounts = voteCacheService.getCachedVoteCounts(debateId);
+        DebateOutcome outcome = buildTeamOutcome(debate, voteCounts);
+        if (mvpVoteRepository.existsByDebateId(debateId)) {
+            var mvpVotes = mvpVoteCacheService.getCachedMvpVotes(debateId);
+            outcome.setMvpVotes(mvpVotes == null ? List.of() : mvpVotes);
+        }
+        outcomeRepository.save(outcome);
+
+        outboxHelper.saveOutbox(debateId, EventType.VOTE_CLOSED,
+                new VoteClosedEvent(debateId, "COMPLETED"));
+    }
+
+    private DebateOutcome buildTeamOutcome(Debate debate, VoteCountResponse voteCounts) {
+        long forVotes = voteCounts == null ? 0 : voteCounts.forVotes();
+        long againstVotes = voteCounts == null ? 0 : voteCounts.againstVotes();
         long totalVotes = forVotes + againstVotes;
 
         ParticipantSide winningSide = null;
         ResultType resultType;
-
         if (totalVotes == 0) {
             resultType = ResultType.NO_CONTEST;
         } else if (forVotes > againstVotes) {
@@ -103,7 +126,7 @@ public class VoteService {
             resultType = ResultType.DRAW;
         }
 
-        DebateOutcome outcome = DebateOutcome.builder()
+        return DebateOutcome.builder()
                 .debate(debate)
                 .winningSide(winningSide)
                 .resultType(resultType)
@@ -112,24 +135,6 @@ public class VoteService {
                 .againstVotes((int) againstVotes)
                 .decidedAt(Instant.now())
                 .build();
-        outcomeRepository.save(outcome);
-
-        outboxHelper.saveOutbox(debateId, EventType.VOTE_CLOSED,
-                new VoteClosedEvent(debateId, "COMPLETED"));
     }
 
-    public VoteCountResponse getVoteCounts(Integer debateId) {
-        var forVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.FOR);
-        var againstVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.AGAINST);
-        var debate = debateRepository.findByIdAndDeletedFalse(debateId).orElse(null);
-        String voteStatus = debate != null ? debate.getVoteStatus().name() : null;
-        Instant voteEndsAt = debate != null ? debate.getVoteEndsAt() : null;
-        return VoteCountResponse.builder()
-                .forVotes(forVotes)
-                .againstVotes(againstVotes)
-                .totalVotes(forVotes + againstVotes)
-                .voteStatus(voteStatus)
-                .voteEndsAt(voteEndsAt)
-                .build();
-    }
 }
