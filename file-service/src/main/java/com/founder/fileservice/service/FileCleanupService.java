@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 
 @Slf4j
 @Service
@@ -34,7 +33,9 @@ public class FileCleanupService {
 
         var expiredProfilePictures = profilePictureRepository.findExpiredByStatus(FileStatus.PENDING, now, pageable);
         for (var metadata : expiredProfilePictures) {
-            safeDeleteFromS3(metadata.getObjectKey());
+            if (metadata.getUpdatedAt() == null) {
+                safeDeleteFromS3(metadata.getObjectKey());
+            }
             persistenceHelper.markProfilePictureAsFailed(metadata.getId());
             log.info("Cleaned up expired pending profile picture: fileId={}, objectKey={}", metadata.getId(), metadata.getObjectKey());
         }
@@ -45,7 +46,9 @@ public class FileCleanupService {
 
         var expiredClubBanners = clubBannerRepository.findExpiredByStatus(FileStatus.PENDING, now, pageable);
         for (var metadata : expiredClubBanners) {
-            safeDeleteClubBannerFromS3(metadata.getObjectKey());
+            if (metadata.getUpdatedAt() == null) {
+                safeDeleteClubBannerFromS3(metadata.getObjectKey());
+            }
             persistenceHelper.markClubBannerAsFailed(metadata.getId());
             log.info("Cleaned up expired pending club banner: fileId={}, clubId={}",
                     metadata.getId(), metadata.getClubId());
@@ -58,7 +61,9 @@ public class FileCleanupService {
 
         var failedProfilePictures = profilePictureRepository.findAllFailed(pageable);
         for (var metadata : failedProfilePictures) {
-            safeDeleteFromS3(metadata.getObjectKey());
+            if (metadata.getUpdatedAt() == null) {
+                safeDeleteFromS3(metadata.getObjectKey());
+            }
             persistenceHelper.softDeleteProfilePictureById(metadata.getId());
             log.info("Cleaned up failed profile picture: fileId={}, objectKey={}", metadata.getId(), metadata.getObjectKey());
         }
@@ -69,7 +74,9 @@ public class FileCleanupService {
 
         var failedClubBanners = clubBannerRepository.findAllFailed(pageable);
         for (var metadata : failedClubBanners) {
-            safeDeleteClubBannerFromS3(metadata.getObjectKey());
+            if (metadata.getUpdatedAt() == null) {
+                safeDeleteClubBannerFromS3(metadata.getObjectKey());
+            }
             persistenceHelper.softDeleteClubBannerById(metadata.getId());
             log.info("Cleaned up failed club banner: fileId={}, clubId={}",
                     metadata.getId(), metadata.getClubId());
@@ -88,28 +95,6 @@ public class FileCleanupService {
         }
     }
 
-    public void cleanupOtherProfilePictures(Integer userId, Integer keepFileId) {
-        List<ProfilePictureMetadata> pictures = profilePictureRepository.findAllByUserIdAndDeletedFalse(userId);
-        for (var picture : pictures) {
-            if (!Objects.equals(picture.getId(), keepFileId)) {
-                safeDeleteFromS3(picture.getObjectKey());
-                persistenceHelper.softDeleteProfilePictureById(picture.getId());
-                log.info("Cleaned up old profile picture: fileId={}, userId={}", picture.getId(), userId);
-            }
-        }
-    }
-
-    public void cleanupOtherClubBanners(Integer clubId, Integer keepFileId) {
-        List<ClubBannerMetadata> banners = clubBannerRepository.findAllByClubIdAndDeletedFalse(clubId);
-        for (var banner : banners) {
-            if (!Objects.equals(banner.getId(), keepFileId)) {
-                safeDeleteClubBannerFromS3(banner.getObjectKey());
-                persistenceHelper.softDeleteClubBannerById(banner.getId());
-                log.info("Cleaned up old club banner: fileId={}, clubId={}", banner.getId(), clubId);
-            }
-        }
-    }
-
     public void cleanupClubBannersByClubId(Integer clubId) {
         List<ClubBannerMetadata> banners = clubBannerRepository.findAllByClubIdAndDeletedFalse(clubId);
         for (var banner : banners) {
@@ -121,7 +106,7 @@ public class FileCleanupService {
 
     private void safeDeleteFromS3(String objectKey) {
         try {
-            s3Service.deleteProfilesFile(objectKey);
+            s3Service.deleteFile(objectKey);
         } catch (Exception e) {
             log.warn("Failed to delete S3 object (may not exist): objectKey={}, error={}", objectKey, e.getMessage());
         }
@@ -129,7 +114,7 @@ public class FileCleanupService {
 
     private void safeDeleteClubBannerFromS3(String objectKey) {
         try {
-            s3Service.deleteClubBannerFile(objectKey);
+            s3Service.deleteFile(objectKey);
         } catch (Exception e) {
             log.warn("Failed to delete club banner S3 object (may not exist): objectKey={}, error={}",
                     objectKey, e.getMessage());

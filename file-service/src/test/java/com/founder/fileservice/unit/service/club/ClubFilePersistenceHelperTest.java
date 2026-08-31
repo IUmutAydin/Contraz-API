@@ -3,6 +3,7 @@ package com.founder.fileservice.unit.service.club;
 import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.outbox.EventType;
+import com.founder.fileservice.event.club.ClubBannerDeletedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
 import com.founder.fileservice.exception.error.file.FileNotFoundException;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
@@ -68,10 +69,11 @@ class ClubFilePersistenceHelperTest {
 
     @Test
     void confirmClubBannerAndPublish_pendingFile_savesClubBannerEvent() {
-        var event = new ClubBannerUploadedEvent(7, 12, "http://banner-url", "clubs/7/banner.png");
-        when(clubBannerRepository.updateStatusToCompletedIfPending(12)).thenReturn(1);
+        var event = new ClubBannerUploadedEvent(7, "http://banner-url");
+        var updatedAt = java.time.Instant.parse("2026-08-31T10:30:00Z");
+        when(clubBannerRepository.updateStatusToCompletedIfPending(12, updatedAt)).thenReturn(1);
 
-        var result = persistenceHelper.confirmClubBannerAndPublish(12, event);
+        var result = persistenceHelper.confirmClubBannerAndPublish(12, event, updatedAt);
 
         assertThat(result).isTrue();
         verify(outboxHelper).saveOutbox("7", "club-banner", EventType.CLUB_BANNER_UPLOADED, event);
@@ -79,12 +81,42 @@ class ClubFilePersistenceHelperTest {
 
     @Test
     void confirmClubBannerAndPublish_alreadyCompleted_doesNotPublishEvent() {
-        var event = new ClubBannerUploadedEvent(7, 12, "http://banner-url", "clubs/7/banner.png");
-        when(clubBannerRepository.updateStatusToCompletedIfPending(12)).thenReturn(0);
+        var event = new ClubBannerUploadedEvent(7, "http://banner-url");
+        var updatedAt = java.time.Instant.parse("2026-08-31T10:30:00Z");
+        when(clubBannerRepository.updateStatusToCompletedIfPending(12, updatedAt)).thenReturn(0);
 
-        var result = persistenceHelper.confirmClubBannerAndPublish(12, event);
+        var result = persistenceHelper.confirmClubBannerAndPublish(12, event, updatedAt);
 
         assertThat(result).isFalse();
         verify(outboxHelper, never()).saveOutbox(anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void markClubBannerAsFailed_updatesStatusWithoutSoftDeleting() {
+        persistenceHelper.markClubBannerAsFailed(12);
+
+        verify(clubBannerRepository).markAsFailed(12);
+        verify(clubBannerRepository, never()).save(any(ClubBannerMetadata.class));
+    }
+
+    @Test
+    void deleteClubBannerAndPublish_marksDeletedAndPublishesEvent() {
+        var metadata = ClubBannerMetadata.builder()
+                .id(12)
+                .clubId(7)
+                .uploadedByUserId(1)
+                .objectKey("clubs/7/banner")
+                .status(FileStatus.COMPLETED)
+                .build();
+        var event = new ClubBannerDeletedEvent(7);
+        when(clubBannerRepository.findByIdAndDeletedFalse(12)).thenReturn(Optional.of(metadata));
+
+        var result = persistenceHelper.deleteClubBannerAndPublish(12, event);
+
+        assertThat(result).isTrue();
+        assertThat(metadata.isDeleted()).isTrue();
+        assertThat(metadata.getStatus()).isEqualTo(FileStatus.DELETED);
+        verify(clubBannerRepository).save(metadata);
+        verify(outboxHelper).saveOutbox("7", "club-banner", EventType.CLUB_BANNER_DELETED, event);
     }
 }

@@ -71,6 +71,7 @@ file:
   upload:
     max-file-size-bytes: 5242880
     allowed-mime-types: image/png,image/jpeg,image/gif,image/webp
+    cache-control: public, max-age=31536000, immutable
     presign:
       upload-expiry-seconds: 300
       download-expiry-seconds: 900

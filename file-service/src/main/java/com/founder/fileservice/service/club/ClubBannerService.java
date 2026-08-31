@@ -5,21 +5,22 @@ import com.founder.fileservice.dto.response.club.ClubBannerConfirmResponse;
 import com.founder.fileservice.dto.response.club.ClubBannerUploadResponse;
 import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.entity.FileStatus;
+import com.founder.fileservice.event.club.ClubBannerDeletedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
 import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
 import com.founder.fileservice.exception.error.file.FileNotFoundException;
 import com.founder.fileservice.exception.error.file.FileStateInvalidException;
-import com.founder.fileservice.service.FileCleanupService;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.FileValidator;
 import com.founder.fileservice.service.S3Service;
+import com.founder.fileservice.properties.S3Properties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
+import java.time.Instant;
 import java.util.Objects;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -30,23 +31,23 @@ public class ClubBannerService {
     private final ClubAccessService clubAccessService;
     private final S3Service s3Service;
     private final FileValidator fileValidator;
-    private final FileCleanupService fileCleanupService;
+    private final S3Properties s3Properties;
 
     public ClubBannerUploadResponse requestUploadUrl(Integer clubId, Integer userId,
                                                      ClubBannerUploadRequest request) {
         clubAccessService.requireManager(clubId, userId);
-        String extension = fileValidator.preValidate(
-                request.fileName(), request.contentType(), request.sizeBytes());
-        String objectKey = "clubs/" + clubId + "/" + UUID.randomUUID() + "." + extension;
+        fileValidator.preValidate(request.fileName(), request.contentType(), request.sizeBytes());
+        String objectKey = "clubs/" + clubId + "/banner";
         ClubBannerMetadata metadata = persistenceHelper.saveNewClubBannerMetadata(
                 clubId, userId, request.fileName(), objectKey, request.contentType(), request.sizeBytes());
-        String uploadUrl = s3Service.generateClubBannerPresignedUploadUrl(
-                objectKey, request.contentType(), request.sizeBytes());
+        String uploadUrl = s3Service.generatePresignedUploadUrl(
+                metadata.getObjectKey(), request.contentType(), request.sizeBytes());
         log.info("Presigned club banner upload URL generated: fileId={}, clubId={}, userId={}",
                 metadata.getId(), clubId, userId);
         return ClubBannerUploadResponse.builder()
                 .id(metadata.getId())
                 .uploadUrl(uploadUrl)
+                .cacheControl(s3Properties.upload().cacheControl())
                 .build();
     }
 
@@ -70,19 +71,33 @@ public class ClubBannerService {
                     fileId, clubId, metadata.getObjectKey());
             throw new FileNotFoundException(fileId);
         }
-        String bannerUrl = s3Service.generateClubBannerDownloadUrl(metadata.getObjectKey());
+        Instant updatedAt = Instant.now();
+        String bannerUrl = s3Service.generateDownloadUrl(metadata.getObjectKey(), updatedAt);
         boolean published = persistenceHelper.confirmClubBannerAndPublish(
-                fileId, new ClubBannerUploadedEvent(clubId, fileId, bannerUrl, metadata.getObjectKey()));
+                fileId, new ClubBannerUploadedEvent(clubId, bannerUrl), updatedAt);
         if (published) {
-            fileCleanupService.cleanupOtherClubBanners(clubId, fileId);
             log.info("Club banner confirmed: fileId={}, clubId={}", fileId, clubId);
         }
         return ClubBannerConfirmResponse.builder().bannerUrl(bannerUrl).build();
     }
 
+    public void deleteBanner(Integer clubId, Integer userId) {
+        clubAccessService.requireManager(clubId, userId);
+        var metadata = persistenceHelper.findActiveClubBanner(clubId);
+        if (metadata.isEmpty()) {
+            return;
+        }
+
+        ClubBannerMetadata current = metadata.get();
+        s3Service.deleteFile(current.getObjectKey());
+        persistenceHelper.deleteClubBannerAndPublish(current.getId(),
+                new ClubBannerDeletedEvent(clubId));
+        log.info("Club banner deleted: fileId={}, clubId={}", current.getId(), clubId);
+    }
+
     private ClubBannerConfirmResponse response(ClubBannerMetadata metadata) {
         return ClubBannerConfirmResponse.builder()
-                .bannerUrl(s3Service.generateClubBannerDownloadUrl(metadata.getObjectKey()))
+                .bannerUrl(s3Service.generateDownloadUrl(metadata.getObjectKey(), metadata.getUpdatedAt()))
                 .build();
     }
 }

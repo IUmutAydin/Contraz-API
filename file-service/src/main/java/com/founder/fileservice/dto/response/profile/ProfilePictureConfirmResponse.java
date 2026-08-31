@@ -5,5 +5,5 @@ import lombok.Builder;
 
 @Builder
 public record ProfilePictureConfirmResponse(
-        @Schema(description = "Public CDN URL of the confirmed profile picture (permanent, no expiry)", example = "https://media.contraz.app/3/a1b2c3d4.jpg") String profilePictureUrl
+        @Schema(description = "Public CDN URL of the confirmed profile picture with cache-busting version (permanent, no expiry)", example = "https://media.contraz.app/users/3/profile-picture?v=2026-08-31T10:30:00Z") String profilePictureUrl
 ) {}

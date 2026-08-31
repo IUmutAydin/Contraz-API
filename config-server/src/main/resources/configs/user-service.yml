@@ -34,7 +34,9 @@ spring:
       properties:
         spring.json.type.mapping: >
           com.founder.fileservice.event.profile.ProfilePictureUploadedEvent:com.founder.userservice.kafka.inbound.profile.ProfilePictureUploadedEvent,
-          com.founder.fileservice.event.club.ClubBannerUploadedEvent:com.founder.userservice.kafka.inbound.club.ClubBannerUploadedEvent
+          com.founder.fileservice.event.profile.ProfilePictureDeletedEvent:com.founder.userservice.kafka.inbound.profile.ProfilePictureDeletedEvent,
+          com.founder.fileservice.event.club.ClubBannerUploadedEvent:com.founder.userservice.kafka.inbound.club.ClubBannerUploadedEvent,
+          com.founder.fileservice.event.club.ClubBannerDeletedEvent:com.founder.userservice.kafka.inbound.club.ClubBannerDeletedEvent
   task:
     scheduling:
       pool:

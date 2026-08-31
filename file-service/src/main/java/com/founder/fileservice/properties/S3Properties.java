@@ -31,7 +31,8 @@ public record S3Properties(
     public record Upload(
             Long maxFileSizeBytes,
             List<String> allowedMimeTypes,
-            Presign presign
+            Presign presign,
+            String cacheControl
     ) {}
 
     

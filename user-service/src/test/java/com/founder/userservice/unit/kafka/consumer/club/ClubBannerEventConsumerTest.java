@@ -1,6 +1,7 @@
 package com.founder.userservice.unit.kafka.consumer.club;
 
 import com.founder.userservice.kafka.consumer.club.ClubBannerEventConsumer;
+import com.founder.userservice.kafka.inbound.club.ClubBannerDeletedEvent;
 import com.founder.userservice.kafka.inbound.club.ClubBannerUploadedEvent;
 import com.founder.userservice.service.club.ClubService;
 import org.junit.jupiter.api.Test;
@@ -23,11 +24,20 @@ class ClubBannerEventConsumerTest {
 
     @Test
     void handleClubBannerUploaded_delegatesToClubService() {
-        var event = new ClubBannerUploadedEvent(7, 10, "https://cdn.example.com/banner.jpg", "7/banner.jpg");
+        var event = new ClubBannerUploadedEvent(7, "https://cdn.example.com/banner.jpg");
 
         consumer.handleClubBannerUploaded(event);
 
         verify(clubService).updateBanner(7, "https://cdn.example.com/banner.jpg");
+    }
+
+    @Test
+    void handleClubBannerDeleted_clearsBanner() {
+        var event = new ClubBannerDeletedEvent(7);
+
+        consumer.handleClubBannerDeleted(event);
+
+        verify(clubService).updateBanner(7, null);
     }
 
     @Test

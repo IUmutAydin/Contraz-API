@@ -27,7 +27,17 @@ public interface ProfilePictureRepository extends JpaRepository<ProfilePictureMe
     @Query("SELECT p FROM ProfilePictureMetadata p WHERE p.userId = :userId AND p.deleted = false")
     List<ProfilePictureMetadata> findAllByUserIdAndDeletedFalse(@Param("userId") Integer userId);
 
+    Optional<ProfilePictureMetadata> findFirstByUserIdAndDeletedFalseOrderByCreatedAtDesc(Integer userId);
+
+    Optional<ProfilePictureMetadata> findFirstByUserIdOrderByCreatedAtDesc(Integer userId);
+
     @Modifying
-    @Query("UPDATE ProfilePictureMetadata p SET p.status = 'COMPLETED' WHERE p.id = :id AND p.status = 'PENDING' AND p.deleted = false")
-    int updateStatusToCompletedIfPending(@Param("id") Integer id);
+    @Query("UPDATE ProfilePictureMetadata p SET p.status = 'COMPLETED', p.updatedAt = :updatedAt "
+            + "WHERE p.id = :id AND p.status = 'PENDING' AND p.deleted = false")
+    int updateStatusToCompletedIfPending(@Param("id") Integer id, @Param("updatedAt") Instant updatedAt);
+
+    @Modifying
+    @Query("UPDATE ProfilePictureMetadata p SET p.status = 'FAILED' "
+            + "WHERE p.id = :id AND p.status = 'PENDING' AND p.deleted = false")
+    int markAsFailed(@Param("id") Integer id);
 }

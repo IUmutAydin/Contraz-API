@@ -28,7 +28,7 @@ class OutboxHelperTest {
 
     @Test
     void saveOutbox_validInput_savesOutboxEvent() throws Exception {
-        var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg", "1/uuid.jpg");
+        var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg");
         when(objectMapper.writeValueAsString(event)).thenReturn("{\"userId\":1}");
 
         outboxHelper.saveOutbox("1", "profile-picture", EventType.PROFILE_PICTURE_UPLOADED, event);
@@ -44,7 +44,7 @@ class OutboxHelperTest {
 
     @Test
     void saveOutbox_serializationFails_throwsIllegalStateException() throws Exception {
-        var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg", "1/uuid.jpg");
+        var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg");
         when(objectMapper.writeValueAsString(event)).thenThrow(new RuntimeException("serialization error"));
 
         assertThatThrownBy(() -> outboxHelper.saveOutbox(

@@ -13,6 +13,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import software.amazon.awssdk.services.s3.S3Client;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -39,6 +40,9 @@ public abstract class BaseIT {
     @Autowired
     protected JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    protected S3Client s3Client;
+
     protected static final String GATEWAY_SECRET = "test-gateway-secret";
 
     @DynamicPropertySource
@@ -55,6 +59,11 @@ public abstract class BaseIT {
     @BeforeEach
     void cleanDatabase() {
         jdbcTemplate.execute("TRUNCATE TABLE club_membership_access, club_banner_metadata, profile_picture_metadata, outbox_events RESTART IDENTITY CASCADE");
+        s3Client.listObjectsV2(request -> request.bucket("debate-app-profiles"))
+                .contents()
+                .forEach(object -> s3Client.deleteObject(request -> request
+                        .bucket("debate-app-profiles")
+                        .key(object.key())));
     }
 
     protected String toJson(Object obj) throws JsonProcessingException {

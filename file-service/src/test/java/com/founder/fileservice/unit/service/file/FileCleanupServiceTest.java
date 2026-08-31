@@ -83,7 +83,7 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
-        verify(s3Service).deleteProfilesFile("100/uuid.png");
+        verify(s3Service).deleteFile("100/uuid.png");
         verify(persistenceHelper).markProfilePictureAsFailed(2);
     }
 
@@ -94,7 +94,7 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
-        verify(s3Service, never()).deleteProfilesFile(anyString());
+        verify(s3Service, never()).deleteFile(anyString());
         verify(persistenceHelper, never()).markProfilePictureAsFailed(anyInt());
     }
 
@@ -103,7 +103,7 @@ class FileCleanupServiceTest {
         var picture = buildExpiredProfilePicture();
         when(profilePictureRepository.findExpiredByStatus(eq(FileStatus.PENDING), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(picture));
-        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteProfilesFile(anyString());
+        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteFile(anyString());
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
@@ -130,7 +130,7 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupFailedFiles();
 
-        verify(s3Service).deleteProfilesFile("100/failed-uuid.png");
+        verify(s3Service).deleteFile("100/failed-uuid.png");
         verify(persistenceHelper).softDeleteProfilePictureById(4);
     }
 
@@ -141,7 +141,7 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupFailedFiles();
 
-        verify(s3Service, never()).deleteProfilesFile(anyString());
+        verify(s3Service, never()).deleteFile(anyString());
         verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
     }
 
@@ -150,11 +150,24 @@ class FileCleanupServiceTest {
         var failedPicture = buildFailedProfilePicture();
         when(profilePictureRepository.findAllFailed(any(Pageable.class)))
                 .thenReturn(List.of(failedPicture));
-        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteProfilesFile(anyString());
+        doThrow(new RuntimeException("S3 unavailable")).when(s3Service).deleteFile(anyString());
 
         fileCleanupService.cleanupFailedFiles();
 
         verify(persistenceHelper).softDeleteProfilePictureById(4);
+    }
+
+    @Test
+    void cleanupFailedFiles_withPreviouslyPublishedProfilePicture_preservesS3ObjectAndSoftDeletesMetadata() {
+        var failedPicture = buildFailedProfilePicture();
+        failedPicture.setUpdatedAt(Instant.parse("2026-08-31T10:30:00Z"));
+        when(profilePictureRepository.findAllFailed(any(Pageable.class)))
+                .thenReturn(List.of(failedPicture));
+
+        fileCleanupService.cleanupFailedFiles();
+
+        verify(s3Service, never()).deleteFile(failedPicture.getObjectKey());
+        verify(persistenceHelper).softDeleteProfilePictureById(failedPicture.getId());
     }
 
     @Test
@@ -166,8 +179,8 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupProfilePicturesByUserId(100);
 
-        verify(s3Service).deleteProfilesFile("100/uuid1.png");
-        verify(s3Service).deleteProfilesFile("100/uuid2.png");
+        verify(s3Service).deleteFile("100/uuid1.png");
+        verify(s3Service).deleteFile("100/uuid2.png");
         verify(persistenceHelper).softDeleteProfilePictureById(10);
         verify(persistenceHelper).softDeleteProfilePictureById(11);
     }
@@ -179,7 +192,7 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupProfilePicturesByUserId(100);
 
-        verify(s3Service, never()).deleteProfilesFile(anyString());
+        verify(s3Service, never()).deleteFile(anyString());
         verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
     }
 
@@ -188,52 +201,11 @@ class FileCleanupServiceTest {
         var picture = ProfilePictureMetadata.builder().id(10).userId(100).objectKey("100/uuid1.png").status(FileStatus.COMPLETED).build();
         when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
                 .thenReturn(List.of(picture));
-        doThrow(new RuntimeException("S3 down")).when(s3Service).deleteProfilesFile(anyString());
+        doThrow(new RuntimeException("S3 down")).when(s3Service).deleteFile(anyString());
 
         fileCleanupService.cleanupProfilePicturesByUserId(100);
 
         verify(persistenceHelper).softDeleteProfilePictureById(10);
-    }
-
-    @Test
-    void cleanupOtherProfilePictures_withMultiplePictures_deletesOnlyOthers() {
-        var keep = ProfilePictureMetadata.builder().id(5).userId(100).objectKey("100/new.png").status(FileStatus.COMPLETED).build();
-        var old1 = ProfilePictureMetadata.builder().id(6).userId(100).objectKey("100/old1.png").status(FileStatus.COMPLETED).build();
-        var old2 = ProfilePictureMetadata.builder().id(7).userId(100).objectKey("100/old2.png").status(FileStatus.COMPLETED).build();
-        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
-                .thenReturn(List.of(keep, old1, old2));
-
-        fileCleanupService.cleanupOtherProfilePictures(100, 5);
-
-        verify(s3Service).deleteProfilesFile("100/old1.png");
-        verify(s3Service).deleteProfilesFile("100/old2.png");
-        verify(s3Service, never()).deleteProfilesFile("100/new.png");
-        verify(persistenceHelper).softDeleteProfilePictureById(6);
-        verify(persistenceHelper).softDeleteProfilePictureById(7);
-        verify(persistenceHelper, never()).softDeleteProfilePictureById(5);
-    }
-
-    @Test
-    void cleanupOtherProfilePictures_onlyKeepPictureExists_doesNothing() {
-        var keep = ProfilePictureMetadata.builder().id(5).userId(100).objectKey("100/only.png").status(FileStatus.COMPLETED).build();
-        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
-                .thenReturn(List.of(keep));
-
-        fileCleanupService.cleanupOtherProfilePictures(100, 5);
-
-        verify(s3Service, never()).deleteProfilesFile(anyString());
-        verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
-    }
-
-    @Test
-    void cleanupOtherProfilePictures_noPictures_doesNothing() {
-        when(profilePictureRepository.findAllByUserIdAndDeletedFalse(100))
-                .thenReturn(List.of());
-
-        fileCleanupService.cleanupOtherProfilePictures(100, 5);
-
-        verify(s3Service, never()).deleteProfilesFile(anyString());
-        verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
     }
 
     @Test
@@ -251,7 +223,7 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupExpiredPendingFiles();
 
-        verify(s3Service).deleteClubBannerFile("clubs/7/expired.png");
+        verify(s3Service).deleteFile("clubs/7/expired.png");
         verify(persistenceHelper).markClubBannerAsFailed(20);
     }
 
@@ -268,32 +240,26 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupFailedFiles();
 
-        verify(s3Service).deleteClubBannerFile("clubs/7/failed.png");
+        verify(s3Service).deleteFile("clubs/7/failed.png");
         verify(persistenceHelper).softDeleteClubBannerById(21);
     }
 
     @Test
-    void cleanupOtherClubBanners_keepsCurrentBannerAndDeletesOlderBanners() {
-        var current = ClubBannerMetadata.builder()
-                .id(22)
+    void cleanupFailedFiles_withPreviouslyPublishedClubBanner_preservesS3ObjectAndSoftDeletesMetadata() {
+        var banner = ClubBannerMetadata.builder()
+                .id(21)
                 .clubId(7)
-                .objectKey("clubs/7/current.png")
-                .status(FileStatus.COMPLETED)
+                .uploadedByUserId(1)
+                .objectKey("clubs/7/banner")
+                .status(FileStatus.FAILED)
                 .build();
-        var previous = ClubBannerMetadata.builder()
-                .id(23)
-                .clubId(7)
-                .objectKey("clubs/7/previous.png")
-                .status(FileStatus.COMPLETED)
-                .build();
-        when(clubBannerRepository.findAllByClubIdAndDeletedFalse(7)).thenReturn(List.of(current, previous));
+        banner.setUpdatedAt(Instant.parse("2026-08-31T10:30:00Z"));
+        when(clubBannerRepository.findAllFailed(any(Pageable.class))).thenReturn(List.of(banner));
 
-        fileCleanupService.cleanupOtherClubBanners(7, 22);
+        fileCleanupService.cleanupFailedFiles();
 
-        verify(s3Service).deleteClubBannerFile("clubs/7/previous.png");
-        verify(s3Service, never()).deleteClubBannerFile("clubs/7/current.png");
-        verify(persistenceHelper).softDeleteClubBannerById(23);
-        verify(persistenceHelper, never()).softDeleteClubBannerById(22);
+        verify(s3Service, never()).deleteFile(banner.getObjectKey());
+        verify(persistenceHelper).softDeleteClubBannerById(banner.getId());
     }
 
     @Test
@@ -314,8 +280,8 @@ class FileCleanupServiceTest {
 
         fileCleanupService.cleanupClubBannersByClubId(7);
 
-        verify(s3Service).deleteClubBannerFile("clubs/7/first.png");
-        verify(s3Service).deleteClubBannerFile("clubs/7/second.png");
+        verify(s3Service).deleteFile("clubs/7/first.png");
+        verify(s3Service).deleteFile("clubs/7/second.png");
         verify(persistenceHelper).softDeleteClubBannerById(24);
         verify(persistenceHelper).softDeleteClubBannerById(25);
     }

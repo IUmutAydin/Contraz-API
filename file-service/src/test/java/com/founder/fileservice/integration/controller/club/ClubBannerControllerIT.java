@@ -5,15 +5,14 @@ import com.founder.fileservice.dto.request.club.ClubBannerUploadRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.net.HttpURLConnection;
 import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ClubBannerControllerIT extends BaseIT {
 
     private static final String PROFILES_BUCKET = "debate-app-profiles";
+    private static final String CACHE_CONTROL = "public, max-age=31536000, immutable";
 
     @org.springframework.beans.factory.annotation.Autowired
     private S3Client s3Client;
@@ -36,6 +36,7 @@ class ClubBannerControllerIT extends BaseIT {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.uploadUrl").isNotEmpty())
+                .andExpect(jsonPath("$.cacheControl").value(CACHE_CONTROL))
                 .andReturn();
 
         int fileId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asInt();
@@ -96,30 +97,91 @@ class ClubBannerControllerIT extends BaseIT {
     }
 
     @Test
-    void uploadClubBanner_confirmNewBanner_softDeletesPreviousBanner() throws Exception {
+    void uploadClubBanner_replace_reusesRowAndObjectKey() throws Exception {
         seedMembership(7, 1, "CREATOR", "ACCEPTED");
-        seedPreviousBanner();
-        s3Client.putObject(PutObjectRequest.builder()
-                        .bucket(PROFILES_BUCKET)
-                        .key("clubs/7/previous.png")
-                        .contentType("image/png")
-                        .build(), RequestBody.fromBytes(new byte[]{1, 2, 3}));
 
+        var firstUpload = requestUpload(7, 1);
+        var firstContent = new byte[512];
+        firstContent[0] = 1;
+        uploadToMinio(firstUpload.get("uploadUrl").asText(), firstContent, "image/png");
+        var firstConfirm = mockMvc.perform(post("/files/clubs/7/banner/{fileId}/confirm", firstUpload.get("id").asInt())
+                        .headers(authHeaders(1)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String firstUrl = objectMapper.readTree(firstConfirm.getResponse().getContentAsString())
+                .get("bannerUrl").asText();
+        int fileId = firstUpload.get("id").asInt();
+        String firstKey = jdbcTemplate.queryForObject(
+                "SELECT object_key FROM club_banner_metadata WHERE id = ?", String.class, fileId);
+
+        var secondUpload = requestUpload(7, 1);
+        assertThat(secondUpload.get("id").asInt()).isEqualTo(fileId);
+        var secondContent = new byte[512];
+        secondContent[0] = 4;
+        uploadToMinio(secondUpload.get("uploadUrl").asText(), secondContent, "image/png");
+        var secondConfirm = mockMvc.perform(post("/files/clubs/7/banner/{fileId}/confirm", fileId)
+                        .headers(authHeaders(1)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String secondUrl = objectMapper.readTree(secondConfirm.getResponse().getContentAsString())
+                .get("bannerUrl").asText();
+        String secondKey = jdbcTemplate.queryForObject(
+                "SELECT object_key FROM club_banner_metadata WHERE id = ?", String.class, fileId);
+
+        assertThat(firstKey).isEqualTo("clubs/7/banner");
+        assertThat(secondKey).isEqualTo(firstKey);
+        assertThat(URI.create(firstUrl).getPath()).isEqualTo(URI.create(secondUrl).getPath());
+        assertThat(firstUrl).isNotEqualTo(secondUrl);
+        assertThat(secondUrl).contains("v=");
+        assertThat(s3Client.getObject(request -> request.bucket(PROFILES_BUCKET).key(secondKey)).readAllBytes())
+                .containsExactly(secondContent);
+        assertThat(s3Client.headObject(request -> request
+                .bucket(PROFILES_BUCKET)
+                .key(secondKey)).cacheControl()).isEqualTo(CACHE_CONTROL);
+    }
+
+    @Test
+    void deleteClubBanner_marksRowDeletedAndAllowsReuse() throws Exception {
+        seedMembership(7, 1, "CREATOR", "ACCEPTED");
         var upload = requestUpload(7, 1);
         uploadToMinio(upload.get("uploadUrl").asText(), new byte[512], "image/png");
-
         mockMvc.perform(post("/files/clubs/7/banner/{fileId}/confirm", upload.get("id").asInt())
                         .headers(authHeaders(1)))
                 .andExpect(status().isOk());
 
-        var previous = jdbcTemplate.queryForMap(
-                "SELECT status, deleted FROM club_banner_metadata WHERE id = 50");
-        assertThat(previous.get("status").toString()).isEqualTo("DELETED");
-        assertThat(previous.get("deleted")).isEqualTo(true);
+        int fileId = upload.get("id").asInt();
+        String objectKey = jdbcTemplate.queryForObject(
+                "SELECT object_key FROM club_banner_metadata WHERE id = ?", String.class, fileId);
+
+        mockMvc.perform(delete("/files/clubs/7/banner")
+                        .headers(authHeaders(1)))
+                .andExpect(status().isNoContent());
+
+        var deleted = jdbcTemplate.queryForMap(
+                "SELECT status, deleted FROM club_banner_metadata WHERE id = ?", fileId);
+        assertThat(deleted.get("status").toString()).isEqualTo("DELETED");
+        assertThat(deleted.get("deleted")).isEqualTo(true);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%ClubBannerDeletedEvent'", Integer.class))
+                .isEqualTo(1);
         assertThatThrownBy(() -> s3Client.headObject(request -> request
                 .bucket(PROFILES_BUCKET)
-                .key("clubs/7/previous.png")))
-                .isInstanceOf(Exception.class);
+                .key(objectKey))).isInstanceOf(Exception.class);
+
+        var reupload = requestUpload(7, 1);
+        assertThat(reupload.get("id").asInt()).isEqualTo(fileId);
+        uploadToMinio(reupload.get("uploadUrl").asText(), new byte[512], "image/png");
+        mockMvc.perform(post("/files/clubs/7/banner/{fileId}/confirm", fileId)
+                        .headers(authHeaders(1)))
+                .andExpect(status().isOk());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT object_key FROM club_banner_metadata WHERE id = ?", String.class, fileId))
+                .isEqualTo(objectKey);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT deleted FROM club_banner_metadata WHERE id = ?", Boolean.class, fileId))
+                .isFalse();
     }
 
     private HttpHeaders authHeaders(Integer userId) {
@@ -146,6 +208,7 @@ class ClubBannerControllerIT extends BaseIT {
         connection.setDoOutput(true);
         connection.setRequestMethod("PUT");
         connection.setRequestProperty("Content-Type", contentType);
+        connection.setRequestProperty("Cache-Control", CACHE_CONTROL);
         try (var outputStream = connection.getOutputStream()) {
             outputStream.write(content);
         }
@@ -159,14 +222,4 @@ class ClubBannerControllerIT extends BaseIT {
                 """, clubId, userId, role, status);
     }
 
-    private void seedPreviousBanner() {
-        jdbcTemplate.update("""
-                INSERT INTO club_banner_metadata
-                    (id, club_id, uploaded_by_user_id, original_name, object_key,
-                     content_type, size_bytes, status, created_at)
-                OVERRIDING SYSTEM VALUE
-                VALUES (50, 7, 1, 'previous.png', 'clubs/7/previous.png',
-                        'image/png', 3, 'COMPLETED'::file_status, NOW())
-                """);
-    }
 }

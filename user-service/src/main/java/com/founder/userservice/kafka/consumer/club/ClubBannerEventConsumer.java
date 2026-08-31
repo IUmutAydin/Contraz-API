@@ -1,6 +1,7 @@
 package com.founder.userservice.kafka.consumer.club;
 
 import com.founder.userservice.kafka.inbound.club.ClubBannerUploadedEvent;
+import com.founder.userservice.kafka.inbound.club.ClubBannerDeletedEvent;
 import com.founder.userservice.service.club.ClubService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,8 +19,14 @@ public class ClubBannerEventConsumer {
 
     @KafkaHandler
     public void handleClubBannerUploaded(ClubBannerUploadedEvent event) {
-        log.info("Processing ClubBannerUploaded: clubId={}, fileId={}", event.clubId(), event.fileId());
+        log.info("Processing ClubBannerUploaded: clubId={}", event.clubId());
         clubService.updateBanner(event.clubId(), event.bannerUrl());
+    }
+
+    @KafkaHandler
+    public void handleClubBannerDeleted(ClubBannerDeletedEvent event) {
+        log.info("Processing ClubBannerDeleted: clubId={}", event.clubId());
+        clubService.updateBanner(event.clubId(), null);
     }
 
     @KafkaHandler(isDefault = true)

@@ -4,6 +4,7 @@ import com.founder.fileservice.properties.S3Properties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.UriComponentsBuilder;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
@@ -13,6 +14,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.time.Duration;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -23,7 +25,7 @@ public class S3Service {
     private final S3Presigner s3Presigner;
     private final S3Properties s3Properties;
 
-    public void deleteProfilesFile(String objectKey) {
+    public void deleteFile(String objectKey) {
         s3Client.deleteObject(DeleteObjectRequest.builder()
                 .bucket(s3Properties.storage().profilesBucket())
                 .key(objectKey)
@@ -31,20 +33,28 @@ public class S3Service {
         log.info("Deleted object '{}' from bucket '{}'", objectKey, s3Properties.storage().profilesBucket());
     }
 
-    public String generateProfilesDownloadUrl(String objectKey) {
+    public String generateDownloadUrl(String objectKey) {
+        return generateDownloadUrl(objectKey, null);
+    }
+
+    public String generateDownloadUrl(String objectKey, Instant updatedAt) {
         String publicUrl = s3Properties.storage().profilesPublicUrl();
         if (publicUrl == null || publicUrl.isBlank()) {
-            throw new IllegalStateException("STORAGE_PROFILES_PUBLIC_URL must be configured for profile pictures");
+            throw new IllegalStateException("STORAGE_PROFILES_PUBLIC_URL must be configured for file downloads");
         }
-        String url = publicUrl.endsWith("/")
-                ? publicUrl + objectKey
-                : publicUrl + "/" + objectKey;
+        var builder = UriComponentsBuilder.fromUriString(publicUrl)
+                .pathSegment(objectKey.split("/"));
+        if (updatedAt != null) {
+            builder.queryParam("v", updatedAt);
+        }
+        String url = builder.build().encode().toUriString();
         log.info("Generated public CDN URL for '{}'", objectKey);
         return url;
     }
 
-    public String generateProfilesPresignedUploadUrl(String objectKey, String contentType, long contentLength) {
+    public String generatePresignedUploadUrl(String objectKey, String contentType, long contentLength) {
         var expirySeconds = s3Properties.upload().presign().uploadExpirySeconds();
+        var cacheControl = s3Properties.upload().cacheControl();
         var presignedRequest = s3Presigner.presignPutObject(
                 PutObjectPresignRequest.builder()
                         .signatureDuration(Duration.ofSeconds(expirySeconds))
@@ -53,6 +63,7 @@ public class S3Service {
                                 .key(objectKey)
                                 .contentType(contentType)
                                 .contentLength(contentLength)
+                                .cacheControl(cacheControl)
                                 .build())
                         .build());
         log.info("Generated presigned upload URL for '{}' (expires in {}s)", objectKey, expirySeconds);
@@ -64,18 +75,6 @@ public class S3Service {
                 .bucket(s3Properties.storage().profilesBucket())
                 .key(objectKey)
                 .build());
-    }
-
-    public void deleteClubBannerFile(String objectKey) {
-        deleteProfilesFile(objectKey);
-    }
-
-    public String generateClubBannerDownloadUrl(String objectKey) {
-        return generateProfilesDownloadUrl(objectKey);
-    }
-
-    public String generateClubBannerPresignedUploadUrl(String objectKey, String contentType, long contentLength) {
-        return generateProfilesPresignedUploadUrl(objectKey, contentType, contentLength);
     }
 
 }

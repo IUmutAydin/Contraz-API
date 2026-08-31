@@ -173,4 +173,10 @@ public class ProfilePictureController {
         return ResponseEntity.ok(profilePictureService.confirmProfilePicture(fileId, currentUser.id()));
     }
 
+    @DeleteMapping("/profile-pictures")
+    public ResponseEntity<Void> deleteProfilePicture(@AuthenticationPrincipal UserPrincipal currentUser) {
+        profilePictureService.deleteProfilePicture(currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
 }

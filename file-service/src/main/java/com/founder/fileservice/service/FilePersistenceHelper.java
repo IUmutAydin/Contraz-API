@@ -4,7 +4,9 @@ import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.profile.ProfilePictureMetadata;
 import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.entity.outbox.EventType;
+import com.founder.fileservice.event.club.ClubBannerDeletedEvent;
 import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
+import com.founder.fileservice.event.profile.ProfilePictureDeletedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
 import com.founder.fileservice.exception.error.file.FileNotFoundException;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -30,26 +33,40 @@ public class FilePersistenceHelper {
     @Transactional
     public ProfilePictureMetadata saveNewProfilePictureMetadata(Integer userId, String fileName,
                                                                  String objectKey, String contentType, long sizeBytes) {
-        return profilePictureRepository.save(ProfilePictureMetadata.builder()
-                .userId(userId)
-                .originalName(fileName)
-                .objectKey(objectKey)
-                .contentType(contentType)
-                .sizeBytes(sizeBytes)
-                .status(FileStatus.PENDING)
-                .expiresAt(Instant.now().plus(Duration.ofMinutes(UPLOAD_URL_EXPIRY_MINUTES)))
-                .build());
+        ProfilePictureMetadata metadata = profilePictureRepository
+                .findFirstByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId)
+                .or(() -> profilePictureRepository.findFirstByUserIdOrderByCreatedAtDesc(userId))
+                .orElseGet(() -> ProfilePictureMetadata.builder()
+                        .userId(userId)
+                        .originalName(fileName)
+                        .objectKey(objectKey)
+                        .contentType(contentType)
+                        .sizeBytes(sizeBytes)
+                        .build());
+        metadata.setOriginalName(fileName);
+        metadata.setContentType(contentType);
+        metadata.setSizeBytes(sizeBytes);
+        metadata.setStatus(FileStatus.PENDING);
+        metadata.setDeleted(false);
+        metadata.setExpiresAt(Instant.now().plus(Duration.ofMinutes(UPLOAD_URL_EXPIRY_MINUTES)));
+        return profilePictureRepository.save(metadata);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public ProfilePictureMetadata findProfilePicture(Integer fileId) {
         return profilePictureRepository.findByIdAndDeletedFalse(fileId)
                 .orElseThrow(() -> new FileNotFoundException(fileId));
     }
 
+    @Transactional(readOnly = true)
+    public Optional<ProfilePictureMetadata> findActiveProfilePicture(Integer userId) {
+        return profilePictureRepository.findFirstByUserIdAndDeletedFalseOrderByCreatedAtDesc(userId);
+    }
+
     @Transactional
-    public boolean confirmProfilePictureAndPublish(Integer fileId, ProfilePictureUploadedEvent event) {
-        int updated = profilePictureRepository.updateStatusToCompletedIfPending(fileId);
+    public boolean confirmProfilePictureAndPublish(Integer fileId, ProfilePictureUploadedEvent event,
+                                                   Instant updatedAt) {
+        int updated = profilePictureRepository.updateStatusToCompletedIfPending(fileId, updatedAt);
         if (updated == 0) {
             return false;
         }
@@ -60,11 +77,21 @@ public class FilePersistenceHelper {
 
     @Transactional
     public void markProfilePictureAsFailed(Integer id) {
-        profilePictureRepository.findById(id).ifPresent(m -> {
-            m.setDeleted(true);
-            m.setStatus(FileStatus.FAILED);
-            profilePictureRepository.save(m);
-        });
+        profilePictureRepository.markAsFailed(id);
+    }
+
+    @Transactional
+    public boolean deleteProfilePictureAndPublish(Integer id, ProfilePictureDeletedEvent event) {
+        return profilePictureRepository.findByIdAndDeletedFalse(id)
+                .map(metadata -> {
+                    metadata.setDeleted(true);
+                    metadata.setStatus(FileStatus.DELETED);
+                    profilePictureRepository.save(metadata);
+                    outboxHelper.saveOutbox(String.valueOf(event.userId()), "profile-picture",
+                            EventType.PROFILE_PICTURE_DELETED, event);
+                    return true;
+                })
+                .orElse(false);
     }
 
     @Transactional
@@ -78,27 +105,41 @@ public class FilePersistenceHelper {
     @Transactional
     public ClubBannerMetadata saveNewClubBannerMetadata(Integer clubId, Integer userId, String fileName,
                                                         String objectKey, String contentType, long sizeBytes) {
-        return clubBannerRepository.save(ClubBannerMetadata.builder()
-                .clubId(clubId)
-                .uploadedByUserId(userId)
-                .originalName(fileName)
-                .objectKey(objectKey)
-                .contentType(contentType)
-                .sizeBytes(sizeBytes)
-                .status(FileStatus.PENDING)
-                .expiresAt(Instant.now().plus(Duration.ofMinutes(UPLOAD_URL_EXPIRY_MINUTES)))
-                .build());
+        ClubBannerMetadata metadata = clubBannerRepository
+                .findFirstByClubIdAndDeletedFalseOrderByCreatedAtDesc(clubId)
+                .or(() -> clubBannerRepository.findFirstByClubIdOrderByCreatedAtDesc(clubId))
+                .orElseGet(() -> ClubBannerMetadata.builder()
+                        .clubId(clubId)
+                        .uploadedByUserId(userId)
+                        .originalName(fileName)
+                        .objectKey(objectKey)
+                        .contentType(contentType)
+                        .sizeBytes(sizeBytes)
+                        .build());
+        metadata.setUploadedByUserId(userId);
+        metadata.setOriginalName(fileName);
+        metadata.setContentType(contentType);
+        metadata.setSizeBytes(sizeBytes);
+        metadata.setStatus(FileStatus.PENDING);
+        metadata.setDeleted(false);
+        metadata.setExpiresAt(Instant.now().plus(Duration.ofMinutes(UPLOAD_URL_EXPIRY_MINUTES)));
+        return clubBannerRepository.save(metadata);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public ClubBannerMetadata findClubBanner(Integer fileId) {
         return clubBannerRepository.findByIdAndDeletedFalse(fileId)
                 .orElseThrow(() -> new FileNotFoundException(fileId));
     }
 
+    @Transactional(readOnly = true)
+    public Optional<ClubBannerMetadata> findActiveClubBanner(Integer clubId) {
+        return clubBannerRepository.findFirstByClubIdAndDeletedFalseOrderByCreatedAtDesc(clubId);
+    }
+
     @Transactional
-    public boolean confirmClubBannerAndPublish(Integer fileId, ClubBannerUploadedEvent event) {
-        int updated = clubBannerRepository.updateStatusToCompletedIfPending(fileId);
+    public boolean confirmClubBannerAndPublish(Integer fileId, ClubBannerUploadedEvent event, Instant updatedAt) {
+        int updated = clubBannerRepository.updateStatusToCompletedIfPending(fileId, updatedAt);
         if (updated == 0) return false;
         outboxHelper.saveOutbox(String.valueOf(event.clubId()), "club-banner",
                 EventType.CLUB_BANNER_UPLOADED, event);
@@ -106,12 +147,22 @@ public class FilePersistenceHelper {
     }
 
     @Transactional
+    public boolean deleteClubBannerAndPublish(Integer id, ClubBannerDeletedEvent event) {
+        return clubBannerRepository.findByIdAndDeletedFalse(id)
+                .map(metadata -> {
+                    metadata.setDeleted(true);
+                    metadata.setStatus(FileStatus.DELETED);
+                    clubBannerRepository.save(metadata);
+                    outboxHelper.saveOutbox(String.valueOf(event.clubId()), "club-banner",
+                            EventType.CLUB_BANNER_DELETED, event);
+                    return true;
+                })
+                .orElse(false);
+    }
+
+    @Transactional
     public void markClubBannerAsFailed(Integer id) {
-        clubBannerRepository.findById(id).ifPresent(metadata -> {
-            metadata.setDeleted(true);
-            metadata.setStatus(FileStatus.FAILED);
-            clubBannerRepository.save(metadata);
-        });
+        clubBannerRepository.markAsFailed(id);
     }
 
     @Transactional

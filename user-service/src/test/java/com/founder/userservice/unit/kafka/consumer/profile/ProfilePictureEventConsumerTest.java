@@ -1,6 +1,7 @@
 package com.founder.userservice.unit.kafka.consumer.profile;
 
 import com.founder.userservice.kafka.consumer.profile.ProfilePictureEventConsumer;
+import com.founder.userservice.kafka.inbound.profile.ProfilePictureDeletedEvent;
 import com.founder.userservice.kafka.inbound.profile.ProfilePictureUploadedEvent;
 import com.founder.userservice.service.profile.ProfileService;
 import org.junit.jupiter.api.Test;
@@ -20,11 +21,20 @@ class ProfilePictureEventConsumerTest {
 
     @Test
     void handleProfilePictureUploaded_delegatesToProfileService() {
-        var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg", "1/uuid.jpg");
+        var event = new ProfilePictureUploadedEvent(1, "http://cdn.example.com/pic.jpg");
 
         consumer.handleProfilePictureUploaded(event);
 
         verify(profileService).updateProfilePicture(1, "http://cdn.example.com/pic.jpg");
+    }
+
+    @Test
+    void handleProfilePictureDeleted_clearsProfilePicture() {
+        var event = new ProfilePictureDeletedEvent(1);
+
+        consumer.handleProfilePictureDeleted(event);
+
+        verify(profileService).updateProfilePicture(1, null);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.founder.userservice.kafka.consumer.profile;
 
 import com.founder.userservice.kafka.inbound.profile.ProfilePictureUploadedEvent;
+import com.founder.userservice.kafka.inbound.profile.ProfilePictureDeletedEvent;
 import com.founder.userservice.service.profile.ProfileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +21,12 @@ public class ProfilePictureEventConsumer {
     public void handleProfilePictureUploaded(ProfilePictureUploadedEvent event) {
         log.info("Processing ProfilePictureUploaded: userId={}", event.userId());
         profileService.updateProfilePicture(event.userId(), event.profilePictureUrl());
+    }
+
+    @KafkaHandler
+    public void handleProfilePictureDeleted(ProfilePictureDeletedEvent event) {
+        log.info("Processing ProfilePictureDeleted: userId={}", event.userId());
+        profileService.updateProfilePicture(event.userId(), null);
     }
 
     @KafkaHandler(isDefault = true)

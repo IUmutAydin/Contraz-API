@@ -27,7 +27,17 @@ public interface ClubBannerRepository extends JpaRepository<ClubBannerMetadata, 
     @Query("SELECT b FROM ClubBannerMetadata b WHERE b.clubId = :clubId AND b.deleted = false")
     List<ClubBannerMetadata> findAllByClubIdAndDeletedFalse(@Param("clubId") Integer clubId);
 
+    Optional<ClubBannerMetadata> findFirstByClubIdAndDeletedFalseOrderByCreatedAtDesc(Integer clubId);
+
+    Optional<ClubBannerMetadata> findFirstByClubIdOrderByCreatedAtDesc(Integer clubId);
+
     @Modifying
-    @Query("UPDATE ClubBannerMetadata b SET b.status = 'COMPLETED' WHERE b.id = :id AND b.status = 'PENDING' AND b.deleted = false")
-    int updateStatusToCompletedIfPending(@Param("id") Integer id);
+    @Query("UPDATE ClubBannerMetadata b SET b.status = 'COMPLETED', b.updatedAt = :updatedAt "
+            + "WHERE b.id = :id AND b.status = 'PENDING' AND b.deleted = false")
+    int updateStatusToCompletedIfPending(@Param("id") Integer id, @Param("updatedAt") Instant updatedAt);
+
+    @Modifying
+    @Query("UPDATE ClubBannerMetadata b SET b.status = 'FAILED' "
+            + "WHERE b.id = :id AND b.status = 'PENDING' AND b.deleted = false")
+    int markAsFailed(@Param("id") Integer id);
 }
