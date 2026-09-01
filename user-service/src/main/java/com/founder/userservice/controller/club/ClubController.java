@@ -5,14 +5,18 @@ import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
 import com.founder.userservice.dto.request.club.ClubUpdateRequest;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.dto.response.club.ClubResponse;
+import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.security.UserPrincipal;
 import com.founder.userservice.service.club.ClubService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -45,6 +49,24 @@ public class ClubController {
         return ResponseEntity.ok(clubService.list(pageable));
     }
 
+    @GetMapping("/search")
+    public ResponseEntity<Page<ClubResponse>> search(
+            @RequestParam(defaultValue = "")
+            @NotBlank(message = "Query must not be blank")
+            @Size(min = 2, max = 50, message = "Query must be between 2 and 50 characters")
+            String query,
+            @ParameterObject @PageableDefault(size = 20, sort = "title") Pageable pageable) {
+        return ResponseEntity.ok(clubService.search(query, pageable));
+    }
+
+    @GetMapping("/participated")
+    public ResponseEntity<Page<ClubResponse>> participated(
+            @RequestParam Integer userId,
+            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ResponseEntity.ok(clubService.participated(userId, pageable));
+    }
+
     @GetMapping("/{clubId}")
     public ResponseEntity<ClubResponse> get(@PathVariable Integer clubId) {
         return ResponseEntity.ok(clubService.get(clubId));
@@ -71,27 +93,30 @@ public class ClubController {
     }
 
     @PostMapping("/{clubId}/members/invite")
-    public ResponseEntity<Void> invite(@AuthenticationPrincipal UserPrincipal currentUser,
-                                       @PathVariable Integer clubId,
-                                       @Valid @RequestBody ClubMemberInviteRequest request) {
-        clubService.invite(currentUser.id(), clubId, request);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<ClubMembershipResponse> invite(@AuthenticationPrincipal UserPrincipal currentUser,
+                                                         @PathVariable Integer clubId,
+                                                         @Valid @RequestBody ClubMemberInviteRequest request) {
+        return ResponseEntity.ok(clubService.invite(currentUser.id(), clubId, request));
     }
 
-    @PostMapping("/{clubId}/members/{userId}/accept")
-    public ResponseEntity<Void> accept(@AuthenticationPrincipal UserPrincipal currentUser,
-                                       @PathVariable Integer clubId,
-                                       @PathVariable Integer userId) {
-        clubService.accept(currentUser.id(), clubId, userId);
-        return ResponseEntity.noContent().build();
+    @PostMapping("/{clubId}/members/accept")
+    public ResponseEntity<ClubMembershipResponse> accept(@AuthenticationPrincipal UserPrincipal currentUser,
+                                                         @PathVariable Integer clubId) {
+        return ResponseEntity.ok(clubService.accept(clubId, currentUser.id()));
     }
 
-    @PostMapping("/{clubId}/members/{userId}/decline")
+    @PostMapping("/{clubId}/members/approve/{userId}")
+    public ResponseEntity<ClubMembershipResponse> approve(@AuthenticationPrincipal UserPrincipal currentUser,
+                                                          @PathVariable Integer clubId,
+                                                          @PathVariable Integer userId) {
+        return ResponseEntity.ok(clubService.approve(clubId, userId, currentUser.id()));
+    }
+
+    @PostMapping("/{clubId}/members/decline")
     public ResponseEntity<Void> decline(@AuthenticationPrincipal UserPrincipal currentUser,
-                                         @PathVariable Integer clubId,
-                                         @PathVariable Integer userId) {
-        clubService.decline(currentUser.id(), clubId, userId);
-        return ResponseEntity.noContent().build();
+                                        @PathVariable Integer clubId) {
+        clubService.decline(clubId, currentUser.id());
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{clubId}/members/me")
@@ -137,7 +162,8 @@ public class ClubController {
     public ResponseEntity<Page<ClubMembershipResponse>> members(
             @PathVariable Integer clubId,
             @RequestParam(required = false) ClubMembershipStatus status,
+            @RequestParam(required = false) ClubMembershipRole role,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(clubService.members(clubId, status, pageable));
+        return ResponseEntity.ok(clubService.members(clubId, status, role, pageable));
     }
 }

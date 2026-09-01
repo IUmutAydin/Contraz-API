@@ -148,19 +148,22 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, so
 |--------|------|------|----------|
 | POST | `/clubs` | Header | Club oluşturur ve creator membership'i açar |
 | GET | `/clubs` | Header | Soft-delete edilmemiş club'ları sayfalar; membership gerekmez |
+| GET | `/clubs/search` | Header | Başlığa göre aktif club'ları sayfalar |
+| GET | `/clubs/participated` | Header | `userId` için `ACCEPTED` üyeliği bulunan club'ları sayfalar |
 | GET | `/clubs/{clubId}` | Header | Club profilini döner; private club da okunabilir |
 | PATCH | `/clubs/{clubId}` | Header | Creator club profilini günceller |
 | DELETE | `/clubs/{clubId}` | Header | Creator club'ı soft-delete eder |
 | POST | `/clubs/{clubId}/join` | Header | Public join veya private join request |
-| POST | `/clubs/{clubId}/members/invite` | Header | Creator/moderator invite'i |
-| POST | `/clubs/{clubId}/members/{userId}/accept` | Header | Invite kabulü veya join request onayı |
-| POST | `/clubs/{clubId}/members/{userId}/decline` | Header | Invite/request reddi |
+| POST | `/clubs/{clubId}/members/invite` | Header | Creator/moderator invite'i; membership `MEMBER` + `INVITED` olur |
+| POST | `/clubs/{clubId}/members/accept` | Header | Authenticated kullanıcının kendi invite'ını kabul etmesi |
+| POST | `/clubs/{clubId}/members/approve/{userId}` | Header | Creator/moderator tarafından `JOIN_REQUESTED` üyeliğin onaylanması |
+| POST | `/clubs/{clubId}/members/decline` | Header | Authenticated kullanıcının kendi invite'ını reddetmesi |
 | DELETE | `/clubs/{clubId}/members/me` | Header | Accepted üyelikten ayrılma |
 | POST | `/clubs/{clubId}/members/{userId}/kick` | Header | Accepted üyeyi kickleme |
 | POST | `/clubs/{clubId}/members/{userId}/unkick` | Header | Kicked üyeliği LEFT durumuna alma |
 | POST | `/clubs/{clubId}/members/{userId}/moderator` | Header | Moderator atama |
 | DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Header | Moderator rolünü kaldırma |
-| GET | `/clubs/{clubId}/members` | Header | Tüm authenticated kullanıcılar için status filtreli üyelik listesi; silinmiş kullanıcılar hariç |
+| GET | `/clubs/{clubId}/members` | Header | Tüm authenticated kullanıcılar için opsiyonel status ve role filtreli üyelik listesi; silinmiş kullanıcılar hariç |
 
 ### Entities
 

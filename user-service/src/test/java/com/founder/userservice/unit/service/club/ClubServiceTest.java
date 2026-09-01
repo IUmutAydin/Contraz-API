@@ -118,6 +118,40 @@ class ClubServiceTest {
     }
 
     @Test
+    void search_trimsQueryAndReturnsMatchingClubs() {
+        var pageable = PageRequest.of(0, 20);
+        var club = club(ClubVisibility.PUBLIC);
+        var response = ClubResponse.builder().id(CLUB_ID).title("Debate Club").memberCount(2).build();
+
+        when(clubRepository.searchActiveClubs("debate", pageable))
+                .thenReturn(new PageImpl<>(List.of(club), pageable, 1));
+        when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(2L);
+        when(clubMapper.toResponse(club, 2L)).thenReturn(response);
+
+        var result = clubService.search("  debate  ", pageable);
+
+        assertThat(result.getContent()).containsExactly(response);
+        verify(clubRepository).searchActiveClubs("debate", pageable);
+    }
+
+    @Test
+    void participated_returnsAcceptedClubsForUser() {
+        var pageable = PageRequest.of(0, 20);
+        var club = club(ClubVisibility.PRIVATE);
+        var response = ClubResponse.builder().id(CLUB_ID).title("Private Club").memberCount(1).build();
+
+        when(membershipRepository.findParticipatedClubs(MEMBER_ID, ClubMembershipStatus.ACCEPTED, pageable))
+                .thenReturn(new PageImpl<>(List.of(club), pageable, 1));
+        when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(1L);
+        when(clubMapper.toResponse(club, 1L)).thenReturn(response);
+
+        var result = clubService.participated(MEMBER_ID, pageable);
+
+        assertThat(result.getContent()).containsExactly(response);
+        verify(membershipRepository).findParticipatedClubs(MEMBER_ID, ClubMembershipStatus.ACCEPTED, pageable);
+    }
+
+    @Test
     void get_returnsPrivateClubWithoutMembershipCheck() {
         var club = club(ClubVisibility.PRIVATE);
         var response = ClubResponse.builder().id(CLUB_ID).title("Private Club").memberCount(0).build();
@@ -239,21 +273,21 @@ class ClubServiceTest {
     }
 
     @Test
-    void join_existingAcceptedMembershipIsIdempotent() {
+    void join_existingAcceptedMembershipIsRejected() {
         var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.ACCEPTED);
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
-        when(membershipMapper.toResponse(membership)).thenReturn(ClubMembershipResponse.builder().build());
 
-        clubService.join(MEMBER_ID, CLUB_ID);
+        assertThatThrownBy(() -> clubService.join(MEMBER_ID, CLUB_ID))
+                .isInstanceOf(ClubMembershipConflictException.class);
 
         verify(membershipRepository, never()).save(any(ClubMembership.class));
         verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
     }
 
     @ParameterizedTest
-    @EnumSource(value = ClubMembershipStatus.class, names = {"KICKED", "INVITED", "JOIN_REQUESTED"})
+    @EnumSource(value = ClubMembershipStatus.class, names = {"KICKED", "JOIN_REQUESTED"})
     void join_disallowedExistingStatesAreRejected(ClubMembershipStatus status) {
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
@@ -267,7 +301,7 @@ class ClubServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = ClubMembershipStatus.class, names = {"DECLINED", "LEFT"})
+    @EnumSource(value = ClubMembershipStatus.class, names = {"INVITED", "DECLINED", "LEFT"})
     void join_reactivatesPreviousMembership(ClubMembershipStatus status) {
         var membership = membership(MEMBER_ID, ClubMembershipRole.MODERATOR, status);
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
@@ -293,7 +327,7 @@ class ClubServiceTest {
         when(membershipRepository.save(any(ClubMembership.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0, ClubMembership.class));
 
-        clubService.invite(CREATOR_ID, CLUB_ID, new ClubMemberInviteRequest(MEMBER_ID, null));
+        clubService.invite(CREATOR_ID, CLUB_ID, new ClubMemberInviteRequest(MEMBER_ID));
 
         var captor = ArgumentCaptor.forClass(ClubMembership.class);
         verify(membershipRepository).save(captor.capture());
@@ -304,12 +338,12 @@ class ClubServiceTest {
     }
 
     @Test
-    void invite_cannotAssignCreatorRole() {
-        when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
+    void invite_cannotInviteClubCreator() {
+        when(userRepository.findById(CREATOR_ID)).thenReturn(Optional.of(user(CREATOR_ID)));
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
 
         assertThatThrownBy(() -> clubService.invite(CREATOR_ID, CLUB_ID,
-                new ClubMemberInviteRequest(MEMBER_ID, ClubMembershipRole.CREATOR)))
+                new ClubMemberInviteRequest(CREATOR_ID)))
                 .isInstanceOf(ClubMembershipConflictException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
@@ -322,62 +356,118 @@ class ClubServiceTest {
                 .thenReturn(Optional.of(membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.ACCEPTED)));
 
         assertThatThrownBy(() -> clubService.invite(CREATOR_ID, CLUB_ID,
-                new ClubMemberInviteRequest(MEMBER_ID, ClubMembershipRole.MEMBER)))
+                new ClubMemberInviteRequest(MEMBER_ID)))
                 .isInstanceOf(ClubMembershipConflictException.class);
+    }
+
+    @Test
+    void invite_pendingInvitationCannotBeSentAgain() {
+        when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
+        when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
+        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID))
+                .thenReturn(Optional.of(membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.INVITED)));
+
+        assertThatThrownBy(() -> clubService.invite(CREATOR_ID, CLUB_ID,
+                new ClubMemberInviteRequest(MEMBER_ID)))
+                .isInstanceOf(ClubMembershipConflictException.class);
+        verify(membershipRepository, never()).save(any(ClubMembership.class));
+        verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
     }
 
     @Test
     void accept_invitedUserCanAcceptOwnInvitation() {
         var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.INVITED);
+        var response = ClubMembershipResponse.builder()
+                .userId(MEMBER_ID)
+                .role(ClubMembershipRole.MEMBER)
+                .status(ClubMembershipStatus.ACCEPTED)
+                .build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
         when(membershipRepository.save(membership)).thenReturn(membership);
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
+        when(membershipMapper.toResponse(membership)).thenReturn(response);
 
-        clubService.accept(MEMBER_ID, CLUB_ID, MEMBER_ID);
+        var result = clubService.accept(CLUB_ID, MEMBER_ID);
 
+        assertThat(result).isEqualTo(response);
+        assertThat(membership.getRole()).isEqualTo(ClubMembershipRole.MEMBER);
         assertThat(membership.getStatus()).isEqualTo(ClubMembershipStatus.ACCEPTED);
         verify(outboxHelper).saveOutbox(eq(String.valueOf(CLUB_ID)), eq("club"),
                 eq(EventType.CLUB_MEMBER_ACCEPTED), any());
     }
 
     @Test
-    void accept_managerCanAcceptJoinRequest() {
+    void accept_joinRequestedMembershipShouldBeRejected() {
         var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.JOIN_REQUESTED);
+        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
+
+        assertThatThrownBy(() -> clubService.accept(CLUB_ID, MEMBER_ID))
+                .isInstanceOf(ClubMembershipConflictException.class);
+        verify(membershipRepository, never()).save(any(ClubMembership.class));
+    }
+
+    @Test
+    void approve_managerCanApproveJoinRequest() {
+        var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.JOIN_REQUESTED);
+        var response = ClubMembershipResponse.builder()
+                .userId(MEMBER_ID)
+                .role(ClubMembershipRole.MEMBER)
+                .status(ClubMembershipStatus.ACCEPTED)
+                .build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
         when(membershipRepository.save(membership)).thenReturn(membership);
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
+        when(membershipMapper.toResponse(membership)).thenReturn(response);
 
-        clubService.accept(CREATOR_ID, CLUB_ID, MEMBER_ID);
+        var result = clubService.approve(CLUB_ID, MEMBER_ID, CREATOR_ID);
 
+        assertThat(result).isEqualTo(response);
+        assertThat(membership.getRole()).isEqualTo(ClubMembershipRole.MEMBER);
         assertThat(membership.getStatus()).isEqualTo(ClubMembershipStatus.ACCEPTED);
     }
 
     @Test
-    void accept_unrelatedUserIsDenied() {
+    void approve_nonManagerIsDenied() {
         var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.JOIN_REQUESTED);
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
-        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
+        when(membershipRepository.existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(
+                CLUB_ID, 3, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR)).thenReturn(false);
 
-        assertThatThrownBy(() -> clubService.accept(3, CLUB_ID, MEMBER_ID))
+        assertThatThrownBy(() -> clubService.approve(CLUB_ID, MEMBER_ID, 3))
                 .isInstanceOf(ClubAccessDeniedException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
 
     @Test
-    void decline_managerCanDeclineJoinRequest() {
-        var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.JOIN_REQUESTED);
+    void decline_invitedUserDeclinesOwnInvitation() {
+        var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.INVITED);
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
         when(membershipRepository.save(membership)).thenReturn(membership);
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
+        when(membershipRepository.findUserIdsByClubIdAndStatusAndRoleIn(
+                eq(CLUB_ID), eq(ClubMembershipStatus.ACCEPTED), anyList())).thenReturn(List.of(CREATOR_ID));
 
-        clubService.decline(CREATOR_ID, CLUB_ID, MEMBER_ID);
+        clubService.decline(CLUB_ID, MEMBER_ID);
 
+        assertThat(membership.getRole()).isEqualTo(ClubMembershipRole.MEMBER);
         assertThat(membership.getStatus()).isEqualTo(ClubMembershipStatus.DECLINED);
         verify(outboxHelper).saveOutbox(eq(String.valueOf(CLUB_ID)), eq("club"),
                 eq(EventType.CLUB_MEMBER_DECLINED), any());
+        verify(membershipRepository).findUserIdsByClubIdAndStatusAndRoleIn(
+                eq(CLUB_ID), eq(ClubMembershipStatus.ACCEPTED), anyList());
+    }
+
+    @Test
+    void decline_joinRequestedMembershipShouldBeRejected() {
+        var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.JOIN_REQUESTED);
+        when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
+
+        assertThatThrownBy(() -> clubService.decline(CLUB_ID, MEMBER_ID))
+                .isInstanceOf(ClubMembershipConflictException.class);
+        verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
 
     @Test
@@ -472,16 +562,41 @@ class ClubServiceTest {
         var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.INVITED);
         var response = ClubMembershipResponse.builder().userId(MEMBER_ID).status(ClubMembershipStatus.INVITED).build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
-        when(membershipRepository.findAllByClubIdAndStatusIn(
-                CLUB_ID, List.of(ClubMembershipStatus.INVITED), pageable))
+        when(membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
+                CLUB_ID, List.of(ClubMembershipStatus.INVITED),
+                List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER), pageable))
                 .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
         when(membershipMapper.toResponse(membership)).thenReturn(response);
 
-        var result = clubService.members(CLUB_ID, ClubMembershipStatus.INVITED, pageable);
+        var result = clubService.members(CLUB_ID, ClubMembershipStatus.INVITED, null, pageable);
 
         assertThat(result.getContent()).containsExactly(response);
-        verify(membershipRepository).findAllByClubIdAndStatusIn(
-                CLUB_ID, List.of(ClubMembershipStatus.INVITED), pageable);
+        verify(membershipRepository).findAllByClubIdAndStatusInAndRoleIn(
+                CLUB_ID, List.of(ClubMembershipStatus.INVITED),
+                List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER), pageable);
+    }
+
+    @Test
+    void members_canFilterByStatusAndRole() {
+        var pageable = PageRequest.of(0, 20);
+        var membership = membership(MEMBER_ID, ClubMembershipRole.MODERATOR, ClubMembershipStatus.ACCEPTED);
+        var response = ClubMembershipResponse.builder()
+                .userId(MEMBER_ID)
+                .role(ClubMembershipRole.MODERATOR)
+                .status(ClubMembershipStatus.ACCEPTED)
+                .build();
+        when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
+        when(membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
+                CLUB_ID, List.of(ClubMembershipStatus.ACCEPTED), List.of(ClubMembershipRole.MODERATOR), pageable))
+                .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
+        when(membershipMapper.toResponse(membership)).thenReturn(response);
+
+        var result = clubService.members(CLUB_ID, ClubMembershipStatus.ACCEPTED,
+                ClubMembershipRole.MODERATOR, pageable);
+
+        assertThat(result.getContent()).containsExactly(response);
+        verify(membershipRepository).findAllByClubIdAndStatusInAndRoleIn(
+                CLUB_ID, List.of(ClubMembershipStatus.ACCEPTED), List.of(ClubMembershipRole.MODERATOR), pageable);
     }
 
     @Test
@@ -491,12 +606,12 @@ class ClubServiceTest {
         var response = ClubMembershipResponse.builder().clubId(CLUB_ID).userId(MEMBER_ID)
                 .role(ClubMembershipRole.MEMBER).status(ClubMembershipStatus.ACCEPTED).build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
-        when(membershipRepository.findAllByClubIdAndStatusIn(
-                eq(CLUB_ID), anyList(), eq(pageable)))
+        when(membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
+                eq(CLUB_ID), anyList(), anyList(), eq(pageable)))
                 .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
         when(membershipMapper.toResponse(membership)).thenReturn(response);
 
-        var result = clubService.members(CLUB_ID, null, pageable);
+        var result = clubService.members(CLUB_ID, null, null, pageable);
 
         assertThat(result.getContent()).containsExactly(response);
         verify(membershipRepository, never()).existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(

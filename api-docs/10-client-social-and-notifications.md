@@ -83,7 +83,7 @@ Club management event'leri `club.events` topic'inden notification-service'e geli
 | `CLUB_MEMBER_INVITED` | Davet edilen kullanıcı |
 | `CLUB_MEMBER_ACCEPTED` | Kabul edilen kullanıcı |
 | `CLUB_MEMBER_JOIN_REQUESTED` | Club creator ve accepted moderator'lar |
-| `CLUB_MEMBER_DECLINED` | Başvuru sahibi |
+| `CLUB_MEMBER_DECLINED` | Club creator ve accepted moderator'lar |
 | `CLUB_MEMBER_KICKED` | Kicked edilen kullanıcı |
 | `CLUB_MEMBER_MODERATOR_ASSIGNED` | Moderator yapılan kullanıcı |
 | `CLUB_MEMBER_MODERATOR_REMOVED` | Moderator rolü kaldırılan kullanıcı |

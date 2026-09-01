@@ -64,6 +64,53 @@ class ClubControllerIT extends BaseIT {
     }
 
     @Test
+    void searchClubs_returnsOnlyActiveTitleMatches() throws Exception {
+        var firstCreator = saveUser("search-first@example.com", "Search", "First");
+        var secondCreator = saveUser("search-second@example.com", "Search", "Second");
+        var reader = saveUser("search-reader@example.com", "Search", "Reader");
+        createClub(firstCreator, "Debate Lounge", "Discuss technology", ClubVisibility.PUBLIC);
+        createClub(secondCreator, "Cooking Circle", "Debate-free recipes", ClubVisibility.PRIVATE);
+        var deletedClubId = createClub(firstCreator, "Deleted Debate", "Archived", ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(delete("/clubs/{clubId}", deletedClubId), firstCreator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(get("/clubs/search")
+                        .param("query", "debate")
+                        .param("size", "1"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Debate Lounge"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void participatedClubs_returnsOnlyAcceptedMembershipsAndActiveClubs() throws Exception {
+        var firstCreator = saveUser("participated-first@example.com", "Participated", "First");
+        var secondCreator = saveUser("participated-second@example.com", "Participated", "Second");
+        var member = saveUser("participated-member@example.com", "Participated", "Member");
+        var reader = saveUser("participated-reader@example.com", "Participated", "Reader");
+        var acceptedClubId = createClub(firstCreator, "Accepted Club", "Description", ClubVisibility.PUBLIC);
+        var requestedClubId = createClub(secondCreator, "Requested Club", "Description", ClubVisibility.PRIVATE);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", acceptedClubId), member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", requestedClubId), member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
+
+        mockMvc.perform(authenticated(get("/clubs/participated")
+                        .param("userId", member.getId().toString())
+                        .param("size", "20"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(acceptedClubId))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
     void updateAndDelete_areRestrictedToCreatorOrManager() throws Exception {
         var creator = saveUser("owner@example.com", "Club", "Owner");
         var outsider = saveUser("outsider@example.com", "Club", "Outsider");
@@ -108,8 +155,9 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
 
-        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/accept", privateClubId, member.getId()), privateCreator))
-                .andExpect(status().isNoContent());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/approve/{userId}", privateClubId, member.getId()), privateCreator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
 
         assertThat(membershipRepository.findByClubIdAndUserId(privateClubId, member.getId()))
                 .get()
@@ -125,11 +173,15 @@ class ClubControllerIT extends BaseIT {
 
         mockMvc.perform(authenticated(post("/clubs/{clubId}/members/invite", clubId), creator)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ClubMemberInviteRequest(target.getId(), ClubMembershipRole.MEMBER))))
-                .andExpect(status().isNoContent());
+                        .content(toJson(new ClubMemberInviteRequest(target.getId()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MEMBER"))
+                .andExpect(jsonPath("$.status").value("INVITED"));
 
-        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/accept", clubId, target.getId()), target))
-                .andExpect(status().isNoContent());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/accept", clubId), target))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MEMBER"))
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
 
         mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/moderator", clubId, target.getId()), creator))
                 .andExpect(status().isNoContent());
@@ -152,6 +204,27 @@ class ClubControllerIT extends BaseIT {
     }
 
     @Test
+    void invitedMemberCanDeclineOwnInvitation() throws Exception {
+        var creator = saveUser("decline-owner@example.com", "Decline", "Owner");
+        var target = saveUser("decline-target@example.com", "Decline", "Target");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/invite", clubId), creator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ClubMemberInviteRequest(target.getId()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INVITED"));
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/decline", clubId), target))
+                .andExpect(status().isOk());
+
+        assertThat(membershipRepository.findByClubIdAndUserId(clubId, target.getId()))
+                .get()
+                .extracting(membership -> membership.getStatus())
+                .isEqualTo(ClubMembershipStatus.DECLINED);
+    }
+
+    @Test
     void members_areVisibleToAllAuthenticatedUsersAndCanFilterByStatus() throws Exception {
         var creator = saveUser("members-owner@example.com", "Members", "Owner");
         var member = saveUser("members-user@example.com", "Members", "User");
@@ -168,6 +241,14 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.content[0].status").value("ACCEPTED"))
                 .andExpect(jsonPath("$.content[*].userName",
                         containsInAnyOrder("members-owner", "members-user")));
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId)
+                        .param("status", "ACCEPTED")
+                        .param("role", "CREATOR"), creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].userName").value("members-owner"))
+                .andExpect(jsonPath("$.content[0].role").value("CREATOR"));
 
         mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId), outsider))
                 .andExpect(status().isOk())
@@ -232,7 +313,14 @@ class ClubControllerIT extends BaseIT {
 
     private int createClub(com.founder.userservice.entity.user.User creator,
                            ClubVisibility visibility) throws Exception {
-        var request = new ClubCreateRequest("Club " + creator.getId(), "Description", "Rules", visibility);
+        return createClub(creator, "Club " + creator.getId(), "Description", visibility);
+    }
+
+    private int createClub(com.founder.userservice.entity.user.User creator,
+                           String title,
+                           String description,
+                           ClubVisibility visibility) throws Exception {
+        var request = new ClubCreateRequest(title, description, "Rules", visibility);
         var result = mockMvc.perform(authenticated(post("/clubs"), creator)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))

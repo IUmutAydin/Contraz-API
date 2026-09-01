@@ -1,5 +1,6 @@
 package com.founder.userservice.repository.club;
 
+import com.founder.userservice.entity.club.Club;
 import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
@@ -23,12 +24,27 @@ public interface ClubMembershipRepository extends JpaRepository<ClubMembership, 
             join membership.user user
             where membership.club.id = :clubId
               and membership.status in :statuses
+              and membership.role in :roles
               and membership.deleted = false
               and user.deleted = false
             """)
-    Page<ClubMembership> findAllByClubIdAndStatusIn(@Param("clubId") Integer clubId,
+    Page<ClubMembership> findAllByClubIdAndStatusInAndRoleIn(@Param("clubId") Integer clubId,
                                                      @Param("statuses") Collection<ClubMembershipStatus> statuses,
+                                                     @Param("roles") Collection<ClubMembershipRole> roles,
                                                      Pageable pageable);
+
+    @Query("""
+            select membership.club
+            from ClubMembership membership
+            where membership.user.id = :userId
+              and membership.user.deleted = false
+              and membership.status = :status
+              and membership.deleted = false
+              and membership.club.deleted = false
+            """)
+    Page<Club> findParticipatedClubs(@Param("userId") Integer userId,
+                                     @Param("status") ClubMembershipStatus status,
+                                     Pageable pageable);
 
     long countByClubIdAndStatus(Integer clubId, ClubMembershipStatus status);
 
