@@ -3,10 +3,14 @@
 Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error code tabloları ilgili dosyalardadır (01-05, 07, 08).
 
 ## Oy
-- SADECE side=OBSERVER ve status=ACCEPTED katılımcı oy verebilir
-- Oylama OPEN olmalı
-- Oy değiştirilebilir (FOR ↔ AGAINST)
-- OBSERVER olmayanlar (FOR/AGAINST tarafı) oy veremez
+- Team vote (`POST /debates/{id}/vote`) için yalnız side=OBSERVER ve status=ACCEPTED katılımcı oy verebilir
+- Team vote'ta `FOR` veya `AGAINST` seçilir ve oy değiştirilebilir
+- MVP vote (`POST /debates/{id}/mvp-vote`) için side bağımsız status=ACCEPTED katılımcı oy verebilir
+- MVP vote adayı aynı debate içindeki başka bir accepted participant olmalıdır; kullanıcı kendisine oy veremez
+- MVP vote'ta voter yeni bir aday seçerek oyunu değiştirebilir
+- Her iki vote tipi için oylama OPEN ve debate LIVE olmalıdır
+- Team vote ve MVP vote aynı debate içinde birlikte kullanılabilir
+- Team vote aggregation'ı ile MVP vote aggregation'ı birbirinden bağımsızdır
 
 ## Katılımcı
 - PUBLIC debate: join anında ACCEPTED
@@ -19,8 +23,10 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 ## Durum (Debate)
 - DRAFT / SCHEDULED → LIVE (start, CREATOR/MODERATOR)
 - LIVE → COMPLETED (end, CREATOR/MODERATOR)
-- DRAFT / SCHEDULED / LIVE → CANCELLED (cancel, CREATOR/MODERATOR)
+- SCHEDULED → CANCELLED (cancel, CREATOR/MODERATOR)
+- LIVE debate'te `voteStatus=OPEN` iken end yapılamaz; önce vote close yapılmalıdır
 - LIVE → DEPLETED (otomatik, son creator/moderator 300sn sonra)
+- DEPLETED client tarafından başlatılamaz ve vote close yerine geçmez
 - SİLİNMİŞ debate'ler soft-delete
 
 ## Club
@@ -40,9 +46,11 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 - Max 5 MB (config ile değiştirilebilir)
 - Profil resmi: sadece PNG, JPEG, GIF, WebP
 - Dosya adı max 30 karakter
-- Upload URL 5dk, Download URL 15dk geçerli
+- Upload URL 5dk geçerli; download URL public CDN URL'idir ve `?v={updatedAt}` ile version'lanır
+- S3 upload isteğinde API response'undaki `Cache-Control: public, max-age=31536000, immutable` header'ı kullanılmalıdır
 - Confirm 5dk içinde yapılmazsa cleanup
-- Profil resmi eski foto otomatik temizler
+- Profil resmi ve Club banner değişiminde aynı metadata satırı ve sabit object key yeniden kullanılır
+- Profil resmi veya Club banner silindiğinde ilgili object S3'ten kaldırılır ve user-service'teki URL alanı temizlenir
 - Profil resmi **otomatik** güncellenir (file-service event bridge)
 - Client `PUT /user/me/profile` ile pp set edemez (alan artık request'te yok)
 - Profil resmi WS event publish ETMEZ
@@ -82,7 +90,7 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 |-------|-------|
 | Debate oluştur | Herkes |
 | Debate güncelle/sil | CREATOR |
-| start/end/cancel | CREATOR + MODERATOR |
+| start/end/cancel | CREATOR + MODERATOR; cancel yalnız SCHEDULED |
 | invite/approve/kick | CREATOR + MODERATOR |
 | moderator ata/kaldır | SADECE CREATOR |
 | side change | CREATOR + MODERATOR |

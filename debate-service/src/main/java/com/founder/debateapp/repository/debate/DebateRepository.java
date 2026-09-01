@@ -21,7 +21,7 @@ public interface DebateRepository extends JpaRepository<Debate, Integer> {
     @Modifying
     @Query("UPDATE Debate d SET d.status = 'COMPLETED', d.endedAt = :now, " +
             "d.voteStatus = CASE WHEN d.voteStatus = 'OPEN' THEN 'CLOSED' ELSE d.voteStatus END " +
-            "WHERE d.id = :id AND d.status = 'LIVE'")
+            "WHERE d.id = :id AND d.status = 'LIVE' AND d.voteStatus <> 'OPEN'")
     int endIfValid(@Param("id") Integer id, @Param("now") Instant now);
 
     @Modifying

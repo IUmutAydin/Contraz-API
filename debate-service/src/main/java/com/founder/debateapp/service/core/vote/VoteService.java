@@ -7,7 +7,6 @@ import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
 import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.vote.VotingTypeConflictException;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
@@ -43,9 +42,6 @@ public class VoteService {
         var debate = helper.findActiveById(debateId);
         helper.checkLiveStatus(debate);
         helper.checkVoteOpen(debate);
-        if (mvpVoteRepository.existsByDebateId(debateId)) {
-            throw new VotingTypeConflictException();
-        }
         helper.requireAcceptedObserver(debateId, voterId);
 
         var existingVote = voteRepository.findByDebateIdAndVoterId(debateId, voterId);

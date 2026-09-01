@@ -39,7 +39,6 @@ public enum BusinessErrorCodes {
     DATA_INTEGRITY_ERROR(428, CONFLICT, "Data integrity violation"),
     VALIDATION_ERROR(429, BAD_REQUEST, "Validation error"),
     INTERNAL_ERROR(430, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
-    VOTING_TYPE_CONFLICT(431, BAD_REQUEST, "Team and MVP voting cannot run in parallel"),
     MVP_CANDIDATE_NOT_ELIGIBLE(432, BAD_REQUEST, "MVP candidate must be an accepted participant"),
     SELF_VOTE_NOT_ALLOWED(433, BAD_REQUEST, "Participants cannot vote for themselves"),
     ;

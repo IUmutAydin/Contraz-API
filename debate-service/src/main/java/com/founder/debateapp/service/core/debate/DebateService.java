@@ -167,6 +167,9 @@ public class DebateService {
     public void end(Integer debateId, Integer userId) {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, userId);
+        if (debate.getVoteStatus() == VoteStatus.OPEN) {
+            throw new InvalidDebateStatusException("Voting must be closed before debate ends");
+        }
         Instant now = Instant.now();
         int updated = debateRepository.endIfValid(debateId, now);
         if (updated == 0) {
@@ -194,8 +197,8 @@ public class DebateService {
     public void cancel(Integer debateId, Integer userId) {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, userId);
-        if (debate.getStatus() == DebateStatus.COMPLETED || debate.getStatus() == DebateStatus.CANCELLED) {
-            throw new InvalidDebateStatusException("Debate cannot be cancelled from COMPLETED or CANCELLED status");
+        if (debate.getStatus() != DebateStatus.SCHEDULED) {
+            throw new InvalidDebateStatusException("Only scheduled debates can be cancelled");
         }
 
         debate.setStatus(DebateStatus.CANCELLED);

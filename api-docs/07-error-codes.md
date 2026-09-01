@@ -124,7 +124,7 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 | 318 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
 | 319 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 
-## debate-service (400–430)
+## debate-service (400–430, 432–433)
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
@@ -159,6 +159,8 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 | 428 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
 | 429 | 400 | VALIDATION_ERROR | Validation error |
 | 430 | 500 | INTERNAL_ERROR | An unexpected error occurred |
+| 432 | 400 | MVP_CANDIDATE_NOT_ELIGIBLE | MVP candidate must be an accepted participant |
+| 433 | 400 | SELF_VOTE_NOT_ALLOWED | Participants cannot vote for themselves |
 
 ## file-service (500–508)
 

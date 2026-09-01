@@ -9,13 +9,11 @@ import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.exception.error.vote.MvpCandidateNotEligibleException;
 import com.founder.debateapp.exception.error.vote.SelfVoteNotAllowedException;
-import com.founder.debateapp.exception.error.vote.VotingTypeConflictException;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.MvpVoteRepository;
-import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,7 +26,6 @@ import java.util.List;
 public class MvpVoteService {
 
     private final MvpVoteRepository mvpVoteRepository;
-    private final VoteRepository voteRepository;
     private final DebateParticipantRepository participantRepository;
     private final DebateOutcomeRepository outcomeRepository;
     private final EventMapper eventMapper;
@@ -40,9 +37,6 @@ public class MvpVoteService {
         Debate debate = helper.findActiveById(debateId);
         helper.checkLiveStatus(debate);
         helper.checkVoteOpen(debate);
-        if (voteRepository.existsByDebateId(debateId)) {
-            throw new VotingTypeConflictException();
-        }
 
         helper.requireAcceptedParticipant(debateId, voterId);
         Integer candidateId = request.candidateId();

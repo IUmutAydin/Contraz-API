@@ -138,11 +138,11 @@ class DebateSessionControllerIT extends BaseIT {
     }
 
     @Test
-    void cancel_liveDebate_creator_returns200() throws Exception {
+    void cancel_scheduledDebate_creator_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (501, 'Live Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                VALUES (501, 'Scheduled Test', 1, 'SCHEDULED', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
                 """);
 
         mockMvc.perform(post("/debates/501/cancel")
@@ -163,6 +163,47 @@ class DebateSessionControllerIT extends BaseIT {
         var voteStatus = jdbcTemplate.queryForObject(
                 "SELECT vote_status FROM debates WHERE debate_id = 501", String.class);
         assertThat(voteStatus).isEqualTo("CLOSED");
+    }
+
+    @Test
+    void cancel_liveDebate_returns400() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (503, 'Live Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/503/cancel")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isBadRequest());
+
+        var newStatus = jdbcTemplate.queryForObject(
+                "SELECT status FROM debates WHERE debate_id = 503", String.class);
+        assertThat(newStatus).isEqualTo("LIVE");
+    }
+
+    @Test
+    void end_openVote_returns400AndKeepsDebateLive() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (504, 'Open Vote Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+
+        mockMvc.perform(post("/debates/504/end")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isBadRequest());
+
+        var debateState = jdbcTemplate.queryForMap(
+                "SELECT status, vote_status FROM debates WHERE debate_id = 504");
+        assertThat(debateState.get("status")).isEqualTo("LIVE");
+        assertThat(debateState.get("vote_status")).isEqualTo("OPEN");
     }
 
     @Test

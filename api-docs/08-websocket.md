@@ -68,8 +68,9 @@ Native browser WebSocket ve SockJS API'leri handshake sırasında arbitrary `Aut
 | Reaction değiştir | PUT .../react (REST) | REACTION_UPDATED |
 | Reaction sil | DELETE .../react (REST) | REACTION_UPDATED |
 | Oy ver | POST /debates/{id}/vote (REST) | VOTE_CAST |
+| MVP oyu ver | POST /debates/{id}/mvp-vote (REST) | MVP_VOTE_CAST |
 | Oylama aç | POST /debates/{id}/vote/open (REST) | VOTE_OPENED |
-| Oylama kapat | POST /debates/{id}/vote/close (REST) | VOTE_CLOSED |
+| Oylama kapat | POST /debates/{id}/vote/close (REST) | VOTE_CLOSED (team snapshot varsa) + MVP_VOTE_CLOSED (MVP snapshot varsa) |
 | Debate başlat | POST /debates/{id}/start (REST) | DEBATE_STARTED |
 | Debate bitir | POST /debates/{id}/end (REST) | DEBATE_COMPLETED |
 | Debate iptal | POST /debates/{id}/cancel (REST) | DEBATE_CANCELLED |
@@ -138,6 +139,7 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ın�
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 04-interactions.md |
 | REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 04-interactions.md |
 | VOTE_OPENED/CAST/CLOSED | /topic/debate/{id} | Map / VoteCountResponse | 04-interactions.md |
+| MVP_VOTE_CAST/MVP_VOTE_CLOSED | /topic/debate/{id} | List<MvpVoteResult> | 04-interactions.md |
 
 `PARTICIPANT_JOIN_REQUESTED` debate topic'inin broadcast event'idir. Client bu event'i yalnız creator veya moderator rolündeki katılımcılara göstermeli; diğer katılımcılar event'i yok saymalıdır. Notification event'inde kullanılan `recipientUserIds` debate WS payload'ına taşınmaz.
 

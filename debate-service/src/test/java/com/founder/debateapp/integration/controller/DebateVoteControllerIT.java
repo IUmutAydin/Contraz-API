@@ -342,18 +342,24 @@ class DebateVoteControllerIT extends BaseIT {
     }
 
     @Test
-    void castMvpVote_teamVoteExists_returns400() throws Exception {
+    void castMvpVote_withExistingTeamVote_returns200() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (324, 'Voting Type Conflict', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                VALUES (324, 'Team and MVP Votes', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (418, 324, 2, 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW()),
+                       (419, 324, 3, 'AGAINST', 'PARTICIPANT', 'ACCEPTED', NOW())
                 """);
         jdbcTemplate.execute("""
                 INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
                 OVERRIDING SYSTEM VALUE
                 VALUES (508, 324, 2, 'FOR', NOW())
                 """);
-        seedMongoSession(324, "Voting Type Conflict", "LIVE", "PUBLIC");
+        seedMongoSession(324, "Team and MVP Votes", "LIVE", "PUBLIC");
 
         mockMvc.perform(post("/debates/324/mvp-vote")
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -362,12 +368,15 @@ class DebateVoteControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"candidateId\": 3}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(431));
+                .andExpect(status().isOk());
 
         var mvpVoteCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM mvp_votes WHERE debate_id = 324", Integer.class);
-        assertThat(mvpVoteCount).isZero();
+        assertThat(mvpVoteCount).isEqualTo(1);
+
+        var teamVoteCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM votes WHERE debate_id = 324", Integer.class);
+        assertThat(teamVoteCount).isEqualTo(1);
     }
 
     @Test

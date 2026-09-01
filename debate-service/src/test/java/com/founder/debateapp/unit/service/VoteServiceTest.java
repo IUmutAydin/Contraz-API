@@ -9,7 +9,6 @@ import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.participant.NotParticipantException;
 import com.founder.debateapp.exception.error.vote.OnlyObserverCanVoteException;
 import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
-import com.founder.debateapp.exception.error.vote.VotingTypeConflictException;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
@@ -158,20 +157,6 @@ class VoteServiceTest {
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
                 .isInstanceOf(OnlyObserverCanVoteException.class);
-    }
-
-    @Test
-    void castVote_mvpVoteExists_shouldThrowVotingTypeConflict() {
-        var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        when(mvpVoteRepository.existsByDebateId(1)).thenReturn(true);
-
-        assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
-                .isInstanceOf(VotingTypeConflictException.class);
-
-        verify(helper, never()).requireAcceptedObserver(anyInt(), anyInt());
-        verify(voteRepository, never()).save(any());
-        verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
     }
 
     @Test

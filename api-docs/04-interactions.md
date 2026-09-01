@@ -38,10 +38,134 @@ Mevcut Redis-first write yolu debate, argument veya participant varlığını do
 
 | İşlem | Yetki |
 |-------|-------|
-| vote | side=OBSERVER + status=ACCEPTED |
+| team vote (`/vote`) | side=OBSERVER + status=ACCEPTED |
+| MVP vote (`/mvp-vote`) | side bağımsız, status=ACCEPTED |
 | open / close | CREATOR, MODERATOR |
 
-Oy değiştirilebilir; oylama OPEN olmalı.
+Team vote ve MVP vote aynı debate içinde birlikte kullanılabilir; aggregation'ları birbirinden bağımsızdır. Her iki tipte de debate LIVE ve oylama OPEN olmalıdır. Kullanıcı kendi oyunu değiştirebilir.
+
+- Team vote yalnız `OBSERVER` tarafındaki accepted participant'lar tarafından kullanılır ve `FOR`/`AGAINST` seçilir.
+- MVP vote side kısıtı olmadan accepted participant'lar tarafından kullanılır. Oy verilen aday başka bir accepted participant olmalıdır; kullanıcı kendisine oy veremez.
+- MVP vote'ta aynı voter yeni bir aday gönderirse önceki oyu değiştirilir.
+
+## Vote REST Akışı
+
+Tüm vote yazma endpoint'leri `200 OK` ve boş body döner. Güncel sonuç REST response'undan değil, aşağıdaki sonuç endpoint'lerinden veya WebSocket snapshot event'lerinden alınmalıdır.
+
+### Oylamayı açma
+
+`POST /debates/{id}/vote/open`
+
+İstek gövdesi isteğe bağlıdır:
+
+```json
+{
+  "durationSeconds": 60
+}
+```
+
+`durationSeconds` gönderilmezse geri sayım olmadan oylama açılır. Yalnız debate creator'ı veya moderator oylamayı açabilir. Oylama LIVE debate üzerinde açılır.
+
+### Team vote
+
+`POST /debates/{id}/vote`
+
+```json
+{
+  "side": "FOR"
+}
+```
+
+`side` yalnız `FOR` veya `AGAINST` olabilir. Team vote toplamı MVP vote'lardan bağımsızdır.
+
+### MVP vote
+
+`POST /debates/{id}/mvp-vote`
+
+```json
+{
+  "candidateId": 42
+}
+```
+
+`candidateId`, aynı debate içindeki accepted participant'ın user ID'sidir. Voter kendisini seçemez. Aynı voter endpoint'i tekrar çağırarak adayını değiştirebilir.
+
+### Oylamayı kapatma
+
+`POST /debates/{id}/vote/close`
+
+Yalnız creator veya moderator çağırabilir. Kapatma sırasında Redis'teki güncel team ve MVP snapshot'ları alınır; team sonucu ve varsa MVP sonuç listesi `DebateOutcome` içine yazılır. PostgreSQL üzerinde sonradan vote log aggregation yapılmaz.
+
+### Team vote sonucu
+
+`GET /debates/{id}/votes` → `VoteCountResponse`
+
+```json
+{
+  "forVotes": 14,
+  "againstVotes": 10,
+  "totalVotes": 24,
+  "voteStatus": "OPEN",
+  "voteEndsAt": "2026-07-01T19:00:00Z"
+}
+```
+
+Debate `LIVE` ise sonuç Redis snapshot'ından döner. Debate tamamlandıktan sonra sonuç `DebateOutcome` içindeki `forVotes`, `againstVotes` ve `totalVotesCast` alanlarından döner; bu durumda `voteStatus` ve `voteEndsAt` null olabilir. `totalVotes`, team vote toplamıdır ve MVP vote sayısını içermez.
+
+### MVP vote sonucu
+
+`GET /debates/{id}/mvp-votes` → `List<MvpVoteResult>`
+
+```json
+[
+  {
+    "userId": 42,
+    "userName": "alice",
+    "profilePictureId": "pp-42",
+    "voteCount": 7
+  },
+  {
+    "userId": 57,
+    "userName": "bob",
+    "profilePictureId": null,
+    "voteCount": 4
+  }
+]
+```
+
+Liste oy sayısına göre azalan sıralanır; eşitlikte `userId` artan sıralama kullanılır. Bu liste ham voter log'larını değil, aday bazlı vote aggregation'ını döner. `LIVE` debate'te kaynak Redis'tir. Debate tamamlandıktan sonra aynı liste `DebateOutcome.mvpVotes` JSONB alanından döner. MVP oyu yoksa endpoint boş liste döner.
+
+`GET /debates/{id}` cevabındaki `outcome` alanı da aynı MVP listesini `outcome.mvpVotes` içinde taşır. `outcome` içindeki `totalVotesCast`, `forVotes`, `againstVotes` ve `resultType` team vote sonucuna aittir; `mvpVotes` bunlardan bağımsızdır. Debate canlıyken detail cevabındaki `outcome.mvpVotes` Redis snapshot'ı ile güncellenebilir. Debate tamamlandığında MVP oylaması kullanılmadıysa `mvpVotes` null olabilir; buna karşılık MVP sonuç endpoint'i boş liste döndürür.
+
+Tamamlanmış debate detail örneği:
+
+```json
+{
+  "status": "COMPLETED",
+  "outcome": {
+    "winningSide": "FOR",
+    "resultType": "WINNER",
+    "totalVotesCast": 24,
+    "forVotes": 14,
+    "againstVotes": 10,
+    "decidedAt": "2026-07-01T19:00:05Z",
+    "mvpVotes": [
+      {
+        "userId": 42,
+        "userName": "alice",
+        "profilePictureId": "pp-42",
+        "voteCount": 7
+      }
+    ]
+  }
+}
+```
+
+### End ve cancel koşulları
+
+- `POST /debates/{id}/end`: yalnız `LIVE` debate'i bitirir ve creator/moderator çağırabilir. `voteStatus=OPEN` ise `400` (`INVALID_DEBATE_STATUS`) döner; önce `/vote/close` çağrılmalıdır. Kapatılmış veya hiç açılmamış oylamada end devam eder.
+- `POST /debates/{id}/cancel`: yalnız `SCHEDULED` debate için geçerlidir ve creator/moderator çağırabilir. `DRAFT`, `LIVE`, `COMPLETED`, `CANCELLED` veya `DEPLETED` durumlarında `400` (`INVALID_DEBATE_STATUS`) döner. Cancel, `DebateOutcome` oluşturmaz; `/votes` sıfır sayımlı response, `/mvp-votes` ise boş liste döndürür.
+- `DEPLETED`, son creator/moderator ayrıldıktan sonra çalışan otomatik orphan-room temizliğidir; client tarafından çağrılmaz ve manuel vote close yerine geçmez.
 
 ## WS Event'leri
 
@@ -99,9 +223,11 @@ ReactionSnapshot: `argumentId` (String), `reactionCounts` (Map<String,Integer>),
 |-------|-----------------|------|
 | `VOTE_OPENED` | POST /debates/{id}/vote/open | Map(debateId, voteStatus) |
 | `VOTE_CAST` | POST /debates/{id}/vote | VoteCountResponse |
-| `VOTE_CLOSED` | POST /debates/{id}/vote/close | VoteCountResponse |
+| `MVP_VOTE_CAST` | POST /debates/{id}/mvp-vote | List<MvpVoteResult> |
+| `VOTE_CLOSED` | POST /debates/{id}/vote/close | VoteCountResponse (team snapshot varsa) |
+| `MVP_VOTE_CLOSED` | POST /debates/{id}/vote/close | List<MvpVoteResult> (MVP snapshot varsa) |
 
-Vote akışı REST ile PG'ye yazılır, outbox + Kafka üzerinden ilerler; `VOTE_OPENED` `debate-websocket-sync` consumer'ından, `VOTE_CAST`/`VOTE_CLOSED` `debate-cache-sync` consumer'ından yayınlanır.
+Vote akışı REST ile PG log'una yazılır, outbox + Kafka üzerinden ilerler. `VOTE_OPENED` `debate-websocket-sync` consumer'ından, `VOTE_CAST`/`MVP_VOTE_CAST`/`VOTE_CLOSED`/`MVP_VOTE_CLOSED` ise `debate-cache-sync` consumer'ından yayınlanır. Event data'sı ilgili anın Redis snapshot'ıdır; client gerektiğinde REST sonuç endpoint'i ile yeniden senkronize olmalıdır.
 
 ## Cursor-Based Pagination
 
@@ -146,8 +272,13 @@ Açıklamalar: `07-error-codes.md`. Burada sadece numaralar + isim:
 | PUT /debates/{id}/argument/{argId}/react | 400 validation, 417 REACTION_NOT_FOUND |
 | DELETE /debates/{id}/argument/{argId}/react | 417 REACTION_NOT_FOUND |
 | POST /debates/{id}/vote | 400, 415 ONLY_OBSERVER_CAN_VOTE, 418 VOTING_NOT_OPEN |
+| POST /debates/{id}/mvp-vote | 400 validation, 432 MVP_CANDIDATE_NOT_ELIGIBLE, 433 SELF_VOTE_NOT_ALLOWED, 403 DEBATE_NOT_LIVE, NOT_PARTICIPANT, VOTING_NOT_OPEN |
 | POST /debates/{id}/vote/open | 400, 409 NOT_CREATOR_OR_MODERATOR |
 | POST /debates/{id}/vote/close | 400, 409 NOT_CREATOR_OR_MODERATOR |
+| GET /debates/{id}/votes | 401, 404 DEBATE_NOT_FOUND |
+| GET /debates/{id}/mvp-votes | 401, 404 DEBATE_NOT_FOUND |
+| POST /debates/{id}/end | 400, 409, 411 INVALID_DEBATE_STATUS (`voteStatus=OPEN` dahil) |
+| POST /debates/{id}/cancel | 400, 409, 411 INVALID_DEBATE_STATUS (yalnız SCHEDULED) |
 
 Detay: Swagger → Debate Chat, Debate Action, Debate Vote
 

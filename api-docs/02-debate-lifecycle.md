@@ -5,9 +5,7 @@
 DRAFT ───────┐
              ├──start──▶ LIVE ──end──▶ COMPLETED
 SCHEDULED ───┘             │
-     │                     └──cancel──▶ CANCELLED
      └──cancel──▶ CANCELLED
-DRAFT ─────────cancel──────▶ CANCELLED
 
 LIVE ──(son creator/mod, 300sn)──▶ DEPLETED
 
@@ -19,6 +17,15 @@ LIVE ──(son creator/mod, 300sn)──▶ DEPLETED
 | DEPLETED | Otomatik (300sn grace period) |
 
 DEPLETED mekanizması için → Detay: 09-presence.md
+
+### End ve cancel koşulları
+
+- `POST /debates/{id}/end` yalnız `LIVE` debate üzerinde creator veya moderator tarafından çağrılabilir.
+- Debate'in `voteStatus` değeri `OPEN` ise end reddedilir (`400`, `INVALID_DEBATE_STATUS`). Client önce `POST /debates/{id}/vote/close` çağırmalı, ardından end isteği göndermelidir.
+- Oylama hiç açılmamış veya daha önce kapatılmışsa end işlemi devam eder. Oylama kapanırken Redis snapshot'ı `DebateOutcome` içine yazılmışsa bu outcome korunur.
+- `POST /debates/{id}/cancel` yalnız `SCHEDULED` debate üzerinde creator veya moderator tarafından çağrılabilir. `DRAFT`, `LIVE`, `COMPLETED`, `CANCELLED` ve `DEPLETED` durumları cancel için geçersizdir (`400`, `INVALID_DEBATE_STATUS`).
+- Cancel edilen debate için `DebateOutcome` oluşturulmaz; sonuç endpoint'leri boş sonuç döndürür.
+- `DEPLETED`, son creator/moderator ayrıldıktan sonra çalışan otomatik orphan-room temizliğidir. Client bu geçişi başlatamaz; vote close yerine kullanılmaz.
 
 ## Oluşturma
 

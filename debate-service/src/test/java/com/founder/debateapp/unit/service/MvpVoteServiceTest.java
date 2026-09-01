@@ -17,14 +17,12 @@ import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
 import com.founder.debateapp.exception.error.vote.MvpCandidateNotEligibleException;
 import com.founder.debateapp.exception.error.vote.SelfVoteNotAllowedException;
 import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.vote.VotingTypeConflictException;
 import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.MvpVoteRepository;
-import com.founder.debateapp.repository.debate.VoteRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.vote.MvpVoteService;
 import org.junit.jupiter.api.Test;
@@ -53,7 +51,6 @@ import static org.mockito.Mockito.when;
 class MvpVoteServiceTest {
 
     @Mock private MvpVoteRepository mvpVoteRepository;
-    @Mock private VoteRepository voteRepository;
     @Mock private DebateParticipantRepository participantRepository;
     @Mock private DebateOutcomeRepository outcomeRepository;
     @Mock private EventMapper eventMapper;
@@ -133,24 +130,10 @@ class MvpVoteServiceTest {
     }
 
     @Test
-    void castVote_teamVoteExists_shouldRejectMvpVote() {
-        var debate = liveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        when(voteRepository.existsByDebateId(1)).thenReturn(true);
-
-        assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
-                .isInstanceOf(VotingTypeConflictException.class);
-
-        verify(helper, never()).requireAcceptedParticipant(anyInt(), anyInt());
-        verify(mvpVoteRepository, never()).save(any());
-    }
-
-    @Test
     void castVote_candidateNotFound_shouldRejectMvpVote() {
         var debate = liveDebate(1);
         var voter = participant(1, 10, ParticipantStatus.ACCEPTED);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(voteRepository.existsByDebateId(1)).thenReturn(false);
         when(helper.requireAcceptedParticipant(1, 10)).thenReturn(voter);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
 
@@ -168,7 +151,7 @@ class MvpVoteServiceTest {
         assertThatThrownBy(() -> service.castVote(99, 10, new MvpVoteRequest(20)))
                 .isInstanceOf(DebateNotFoundException.class);
 
-        verifyNoInteractions(voteRepository, participantRepository, mvpVoteRepository, outboxHelper);
+        verifyNoInteractions(participantRepository, mvpVoteRepository, outboxHelper);
     }
 
     @Test
@@ -180,7 +163,7 @@ class MvpVoteServiceTest {
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
                 .isInstanceOf(DebateNotLiveException.class);
 
-        verifyNoInteractions(voteRepository, participantRepository, mvpVoteRepository, outboxHelper);
+        verifyNoInteractions(participantRepository, mvpVoteRepository, outboxHelper);
     }
 
     @Test
@@ -192,14 +175,13 @@ class MvpVoteServiceTest {
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
                 .isInstanceOf(VotingNotOpenException.class);
 
-        verifyNoInteractions(voteRepository, participantRepository, mvpVoteRepository, outboxHelper);
+        verifyNoInteractions(participantRepository, mvpVoteRepository, outboxHelper);
     }
 
     @Test
     void castVote_voterNotAccepted_shouldRejectVote() {
         var debate = liveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(voteRepository.existsByDebateId(1)).thenReturn(false);
         when(helper.requireAcceptedParticipant(1, 10)).thenThrow(new NotParticipantException());
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
@@ -236,7 +218,6 @@ class MvpVoteServiceTest {
 
     private void stubValidVote(Debate debate, DebateParticipant voter, DebateParticipant candidate) {
         when(helper.findActiveById(debate.getId())).thenReturn(debate);
-        when(voteRepository.existsByDebateId(debate.getId())).thenReturn(false);
         when(helper.requireAcceptedParticipant(debate.getId(), voter.getUserId())).thenReturn(voter);
         when(participantRepository.findByDebateIdAndUserId(debate.getId(), candidate.getUserId()))
                 .thenReturn(Optional.of(candidate));
