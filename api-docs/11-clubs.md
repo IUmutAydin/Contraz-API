@@ -8,7 +8,7 @@ Club özelliği tek bir servis yerine user-service merkezli ve event-driven olar
 |--------|------------|
 | user-service | Canonical Club ve ClubMembership kayıtları, üyelik lifecycle'ı ve club event üretimi |
 | debate-service | Club ve ClubMembership'in local projection'ı, debate üzerindeki nullable local `club_id`, CLUB scope ve lifecycle recipient merge'i |
-| file-service | Club banner metadata'sı, presigned upload/confirm, S3 cleanup ve banner event üretimi |
+| file-service | Club banner metadata'sı, presigned upload/confirm/delete, S3 cleanup ve banner event üretimi |
 | notification-service | Seçili club event'lerini kişisel notification inbox'ına yazma ve WebSocket delivery |
 
 Servisler arasında senkron REST çağrısı yoktur. User ve club kimlikleri servisler arasında plain `Integer` olarak taşınır. Debate-service içindeki `debates.club_id`, yalnızca aynı servisteki local `clubs` tablosuna FK'dir.
@@ -49,6 +49,8 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 | POST | `/clubs/{clubId}/members/{userId}/moderator` | Accepted üyeye moderator rolü verir |
 | DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Moderator rolünü kaldırır |
 | GET | `/clubs/{clubId}/members` | Tüm authenticated kullanıcılar için status filtreli üyelik listesi; silinmiş kullanıcılar hariç |
+
+`/clubs/search` için `query` 2–50 karakter olmalıdır ve yalnızca `title` alanında case-insensitive içerik eşleşmesi aranır. Her iki liste endpoint'i Spring Pageable'ın `page`, `size` ve `sort` parametrelerini kabul eder; varsayılan sayfa boyutu 20'dir ve servis üst sınırı 50'dir. `/clubs/participated` yalnız `ACCEPTED` ve silinmemiş membership kayıtlarını, ayrıca silinmemiş club'ları döndürür; `INVITED`, `JOIN_REQUESTED`, `DECLINED`, `KICKED` ve `LEFT` kayıtları dahil edilmez.
 
 Membership response'ları `membershipId`, `clubId`, `userId`, `userName`, `firstName`, `lastName` ve `profilePictureId` alanlarını taşır. Kullanıcı ve profil ilişkileri `LAZY` yüklenir; liste sorgusu silinmiş kullanıcıları dışlar.
 
@@ -101,6 +103,12 @@ Topic, aggregate type routing ve consumer group matrisi için [`debezium/DEBEZIU
 
 Banner akışı profile picture akışına paraleldir:
 
+| Method | Endpoint | Açıklama |
+|--------|----------|----------|
+| POST | `/files/clubs/{clubId}/banner` | Club creator veya accepted moderator için presigned upload URL oluşturur |
+| POST | `/files/clubs/{clubId}/banner/{fileId}/confirm` | Banner nesnesini doğrular ve `bannerUrl` döner |
+| DELETE | `/files/clubs/{clubId}/banner` | Banner'ı siler ve `bannerRef` alanını temizler |
+
 ```text
 presigned upload URL
     -> client doğrudan S3'e yükler
@@ -110,7 +118,11 @@ presigned upload URL
     -> user-service Club.bannerRef güncellemesi
 ```
 
-Banner metadata'sı file-service'teki `club_banner_metadata` tablosunda tutulur. `clubId` için cross-service FK yoktur. Profile picture ve club banner cleanup işlemleri aynı `FileCleanupScheduler` üzerinden yürütülür.
+Banner metadata'sı file-service'teki `club_banner_metadata` tablosunda tutulur. `clubId` için cross-service FK yoktur. Yeni banner kayıtlarının object key'i `clubs/{clubId}/banner` şeklindedir; legacy UUID key'leri korunur. Banner değiştirildiğinde aynı metadata satırı ve object key kullanılır.
+
+Confirm response içindeki `bannerUrl`, public CDN URL'idir ve `?v={updatedAt}` query parametresini taşır. `Cache-Control: public, max-age=31536000, immutable` değeri upload response'undaki `cacheControl` alanından alınarak doğrudan S3 PUT isteğinde gönderilmelidir. Client her istekte yeni timestamp üretmemelidir; yeni `v` yalnız confirm sonrası oluşan güncel URL ile gelir.
+
+Silme endpoint'i `204 No Content` döner, metadata'yı soft-delete eder ve `ClubBannerDeletedEvent` ile user-service'teki `Club.bannerRef` alanının `null` yapılmasını sağlar. Profile picture endpoint'leri, cache header'ı ve event payload'ları için [`05-file-upload.md`](05-file-upload.md) esas alınmalıdır.
 
 Detay: [`05-file-upload.md`](05-file-upload.md)
 
