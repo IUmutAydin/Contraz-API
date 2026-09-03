@@ -1,105 +1,49 @@
 # Hata Kodları
 
-Business error kodları servis bazında ayrılmıştır. Kod aralıkları servisler arasında çakışmaz ve her servis kendi aralığında ardışık değerler kullanır.
+## Ortak response sözleşmesi
 
-Aynı business anlamı taşıyan hatalarda servisler aynı HTTP status ve stable enum anlamını korur; sayısal code servis aralığına aittir ve servisler arasında aynı olmak zorunda değildir. Client code'u servis bağlamıyla birlikte değerlendirmelidir.
-
-## Kod aralıkları
-
-| Aralık | Servis |
-|--------|--------|
-| 300–319 | user-service |
-| 400–430 | debate-service |
-| 500–508 | file-service |
-| 600–604 | notification-service |
-| 700 | api-gateway |
-
-## Response formatları
-
-### user-service ve debate-service
+Tüm HTTP servisleri ve API gateway aynı hata response gövdesini kullanır. `businessErrorCode` geriye dönük sayısal uyumluluk alanıdır; yeni istemciler makine tarafından işlenecek stabil `code` alanını kullanmalıdır.
 
 | Alan | Tip | Açıklama |
 |------|-----|----------|
-| `timestamp` | Instant | Hata zamanı |
-| `businessErrorCode` | Integer | Servis business hata kodu |
-| `businessErrorDescription` | String | Kodun sabit açıklaması |
-| `error` | String | İşlem veya hata mesajı |
-| `validationErrors` | Set<String> | Bean Validation hataları |
-| `errors` | Map<String,String> | Alan bazlı hatalar |
-
-### file-service
-
-| Alan | Tip | Açıklama |
-|------|-----|----------|
-| `timestamp` | Instant | Hata zamanı |
+| `timestamp` | Instant | Hatanın üretildiği zaman |
 | `status` | int | HTTP status kodu |
-| `error` | String | HTTP hata adı |
-| `code` | String | Business hata kodunun sayısal değeri |
-| `message` | String | Hata mesajı |
+| `code` | String | Stabil business hata kodu; enum adı |
+| `businessErrorCode` | Integer | Servis içi sayısal uyumluluk kodu |
+| `title` | String | Kodun güvenli ve sabit açıklaması |
+| `message` | String | İstek bağlamındaki güvenli açıklama |
 | `path` | String | İstek yolu |
+| `validationErrors` | Map<String,List<String>> | Alan bazlı doğrulama hataları |
 
-### notification-service
+Boş alanlar JSON’a yazılmaz. `validationErrors` yalnızca doğrulama hatalarında doldurulur.
 
-| Alan | Tip | Açıklama |
-|------|-----|----------|
-| `timestamp` | Instant | Hata zamanı |
-| `businessErrorCode` | Integer | Servis business hata kodu |
-| `businessErrorDescription` | String | Kodun sabit açıklaması |
-| `error` | String | Hata adı |
-| `description` | String | Hata mesajı |
-| `validationErrors` | Set<String> | Validation hataları |
+Response body üretimi MVC servislerinde `ErrorResponseFactory`, Security callback response yazımı ise `ErrorResponseWriter` üzerinden yapılır. API gateway’in reactive filtreleri de aynı sorumluluk ayrımıyla gateway’e ait factory ve writer’ı kullanır.
 
-### api-gateway
+İç exception ayrıntıları loglanır; beklenmeyen hatalarda istemciye yalnızca güvenli genel mesaj döner. Domain hatalarında `message`, domain’in kullanıcıya gösterilebilir açıklamasıdır.
 
-| Alan | Tip | Açıklama |
-|------|-----|----------|
-| `timestamp` | Instant | Hata zamanı |
-| `businessErrorCode` | Integer | Gateway business hata kodu |
-| `businessErrorDescription` | String | Kodun sabit açıklaması |
-| `error` | String | Kullanıcıya dönen hata mesajı |
+## Kodların yorumu
 
-## Örnekler
+Sayısal kodlar servisler arasında global olarak unique değildir. Aynı iş anlamı farklı servislerde aynı enum adı, HTTP status ve açıklama ile korunur; servis bazlı kod aralıkları mevcut client uyumluluğu nedeniyle farklı olabilir.
 
-### debate-service
+| Servis | Kod aralığı |
+|--------|-------------|
+| api-gateway | 700–702 |
+| user-service | 300–323 |
+| debate-service | 300–433, 490–491 |
+| file-service | 300–301, 500–510 |
+| notification-service | 600–607 |
 
-```json
-{
-  "timestamp": "2026-06-13T10:15:30Z",
-  "businessErrorCode": 415,
-  "businessErrorDescription": "Only observers can vote",
-  "error": "Only observers can vote"
-}
-```
+## Downstream security kodları
 
-### file-service
+| Servis | Authentication required | Access denied |
+|--------|-------------------------|--------------|
+| debate-service | 300 / 401 | 301 / 403 |
+| file-service | 300 / 401 | 301 / 403 |
+| notification-service | 605 / 401 | 606 / 403 |
+| user-service | 320 / 401 | 321 / 403 |
+| api-gateway | 700 / 401 | JWT geçersiz: 701 / 401 |
 
-```json
-{
-  "timestamp": "2026-06-13T10:15:30Z",
-  "status": 404,
-  "error": "Not Found",
-  "code": "500",
-  "message": "File not found with id: 99",
-  "path": "/files/profile-pictures/99"
-}
-```
-
-### api-gateway — HTTP 429
-
-Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşağıdaki body ile döner:
-
-```json
-{
-  "timestamp": "2026-06-13T10:15:30Z",
-  "businessErrorCode": 700,
-  "businessErrorDescription": "Too many requests",
-  "error": "Too many requests"
-}
-```
-
-429 gateway'de `RateLimiterFilter` tarafından üretilir. Route'a göre Redis fixed-window counter uygulanır; limit aşımında backend servislerine istek iletilmez.
-
-## user-service (300–319)
+## user-service
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
@@ -123,8 +67,12 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 | 317 | 400 | VALIDATION_ERROR | Validation error |
 | 318 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
 | 319 | 500 | INTERNAL_ERROR | An unexpected error occurred |
+| 320 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
+| 321 | 403 | ACCESS_DENIED | Access to this resource is denied |
+| 322 | 400 | INVALID_PARAMETER | Request parameter is invalid |
+| 323 | 400 | INVALID_REQUEST | Request is invalid |
 
-## debate-service (400–430, 432–433)
+## debate-service
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
@@ -161,8 +109,10 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 | 430 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 | 432 | 400 | MVP_CANDIDATE_NOT_ELIGIBLE | MVP candidate must be an accepted participant |
 | 433 | 400 | SELF_VOTE_NOT_ALLOWED | Participants cannot vote for themselves |
+| 490 | 400 | INVALID_PARAMETER | Request parameter is invalid |
+| 491 | 400 | INVALID_REQUEST | Request is invalid |
 
-## file-service (500–508)
+## file-service
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
@@ -175,8 +125,10 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 | 506 | 400 | VALIDATION_ERROR | Validation error |
 | 507 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
 | 508 | 500 | INTERNAL_ERROR | An unexpected error occurred |
+| 509 | 400 | INVALID_PARAMETER | Request parameter is invalid |
+| 510 | 400 | INVALID_REQUEST | Request is invalid |
 
-## notification-service (600–604)
+## notification-service
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
@@ -185,9 +137,61 @@ Rate limit aşıldığında response HTTP 429, `Retry-After` başlığı ve aşa
 | 602 | 400 | VALIDATION_ERROR | Validation error |
 | 603 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
 | 604 | 500 | INTERNAL_ERROR | An unexpected error occurred |
+| 605 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
+| 606 | 403 | ACCESS_DENIED | Access to this resource is denied |
+| 607 | 400 | INVALID_PARAMETER | Request parameter is invalid |
 
-## api-gateway (700)
+## api-gateway
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
-| 700 | 429 | RATE_LIMIT_EXCEEDED | Too many requests |
+| 700 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
+| 701 | 401 | INVALID_TOKEN | Access token is invalid or expired |
+| 702 | 429 | RATE_LIMIT_EXCEEDED | Too many requests |
+
+## Örnek — business hata
+
+```json
+{
+  "timestamp": "2026-09-03T10:15:30Z",
+  "status": 403,
+  "code": "ONLY_OBSERVER_CAN_VOTE",
+  "businessErrorCode": 415,
+  "title": "Only observers can vote",
+  "message": "Only observers can vote",
+  "path": "/api/v1/debates/42/vote"
+}
+```
+
+## Örnek — validation hatası
+
+```json
+{
+  "timestamp": "2026-09-03T10:15:30Z",
+  "status": 400,
+  "code": "VALIDATION_ERROR",
+  "businessErrorCode": 317,
+  "title": "Validation error",
+  "message": "Validation error",
+  "path": "/api/v1/auth/register",
+  "validationErrors": {
+    "email": ["must be a well-formed email address"]
+  }
+}
+```
+
+## Örnek — gateway rate limit
+
+Rate limit aşıldığında gateway HTTP 429 ve `Retry-After` başlığı döner. Backend servisine istek iletilmez.
+
+```json
+{
+  "timestamp": "2026-09-03T10:15:30Z",
+  "status": 429,
+  "code": "RATE_LIMIT_EXCEEDED",
+  "businessErrorCode": 702,
+  "title": "Too many requests",
+  "message": "Too many requests",
+  "path": "/api/v1/debates"
+}
+```
