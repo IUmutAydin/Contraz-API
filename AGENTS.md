@@ -68,7 +68,7 @@
 | Kafka | 7.6.1 | Inter-service mesajlaşma |
 | Flyway | managed | DB Migration (sadece PG) |
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
-| Testcontainers | 1.20.4 | Integration testleri |
+| Testcontainers | 1.21.4 | Integration testleri |
 | jjwt | 0.12.6 | JWT kütüphanesi |
 | AWS SDK v2 | 2.31.8 | S3-compatible storage (MinIO / Cloudflare R2) |
 | Redis OM Spring | latest | Redis document repository (debate-service) |

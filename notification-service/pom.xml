@@ -15,7 +15,7 @@
     <description>Persistent notification inbox service</description>
     <properties>
         <java.version>21</java.version>
-        <testcontainers.version>1.20.4</testcontainers.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
         <spring-cloud.version>2025.1.1</spring-cloud.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <springdoc.version>3.0.2</springdoc.version>
