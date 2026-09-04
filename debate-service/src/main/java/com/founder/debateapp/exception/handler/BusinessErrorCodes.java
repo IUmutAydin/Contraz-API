@@ -7,8 +7,8 @@ import static org.springframework.http.HttpStatus.*;
 
 public enum BusinessErrorCodes {
 
-    AUTHENTICATION_REQUIRED(300, UNAUTHORIZED, "Authentication is required"),
-    ACCESS_DENIED(301, FORBIDDEN, "Access to this resource is denied"),
+    AUTHENTICATION_REQUIRED(434, UNAUTHORIZED, "Authentication is required"),
+    ACCESS_DENIED(435, FORBIDDEN, "Access to this resource is denied"),
     DEBATE_NOT_FOUND(400, NOT_FOUND, "Debate not found"),
     DEBATE_NOT_LIVE(401, FORBIDDEN, "Debate is not live"),
     DEBATE_ACCESS_DENIED(402, FORBIDDEN, "You do not have access to this debate"),

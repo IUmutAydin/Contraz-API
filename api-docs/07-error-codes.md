@@ -29,19 +29,19 @@ Sayısal kodlar servisler arasında global olarak unique değildir. Aynı iş an
 |--------|-------------|
 | api-gateway | 700–702 |
 | user-service | 300–323 |
-| debate-service | 300–433, 490–491 |
-| file-service | 300–301, 500–510 |
+| debate-service | 400–430, 432–435, 490–491 |
+| file-service | 500–512 |
 | notification-service | 600–607 |
 
 ## Downstream security kodları
 
-| Servis | Authentication required | Access denied |
+| Servis | Authentication required | Authorization / token error |
 |--------|-------------------------|--------------|
-| debate-service | 300 / 401 | 301 / 403 |
-| file-service | 300 / 401 | 301 / 403 |
+| debate-service | 434 / 401 | 435 / 403 |
+| file-service | 511 / 401 | 512 / 403 |
 | notification-service | 605 / 401 | 606 / 403 |
 | user-service | 320 / 401 | 321 / 403 |
-| api-gateway | 700 / 401 | JWT geçersiz: 701 / 401 |
+| api-gateway | 700 / 401 | Invalid token: 701 / 401 |
 
 ## user-service
 
@@ -109,6 +109,8 @@ Sayısal kodlar servisler arasında global olarak unique değildir. Aynı iş an
 | 430 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 | 432 | 400 | MVP_CANDIDATE_NOT_ELIGIBLE | MVP candidate must be an accepted participant |
 | 433 | 400 | SELF_VOTE_NOT_ALLOWED | Participants cannot vote for themselves |
+| 434 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
+| 435 | 403 | ACCESS_DENIED | Access to this resource is denied |
 | 490 | 400 | INVALID_PARAMETER | Request parameter is invalid |
 | 491 | 400 | INVALID_REQUEST | Request is invalid |
 
@@ -127,13 +129,15 @@ Sayısal kodlar servisler arasında global olarak unique değildir. Aynı iş an
 | 508 | 500 | INTERNAL_ERROR | An unexpected error occurred |
 | 509 | 400 | INVALID_PARAMETER | Request parameter is invalid |
 | 510 | 400 | INVALID_REQUEST | Request is invalid |
+| 511 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
+| 512 | 403 | ACCESS_DENIED | Access to this resource is denied |
 
 ## notification-service
 
 | Code | HTTP | Enum adı | Açıklama |
 |------|------|----------|----------|
 | 600 | 404 | NOTIFICATION_NOT_FOUND | Notification not found |
-| 601 | 400 | INVALID_REQUEST | Notification request is invalid |
+| 601 | 400 | INVALID_REQUEST | Request is invalid |
 | 602 | 400 | VALIDATION_ERROR | Validation error |
 | 603 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
 | 604 | 500 | INTERNAL_ERROR | An unexpected error occurred |

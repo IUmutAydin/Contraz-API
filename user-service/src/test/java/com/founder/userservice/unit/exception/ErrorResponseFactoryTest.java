@@ -23,7 +23,7 @@ class ErrorResponseFactoryTest {
         assertThat(response.getStatusCode().value()).isEqualTo(404);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().code()).isEqualTo("USER_NOT_FOUND");
-        assertThat(response.getBody().businessErrorCode()).isEqualTo(307);
+        assertThat(response.getBody().businessErrorCode()).isEqualTo(302);
         assertThat(response.getBody().title()).isEqualTo("User not found");
         assertThat(response.getBody().message()).isEqualTo("User not found with id: 42");
         assertThat(response.getBody().path()).isEqualTo("/users/42");

@@ -14,8 +14,8 @@ class BusinessErrorCodesTest {
     }
 
     @Test
-    void commonCodes_areAvailableForDownstreamSecurity() {
-        assertThat(BusinessErrorCodes.AUTHENTICATION_REQUIRED.getCode()).isEqualTo(300);
-        assertThat(BusinessErrorCodes.ACCESS_DENIED.getCode()).isEqualTo(301);
+    void securityCodes_areServiceSpecific() {
+        assertThat(BusinessErrorCodes.AUTHENTICATION_REQUIRED.getCode()).isEqualTo(434);
+        assertThat(BusinessErrorCodes.ACCESS_DENIED.getCode()).isEqualTo(435);
     }
 }

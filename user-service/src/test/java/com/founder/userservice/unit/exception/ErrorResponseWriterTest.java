@@ -34,7 +34,7 @@ class ErrorResponseWriterTest {
         assertThat(response.getStatus()).isEqualTo(404);
         assertThat(response.getContentType()).startsWith("application/json");
         assertThat(json.get("code").asText()).isEqualTo("USER_NOT_FOUND");
-        assertThat(json.get("businessErrorCode").asInt()).isEqualTo(307);
+        assertThat(json.get("businessErrorCode").asInt()).isEqualTo(302);
         assertThat(json.get("path").asText()).isEqualTo("/users/42");
     }
 

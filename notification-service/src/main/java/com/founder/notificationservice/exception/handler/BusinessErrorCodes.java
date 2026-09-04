@@ -13,7 +13,7 @@ import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 public enum BusinessErrorCodes {
 
     NOTIFICATION_NOT_FOUND(600, NOT_FOUND, "Notification not found"),
-    INVALID_REQUEST(601, BAD_REQUEST, "Notification request is invalid"),
+    INVALID_REQUEST(601, BAD_REQUEST, "Request is invalid"),
     VALIDATION_ERROR(602, BAD_REQUEST, "Validation error"),
     DATA_INTEGRITY_ERROR(603, CONFLICT, "Data integrity violation"),
     INTERNAL_ERROR(604, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),

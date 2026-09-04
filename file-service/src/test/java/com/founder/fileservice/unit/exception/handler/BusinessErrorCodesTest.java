@@ -9,11 +9,13 @@ import static org.springframework.http.HttpStatus.*;
 class BusinessErrorCodesTest {
 
     @Test
-    void codes_areSequentialWithinFileRange() {
+    void fileCodes_areSequentialWithinFileRange() {
         var values = BusinessErrorCodes.values();
-        for (int index = 0; index < values.length; index++) {
-            assertThat(values[index].getCode()).isEqualTo(500 + index);
+        for (int index = 2; index < values.length; index++) {
+            assertThat(values[index].getCode()).isEqualTo(498 + index);
         }
+        assertThat(BusinessErrorCodes.AUTHENTICATION_REQUIRED.getCode()).isEqualTo(511);
+        assertThat(BusinessErrorCodes.ACCESS_DENIED.getCode()).isEqualTo(512);
     }
 
     @Test

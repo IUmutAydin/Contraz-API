@@ -7,8 +7,8 @@ import static org.springframework.http.HttpStatus.*;
 
 public enum BusinessErrorCodes {
 
-    AUTHENTICATION_REQUIRED(300, UNAUTHORIZED, "Authentication is required"),
-    ACCESS_DENIED(301, FORBIDDEN, "Access to this resource is denied"),
+    AUTHENTICATION_REQUIRED(511, UNAUTHORIZED, "Authentication is required"),
+    ACCESS_DENIED(512, FORBIDDEN, "Access to this resource is denied"),
     FILE_NOT_FOUND(500, NOT_FOUND, "File not found"),
     FILE_TOO_LARGE(501, CONTENT_TOO_LARGE, "File exceeds maximum allowed size"),
     UNSUPPORTED_FILE_TYPE(502, UNSUPPORTED_MEDIA_TYPE, "File type is not supported"),
