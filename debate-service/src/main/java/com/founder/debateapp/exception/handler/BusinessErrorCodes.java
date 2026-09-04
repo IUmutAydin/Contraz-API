@@ -7,6 +7,8 @@ import static org.springframework.http.HttpStatus.*;
 
 public enum BusinessErrorCodes {
 
+    AUTHENTICATION_REQUIRED(300, UNAUTHORIZED, "Authentication is required"),
+    ACCESS_DENIED(301, FORBIDDEN, "Access to this resource is denied"),
     DEBATE_NOT_FOUND(400, NOT_FOUND, "Debate not found"),
     DEBATE_NOT_LIVE(401, FORBIDDEN, "Debate is not live"),
     DEBATE_ACCESS_DENIED(402, FORBIDDEN, "You do not have access to this debate"),
@@ -26,7 +28,6 @@ public enum BusinessErrorCodes {
     DUPLICATE_REACTION(416, BAD_REQUEST, "You have already reacted to this argument"),
     REACTION_NOT_FOUND(417, NOT_FOUND, "Reaction not found"),
     VOTING_NOT_OPEN(418, FORBIDDEN, "Voting is not open for this debate"),
-
     LIVEKIT_API_ERROR(419, SERVICE_UNAVAILABLE, "LiveKit API call failed"),
     PARTICIPANT_NOT_KICKED(420, BAD_REQUEST, "Participant is not kicked"),
     KICKED_PARTICIPANT(421, FORBIDDEN, "Kicked participants cannot rejoin this debate"),
@@ -41,6 +42,8 @@ public enum BusinessErrorCodes {
     INTERNAL_ERROR(430, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
     MVP_CANDIDATE_NOT_ELIGIBLE(432, BAD_REQUEST, "MVP candidate must be an accepted participant"),
     SELF_VOTE_NOT_ALLOWED(433, BAD_REQUEST, "Participants cannot vote for themselves"),
+    INVALID_PARAMETER(490, BAD_REQUEST, "Request parameter is invalid"),
+    INVALID_REQUEST(491, BAD_REQUEST, "Request is invalid"),
     ;
 
     @Getter

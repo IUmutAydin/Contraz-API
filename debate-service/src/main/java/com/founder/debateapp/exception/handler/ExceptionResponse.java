@@ -1,28 +1,22 @@
 package com.founder.debateapp.exception.handler;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-@Getter
-@Setter
 @Builder
-@AllArgsConstructor
-@NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
-public class ExceptionResponse {
-
-    private Instant timestamp;
-    private Integer businessErrorCode;
-    private String businessErrorDescription;
-    private String error;
-    private Set<String> validationErrors;
-    private Map<String, String> errors;
+public record ExceptionResponse(
+        Instant timestamp,
+        int status,
+        String code,
+        Integer businessErrorCode,
+        String title,
+        String message,
+        String path,
+        Map<String, List<String>> validationErrors
+) {
 }

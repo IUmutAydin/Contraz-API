@@ -1,5 +1,9 @@
 package com.founder.gateway.unit.filter;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.founder.gateway.error.ErrorResponseWriter;
+import com.founder.gateway.error.ErrorResponseFactory;
 import com.founder.gateway.filter.JwtAuthenticationFilter;
 import com.founder.gateway.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +39,8 @@ class JwtAuthenticationFilterTest {
     @Mock
     private JwtService jwtService;
 
+    private ErrorResponseWriter errorResponseWriter;
+
     @Mock
     private WebFilterChain chain;
 
@@ -42,7 +48,10 @@ class JwtAuthenticationFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new JwtAuthenticationFilter(jwtService);
+        errorResponseWriter = new ErrorResponseWriter(
+                new ObjectMapper().registerModule(new JavaTimeModule()),
+                new ErrorResponseFactory());
+        filter = new JwtAuthenticationFilter(jwtService, errorResponseWriter);
         ReflectionTestUtils.setField(filter, "gatewaySecret", "trusted-secret");
     }
 

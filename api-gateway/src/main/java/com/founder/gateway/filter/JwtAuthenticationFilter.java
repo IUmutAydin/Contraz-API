@@ -1,5 +1,7 @@
 package com.founder.gateway.filter;
 
+import com.founder.gateway.error.ErrorResponseWriter;
+import com.founder.gateway.error.GatewayErrorCodes;
 import com.founder.gateway.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +20,7 @@ import java.util.List;
 public class JwtAuthenticationFilter implements WebFilter {
 
     private final JwtService jwtService;
+    private final ErrorResponseWriter errorResponseWriter;
 
     @Value("${gateway.secret}")
     private String gatewaySecret;
@@ -36,15 +39,17 @@ public class JwtAuthenticationFilter implements WebFilter {
         String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-            return exchange.getResponse().setComplete();
+            return errorResponseWriter.write(exchange,
+                    GatewayErrorCodes.AUTHENTICATION_REQUIRED,
+                    GatewayErrorCodes.AUTHENTICATION_REQUIRED.getDescription());
         }
 
         String token = authHeader.substring(7);
 
         if (!jwtService.isTokenValid(token)) {
-            exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-            return exchange.getResponse().setComplete();
+            return errorResponseWriter.write(exchange,
+                    GatewayErrorCodes.INVALID_TOKEN,
+                    GatewayErrorCodes.INVALID_TOKEN.getDescription());
         }
 
         String email = jwtService.extractUsername(token);

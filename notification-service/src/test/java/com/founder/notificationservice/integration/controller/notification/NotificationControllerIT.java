@@ -148,7 +148,7 @@ class NotificationControllerIT extends BaseIT {
                         .param("after", "10")
                         .param("before", "10"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.businessErrorCode").value(601));
     }
 
@@ -158,13 +158,13 @@ class NotificationControllerIT extends BaseIT {
         mockMvc.perform(authenticated(get("/notifications"), 1)
                         .param("limit", String.valueOf(limit)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.businessErrorCode").value(602));
 
         mockMvc.perform(authenticated(get("/notifications/sync"), 1)
                         .param("limit", String.valueOf(limit)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.businessErrorCode").value(602));
     }
 
@@ -420,8 +420,8 @@ class NotificationControllerIT extends BaseIT {
         mockMvc.perform(authenticated(get("/notifications"), 1)
                 .param("before", "invalid"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("INVALID_PARAMETER"))
-                .andExpect(jsonPath("$.businessErrorCode").value(601));
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.businessErrorCode").value(607));
     }
 
     @Test

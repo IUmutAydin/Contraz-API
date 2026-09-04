@@ -27,6 +27,10 @@ public enum BusinessErrorCodes {
     VALIDATION_ERROR(317, BAD_REQUEST, "Validation error"),
     DATA_INTEGRITY_ERROR(318, CONFLICT, "Data integrity violation"),
     INTERNAL_ERROR(319, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
+    AUTHENTICATION_REQUIRED(320, UNAUTHORIZED, "Authentication is required"),
+    ACCESS_DENIED(321, FORBIDDEN, "Access to this resource is denied"),
+    INVALID_PARAMETER(322, BAD_REQUEST, "Request parameter is invalid"),
+    INVALID_REQUEST(323, BAD_REQUEST, "Request is invalid"),
     ;
 
     @Getter

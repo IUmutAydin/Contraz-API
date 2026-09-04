@@ -305,7 +305,8 @@ class ClubControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validationErrors").isArray());
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.validationErrors").isMap());
 
         mockMvc.perform(get("/clubs"))
                 .andExpect(status().isUnauthorized());

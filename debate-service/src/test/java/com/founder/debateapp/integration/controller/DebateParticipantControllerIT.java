@@ -205,8 +205,9 @@ class DebateParticipantControllerIT extends BaseIT {
                         .content("{\"userId\": 3}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.businessErrorCode").value(422))
-                .andExpect(jsonPath("$.businessErrorDescription").value("User cannot be invited to this debate"))
-                .andExpect(jsonPath("$.error").value("User cannot be invited to this debate"));
+                .andExpect(jsonPath("$.code").value("USER_CANNOT_BE_INVITED"))
+                .andExpect(jsonPath("$.title").value("User cannot be invited to this debate"))
+                .andExpect(jsonPath("$.message").value("User cannot be invited to this debate"));
     }
 
     @Test

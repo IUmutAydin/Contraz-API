@@ -56,7 +56,7 @@ com.founder.debateapp/
 │   └── vote/                       ← Vote event records
 ├── exception/
 │   ├── error/{argument,chat,club,debate,participant,reaction,tag,voice,vote}/
-│   └── handler/                    ← BusinessErrorCodes (400-430), DebateExceptionHandler @Order(1), GlobalExceptionHandler @Order()
+│   └── handler/                    ← BusinessErrorCodes, ExceptionResponse, ErrorResponseFactory, ErrorResponseWriter, DebateExceptionHandler @Order(1), GlobalExceptionHandler @Order()
 ├── kafka/
 │   ├── TopicConfig.java            ← NewTopic (debate.events, 3 partitions) — config/ içinde
 │   ├── outbox/

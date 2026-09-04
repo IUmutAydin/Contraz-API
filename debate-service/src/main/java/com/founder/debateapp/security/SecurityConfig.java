@@ -1,5 +1,6 @@
 package com.founder.debateapp.security;
 
+import com.founder.debateapp.exception.handler.ErrorResponseWriter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,6 +10,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -16,6 +18,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import static org.springframework.security.config.http.SessionCreationPolicy.STATELESS;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.ACCESS_DENIED;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.AUTHENTICATION_REQUIRED;
 
 @Configuration
 @EnableWebSecurity
@@ -24,13 +28,16 @@ import static org.springframework.security.config.http.SessionCreationPolicy.STA
 public class SecurityConfig {
 
     private final HeaderAuthFilter headerAuthFilter;
+    private final ErrorResponseWriter errorResponseWriter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(customAuthenticationEntryPoint()))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(customAuthenticationEntryPoint())
+                        .accessDeniedHandler(customAccessDeniedHandler()))
                 .authorizeHttpRequests(req ->
                         req.requestMatchers(
                                         "/v2/api-docs",
@@ -43,8 +50,6 @@ public class SecurityConfig {
                                         "/swagger-ui/**",
                                         "/webjars/**",
                                         "/swagger-ui.html",
-                                        "/ws/**",
-                                        "/ws/info/**",
                                         "/actuator/**"
                                 )
                                 .permitAll()
@@ -60,11 +65,18 @@ public class SecurityConfig {
     @Bean
     public AuthenticationEntryPoint customAuthenticationEntryPoint() {
         return (HttpServletRequest request, HttpServletResponse response, AuthenticationException authException) -> {
-            response.setContentType("application/json");
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write(
-                    "{\"timestamp\":\"" + java.time.Instant.now() + "\",\"error\":\"Unauthorized access\"}"
-            );
+            errorResponseWriter.write(request, response,
+                    AUTHENTICATION_REQUIRED,
+                    AUTHENTICATION_REQUIRED.getDescription());
         };
+    }
+
+    @Bean
+    public AccessDeniedHandler customAccessDeniedHandler() {
+        return (request, response, accessDeniedException) -> errorResponseWriter.write(
+                request,
+                response,
+                ACCESS_DENIED,
+                ACCESS_DENIED.getDescription());
     }
 }

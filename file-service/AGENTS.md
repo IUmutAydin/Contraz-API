@@ -59,10 +59,12 @@ com.founder.fileservice/
 │   │   ├── club/{ClubAccessDeniedException}.java
 │   │   └── file/{FileAccessDeniedException,FileNotFoundException,FileStateInvalidException,FileTooLargeException,UnsupportedFileTypeException}.java
 │   └── handler/
-│       ├── BusinessErrorCodes.java         ← 9 codes (500-508 range)
+│       ├── BusinessErrorCodes.java         ← Domain, security and generic error codes
 │       ├── FileExceptionHandler.java       ← @Order(1), domain handler
 │       ├── GlobalExceptionHandler.java     ← @Order(), catch-all
-│       └── ExceptionResponse.java
+│       ├── ExceptionResponse.java           ← Canonical error response record
+│       ├── ErrorResponseFactory.java        ← Canonical response factory
+│       └── ErrorResponseWriter.java         ← Security JSON response writer
 ├── kafka/
 │   ├── consumer/
 │   │   ├── user/UserEventConsumer.java     ← @KafkaListener(user.events, groupId=file-user-sync)

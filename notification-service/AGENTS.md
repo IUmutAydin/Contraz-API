@@ -41,6 +41,9 @@ com.founder.notificationservice/
 ├── entity/{BaseEntity.java,notification/,outbox/}
 ├── event/{club/,debate/,notification/,participant/,social/}
 ├── exception/{error/notification/,handler/}
+│   ├── ExceptionResponse.java               ← Canonical error response record
+│   ├── ErrorResponseFactory.java             ← Canonical response factory
+│   └── ErrorResponseWriter.java              ← Security JSON response writer
 ├── kafka/
 │   ├── consumer/{club/,debate/,notification/,social/}
 │   ├── inbound/{club/,debate/,participant/,social/}

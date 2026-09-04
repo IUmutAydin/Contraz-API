@@ -1,5 +1,6 @@
 package com.founder.userservice.security;
 
+import com.founder.userservice.exception.handler.ErrorResponseWriter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +17,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -23,6 +25,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import static org.springframework.security.config.http.SessionCreationPolicy.STATELESS;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.ACCESS_DENIED;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.AUTHENTICATION_REQUIRED;
 
 @Configuration
 @EnableWebSecurity
@@ -32,13 +36,16 @@ public class SecurityConfig {
 
     private final HeaderAuthFilter headerAuthFilter;
     private final UserDetailsService userDetailsService;
+    private final ErrorResponseWriter errorResponseWriter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .cors(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(customAuthenticationEntryPoint()))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(customAuthenticationEntryPoint())
+                        .accessDeniedHandler(customAccessDeniedHandler()))
                 .authorizeHttpRequests(req ->
                         req.requestMatchers(
                                         "/v2/api-docs",
@@ -85,11 +92,18 @@ public class SecurityConfig {
     @Bean
     public AuthenticationEntryPoint customAuthenticationEntryPoint() {
         return (HttpServletRequest request, HttpServletResponse response, AuthenticationException authException) -> {
-            response.setContentType("application/json");
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.getWriter().write(
-                    "{\"timestamp\":\"" + java.time.Instant.now() + "\",\"error\":\"Unauthorized access\"}"
-            );
+            errorResponseWriter.write(request, response,
+                    AUTHENTICATION_REQUIRED,
+                    AUTHENTICATION_REQUIRED.getDescription());
         };
+    }
+
+    @Bean
+    public AccessDeniedHandler customAccessDeniedHandler() {
+        return (request, response, accessDeniedException) -> errorResponseWriter.write(
+                request,
+                response,
+                ACCESS_DENIED,
+                ACCESS_DENIED.getDescription());
     }
 }

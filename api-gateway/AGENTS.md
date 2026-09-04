@@ -28,6 +28,11 @@ com.founder.gateway/
 │   └── JwtService.java               ← JWT parse + validate (jjwt 0.12.6)
 ├── filter/
 │   └── JwtAuthenticationFilter.java  ← WebFilter @Order(1): JWT → header enrichment
+├── error/
+│   ├── ExceptionResponse.java        ← Canonical gateway error response record
+│   ├── GatewayErrorCodes.java         ← Gateway error code catalog
+│   ├── ErrorResponseFactory.java     ← Canonical response body factory
+│   └── ErrorResponseWriter.java       ← Reactive JSON response writer
 └── ratelimit/
     ├── RateLimitProperties.java      ← @ConfigurationProperties — route bazlı limit tanımları
     ├── RateLimitService.java         ← Redis Lua script ile fixed window counter
@@ -149,7 +154,7 @@ Script: `src/main/resources/scripts/rate_limit.lua` — `LuaScriptConfig` bean o
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-**26 test** — 0 failure, 0 error. JWT, route/filter ve rate-limit davranışları doğrulanır; Redis-backed rate-limit integration kapsamı ayrıca genişletilebilir.
+Gateway unit testleri JWT, route/filter, rate-limit ve canonical error response davranışlarını doğrular. Redis-backed rate-limit integration kapsamı ayrıca genişletilebilir.
 
 | Test Türü | Kapsam |
 |-----------|--------|

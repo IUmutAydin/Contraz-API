@@ -59,7 +59,8 @@ class AuthenticationControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("Email is already registered"));
+                .andExpect(jsonPath("$.code").value("USER_ALREADY_EXISTS"))
+                .andExpect(jsonPath("$.message").value("Email is already registered"));
     }
 
     @Test
@@ -137,7 +138,8 @@ class AuthenticationControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Invalid refresh token"));
+                .andExpect(jsonPath("$.code").value("REFRESH_TOKEN_INVALID"))
+                .andExpect(jsonPath("$.message").value("Invalid refresh token"));
     }
 
     @Test
@@ -154,7 +156,8 @@ class AuthenticationControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.error").value("Invalid refresh token"));
+                .andExpect(jsonPath("$.code").value("REFRESH_TOKEN_INVALID"))
+                .andExpect(jsonPath("$.message").value("Invalid refresh token"));
     }
 
     @Test

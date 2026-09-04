@@ -1,11 +1,12 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVICES=(debate-service user-service file-service notification-service api-gateway)
 
-if [[ -z "${JAVA_HOME:-}" && -d "/c/Program Files/Java/jdk-21" ]]; then
-    export JAVA_HOME="/c/Program Files/Java/jdk-21"
+if [[ -z "${JAVA_HOME:-}" ]] && ! command -v java >/dev/null 2>&1; then
+    echo "Error: Java was not found in PATH and JAVA_HOME is not set"
+    exit 1
 fi
 
 usage() {
@@ -50,6 +51,11 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --service)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --service requires a service name"
+                usage
+                exit 1
+            fi
             SERVICE="$2"
             shift 2
             ;;
@@ -91,6 +97,21 @@ if [[ -z "$SERVICE" ]]; then
     SERVICE="all"
 fi
 
+if [[ "$SERVICE" != "all" ]]; then
+    is_valid_service=false
+    for candidate in "${SERVICES[@]}"; do
+        if [[ "$candidate" == "$SERVICE" ]]; then
+            is_valid_service=true
+            break
+        fi
+    done
+    if [[ "$is_valid_service" != true ]]; then
+        echo "Error: Unknown service '$SERVICE'"
+        usage
+        exit 1
+    fi
+fi
+
 if [[ "$SERVICE" == "all" ]]; then
     TARGET_SERVICES=("${SERVICES[@]}")
 else
@@ -113,18 +134,27 @@ run_maven() {
     local service="$1"
     shift
     local dir="$REPO_ROOT/$service"
-    if [[ ! -f "$dir/mvnw.cmd" && ! -f "$dir/mvnw" ]]; then
+    local wrapper="$dir/mvnw"
+    local -a args=("$@")
+
+    if [[ -n "$QUIET" ]]; then
+        args+=("-q")
+    fi
+
+    if [[ ! -f "$wrapper" ]]; then
         echo "Error: $service/mvnw not found"
         exit 1
     fi
-    echo "=== [$service] mvn $* ==="
-    cd "$dir"
-    if [[ -f "./mvnw.cmd" ]]; then
-        ./mvnw.cmd "$@" $QUIET
-    else
-        ./mvnw "$@" $QUIET
-    fi
-    cd "$REPO_ROOT"
+
+    echo "=== [$service] mvn ${args[*]} ==="
+    (
+        cd "$dir"
+        if [[ -x "./mvnw" ]]; then
+            ./mvnw "${args[@]}"
+        else
+            sh "./mvnw" "${args[@]}"
+        fi
+    )
 }
 
 for svc in "${TARGET_SERVICES[@]}"; do

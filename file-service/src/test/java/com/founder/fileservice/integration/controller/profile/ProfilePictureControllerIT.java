@@ -141,7 +141,7 @@ class ProfilePictureControllerIT extends BaseIT {
         mockMvc.perform(post("/files/profile-pictures/{fileId}/confirm", fileId)
                         .headers(authHeaders(1)))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("500"));
+                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
 
         String dbStatus = jdbcTemplate.queryForObject(
                 "SELECT status FROM profile_picture_metadata WHERE id = ?", String.class, fileId);
@@ -157,7 +157,7 @@ class ProfilePictureControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isUnsupportedMediaType())
-                .andExpect(jsonPath("$.code").value("502"));
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_FILE_TYPE"));
     }
 
     @Test
@@ -215,7 +215,7 @@ class ProfilePictureControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().is(413))
-                .andExpect(jsonPath("$.code").value("501"));
+                .andExpect(jsonPath("$.code").value("FILE_TOO_LARGE"));
     }
 
     @Test

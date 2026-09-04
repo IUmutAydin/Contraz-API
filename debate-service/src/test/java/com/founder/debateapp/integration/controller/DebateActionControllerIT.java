@@ -607,7 +607,8 @@ class DebateActionControllerIT extends BaseIT {
                         .content(toJson(request)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.businessErrorCode").value(417))
-                .andExpect(jsonPath("$.error").value("Reaction not found"));
+                .andExpect(jsonPath("$.code").value("REACTION_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Reaction not found"));
     }
 
     @Test
@@ -629,7 +630,8 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.businessErrorCode").value(417))
-                .andExpect(jsonPath("$.error").value("Reaction not found"));
+                .andExpect(jsonPath("$.code").value("REACTION_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Reaction not found"));
     }
 
     @Test
@@ -680,7 +682,8 @@ class DebateActionControllerIT extends BaseIT {
                         .content(toJson(new ReactionRequest(ReactionType.FIRE))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.businessErrorCode").value(417))
-                .andExpect(jsonPath("$.error").value("Reaction not found"));
+                .andExpect(jsonPath("$.code").value("REACTION_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Reaction not found"));
     }
 
     @Test

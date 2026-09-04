@@ -61,10 +61,12 @@ com.founder.userservice/
 ├── exception/
 │   ├── error/{authentication,club,email,social,user}/
 │   └── handler/
-│       ├── BusinessErrorCodes.java        ← 20 error code (300-319 range)
+│       ├── BusinessErrorCodes.java        ← Domain, security and generic error codes
 │       ├── GlobalExceptionHandler.java    ← Validation + generic
 │       ├── UserExceptionHandler.java      ← User domain handler @Order(1)
-│       └── ExceptionResponse.java
+│       ├── ExceptionResponse.java          ← Canonical error response record
+│       ├── ErrorResponseFactory.java       ← Canonical response factory
+│       └── ErrorResponseWriter.java        ← Security JSON response writer
 ├── kafka/
 │   ├── consumer/profile/ProfilePictureEventConsumer.java ← @KafkaListener(profile-picture.events, groupId=user-file-profile-sync) → UserProfile auto-update
 │   ├── consumer/club/ClubBannerEventConsumer.java ← @KafkaListener(club-banner.events, groupId=user-file-club-sync) → Club banner sync

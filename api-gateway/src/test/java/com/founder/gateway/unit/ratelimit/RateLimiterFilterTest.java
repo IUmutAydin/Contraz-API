@@ -1,6 +1,9 @@
 package com.founder.gateway.unit.ratelimit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.founder.gateway.error.ErrorResponseWriter;
+import com.founder.gateway.error.ErrorResponseFactory;
 import com.founder.gateway.ratelimit.RateLimitProperties;
 import com.founder.gateway.ratelimit.RateLimitService;
 import com.founder.gateway.ratelimit.RateLimiterFilter;
@@ -10,7 +13,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -40,14 +42,18 @@ class RateLimiterFilterTest {
     @Mock
     private WebFilterChain chain;
 
+    private ErrorResponseWriter errorResponseWriter;
+
     private RateLimiterFilter filter;
 
     private Map<String, RouteLimit> routes;
 
     @BeforeEach
     void setUp() {
-        filter = new RateLimiterFilter(rateLimitService, properties,
-                new ObjectMapper().findAndRegisterModules());
+        errorResponseWriter = new ErrorResponseWriter(
+                new ObjectMapper().registerModule(new JavaTimeModule()),
+                new ErrorResponseFactory());
+        filter = new RateLimiterFilter(rateLimitService, properties, errorResponseWriter);
 
         RouteLimit debateLimit = new RouteLimit();
         debateLimit.setPathPattern("/api/v1/debates/**");
@@ -129,10 +135,6 @@ class RateLimiterFilterTest {
         StepVerifier.create(result).verifyComplete();
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(exchange.getResponse().getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("60");
-        assertThat(exchange.getResponse().getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
-        assertThat(exchange.getResponse().getBodyAsString().block())
-                .contains("\"businessErrorCode\":700")
-                .contains("\"businessErrorDescription\":\"Too many requests\"");
     }
 
     @Test

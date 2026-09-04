@@ -57,7 +57,7 @@ class ClubBannerControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(new ClubBannerUploadRequest("banner.png", "image/png", 512L))))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("504"));
+                .andExpect(jsonPath("$.code").value("CLUB_ACCESS_DENIED"));
     }
 
     @Test
@@ -89,7 +89,7 @@ class ClubBannerControllerIT extends BaseIT {
         mockMvc.perform(post("/files/clubs/7/banner/{fileId}/confirm", upload.get("id").asInt())
                         .headers(authHeaders(1)))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("500"));
+                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT status FROM club_banner_metadata WHERE id = ?", String.class, upload.get("id").asInt()))
