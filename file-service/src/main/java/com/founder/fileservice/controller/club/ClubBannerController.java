@@ -5,6 +5,9 @@ import com.founder.fileservice.dto.response.club.ClubBannerConfirmResponse;
 import com.founder.fileservice.dto.response.club.ClubBannerUploadResponse;
 import com.founder.fileservice.security.UserPrincipal;
 import com.founder.fileservice.service.club.ClubBannerService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -21,32 +24,36 @@ import java.net.URI;
 @RestController
 @RequestMapping("/files")
 @RequiredArgsConstructor
+@Tag(name = "Club Banners")
 public class ClubBannerController {
 
     private final ClubBannerService clubBannerService;
 
+    @Operation(summary = "Generate club banner upload URL")
     @PostMapping("/clubs/{clubId}/banner")
     public ResponseEntity<ClubBannerUploadResponse> uploadClubBanner(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer clubId,
+            @Parameter(description = "Club identifier") @PathVariable Integer clubId,
             @RequestBody @Valid ClubBannerUploadRequest request) {
         var response = clubBannerService.requestUploadUrl(clubId, currentUser.id(), request);
         return ResponseEntity.created(URI.create("/files/clubs/" + clubId + "/banner/" + response.id()))
                 .body(response);
     }
 
+    @Operation(summary = "Confirm club banner upload")
     @PostMapping("/clubs/{clubId}/banner/{fileId}/confirm")
     public ResponseEntity<ClubBannerConfirmResponse> confirmClubBanner(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer clubId,
-            @PathVariable Integer fileId) {
+            @Parameter(description = "Club identifier") @PathVariable Integer clubId,
+            @Parameter(description = "File identifier") @PathVariable Integer fileId) {
         return ResponseEntity.ok(clubBannerService.confirm(clubId, fileId, currentUser.id()));
     }
 
+    @Operation(summary = "Delete club banner")
     @DeleteMapping("/clubs/{clubId}/banner")
     public ResponseEntity<Void> deleteClubBanner(
             @AuthenticationPrincipal UserPrincipal currentUser,
-            @PathVariable Integer clubId) {
+            @Parameter(description = "Club identifier") @PathVariable Integer clubId) {
         clubBannerService.deleteBanner(clubId, currentUser.id());
         return ResponseEntity.noContent().build();
     }

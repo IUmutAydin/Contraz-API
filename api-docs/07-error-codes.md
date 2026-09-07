@@ -27,6 +27,19 @@ Tüm HTTP servisleri ve API gateway, kendi numeric code aralığıyla aynı resp
 
 `title` ve `parameters` alanları yoktur. Domain exception mesajı response'a doğrudan aktarılmaz; factory her zaman error code catalog'undaki statik mesajı kullanır. Teknik ayrıntılar yalnızca loglanır.
 
+## Swagger/OpenAPI yayını
+
+Her downstream servis kendi `BusinessErrorCodes` enum'unu OpenAPI Components altında otomatik yayınlar. Swagger UI'da her servis için şu schema'lar bulunur:
+
+| Schema | İçerik |
+|---|---|
+| `BusinessErrorCode` | `code` alanında dönen symbolic code enum'u |
+| `BusinessErrorNumericCode` | `businessErrorCode` alanında dönen numeric code enum'u |
+| `BusinessErrorCodeEntry` | Code, numeric code, HTTP status ve statik mesaj eşleşmesi |
+| `BusinessErrorCodeCatalog` | Servisin tüm code/message kayıtlarının örnek kataloğu |
+
+`ExceptionResponse.code` ve `ExceptionResponse.businessErrorCode` bu schema'lara referans verir. Tüm endpoint'lerdeki ortak `default` response `BusinessError` response component'ına bağlanır; endpoint'lere bütün hata kodları tekrar tekrar yazılmaz. Swagger kataloğunun source of truth'u ilgili servisin `BusinessErrorCodes` enum'udur; bu dosya insan tarafından okunabilir sözleşme kopyasıdır.
+
 ## Ortak code mesajları
 
 Numeric değerler servisler arasında farklı olabilir; ortak symbolic code mesajları birebir aynıdır.
@@ -128,7 +141,7 @@ Kod blokları: `500–509` File, `510–519` Club, `590–599` Common.
 | 501 | 413 | `FileException` | `FILE_TOO_LARGE` | File exceeds maximum allowed size |
 | 502 | 415 | `FileException` | `UNSUPPORTED_FILE_TYPE` | File type is not supported |
 | 503 | 403 | `FileException` | `FILE_ACCESS_FORBIDDEN` | You do not have permission to access this file |
-| 504 | 409 | `FileException` | `FILE_STATE_INVALID` | File state does not allow this operation |
+| 504 | 400 | `FileException` | `FILE_STATE_INVALID` | File is not in a confirmable state |
 | 510 | 403 | `ClubException` | `CLUB_ACCESS_FORBIDDEN` | Club access denied |
 | 590 | 400 | Common | `VALIDATION_ERROR` | Validation failed |
 | 591 | 409 | Common | `RESOURCE_CONFLICT` | Resource conflict |
