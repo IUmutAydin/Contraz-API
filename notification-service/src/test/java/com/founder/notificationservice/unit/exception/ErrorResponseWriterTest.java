@@ -28,8 +28,7 @@ class ErrorResponseWriterTest {
         var request = request("/notifications/42");
         var response = new MockHttpServletResponse();
 
-        writer.write(request, response,
-                BusinessErrorCodes.NOTIFICATION_NOT_FOUND, "Notification not found");
+        writer.write(request, response, BusinessErrorCodes.NOTIFICATION_NOT_FOUND);
 
         var json = new ObjectMapper().readTree(response.getContentAsString());
         assertThat(response.getStatus()).isEqualTo(404);

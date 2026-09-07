@@ -130,7 +130,7 @@ class DebateChatControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(editRequest)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(405));
+                .andExpect(jsonPath("$.businessErrorCode").value(430));
     }
 
     @Test
@@ -164,7 +164,7 @@ class DebateChatControllerIT extends BaseIT {
                         .header("X-User-Email", "alice@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(405));
+                .andExpect(jsonPath("$.businessErrorCode").value(430));
     }
 
     @Test

@@ -3,7 +3,7 @@ package com.founder.userservice.unit.service.authentication;
 import com.founder.userservice.entity.authentication.RefreshToken;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.exception.error.authentication.RefreshTokenException;
+import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
 import com.founder.userservice.service.authentication.RefreshTokenService;
 import org.junit.jupiter.api.Test;
@@ -76,8 +76,8 @@ class RefreshTokenServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> refreshTokenService.validateAndRotate("invalid"))
-                .isInstanceOf(RefreshTokenException.class)
-                .hasMessage("Invalid refresh token");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Refresh token is invalid or expired");
     }
 
     @Test
@@ -95,8 +95,8 @@ class RefreshTokenServiceTest {
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assertThatThrownBy(() -> refreshTokenService.validateAndRotate("expired-uuid"))
-                .isInstanceOf(RefreshTokenException.class)
-                .hasMessage("Refresh token has expired");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Refresh token is invalid or expired");
 
         assertThat(expiredToken.getStatus()).isEqualTo(TokenStatus.EXPIRED);
     }
@@ -127,8 +127,8 @@ class RefreshTokenServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> refreshTokenService.revoke("invalid"))
-                .isInstanceOf(RefreshTokenException.class)
-                .hasMessage("Invalid refresh token");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Refresh token is invalid or expired");
     }
 
     @Test

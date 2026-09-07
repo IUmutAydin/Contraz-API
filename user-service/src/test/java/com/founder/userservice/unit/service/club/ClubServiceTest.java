@@ -12,9 +12,7 @@ import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.exception.error.club.ClubAccessDeniedException;
-import com.founder.userservice.exception.error.club.ClubMembershipConflictException;
-import com.founder.userservice.exception.error.club.ClubNotFoundException;
+import com.founder.userservice.exception.error.club.ClubException;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.club.ClubEventMapper;
 import com.founder.userservice.mapper.club.ClubMapper;
@@ -203,7 +201,7 @@ class ClubServiceTest {
 
         assertThatThrownBy(() -> clubService.update(MEMBER_ID, CLUB_ID,
                 new ClubUpdateRequest("Updated", null, null, ClubVisibility.PUBLIC)))
-                .isInstanceOf(ClubAccessDeniedException.class);
+                .isInstanceOf(ClubException.class);
         verify(clubRepository, never()).save(any(Club.class));
     }
 
@@ -225,7 +223,7 @@ class ClubServiceTest {
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club));
 
         assertThatThrownBy(() -> clubService.delete(MEMBER_ID, CLUB_ID))
-                .isInstanceOf(ClubAccessDeniedException.class);
+                .isInstanceOf(ClubException.class);
         verify(clubRepository, never()).save(any(Club.class));
     }
 
@@ -280,7 +278,7 @@ class ClubServiceTest {
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
 
         assertThatThrownBy(() -> clubService.join(MEMBER_ID, CLUB_ID))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
 
         verify(membershipRepository, never()).save(any(ClubMembership.class));
         verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
@@ -295,7 +293,7 @@ class ClubServiceTest {
                 .thenReturn(Optional.of(membership(MEMBER_ID, ClubMembershipRole.MEMBER, status)));
 
         assertThatThrownBy(() -> clubService.join(MEMBER_ID, CLUB_ID))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
         verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
     }
@@ -344,7 +342,7 @@ class ClubServiceTest {
 
         assertThatThrownBy(() -> clubService.invite(CREATOR_ID, CLUB_ID,
                 new ClubMemberInviteRequest(CREATOR_ID)))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
 
@@ -357,7 +355,7 @@ class ClubServiceTest {
 
         assertThatThrownBy(() -> clubService.invite(CREATOR_ID, CLUB_ID,
                 new ClubMemberInviteRequest(MEMBER_ID)))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
     }
 
     @Test
@@ -369,7 +367,7 @@ class ClubServiceTest {
 
         assertThatThrownBy(() -> clubService.invite(CREATOR_ID, CLUB_ID,
                 new ClubMemberInviteRequest(MEMBER_ID)))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
         verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
     }
@@ -403,7 +401,7 @@ class ClubServiceTest {
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
 
         assertThatThrownBy(() -> clubService.accept(CLUB_ID, MEMBER_ID))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
 
@@ -436,7 +434,7 @@ class ClubServiceTest {
                 CLUB_ID, 3, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR)).thenReturn(false);
 
         assertThatThrownBy(() -> clubService.approve(CLUB_ID, MEMBER_ID, 3))
-                .isInstanceOf(ClubAccessDeniedException.class);
+                .isInstanceOf(ClubException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
 
@@ -466,7 +464,7 @@ class ClubServiceTest {
         when(membershipRepository.findByClubIdAndUserId(CLUB_ID, MEMBER_ID)).thenReturn(Optional.of(membership));
 
         assertThatThrownBy(() -> clubService.decline(CLUB_ID, MEMBER_ID))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
         verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
 
@@ -491,7 +489,7 @@ class ClubServiceTest {
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
 
         assertThatThrownBy(() -> clubService.leave(CREATOR_ID, CLUB_ID))
-                .isInstanceOf(ClubMembershipConflictException.class);
+                .isInstanceOf(ClubException.class);
         verify(membershipRepository, never()).findByClubIdAndUserId(any(), any());
     }
 
@@ -649,7 +647,7 @@ class ClubServiceTest {
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> clubService.get(CLUB_ID))
-                .isInstanceOf(ClubNotFoundException.class);
+                .isInstanceOf(ClubException.class);
     }
 
     private Club club(ClubVisibility visibility) {

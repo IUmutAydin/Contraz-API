@@ -5,7 +5,7 @@ import com.founder.debateapp.entity.club.ClubMembership;
 import com.founder.debateapp.entity.club.ClubMembershipRole;
 import com.founder.debateapp.entity.club.ClubMembershipStatus;
 import com.founder.debateapp.entity.club.ClubVisibility;
-import com.founder.debateapp.exception.error.club.ClubNotSynchronizedException;
+import com.founder.debateapp.exception.error.club.ClubException;
 import com.founder.debateapp.kafka.inbound.club.ClubCreatedEvent;
 import com.founder.debateapp.kafka.inbound.club.ClubDeletedEvent;
 import com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent;
@@ -16,6 +16,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.CLUB_NOT_FOUND;
 
 @Slf4j
 @Service
@@ -66,7 +68,7 @@ public class ClubSyncService {
     @Transactional
     public void syncMembership(ClubMembershipEvent event) {
         if (!clubRepository.existsById(event.clubId())) {
-            throw new ClubNotSynchronizedException(event.clubId());
+            throw new ClubException(CLUB_NOT_FOUND);
         }
         var membership = membershipRepository.findByClubIdAndUserId(event.clubId(), event.userId())
                 .orElseGet(() -> ClubMembership.builder()

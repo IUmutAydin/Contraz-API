@@ -7,8 +7,8 @@ import com.founder.debateapp.entity.debate.MvpVote;
 import com.founder.debateapp.entity.debate.MvpVoteResult;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.exception.error.vote.MvpCandidateNotEligibleException;
-import com.founder.debateapp.exception.error.vote.SelfVoteNotAllowedException;
+import com.founder.debateapp.exception.error.vote.VoteException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
@@ -41,13 +41,13 @@ public class MvpVoteService {
         helper.requireAcceptedParticipant(debateId, voterId);
         Integer candidateId = request.candidateId();
         if (candidateId.equals(voterId)) {
-            throw new SelfVoteNotAllowedException();
+            throw new VoteException(BusinessErrorCodes.SELF_VOTE_FORBIDDEN);
         }
 
         DebateParticipant candidate = participantRepository.findByDebateIdAndUserId(debateId, candidateId)
-                .orElseThrow(MvpCandidateNotEligibleException::new);
+                .orElseThrow(() -> new VoteException(BusinessErrorCodes.MVP_CANDIDATE_INELIGIBLE));
         if (candidate.getStatus() != ParticipantStatus.ACCEPTED) {
-            throw new MvpCandidateNotEligibleException();
+            throw new VoteException(BusinessErrorCodes.MVP_CANDIDATE_INELIGIBLE);
         }
 
         var existingVote = mvpVoteRepository.findByDebateIdAndVoterId(debateId, voterId);

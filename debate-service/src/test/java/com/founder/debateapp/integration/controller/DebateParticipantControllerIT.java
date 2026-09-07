@@ -204,9 +204,8 @@ class DebateParticipantControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\": 3}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(422))
-                .andExpect(jsonPath("$.code").value("USER_CANNOT_BE_INVITED"))
-                .andExpect(jsonPath("$.title").value("User cannot be invited to this debate"))
+                .andExpect(jsonPath("$.businessErrorCode").value(417))
+                .andExpect(jsonPath("$.code").value("INVITATION_NOT_ALLOWED"))
                 .andExpect(jsonPath("$.message").value("User cannot be invited to this debate"));
     }
 
@@ -399,7 +398,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Email", "john@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(420));
+                .andExpect(jsonPath("$.businessErrorCode").value(413));
     }
 
     @Test
@@ -422,7 +421,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Email", "user2@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(421));
+                .andExpect(jsonPath("$.businessErrorCode").value(412));
     }
 
     @Test
@@ -445,7 +444,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Email", "user2@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(421));
+                .andExpect(jsonPath("$.businessErrorCode").value(412));
     }
 
     @Test
@@ -470,7 +469,7 @@ class DebateParticipantControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\": 2}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(421));
+                .andExpect(jsonPath("$.businessErrorCode").value(412));
     }
 
     @Test

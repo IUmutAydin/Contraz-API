@@ -35,13 +35,11 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException exception, HttpServletRequest request) {
         if (isClubForeignKeyViolation(exception)) {
             return errorResponseFactory.response(
-                    CLUB_NOT_FOUND,
-                    "Referenced club is not synchronized or does not exist",
-                    request.getRequestURI());
+                    CLUB_NOT_FOUND, request.getRequestURI());
         }
         log.error("Data integrity violation: path={}", request.getRequestURI(), exception);
         return errorResponseFactory.response(
-                DATA_INTEGRITY_ERROR, DATA_INTEGRITY_ERROR.getDescription(), request.getRequestURI());
+                RESOURCE_CONFLICT, request.getRequestURI());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -49,7 +47,6 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
                 VALIDATION_ERROR,
-                VALIDATION_ERROR.getDescription(),
                 request.getRequestURI(),
                 validationErrors(exception));
     }
@@ -61,7 +58,6 @@ public class GlobalExceptionHandler {
         exception.getAllErrors().forEach(error -> addError(errors, "_global", error.getDefaultMessage()));
         return errorResponseFactory.response(
                 VALIDATION_ERROR,
-                VALIDATION_ERROR.getDescription(),
                 request.getRequestURI(),
                 errors);
     }
@@ -74,7 +70,6 @@ public class GlobalExceptionHandler {
                 addError(errors, violation.getPropertyPath().toString(), violation.getMessage()));
         return errorResponseFactory.response(
                 VALIDATION_ERROR,
-                VALIDATION_ERROR.getDescription(),
                 request.getRequestURI(),
                 errors);
     }
@@ -83,32 +78,28 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleTypeMismatch(
             MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                INVALID_PARAMETER,
-                "Parameter '" + exception.getName() + "' has an invalid value",
-                request.getRequestURI());
+                INVALID_PARAMETER, request.getRequestURI());
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ExceptionResponse> handleMissingParameter(
             MissingServletRequestParameterException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                INVALID_PARAMETER,
-                "Required parameter '" + exception.getParameterName() + "' is missing",
-                request.getRequestURI());
+                INVALID_PARAMETER, request.getRequestURI());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ExceptionResponse> handleUnreadableBody(
             HttpMessageNotReadableException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                INVALID_REQUEST, "Request body is invalid", request.getRequestURI());
+                INVALID_REQUEST, request.getRequestURI());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ExceptionResponse> handleIllegalArgument(
             IllegalArgumentException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                INVALID_REQUEST, INVALID_REQUEST.getDescription(), request.getRequestURI());
+                INVALID_REQUEST, request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)
@@ -116,7 +107,7 @@ public class GlobalExceptionHandler {
             Exception exception, HttpServletRequest request) {
         log.error("Unhandled exception: path={}", request.getRequestURI(), exception);
         return errorResponseFactory.response(
-                INTERNAL_ERROR, INTERNAL_ERROR.getDescription(), request.getRequestURI());
+                SERVER_ERROR, request.getRequestURI());
     }
 
     private Map<String, List<String>> validationErrors(MethodArgumentNotValidException exception) {

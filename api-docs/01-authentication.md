@@ -52,16 +52,16 @@ Endpoint başına dönebilecek error code numaraları (sadece numara, açıklama
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /auth/register | 303 (USER_ALREADY_EXISTS) |
-| GET /auth/activate-account | 301 (ACTIVATION_TOKEN_INVALID), 304 (ACCOUNT_ALREADY_ACTIVATED) |
-| POST /auth/authenticate | 300 (BAD_CREDENTIALS), 308 (ACCOUNT_DISABLED), 309 (ACCOUNT_LOCKED) |
+| POST /auth/register | 311 (USER_ALREADY_EXISTS) |
+| GET /auth/activate-account | 301 (VERIFICATION_TOKEN_INVALID), 302 (ACCOUNT_ALREADY_ACTIVATED) |
+| POST /auth/authenticate | 300 (BAD_CREDENTIALS), 306 (ACCOUNT_DISABLED), 307 (ACCOUNT_LOCKED) |
 | POST /auth/refresh | 307 (REFRESH_TOKEN_INVALID) |
 | POST /auth/resend-activation | 302 (USER_NOT_FOUND), 304 (ACCOUNT_ALREADY_ACTIVATED) |
 | PUT /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
 | PATCH /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
 | DELETE /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
 | PUT /user/me/profile | 302 (USER_NOT_FOUND) |
-| POST /user/me/change-email | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
-| POST /user/me/confirm-email | 301 (ACTIVATION_TOKEN_INVALID), 302 (USER_NOT_FOUND) |
-| POST /user/me/change-password | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
-| POST /user/me/confirm-password | 301 (ACTIVATION_TOKEN_INVALID), 306 (INCORRECT_PASSWORD) |
+| POST /user/me/change-email | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
+| POST /user/me/confirm-email | 301 (VERIFICATION_TOKEN_INVALID), 310 (USER_NOT_FOUND) |
+| POST /user/me/change-password | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
+| POST /user/me/confirm-password | 301 (VERIFICATION_TOKEN_INVALID), 304 (INCORRECT_PASSWORD) |

@@ -7,9 +7,8 @@ import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.event.club.ClubBannerDeletedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
-import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
-import com.founder.fileservice.exception.error.file.FileNotFoundException;
-import com.founder.fileservice.exception.error.file.FileStateInvalidException;
+import com.founder.fileservice.exception.error.file.FileException;
+import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.FileValidator;
 import com.founder.fileservice.service.S3Service;
@@ -55,21 +54,21 @@ public class ClubBannerService {
         ClubBannerMetadata metadata = persistenceHelper.findClubBanner(fileId);
         if (!Objects.equals(metadata.getClubId(), clubId)
                 || !Objects.equals(metadata.getUploadedByUserId(), userId)) {
-            throw new FileAccessDeniedException(fileId, userId);
+            throw new FileException(BusinessErrorCodes.FILE_ACCESS_FORBIDDEN);
         }
         clubAccessService.requireManager(clubId, userId);
         if (metadata.getStatus() == FileStatus.COMPLETED) {
             return response(metadata);
         }
         if (metadata.getStatus() != FileStatus.PENDING) {
-            throw new FileStateInvalidException(fileId);
+            throw new FileException(BusinessErrorCodes.FILE_STATE_INVALID);
         }
         try {
             s3Service.headObject(metadata.getObjectKey());
         } catch (NoSuchKeyException e) {
             log.warn("Club banner not found in S3: fileId={}, clubId={}, objectKey={}",
                     fileId, clubId, metadata.getObjectKey());
-            throw new FileNotFoundException(fileId);
+            throw new FileException(BusinessErrorCodes.FILE_NOT_FOUND);
         }
         Instant updatedAt = Instant.now();
         String bannerUrl = s3Service.generateDownloadUrl(metadata.getObjectKey(), updatedAt);

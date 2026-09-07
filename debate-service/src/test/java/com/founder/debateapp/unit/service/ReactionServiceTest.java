@@ -6,7 +6,7 @@ import com.founder.debateapp.document.debate.embed.SessionEmbed;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse.UserInfo;
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
+import com.founder.debateapp.exception.error.debate.DebateException;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateReactionMongoRepository;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -77,10 +78,10 @@ class ReactionServiceTest {
 
     @Test
     void getReactionsByArgument_accessDenied_shouldThrow() {
-        doThrow(new DebateAccessDeniedException()).when(helper).ensureReadAccess(1, 10);
+        doThrow(new DebateException(DEBATE_ACCESS_FORBIDDEN)).when(helper).ensureReadAccess(1, 10);
 
         assertThatThrownBy(() -> service.getReactionsByArgument(1, "arg-1", 10))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
 
         verifyNoInteractions(repository);
     }

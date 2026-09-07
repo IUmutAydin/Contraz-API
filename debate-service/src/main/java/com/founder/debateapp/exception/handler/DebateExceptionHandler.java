@@ -19,6 +19,6 @@ public class DebateExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleException(
             DebateException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                exception.getErrorCode(), exception.getMessage(), request.getRequestURI());
+                exception.getErrorCode(), request.getRequestURI());
     }
 }

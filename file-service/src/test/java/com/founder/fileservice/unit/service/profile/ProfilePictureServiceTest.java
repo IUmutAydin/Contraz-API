@@ -1,14 +1,11 @@
 package com.founder.fileservice.unit.service.profile;
+import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 
-import com.founder.fileservice.dto.response.profile.ProfilePictureConfirmResponse;
-import com.founder.fileservice.dto.response.profile.ProfilePictureUploadResponse;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.profile.ProfilePictureMetadata;
 import com.founder.fileservice.event.profile.ProfilePictureDeletedEvent;
 import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
-import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
-import com.founder.fileservice.exception.error.file.FileNotFoundException;
-import com.founder.fileservice.exception.error.file.FileStateInvalidException;
+import com.founder.fileservice.exception.error.file.FileException;
 import com.founder.fileservice.properties.S3Properties;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.FileValidator;
@@ -181,13 +178,13 @@ class ProfilePictureServiceTest {
     }
 
     @Test
-    void confirmProfilePicture_s3NotFound_throwsFileNotFoundException() {
+    void confirmProfilePicture_s3NotFound_throwsFileException() {
         var metadata = buildPendingMetadata();
         when(persistenceHelper.findProfilePicture(FILE_ID)).thenReturn(metadata);
         when(s3Service.headObject(metadata.getObjectKey())).thenThrow(NoSuchKeyException.builder().build());
 
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, USER_ID))
-                .isInstanceOf(FileNotFoundException.class);
+                .isInstanceOf(FileException.class);
 
         verify(persistenceHelper, never()).confirmProfilePictureAndPublish(anyInt(), any(ProfilePictureUploadedEvent.class),
                 any(Instant.class));
@@ -199,28 +196,28 @@ class ProfilePictureServiceTest {
         when(persistenceHelper.findProfilePicture(FILE_ID)).thenReturn(metadata);
 
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, 999))
-                .isInstanceOf(FileAccessDeniedException.class);
+                .isInstanceOf(FileException.class);
 
         verify(s3Service, never()).headObject(anyString());
     }
 
     @Test
-    void confirmProfilePicture_notFound_throwsFileNotFoundException() {
+    void confirmProfilePicture_notFound_throwsFileException() {
         when(persistenceHelper.findProfilePicture(FILE_ID))
-                .thenThrow(new FileNotFoundException(FILE_ID));
+                .thenThrow(new FileException(BusinessErrorCodes.FILE_NOT_FOUND));
 
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, USER_ID))
-                .isInstanceOf(FileNotFoundException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
-    void confirmProfilePicture_failedFile_throwsFileStateInvalidException() {
+    void confirmProfilePicture_failedFile_throwsFileException() {
         var metadata = buildPendingMetadata();
         metadata.setStatus(FileStatus.FAILED);
         when(persistenceHelper.findProfilePicture(FILE_ID)).thenReturn(metadata);
 
         assertThatThrownBy(() -> profilePictureService.confirmProfilePicture(FILE_ID, USER_ID))
-                .isInstanceOf(FileStateInvalidException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test

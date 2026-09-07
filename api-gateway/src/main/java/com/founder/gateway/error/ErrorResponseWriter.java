@@ -17,8 +17,7 @@ public class ErrorResponseWriter {
 
     public Mono<Void> write(
             ServerWebExchange exchange,
-            GatewayErrorCodes errorCode,
-            String message) {
+            GatewayErrorCodes errorCode) {
         var response = exchange.getResponse();
         response.setStatusCode(errorCode.getHttpStatus());
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
@@ -26,7 +25,6 @@ public class ErrorResponseWriter {
         try {
             byte[] body = objectMapper.writeValueAsBytes(errorResponseFactory.body(
                     errorCode,
-                    message,
                     exchange.getRequest().getPath().value()));
             return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
         } catch (JsonProcessingException exception) {

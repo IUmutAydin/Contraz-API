@@ -41,7 +41,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"error\":\"Bad Request\",\"code\":\"506\",\"message\":\"File name must be at most 30 characters\",\"path\":\"/files/profile-pictures\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":590,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
                             )
                     )
             ),
@@ -51,8 +51,8 @@ public class ProfilePictureController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":595,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -64,7 +64,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "FILE_TOO_LARGE",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":413,\"error\":\"Content Too Large\",\"code\":\"501\",\"message\":\"File size 15.2 MB exceeds the maximum allowed size of 5.0 MB\",\"path\":\"/files/profile-pictures\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":413,\"code\":\"FILE_TOO_LARGE\",\"businessErrorCode\":501,\"message\":\"File exceeds maximum allowed size\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -76,7 +76,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "UNSUPPORTED_FILE_TYPE",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":415,\"error\":\"Unsupported Media Type\",\"code\":\"502\",\"message\":\"Unsupported file type: content-type='video/mp4', extension='mp4'\",\"path\":\"/files/profile-pictures\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":415,\"code\":\"UNSUPPORTED_FILE_TYPE\",\"businessErrorCode\":502,\"message\":\"File type is not supported\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -87,8 +87,8 @@ public class ProfilePictureController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"error\":\"Internal Server Error\",\"code\":\"508\",\"message\":\"An unexpected error occurred\",\"path\":\"/files/profile-pictures\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":592,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -113,7 +113,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"error\":\"Bad Request\",\"code\":\"506\",\"message\":\"confirm.fileId: must be greater than 0\",\"path\":\"/files/profile-pictures/0/confirm\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":590,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
                             )
                     )
             ),
@@ -123,8 +123,8 @@ public class ProfilePictureController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":595,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -135,8 +135,8 @@ public class ProfilePictureController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "FILE_ACCESS_DENIED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"error\":\"Forbidden\",\"code\":\"503\",\"message\":\"User 5 does not have access to file 42\",\"path\":\"/files/profile-pictures/42/confirm\"}"
+                                    name = "FILE_ACCESS_FORBIDDEN",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"FILE_ACCESS_FORBIDDEN\",\"businessErrorCode\":503,\"message\":\"You do not have permission to access this file\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -148,7 +148,7 @@ public class ProfilePictureController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "FILE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"error\":\"Not Found\",\"code\":\"500\",\"message\":\"File not found with id: 42\",\"path\":\"/files/profile-pictures/42/confirm\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"FILE_NOT_FOUND\",\"businessErrorCode\":500,\"message\":\"File not found\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -159,8 +159,8 @@ public class ProfilePictureController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"error\":\"Internal Server Error\",\"code\":\"508\",\"message\":\"An unexpected error occurred\",\"path\":\"/files/profile-pictures/42/confirm\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":592,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )

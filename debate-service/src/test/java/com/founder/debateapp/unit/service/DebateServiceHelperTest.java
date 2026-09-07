@@ -7,15 +7,9 @@ import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.debate.VoteStatus;
-import com.founder.debateapp.exception.error.debate.DebateFullException;
-import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.debate.NotCreatorException;
-import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.vote.OnlyObserverCanVoteException;
-import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
+import com.founder.debateapp.exception.error.vote.VoteException;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
@@ -60,7 +54,7 @@ class DebateServiceHelperTest {
         when(debateRepository.findByIdAndDeletedFalse(99)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> helper.findActiveById(99))
-                .isInstanceOf(DebateNotFoundException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -75,7 +69,7 @@ class DebateServiceHelperTest {
         var debate = Debate.builder().id(1).creatorId(10).build();
 
         assertThatThrownBy(() -> helper.checkOwnership(debate, 99))
-                .isInstanceOf(NotCreatorException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -102,7 +96,7 @@ class DebateServiceHelperTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> helper.checkCreatorOrModerator(debate, 99))
-                .isInstanceOf(NotCreatorOrModeratorException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -124,7 +118,7 @@ class DebateServiceHelperTest {
         var debate = Debate.builder().id(1).status(DebateStatus.LIVE).build();
 
         assertThatThrownBy(() -> helper.checkUpdatableStatus(debate))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -132,7 +126,7 @@ class DebateServiceHelperTest {
         var debate = Debate.builder().id(1).status(DebateStatus.COMPLETED).build();
 
         assertThatThrownBy(() -> helper.checkUpdatableStatus(debate))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -147,7 +141,7 @@ class DebateServiceHelperTest {
         var debate = Debate.builder().id(1).status(DebateStatus.COMPLETED).build();
 
         assertThatThrownBy(() -> helper.checkJoinableStatus(debate))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -171,7 +165,7 @@ class DebateServiceHelperTest {
         when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(2L);
 
         assertThatThrownBy(() -> helper.checkCapacity(debate))
-                .isInstanceOf(DebateFullException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -194,7 +188,7 @@ class DebateServiceHelperTest {
         var debate = Debate.builder().id(1).status(DebateStatus.DRAFT).build();
 
         assertThatThrownBy(() -> helper.checkLiveStatus(debate))
-                .isInstanceOf(DebateNotLiveException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -209,7 +203,7 @@ class DebateServiceHelperTest {
         var debate = Debate.builder().id(1).voteStatus(VoteStatus.CLOSED).build();
 
         assertThatThrownBy(() -> helper.checkVoteOpen(debate))
-                .isInstanceOf(VotingNotOpenException.class);
+                .isInstanceOf(VoteException.class);
     }
 
     @Test
@@ -217,7 +211,7 @@ class DebateServiceHelperTest {
         var debate = Debate.builder().id(1).voteStatus(VoteStatus.COMPLETED).build();
 
         assertThatThrownBy(() -> helper.checkVoteOpen(debate))
-                .isInstanceOf(VotingNotOpenException.class);
+                .isInstanceOf(VoteException.class);
     }
 
     @Test
@@ -239,7 +233,7 @@ class DebateServiceHelperTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> helper.requireAcceptedObserver(1, 99))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -251,7 +245,7 @@ class DebateServiceHelperTest {
                 .thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> helper.requireAcceptedObserver(1, 20))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -263,6 +257,6 @@ class DebateServiceHelperTest {
                 .thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> helper.requireAcceptedObserver(1, 20))
-                .isInstanceOf(OnlyObserverCanVoteException.class);
+                .isInstanceOf(VoteException.class);
     }
 }

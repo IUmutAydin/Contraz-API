@@ -3,10 +3,9 @@ package com.founder.debateapp.unit.service.livekit;
 import com.founder.debateapp.document.redis.LiveParticipantDocument;
 import com.founder.debateapp.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateapp.entity.debate.ParticipantSide;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
+import com.founder.debateapp.exception.error.voice.VoiceException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.service.livekit.LiveKitRoomService;
 import com.founder.debateapp.service.livekit.LiveKitTokenService;
 import com.founder.debateapp.service.livekit.VoiceService;
@@ -23,6 +22,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -76,15 +76,15 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
 
         assertThatThrownBy(() -> voiceService.generateToken(1, 99))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
     void generateToken_blockedUser_throwsAccessDeniedBeforeParticipantLookup() {
-        doThrow(new DebateAccessDeniedException()).when(debateDocumentHelper).ensureReadAccess(1, 99);
+        doThrow(new DebateException(DEBATE_ACCESS_FORBIDDEN)).when(debateDocumentHelper).ensureReadAccess(1, 99);
 
         assertThatThrownBy(() -> voiceService.generateToken(1, 99))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
 
         verifyNoInteractions(participantCacheService, tokenService);
     }
@@ -95,7 +95,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
         assertThatThrownBy(() -> voiceService.generateToken(1, 42))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -115,7 +115,7 @@ class VoiceServiceTest {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
 
         assertThatThrownBy(() -> voiceService.grantMic(1, 2, 42))
-                .isInstanceOf(NotCreatorOrModeratorException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -137,7 +137,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
 
         assertThatThrownBy(() -> voiceService.grantMic(1, 1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoiceException.class);
     }
 
     @Test
@@ -159,7 +159,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 1)).thenReturn(target);
 
         assertThatThrownBy(() -> voiceService.revokeMic(1, 1, 1))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoiceException.class);
     }
 
     @Test
@@ -169,7 +169,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 2)).thenReturn(target);
 
         assertThatThrownBy(() -> voiceService.revokeMic(1, 1, 2))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoiceException.class);
     }
 
     @Test
@@ -210,7 +210,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
         assertThatThrownBy(() -> voiceService.requestMic(1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoiceException.class);
     }
 
     @Test
@@ -324,7 +324,7 @@ class VoiceServiceTest {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
 
         assertThatThrownBy(() -> voiceService.teamMic(1, 1, ParticipantSide.OBSERVER))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoiceException.class);
     }
 
     @Test
@@ -372,7 +372,7 @@ class VoiceServiceTest {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
 
         assertThatThrownBy(() -> voiceService.grantAll(1, 2))
-                .isInstanceOf(NotCreatorOrModeratorException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test

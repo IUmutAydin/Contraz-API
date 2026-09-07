@@ -8,10 +8,9 @@ import com.founder.debateapp.dto.request.debate.ChatMessageRequest;
 import com.founder.debateapp.dto.response.debate.ChatMessageResponse;
 import com.founder.debateapp.dto.response.debate.ChatPageResponse;
 import com.founder.debateapp.dto.response.debate.ReplyPreviewResponse;
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.chat.MessageNotFoundException;
-import com.founder.debateapp.exception.error.debate.NotOwnerException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.chat.ChatException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateMessageMongoRepository;
 import com.founder.debateapp.service.document.ChatService;
@@ -29,6 +28,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -153,7 +153,7 @@ class ChatServiceTest {
         when(repository.findByMessageId(1, "missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.sendMessage(1, 10, new ChatMessageRequest("Reply", "missing")))
-                .isInstanceOf(MessageNotFoundException.class);
+                .isInstanceOf(ChatException.class);
 
         verify(repository, never()).save(any());
         verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
@@ -161,10 +161,10 @@ class ChatServiceTest {
 
     @Test
     void sendMessage_notParticipant_shouldThrow() {
-        doThrow(new NotParticipantException()).when(helper).ensureAccepted(99, 10);
+        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureAccepted(99, 10);
 
         assertThatThrownBy(() -> service.sendMessage(99, 10, new ChatMessageRequest("Hello", null)))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
 
         verify(helper).ensureAccepted(99, 10);
         verify(repository, never()).save(any());
@@ -195,7 +195,7 @@ class ChatServiceTest {
         when(repository.findByMessageId(1, "missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.editMessage(1, "missing", 10, new ChatMessageEditRequest("edited")))
-                .isInstanceOf(MessageNotFoundException.class);
+                .isInstanceOf(ChatException.class);
 
         verify(repository, never()).updateMessageContent(anyInt(), anyString(), anyString(), any());
     }
@@ -206,7 +206,7 @@ class ChatServiceTest {
         when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(otherMsg));
 
         assertThatThrownBy(() -> service.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited")))
-                .isInstanceOf(NotOwnerException.class);
+                .isInstanceOf(ChatException.class);
 
         verify(repository, never()).updateMessageContent(anyInt(), anyString(), anyString(), any());
     }
@@ -224,17 +224,17 @@ class ChatServiceTest {
         when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(deletedMsg));
 
         assertThatThrownBy(() -> service.editMessage(1, "msg-1", 10, new ChatMessageEditRequest("edited")))
-                .isInstanceOf(MessageNotFoundException.class);
+                .isInstanceOf(ChatException.class);
 
         verify(repository, never()).updateMessageContent(anyInt(), anyString(), anyString(), any());
     }
 
     @Test
     void editMessage_notParticipant_shouldThrowNotParticipant() {
-        doThrow(new NotParticipantException()).when(helper).ensureAccepted(99, 10);
+        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureAccepted(99, 10);
 
         assertThatThrownBy(() -> service.editMessage(99, "msg-1", 10, new ChatMessageEditRequest("edited")))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
 
         verify(repository, never()).findByMessageId(anyInt(), anyString());
     }
@@ -258,7 +258,7 @@ class ChatServiceTest {
         when(repository.findByMessageId(1, "missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.deleteMessage(1, "missing", 10))
-                .isInstanceOf(MessageNotFoundException.class);
+                .isInstanceOf(ChatException.class);
 
         verify(repository, never()).softDeleteMessage(anyInt(), anyString());
     }
@@ -269,17 +269,17 @@ class ChatServiceTest {
         when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(otherMsg));
 
         assertThatThrownBy(() -> service.deleteMessage(1, "msg-1", 10))
-                .isInstanceOf(NotOwnerException.class);
+                .isInstanceOf(ChatException.class);
 
         verify(repository, never()).softDeleteMessage(anyInt(), anyString());
     }
 
     @Test
     void deleteMessage_notParticipant_shouldThrowNotParticipant() {
-        doThrow(new NotParticipantException()).when(helper).ensureAccepted(99, 10);
+        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureAccepted(99, 10);
 
         assertThatThrownBy(() -> service.deleteMessage(99, "msg-1", 10))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
 
         verify(repository, never()).findByMessageId(anyInt(), anyString());
     }
@@ -416,17 +416,17 @@ class ChatServiceTest {
         when(repository.findByMessageId(1, "missing-cursor")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getMessages(1, 10, "missing-cursor", "BEFORE", 100))
-                .isInstanceOf(MessageNotFoundException.class);
+                .isInstanceOf(ChatException.class);
 
         verify(repository, never()).findMessagesBefore(anyInt(), any(), anyInt());
     }
 
     @Test
     void getMessages_accessDenied_shouldThrow() {
-        doThrow(new DebateAccessDeniedException()).when(helper).ensureReadAccess(99, 10);
+        doThrow(new DebateException(DEBATE_ACCESS_FORBIDDEN)).when(helper).ensureReadAccess(99, 10);
 
         assertThatThrownBy(() -> service.getMessages(99, 10, null, null, 100))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
 
         verify(repository, never()).findRecentMessages(anyInt(), anyInt());
     }

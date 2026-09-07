@@ -6,8 +6,8 @@ import com.founder.debateapp.dto.request.debate.ChatMessageEditRequest;
 import com.founder.debateapp.dto.request.debate.ChatMessageRequest;
 import com.founder.debateapp.dto.response.debate.ChatMessageResponse;
 import com.founder.debateapp.dto.response.debate.ChatPageResponse;
-import com.founder.debateapp.exception.error.chat.MessageNotFoundException;
-import com.founder.debateapp.exception.error.debate.NotOwnerException;
+import com.founder.debateapp.exception.error.chat.ChatException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateMessageMongoRepository;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
@@ -52,18 +52,18 @@ public class ChatService {
     public ChatMessageResponse editMessage(Integer debateId, String messageId, Integer userId, ChatMessageEditRequest request) {
         helper.ensureAccepted(debateId, userId);
         var msg = repository.findByMessageId(debateId, messageId)
-                .orElseThrow(MessageNotFoundException::new);
+                .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
         if (msg.isDeleted()) {
-            throw new MessageNotFoundException();
+            throw new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND);
         }
         if (!msg.getUser().getUserId().equals(userId)) {
-            throw new NotOwnerException();
+            throw new ChatException(BusinessErrorCodes.CONTENT_OWNER_REQUIRED);
         }
 
         repository.updateMessageContent(debateId, messageId, request.content(), Instant.now());
         var response = repository.findByMessageId(debateId, messageId)
                 .map(updated -> toResponse(debateId, updated))
-                .orElseThrow(MessageNotFoundException::new);
+                .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
         wsPublisher.publishToDebate(debateId, "CHAT_MESSAGE_EDITED", response);
         return response;
     }
@@ -71,9 +71,9 @@ public class ChatService {
     public void deleteMessage(Integer debateId, String messageId, Integer userId) {
         helper.ensureAccepted(debateId, userId);
         var msg = repository.findByMessageId(debateId, messageId)
-                .orElseThrow(MessageNotFoundException::new);
+                .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
         if (!msg.getUser().getUserId().equals(userId)) {
-            throw new NotOwnerException();
+            throw new ChatException(BusinessErrorCodes.CONTENT_OWNER_REQUIRED);
         }
 
         repository.softDeleteMessage(debateId, messageId);
@@ -98,7 +98,7 @@ public class ChatService {
         }
 
         var cursorMsg = repository.findByMessageId(debateId, cursor)
-                .orElseThrow(MessageNotFoundException::new);
+                .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
         var cursorCreatedAt = cursorMsg.getCreatedAt();
 
         if ("AFTER".equalsIgnoreCase(direction)) {
@@ -125,9 +125,9 @@ public class ChatService {
     private DebateMessageDocument resolveNewReply(Integer debateId, String replyTo) {
         if (replyTo == null) return null;
         var reply = repository.findByMessageId(debateId, replyTo)
-                .orElseThrow(MessageNotFoundException::new);
+                .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
         if (reply.isDeleted()) {
-            throw new MessageNotFoundException();
+            throw new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND);
         }
         return reply;
     }

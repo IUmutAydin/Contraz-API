@@ -195,7 +195,7 @@ class ProfileControllerIT extends BaseIT {
                         .header("X-User-Email", user.getEmail())
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(310));
+                .andExpect(jsonPath("$.businessErrorCode").value(320));
     }
 
     @Test
@@ -355,9 +355,8 @@ class ProfileControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.businessErrorCode").value(302))
+                .andExpect(jsonPath("$.businessErrorCode").value(310))
                 .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"))
-                .andExpect(jsonPath("$.title").value("User not found"))
                 .andExpect(jsonPath("$.email").doesNotExist());
     }
 

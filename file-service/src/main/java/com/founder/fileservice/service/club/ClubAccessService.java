@@ -1,7 +1,8 @@
 package com.founder.fileservice.service.club;
 
 import com.founder.fileservice.entity.club.ClubMembershipAccess;
-import com.founder.fileservice.exception.error.club.ClubAccessDeniedException;
+import com.founder.fileservice.exception.error.club.ClubException;
+import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 import com.founder.fileservice.repository.club.ClubMembershipAccessRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,8 +38,7 @@ public class ClubAccessService {
         boolean allowed = repository.existsByClubIdAndUserIdAndStatusAndRoleIn(
                 clubId, userId, "ACCEPTED", List.of("CREATOR", "MODERATOR"));
         if (!allowed) {
-            throw new ClubAccessDeniedException(
-                    "User " + userId + " does not have manager access to club " + clubId);
+            throw new ClubException(BusinessErrorCodes.CLUB_ACCESS_FORBIDDEN);
         }
     }
 }

@@ -23,7 +23,7 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().code()).isEqualTo("INVALID_REQUEST");
-        assertThat(response.getBody().businessErrorCode()).isEqualTo(491);
+        assertThat(response.getBody().businessErrorCode()).isEqualTo(494);
         assertThat(response.getBody().message()).isEqualTo("Request is invalid");
         assertThat(response.getBody().message()).doesNotContain("internal database detail");
     }
@@ -37,9 +37,9 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().code()).isEqualTo("INTERNAL_ERROR");
-        assertThat(response.getBody().businessErrorCode()).isEqualTo(430);
-        assertThat(response.getBody().message()).isEqualTo("An unexpected error occurred");
+        assertThat(response.getBody().code()).isEqualTo("SERVER_ERROR");
+        assertThat(response.getBody().businessErrorCode()).isEqualTo(492);
+        assertThat(response.getBody().message()).isEqualTo("Unexpected server error");
         assertThat(response.getBody().message()).doesNotContain("internal database detail");
     }
 

@@ -6,7 +6,8 @@ import com.founder.userservice.dto.response.profile.ProfileRelationshipResponse;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
-import com.founder.userservice.exception.error.user.UserNotFoundException;
+import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
 import com.founder.userservice.mapper.profile.ProfileMapper;
@@ -35,7 +36,7 @@ public class ProfileService {
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(Integer userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> UserProfile.builder().user(user).build());
         return profileMapper.toResponse(profile, ProfileRelationshipResponse.builder().self(true).build());
@@ -44,7 +45,7 @@ public class ProfileService {
     @Transactional(readOnly = true)
     public ProfileResponse getPublicProfile(Integer userId, Integer requesterId, Pageable pageable) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> UserProfile.builder().user(user).build());
         if (requesterId != null && !userId.equals(requesterId)
@@ -68,7 +69,7 @@ public class ProfileService {
     @Transactional
     public ProfileResponse updateProfile(Integer userId, ProfileUpdateRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> {
@@ -87,7 +88,7 @@ public class ProfileService {
     @Transactional
     public void updateProfilePicture(Integer userId, String profilePictureUrl) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     UserProfile newProfile = UserProfile.builder().user(user).build();

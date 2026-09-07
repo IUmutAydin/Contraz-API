@@ -28,7 +28,7 @@ class ErrorResponseWriterTest {
         var request = request("/files/42");
         var response = new MockHttpServletResponse();
 
-        writer.write(request, response, BusinessErrorCodes.FILE_NOT_FOUND, "File not found");
+        writer.write(request, response, BusinessErrorCodes.FILE_NOT_FOUND);
 
         var json = new ObjectMapper().readTree(response.getContentAsString());
         assertThat(response.getStatus()).isEqualTo(404);

@@ -1,7 +1,7 @@
 package com.founder.debateapp.unit.service;
 
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.participant.UserCannotBeInvitedException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,7 @@ class DebateBlockAccessGuardTest {
         when(socialRelationRepository.existsBlockBetween(42, 99)).thenReturn(true);
 
         assertThatThrownBy(() -> guard.ensureAllowed(42, 99))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -41,11 +41,11 @@ class DebateBlockAccessGuardTest {
     }
 
     @Test
-    void ensureInviteAllowed_blockExists_shouldThrowUserCannotBeInvited() {
+    void ensureInviteAllowed_blockExists_shouldThrowInvitationNotAllowed() {
         when(socialRelationRepository.existsBlockBetween(42, 99)).thenReturn(true);
 
         assertThatThrownBy(() -> guard.ensureInviteAllowed(42, 99))
-                .isInstanceOf(UserCannotBeInvitedException.class)
+                .isInstanceOf(ParticipantException.class)
                 .hasMessage("User cannot be invited to this debate");
     }
 }

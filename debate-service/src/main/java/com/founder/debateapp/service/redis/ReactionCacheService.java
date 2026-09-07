@@ -6,8 +6,8 @@ import com.founder.debateapp.document.debate.ReactionType;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse.UserInfo;
-import com.founder.debateapp.exception.error.reaction.DuplicateReactionException;
-import com.founder.debateapp.exception.error.reaction.ReactionNotFoundException;
+import com.founder.debateapp.exception.error.reaction.ReactionException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import com.founder.debateapp.websocket.dto.ReactionSnapshot;
 import com.founder.debateapp.websocket.publisher.WsPublisher;
@@ -56,7 +56,7 @@ public class ReactionCacheService {
                 List.of(userHashKey, countsKey, usersKey),
                 argumentId, type, String.valueOf(ttl), userId.toString());
         if (result == null || result == 0) {
-            throw new DuplicateReactionException();
+            throw new ReactionException(BusinessErrorCodes.REACTION_ALREADY_EXISTS);
         }
 
         log.debug("Added reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, type);
@@ -76,7 +76,7 @@ public class ReactionCacheService {
         Long result = redisTemplate.execute(updateReactionScript,
                 List.of(userHashKey, countsKey), argumentId, newType, String.valueOf(ttl));
         if (result == null || result == 0) {
-            throw new ReactionNotFoundException();
+            throw new ReactionException(BusinessErrorCodes.REACTION_NOT_FOUND);
         }
 
         log.debug("Updated reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, newType);
@@ -96,7 +96,7 @@ public class ReactionCacheService {
         Long result = redisTemplate.execute(deleteReactionScript,
                 List.of(userHashKey, countsKey, usersKey), argumentId, userId.toString(), String.valueOf(ttl));
         if (result == null || result == 0) {
-            throw new ReactionNotFoundException();
+            throw new ReactionException(BusinessErrorCodes.REACTION_NOT_FOUND);
         }
 
         log.debug("Deleted reaction debateId={} argId={} userId={}", debateId, argumentId, userId);

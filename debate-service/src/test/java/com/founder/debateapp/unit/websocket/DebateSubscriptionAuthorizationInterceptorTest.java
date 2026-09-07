@@ -1,6 +1,6 @@
 package com.founder.debateapp.unit.websocket;
 
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
+import com.founder.debateapp.exception.error.debate.DebateException;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.websocket.interceptor.DebateSubscriptionAuthorizationInterceptor;
 import org.junit.jupiter.api.Test;
@@ -17,6 +17,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doThrow;
@@ -43,7 +44,7 @@ class DebateSubscriptionAuthorizationInterceptorTest {
     @Test
     void preSend_blockedCreatorDebate_shouldFailClosed() {
         Message<?> message = subscribe("/topic/debate/42", "10");
-        doThrow(new DebateAccessDeniedException()).when(debateDocumentHelper).ensureReadAccess(42, 10);
+        doThrow(new DebateException(DEBATE_ACCESS_FORBIDDEN)).when(debateDocumentHelper).ensureReadAccess(42, 10);
 
         Message<?> result = interceptor.preSend(message, null);
 

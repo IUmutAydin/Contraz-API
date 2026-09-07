@@ -22,9 +22,9 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().code()).isEqualTo("INTERNAL_ERROR");
-        assertThat(response.getBody().businessErrorCode()).isEqualTo(508);
-        assertThat(response.getBody().message()).isEqualTo("An unexpected error occurred");
+        assertThat(response.getBody().code()).isEqualTo("SERVER_ERROR");
+        assertThat(response.getBody().businessErrorCode()).isEqualTo(592);
+        assertThat(response.getBody().message()).isEqualTo("Unexpected server error");
         assertThat(response.getBody().message()).doesNotContain("internal database detail");
     }
 

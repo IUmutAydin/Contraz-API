@@ -6,7 +6,8 @@ import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
+import com.founder.debateapp.exception.error.vote.VoteException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
@@ -74,7 +75,7 @@ public class VoteService {
         Instant voteEndsAt = durationSeconds != null ? Instant.now().plusSeconds(durationSeconds) : null;
         int updated = debateRepository.openVoteIfValid(debateId, voteEndsAt);
         if (updated == 0) {
-            throw new InvalidDebateStatusException("Voting is already open or debate is not live");
+            throw new VoteException(BusinessErrorCodes.VOTING_STATE_INVALID);
         }
 
         outboxHelper.saveOutbox(debateId, EventType.VOTE_OPENED,
@@ -88,7 +89,7 @@ public class VoteService {
         helper.checkCreatorOrModerator(debate, userId);
         int updated = debateRepository.closeVoteIfValid(debateId);
         if (updated == 0) {
-            throw new InvalidDebateStatusException("Voting is already closed");
+            throw new VoteException(BusinessErrorCodes.VOTING_STATE_INVALID);
         }
 
         var voteCounts = voteCacheService.getCachedVoteCounts(debateId);

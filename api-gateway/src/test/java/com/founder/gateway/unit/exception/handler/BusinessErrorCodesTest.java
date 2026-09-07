@@ -9,6 +9,6 @@ class BusinessErrorCodesTest {
 
     @Test
     void rateLimitCode_usesGatewayRange() {
-        assertThat(GatewayErrorCodes.RATE_LIMIT_EXCEEDED.getCode()).isEqualTo(702);
+        assertThat(GatewayErrorCodes.RATE_LIMIT_EXCEEDED.getCode()).isEqualTo(710);
     }
 }

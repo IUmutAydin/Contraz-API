@@ -3,9 +3,10 @@ package com.founder.debateapp.service.livekit;
 import com.founder.debateapp.document.redis.LiveParticipantDocument;
 import com.founder.debateapp.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateapp.entity.debate.ParticipantSide;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
+import com.founder.debateapp.exception.error.voice.VoiceException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.service.document.DebateDocumentHelper;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,7 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, userId);
         var participant = requireCachedParticipant(debateId, userId);
         if (!"ACCEPTED".equals(participant.getStatus()) && !"CREATOR".equals(participant.getRole())) {
-            throw new NotParticipantException("Only accepted participants can join voice chat");
+            throw new ParticipantException(BusinessErrorCodes.PARTICIPATION_REQUIRED);
         }
         return tokenService.generateToken(userId, debateId,
                 participant.getRole(), participant.getStatus());
@@ -42,7 +43,7 @@ public class VoiceService {
 
         var target = requireCachedParticipant(debateId, targetUserId);
         if (!"ACCEPTED".equals(target.getStatus())) {
-            throw new InvalidDebateStatusException("Only accepted participants can receive mic access");
+            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
         roomService.grantMic(debateId, targetUserId);
@@ -56,7 +57,7 @@ public class VoiceService {
 
         var target = requireCachedParticipant(debateId, targetUserId);
         if ("CREATOR".equals(target.getRole()) || "MODERATOR".equals(target.getRole())) {
-            throw new InvalidDebateStatusException("Cannot revoke mic from creator or moderator");
+            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
         roomService.revokeMic(debateId, targetUserId);
@@ -68,7 +69,7 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, userId);
         var participant = requireCachedParticipant(debateId, userId);
         if (!"ACCEPTED".equals(participant.getStatus())) {
-            throw new InvalidDebateStatusException("Only accepted participants can request mic");
+            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
         roomService.updateRaiseHandMetadata(debateId, userId, true);
@@ -79,7 +80,7 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, moderatorId);
         requireCreatorOrModerator(debateId, moderatorId);
         if (side == ParticipantSide.OBSERVER) {
-            throw new InvalidDebateStatusException("Cannot grant mic to OBSERVER side");
+            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
         var userIds = participantCacheService.getParticipantIdsBySide(debateId, side);
@@ -143,7 +144,7 @@ public class VoiceService {
     private LiveParticipantDocument requireCachedParticipant(Integer debateId, Integer userId) {
         var p = participantCacheService.findCachedParticipant(debateId, userId);
         if (p == null) {
-            throw new NotParticipantException("Participant not found (cache miss or not a participant)");
+            throw new ParticipantException(BusinessErrorCodes.PARTICIPATION_REQUIRED);
         }
         return p;
     }
@@ -151,7 +152,7 @@ public class VoiceService {
     private void requireCreatorOrModerator(Integer debateId, Integer userId) {
         var modIds = participantCacheService.getCreatorAndModeratorIds(debateId);
         if (!modIds.contains(userId)) {
-            throw new NotCreatorOrModeratorException();
+            throw new DebateException(BusinessErrorCodes.MANAGEMENT_PERMISSION_REQUIRED);
         }
     }
 }

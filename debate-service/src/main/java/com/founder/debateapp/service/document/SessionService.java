@@ -5,7 +5,8 @@ import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.event.debate.DebateUpdatedEvent;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateSessionMongoRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,7 @@ public class SessionService {
 
     public DebateSessionDocument findByDebateIdOrThrow(Integer debateId) {
         return repository.findByDebateId(debateId)
-                .orElseThrow(DebateNotFoundException::new);
+                .orElseThrow(() -> new DebateException(BusinessErrorCodes.DEBATE_NOT_FOUND));
     }
 
     public void updateFromEvent(DebateUpdatedEvent event) {

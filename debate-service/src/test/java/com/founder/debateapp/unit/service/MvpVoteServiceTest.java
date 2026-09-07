@@ -12,12 +12,9 @@ import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.debate.VoteStatus;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.event.vote.MvpVoteCastEvent;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
-import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.vote.MvpCandidateNotEligibleException;
-import com.founder.debateapp.exception.error.vote.SelfVoteNotAllowedException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.vote.VoteException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
@@ -37,6 +34,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -110,7 +108,7 @@ class MvpVoteServiceTest {
         when(helper.requireAcceptedParticipant(1, 10)).thenReturn(voter);
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(10)))
-                .isInstanceOf(SelfVoteNotAllowedException.class);
+                .isInstanceOf(VoteException.class);
 
         verify(participantRepository, never()).findByDebateIdAndUserId(anyInt(), anyInt());
         verify(mvpVoteRepository, never()).save(any());
@@ -124,7 +122,7 @@ class MvpVoteServiceTest {
         stubValidVote(debate, voter, candidate);
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
-                .isInstanceOf(MvpCandidateNotEligibleException.class);
+                .isInstanceOf(VoteException.class);
 
         verify(mvpVoteRepository, never()).save(any());
     }
@@ -138,7 +136,7 @@ class MvpVoteServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
-                .isInstanceOf(MvpCandidateNotEligibleException.class);
+                .isInstanceOf(VoteException.class);
 
         verify(mvpVoteRepository, never()).save(any());
         verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
@@ -146,10 +144,10 @@ class MvpVoteServiceTest {
 
     @Test
     void castVote_debateNotFound_shouldRejectVote() {
-        when(helper.findActiveById(99)).thenThrow(new DebateNotFoundException());
+        when(helper.findActiveById(99)).thenThrow(new DebateException(DEBATE_NOT_FOUND));
 
         assertThatThrownBy(() -> service.castVote(99, 10, new MvpVoteRequest(20)))
-                .isInstanceOf(DebateNotFoundException.class);
+                .isInstanceOf(DebateException.class);
 
         verifyNoInteractions(participantRepository, mvpVoteRepository, outboxHelper);
     }
@@ -158,10 +156,10 @@ class MvpVoteServiceTest {
     void castVote_notLiveDebate_shouldRejectVote() {
         var debate = liveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).checkLiveStatus(debate);
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
-                .isInstanceOf(DebateNotLiveException.class);
+                .isInstanceOf(DebateException.class);
 
         verifyNoInteractions(participantRepository, mvpVoteRepository, outboxHelper);
     }
@@ -170,10 +168,10 @@ class MvpVoteServiceTest {
     void castVote_votingNotOpen_shouldRejectVote() {
         var debate = liveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new VotingNotOpenException()).when(helper).checkVoteOpen(debate);
+        doThrow(new VoteException(VOTING_NOT_OPEN)).when(helper).checkVoteOpen(debate);
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
-                .isInstanceOf(VotingNotOpenException.class);
+                .isInstanceOf(VoteException.class);
 
         verifyNoInteractions(participantRepository, mvpVoteRepository, outboxHelper);
     }
@@ -182,10 +180,10 @@ class MvpVoteServiceTest {
     void castVote_voterNotAccepted_shouldRejectVote() {
         var debate = liveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(helper.requireAcceptedParticipant(1, 10)).thenThrow(new NotParticipantException());
+        when(helper.requireAcceptedParticipant(1, 10)).thenThrow(new ParticipantException(PARTICIPATION_REQUIRED));
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
 
         verify(participantRepository, never()).findByDebateIdAndUserId(anyInt(), anyInt());
         verify(mvpVoteRepository, never()).save(any());

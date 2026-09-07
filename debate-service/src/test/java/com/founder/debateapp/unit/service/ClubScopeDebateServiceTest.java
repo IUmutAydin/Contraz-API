@@ -13,9 +13,7 @@ import com.founder.debateapp.entity.debate.ParticipantRole;
 import com.founder.debateapp.entity.debate.ParticipantSide;
 import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.exception.error.club.ClubAccessDeniedException;
-import com.founder.debateapp.exception.error.club.ClubIdImmutableException;
-import com.founder.debateapp.exception.error.club.InvalidClubScopeException;
+import com.founder.debateapp.exception.error.club.ClubException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.club.ClubMembershipRepository;
@@ -100,7 +98,7 @@ class ClubScopeDebateServiceTest {
 
         assertThatThrownBy(() -> debateService.create(CREATOR_ID,
                 createSettings(DebateVisibility.CLUB, CLUB_ID)))
-                .isInstanceOf(ClubAccessDeniedException.class);
+                .isInstanceOf(ClubException.class);
         verify(debateRepository, never()).save(any(Debate.class));
         verifyNoParticipantSave();
     }
@@ -128,7 +126,7 @@ class ClubScopeDebateServiceTest {
                 null, 60, null, List.of(), CLUB_ID + 1));
 
         assertThatThrownBy(() -> debateService.update(DEBATE_ID, CREATOR_ID, request))
-                .isInstanceOf(ClubIdImmutableException.class);
+                .isInstanceOf(ClubException.class);
         verify(debateMapper, never()).updateFromRequest(any(), any());
         verify(debateRepository, never()).save(any(Debate.class));
     }
@@ -158,7 +156,7 @@ class ClubScopeDebateServiceTest {
                 "Patched", null, null, null, null, null, null, null, null, null, CLUB_ID + 1));
 
         assertThatThrownBy(() -> debateService.patch(DEBATE_ID, CREATOR_ID, request))
-                .isInstanceOf(ClubIdImmutableException.class);
+                .isInstanceOf(ClubException.class);
         verify(debateMapper, never()).patchFromRequest(any(), any());
         verify(debateRepository, never()).save(any(Debate.class));
     }
@@ -202,7 +200,7 @@ class ClubScopeDebateServiceTest {
 
         assertThatThrownBy(() -> debateService.create(CREATOR_ID,
                 createSettings(DebateVisibility.CLUB, null)))
-                .isInstanceOf(InvalidClubScopeException.class);
+                .isInstanceOf(ClubException.class);
     }
 
     private void stubCreatePersistence(Debate debate) {

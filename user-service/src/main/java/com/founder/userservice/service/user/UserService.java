@@ -8,11 +8,9 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.exception.error.authentication.ActivationTokenException;
-import com.founder.userservice.exception.error.authentication.IncorrectPasswordException;
-import com.founder.userservice.exception.error.authentication.PasswordMismatchException;
-import com.founder.userservice.exception.error.user.UserAlreadyExistsException;
-import com.founder.userservice.exception.error.user.UserNotFoundException;
+import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
 import com.founder.userservice.mapper.user.UserMapper;
@@ -47,7 +45,7 @@ public class UserService {
 
     public UserResponse getUserInfo(Integer userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         return userMapper.toResponse(user);
     }
 
@@ -64,17 +62,17 @@ public class UserService {
     @Transactional
     public UserResponse updateUser(Integer userId, UserUpdateRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (request.email() != null && !request.email().equals(user.getEmail())) {
             if (userRepository.existsByEmail(request.email())) {
-                throw new UserAlreadyExistsException("Email already registered: " + request.email());
+                throw new UserException(BusinessErrorCodes.USER_ALREADY_EXISTS);
             }
         }
 
         if (request.userName() != null && !request.userName().equals(user.getUserNameField())) {
             if (userRepository.existsByUserName(request.userName())) {
-                throw new UserAlreadyExistsException("Username is already taken: " + request.userName());
+                throw new UserException(BusinessErrorCodes.USER_ALREADY_EXISTS);
             }
         }
 
@@ -88,11 +86,11 @@ public class UserService {
     @Transactional
     public UserResponse patchUser(Integer userId, UserPatchRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (request.userName() != null && !request.userName().equals(user.getUserNameField())) {
             if (userRepository.existsByUserName(request.userName())) {
-                throw new UserAlreadyExistsException("Username is already taken: " + request.userName());
+                throw new UserException(BusinessErrorCodes.USER_ALREADY_EXISTS);
             }
         }
 
@@ -106,7 +104,7 @@ public class UserService {
     @Transactional
     public void delete(Integer userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         user.setDeleted(true);
         user.setEnabled(false);
@@ -118,10 +116,10 @@ public class UserService {
     @Transactional
     public void deletePermanently(Integer userId, String password) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (!passwordEncoder.matches(password, user.getPassword())) {
-            throw new IncorrectPasswordException("Current password is incorrect");
+            throw new AuthenticationException(BusinessErrorCodes.INCORRECT_PASSWORD);
         }
 
         userRepository.delete(user);
@@ -132,14 +130,14 @@ public class UserService {
     @Transactional
     public void changeEmail(Integer userId, EmailChangeRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new IncorrectPasswordException("Current password is incorrect");
+            throw new AuthenticationException(BusinessErrorCodes.INCORRECT_PASSWORD);
         }
 
         if (userRepository.existsByEmail(request.newEmail())) {
-            throw new UserAlreadyExistsException("Email already registered: " + request.newEmail());
+            throw new UserException(BusinessErrorCodes.USER_ALREADY_EXISTS);
         }
 
         tokenRepository.findByUserIdAndTypeAndStatus(userId, TokenType.EMAIL_CHANGE, TokenStatus.PENDING)
@@ -164,16 +162,16 @@ public class UserService {
     @Transactional
     public void confirmEmailChange(Integer userId, EmailChangeConfirmRequest request) {
         Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.EMAIL_CHANGE, TokenStatus.PENDING)
-                .orElseThrow(() -> new ActivationTokenException("Invalid email change token"));
+                .orElseThrow(() -> new AuthenticationException(BusinessErrorCodes.VERIFICATION_TOKEN_INVALID));
 
         if (!token.getUser().getId().equals(userId)) {
-            throw new ActivationTokenException("Invalid email change token");
+            throw new AuthenticationException(BusinessErrorCodes.VERIFICATION_TOKEN_INVALID);
         }
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
             tokenRepository.save(token);
-            throw new ActivationTokenException("Email change token has expired");
+            throw new AuthenticationException(BusinessErrorCodes.VERIFICATION_TOKEN_INVALID);
         }
 
         User user = token.getUser();
@@ -190,14 +188,14 @@ public class UserService {
     @Transactional
     public void changePassword(Integer userId, PasswordChangeRequest request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
-            throw new IncorrectPasswordException("Current password is incorrect");
+            throw new AuthenticationException(BusinessErrorCodes.INCORRECT_PASSWORD);
         }
 
         if (!request.newPassword().equals(request.confirmPassword())) {
-            throw new PasswordMismatchException("New password and confirmation do not match");
+            throw new AuthenticationException(BusinessErrorCodes.PASSWORD_MISMATCH);
         }
 
         tokenRepository.findByUserIdAndTypeAndStatus(userId, TokenType.PASSWORD_RESET, TokenStatus.PENDING)
@@ -222,16 +220,16 @@ public class UserService {
     @Transactional
     public void confirmPasswordChange(Integer userId, PasswordChangeConfirmRequest request) {
         Token token = tokenRepository.findByTokenAndTypeAndStatus(request.token(), TokenType.PASSWORD_RESET, TokenStatus.PENDING)
-                .orElseThrow(() -> new ActivationTokenException("Invalid password change token"));
+                .orElseThrow(() -> new AuthenticationException(BusinessErrorCodes.VERIFICATION_TOKEN_INVALID));
 
         if (!token.getUser().getId().equals(userId)) {
-            throw new ActivationTokenException("Invalid password change token");
+            throw new AuthenticationException(BusinessErrorCodes.VERIFICATION_TOKEN_INVALID);
         }
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
             tokenRepository.save(token);
-            throw new ActivationTokenException("Password change token has expired");
+            throw new AuthenticationException(BusinessErrorCodes.VERIFICATION_TOKEN_INVALID);
         }
 
         User user = token.getUser();

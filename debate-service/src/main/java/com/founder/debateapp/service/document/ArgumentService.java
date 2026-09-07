@@ -6,8 +6,8 @@ import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
-import com.founder.debateapp.exception.error.argument.ArgumentNotFoundException;
-import com.founder.debateapp.exception.error.debate.NotOwnerException;
+import com.founder.debateapp.exception.error.argument.ArgumentException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateArgumentMongoRepository;
 import com.founder.debateapp.service.redis.DebateLiveCacheService;
@@ -62,18 +62,18 @@ public class ArgumentService {
         helper.ensureLiveSideParticipant(debateId, userId);
 
         var arg = argumentRepository.findByArgumentId(debateId, argumentId)
-                .orElseThrow(ArgumentNotFoundException::new);
+                .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
         if (arg.isDeleted()) {
-            throw new ArgumentNotFoundException();
+            throw new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND);
         }
         if (!arg.getUser().getUserId().equals(userId)) {
-            throw new NotOwnerException();
+            throw new ArgumentException(BusinessErrorCodes.CONTENT_OWNER_REQUIRED);
         }
 
         argumentRepository.updateArgumentContent(debateId, argumentId, request.content(), Instant.now());
         var response = argumentRepository.findByArgumentId(debateId, argumentId)
                 .map(updated -> toResponse(debateId, updated, Map.of()))
-                .orElseThrow(ArgumentNotFoundException::new);
+                .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
         wsPublisher.publishToDebate(debateId, "ARGUMENT_UPDATED", response);
         return response;
     }
@@ -81,9 +81,9 @@ public class ArgumentService {
     public void deleteArgument(Integer debateId, String argumentId, Integer userId) {
         helper.ensureLiveSideParticipant(debateId, userId);
         var arg = argumentRepository.findByArgumentId(debateId, argumentId)
-                .orElseThrow(ArgumentNotFoundException::new);
+                .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
         if (!arg.getUser().getUserId().equals(userId)) {
-            throw new NotOwnerException();
+            throw new ArgumentException(BusinessErrorCodes.CONTENT_OWNER_REQUIRED);
         }
         argumentRepository.softDeleteArgument(debateId, argumentId);
         wsPublisher.publishToDebate(debateId, "ARGUMENT_DELETED",
@@ -92,7 +92,7 @@ public class ArgumentService {
 
     public DebateArgumentDocument findByArgumentIdOrThrow(Integer debateId, String argumentId) {
         return argumentRepository.findByArgumentId(debateId, argumentId)
-                .orElseThrow(ArgumentNotFoundException::new);
+                .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
     }
 
     public ArgumentPageResponse getArguments(Integer debateId, String cursor, String direction, int limit) {
@@ -137,9 +137,9 @@ public class ArgumentService {
     private DebateArgumentDocument resolveNewReply(Integer debateId, String replyTo) {
         if (replyTo == null) return null;
         var reply = argumentRepository.findByArgumentId(debateId, replyTo)
-                .orElseThrow(ArgumentNotFoundException::new);
+                .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
         if (reply.isDeleted()) {
-            throw new ArgumentNotFoundException();
+            throw new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND);
         }
         return reply;
     }

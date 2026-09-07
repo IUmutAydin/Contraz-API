@@ -25,34 +25,34 @@ public class UserExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleException(
             UserException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                exception.getErrorCode(), exception.getMessage(), request.getRequestURI());
+                exception.getErrorCode(), request.getRequestURI());
     }
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ExceptionResponse> handleBadCredentials(
             BadCredentialsException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                BAD_CREDENTIALS, BAD_CREDENTIALS.getDescription(), request.getRequestURI());
+                BAD_CREDENTIALS, request.getRequestURI());
     }
 
     @ExceptionHandler(UsernameNotFoundException.class)
     public ResponseEntity<ExceptionResponse> handleUsernameNotFound(
             UsernameNotFoundException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                BAD_CREDENTIALS, BAD_CREDENTIALS.getDescription(), request.getRequestURI());
+                BAD_CREDENTIALS, request.getRequestURI());
     }
 
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ExceptionResponse> handleDisabled(
             DisabledException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                ACCOUNT_DISABLED, ACCOUNT_DISABLED.getDescription(), request.getRequestURI());
+                ACCOUNT_DISABLED, request.getRequestURI());
     }
 
     @ExceptionHandler(LockedException.class)
     public ResponseEntity<ExceptionResponse> handleLocked(
             LockedException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                ACCOUNT_LOCKED, ACCOUNT_LOCKED.getDescription(), request.getRequestURI());
+                ACCOUNT_LOCKED, request.getRequestURI());
     }
 }

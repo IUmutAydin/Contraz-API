@@ -3,7 +3,7 @@ package com.founder.userservice.service.authentication;
 import com.founder.userservice.entity.authentication.RefreshToken;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.exception.error.authentication.RefreshTokenException;
+import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +16,7 @@ import java.util.UUID;
 
 import static com.founder.userservice.entity.authentication.TokenStatus.PENDING;
 import static com.founder.userservice.entity.authentication.TokenStatus.REVOKED;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.REFRESH_TOKEN_INVALID;
 
 @Slf4j
 @Service
@@ -44,12 +45,12 @@ public class RefreshTokenService {
     @Transactional
     public RefreshToken validateAndRotate(String tokenStr) {
         var token = refreshTokenRepository.findByTokenAndStatus(tokenStr, TokenStatus.PENDING)
-                .orElseThrow(() -> new RefreshTokenException("Invalid refresh token"));
+                .orElseThrow(() -> new AuthenticationException(REFRESH_TOKEN_INVALID));
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
             refreshTokenRepository.save(token);
-            throw new RefreshTokenException("Refresh token has expired");
+            throw new AuthenticationException(REFRESH_TOKEN_INVALID);
         }
 
         token.setStatus(TokenStatus.USED);
@@ -68,7 +69,7 @@ public class RefreshTokenService {
     @Transactional
     public void revoke(String tokenStr) {
         var token = refreshTokenRepository.findByTokenAndStatus(tokenStr, TokenStatus.PENDING)
-                .orElseThrow(() -> new RefreshTokenException("Invalid refresh token"));
+                .orElseThrow(() -> new AuthenticationException(REFRESH_TOKEN_INVALID));
 
         token.setStatus(TokenStatus.REVOKED);
         refreshTokenRepository.save(token);

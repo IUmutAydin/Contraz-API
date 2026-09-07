@@ -14,7 +14,6 @@ public record ExceptionResponse(
         int status,
         String code,
         Integer businessErrorCode,
-        String title,
         String message,
         String path,
         Map<String, List<String>> validationErrors

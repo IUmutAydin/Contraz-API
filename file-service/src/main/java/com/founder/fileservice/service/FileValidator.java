@@ -1,7 +1,7 @@
 package com.founder.fileservice.service;
 
-import com.founder.fileservice.exception.error.file.FileTooLargeException;
-import com.founder.fileservice.exception.error.file.UnsupportedFileTypeException;
+import com.founder.fileservice.exception.error.file.FileException;
+import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 import com.founder.fileservice.properties.S3Properties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -42,10 +42,7 @@ public class FileValidator {
     
     public String preValidateProfilePicture(String fileName, String contentType, long sizeBytes) {
         if (!IMAGE_CONTENT_TYPES.contains(contentType)) {
-            throw new UnsupportedFileTypeException(
-                    contentType != null ? contentType : "unknown",
-                    contentType != null ? contentType : "unknown"
-            );
+            throw new FileException(BusinessErrorCodes.UNSUPPORTED_FILE_TYPE);
         }
         return preValidate(fileName, contentType, sizeBytes);
     }
@@ -61,19 +58,13 @@ public class FileValidator {
 
     private void validateExtension(String extension, String originalName) {
         if (extension == null || !ALLOWED_EXTENSIONS.contains(extension)) {
-            throw new UnsupportedFileTypeException(
-                    "unknown",
-                    extension != null ? extension : (originalName != null ? originalName : "unknown")
-            );
+            throw new FileException(BusinessErrorCodes.UNSUPPORTED_FILE_TYPE);
         }
     }
 
     private void validateContentType(String contentType) {
         if (contentType == null || !CONTENT_TYPE_TO_EXTENSION.containsKey(contentType)) {
-            throw new UnsupportedFileTypeException(
-                    contentType != null ? contentType : "unknown",
-                    contentType != null ? contentType : "unknown"
-            );
+            throw new FileException(BusinessErrorCodes.UNSUPPORTED_FILE_TYPE);
         }
     }
 
@@ -81,14 +72,14 @@ public class FileValidator {
     private void validateExtensionMimeCompatibility(String extension, String contentType) {
         String expectedMime = EXTENSION_TO_MIME.get(extension);
         if (expectedMime != null && !Objects.equals(expectedMime, contentType)) {
-            throw new UnsupportedFileTypeException(contentType, extension);
+            throw new FileException(BusinessErrorCodes.UNSUPPORTED_FILE_TYPE);
         }
     }
 
     private void validateSize(long actualSize) {
         long maxSize = s3Properties.upload().maxFileSizeBytes();
         if (actualSize > maxSize) {
-            throw new FileTooLargeException(maxSize, actualSize);
+            throw new FileException(BusinessErrorCodes.FILE_TOO_LARGE);
         }
     }
 

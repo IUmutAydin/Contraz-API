@@ -57,7 +57,7 @@ class ClubBannerControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(new ClubBannerUploadRequest("banner.png", "image/png", 512L))))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("CLUB_ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("CLUB_ACCESS_FORBIDDEN"));
     }
 
     @Test

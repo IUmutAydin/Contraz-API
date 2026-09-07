@@ -40,7 +40,6 @@ public class GlobalExceptionHandler {
                 .forEach(error -> addError(errors, error.getObjectName(), error.getDefaultMessage()));
         return errorResponseFactory.response(
                 VALIDATION_ERROR,
-                VALIDATION_ERROR.getDescription(),
                 request.getRequestURI(),
                 errors);
     }
@@ -52,7 +51,6 @@ public class GlobalExceptionHandler {
         exception.getAllErrors().forEach(error -> addError(errors, "_global", error.getDefaultMessage()));
         return errorResponseFactory.response(
                 VALIDATION_ERROR,
-                VALIDATION_ERROR.getDescription(),
                 request.getRequestURI(),
                 errors);
     }
@@ -65,7 +63,6 @@ public class GlobalExceptionHandler {
                 addError(errors, violation.getPropertyPath().toString(), violation.getMessage()));
         return errorResponseFactory.response(
                 VALIDATION_ERROR,
-                VALIDATION_ERROR.getDescription(),
                 request.getRequestURI(),
                 errors);
     }
@@ -74,25 +71,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleTypeMismatch(
             MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                INVALID_PARAMETER,
-                "Parameter '" + exception.getName() + "' has an invalid value",
-                request.getRequestURI());
+                INVALID_PARAMETER, request.getRequestURI());
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ExceptionResponse> handleMissingParameter(
             MissingServletRequestParameterException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                INVALID_PARAMETER,
-                "Required parameter '" + exception.getParameterName() + "' is missing",
-                request.getRequestURI());
+                INVALID_PARAMETER, request.getRequestURI());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ExceptionResponse> handleUnreadableBody(
             HttpMessageNotReadableException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                INVALID_REQUEST, "Request body is invalid", request.getRequestURI());
+                INVALID_REQUEST, request.getRequestURI());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -100,7 +93,7 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException exception, HttpServletRequest request) {
         log.error("Data integrity violation: path={}", request.getRequestURI(), exception);
         return errorResponseFactory.response(
-                DATA_INTEGRITY_ERROR, DATA_INTEGRITY_ERROR.getDescription(), request.getRequestURI());
+                RESOURCE_CONFLICT, request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)
@@ -108,7 +101,7 @@ public class GlobalExceptionHandler {
             Exception exception, HttpServletRequest request) {
         log.error("Unhandled exception: path={}", request.getRequestURI(), exception);
         return errorResponseFactory.response(
-                INTERNAL_ERROR, INTERNAL_ERROR.getDescription(), request.getRequestURI());
+                SERVER_ERROR, request.getRequestURI());
     }
 
     private void addError(Map<String, List<String>> errors, String field, String message) {

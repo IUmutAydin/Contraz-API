@@ -6,9 +6,8 @@ import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.profile.ProfilePictureMetadata;
 import com.founder.fileservice.event.profile.ProfilePictureDeletedEvent;
 import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
-import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
-import com.founder.fileservice.exception.error.file.FileNotFoundException;
-import com.founder.fileservice.exception.error.file.FileStateInvalidException;
+import com.founder.fileservice.exception.error.file.FileException;
+import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import com.founder.fileservice.service.FileValidator;
 import com.founder.fileservice.service.S3Service;
@@ -52,7 +51,7 @@ public class ProfilePictureService {
         ProfilePictureMetadata metadata = persistenceHelper.findProfilePicture(fileId);
 
         if (!Objects.equals(metadata.getUserId(), userId)) {
-            throw new FileAccessDeniedException(fileId, userId);
+            throw new FileException(BusinessErrorCodes.FILE_ACCESS_FORBIDDEN);
         }
 
         if (metadata.getStatus() == FileStatus.COMPLETED) {
@@ -69,7 +68,7 @@ public class ProfilePictureService {
                     .build();
         }
 
-        throw new FileStateInvalidException(metadata.getId());
+        throw new FileException(BusinessErrorCodes.FILE_STATE_INVALID);
     }
 
     public void deleteProfilePicture(Integer userId) {
@@ -90,7 +89,7 @@ public class ProfilePictureService {
             s3Service.headObject(metadata.getObjectKey());
         } catch (NoSuchKeyException e) {
             log.warn("Profile picture not found in S3: fileId={}, objectKey={}", metadata.getId(), metadata.getObjectKey());
-            throw new FileNotFoundException(metadata.getId());
+            throw new FileException(BusinessErrorCodes.FILE_NOT_FOUND);
         }
 
         Instant updatedAt = Instant.now();

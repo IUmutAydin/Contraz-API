@@ -7,11 +7,8 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.exception.error.authentication.ActivationTokenException;
-import com.founder.userservice.exception.error.authentication.IncorrectPasswordException;
-import com.founder.userservice.exception.error.authentication.PasswordMismatchException;
-import com.founder.userservice.exception.error.user.UserAlreadyExistsException;
-import com.founder.userservice.exception.error.user.UserNotFoundException;
+import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.UserException;
 import com.founder.userservice.event.user.UserDeletedEvent;
 import com.founder.userservice.event.user.UserSoftDeletedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
@@ -96,8 +93,8 @@ class UserServiceTest {
         when(userRepository.findById(99)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.getUserInfo(99))
-                .isInstanceOf(UserNotFoundException.class)
-                .hasMessageContaining("99");
+                .isInstanceOf(UserException.class)
+                .hasMessage("User not found");
     }
 
     @Test
@@ -152,7 +149,7 @@ class UserServiceTest {
         when(userRepository.existsByEmail("other@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.updateUser(1, request))
-                .isInstanceOf(UserAlreadyExistsException.class);
+                .isInstanceOf(UserException.class);
     }
 
     @Test
@@ -164,8 +161,8 @@ class UserServiceTest {
         when(userRepository.existsByUserName("takenname")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.updateUser(1, request))
-                .isInstanceOf(UserAlreadyExistsException.class)
-                .hasMessageContaining("Username is already taken");
+                .isInstanceOf(UserException.class)
+                .hasMessage("User already exists");
     }
 
     @Test
@@ -218,8 +215,8 @@ class UserServiceTest {
         when(userRepository.existsByUserName("takenname")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.patchUser(1, request))
-                .isInstanceOf(UserAlreadyExistsException.class)
-                .hasMessageContaining("Username is already taken");
+                .isInstanceOf(UserException.class)
+                .hasMessage("User already exists");
     }
 
     @Test
@@ -261,7 +258,7 @@ class UserServiceTest {
         when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.deletePermanently(1, "wrong"))
-                .isInstanceOf(IncorrectPasswordException.class);
+                .isInstanceOf(AuthenticationException.class);
 
         verify(userRepository, never()).delete(any());
     }
@@ -294,7 +291,7 @@ class UserServiceTest {
         when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.changeEmail(1, request))
-                .isInstanceOf(IncorrectPasswordException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -307,7 +304,7 @@ class UserServiceTest {
         when(userRepository.existsByEmail("taken@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.changeEmail(1, request))
-                .isInstanceOf(UserAlreadyExistsException.class);
+                .isInstanceOf(UserException.class);
     }
 
     @Test
@@ -342,8 +339,8 @@ class UserServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.confirmEmailChange(1, new EmailChangeConfirmRequest("999999", "new@example.com")))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Invalid email change token");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
     }
 
     @Test
@@ -363,8 +360,8 @@ class UserServiceTest {
                 .thenReturn(Optional.of(token));
 
         assertThatThrownBy(() -> userService.confirmEmailChange(1, new EmailChangeConfirmRequest("123456", "new@example.com")))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Email change token has expired");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
     }
@@ -396,7 +393,7 @@ class UserServiceTest {
         when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.changePassword(1, request))
-                .isInstanceOf(IncorrectPasswordException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -408,7 +405,7 @@ class UserServiceTest {
         when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.changePassword(1, request))
-                .isInstanceOf(PasswordMismatchException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -440,8 +437,8 @@ class UserServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.confirmPasswordChange(1, new PasswordChangeConfirmRequest("999999", "NewPassword456")))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Invalid password change token");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
     }
 
     @Test
@@ -461,8 +458,8 @@ class UserServiceTest {
                 .thenReturn(Optional.of(token));
 
         assertThatThrownBy(() -> userService.confirmPasswordChange(1, new PasswordChangeConfirmRequest("123456", "NewPassword456")))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Password change token has expired");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
     }

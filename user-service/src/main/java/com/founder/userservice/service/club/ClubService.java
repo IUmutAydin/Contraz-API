@@ -13,11 +13,9 @@ import com.founder.userservice.entity.club.ClubVisibility;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.event.club.ClubDeletedEvent;
-import com.founder.userservice.exception.error.club.ClubAccessDeniedException;
-import com.founder.userservice.exception.error.club.ClubMembershipConflictException;
-import com.founder.userservice.exception.error.club.ClubMembershipNotFoundException;
-import com.founder.userservice.exception.error.club.ClubNotFoundException;
-import com.founder.userservice.exception.error.user.UserNotFoundException;
+import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.club.ClubException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.club.ClubEventMapper;
 import com.founder.userservice.mapper.club.ClubMapper;
@@ -115,7 +113,7 @@ public class ClubService {
     public void delete(Integer requesterId, Integer clubId) {
         Club club = activeClub(clubId);
         if (!club.getCreatorUserId().equals(requesterId)) {
-            throw new ClubAccessDeniedException("Only the club creator can delete the club");
+            throw new ClubException(BusinessErrorCodes.CLUB_ACCESS_FORBIDDEN);
         }
         club.setDeleted(true);
         clubRepository.save(club);
@@ -133,11 +131,11 @@ public class ClubService {
         if (existing.isPresent()) {
             var membership = existing.get();
             if (membership.getStatus() == ClubMembershipStatus.KICKED) {
-                throw new ClubMembershipConflictException("The current membership state does not allow joining");
+                throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
             }
             if (membership.getStatus() == ClubMembershipStatus.ACCEPTED
                     || membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED) {
-                throw new ClubMembershipConflictException("The current membership state does not allow joining");
+                throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
             }
             membership.setStatus(status);
             membership.setRole(creator ? ClubMembershipRole.CREATOR : ClubMembershipRole.MEMBER);
@@ -158,7 +156,7 @@ public class ClubService {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
         if (request.userId().equals(club.getCreatorUserId())) {
-            throw new ClubMembershipConflictException("The club creator cannot be invited");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         ClubMembership membership = membershipRepository.findByClubIdAndUserId(clubId, request.userId()).orElse(null);
         if (membership == null) {
@@ -172,7 +170,7 @@ public class ClubService {
             if (membership.getStatus() == ClubMembershipStatus.ACCEPTED
                     || membership.getStatus() == ClubMembershipStatus.INVITED
                     || membership.getStatus() == ClubMembershipStatus.KICKED) {
-                throw new ClubMembershipConflictException("The current membership state does not allow inviting");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
             }
             membership.setRole(ClubMembershipRole.MEMBER);
             membership.setStatus(ClubMembershipStatus.INVITED);
@@ -188,7 +186,7 @@ public class ClubService {
     public ClubMembershipResponse accept(Integer clubId, Integer userId) {
         ClubMembership membership = membership(clubId, userId);
         if (membership.getStatus() != ClubMembershipStatus.INVITED) {
-            throw new ClubMembershipConflictException("Only invited members can accept");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         Club club = activeClub(clubId);
         User target = user(userId);
@@ -207,7 +205,7 @@ public class ClubService {
         requireManager(club, approverId);
         ClubMembership membership = membership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.JOIN_REQUESTED) {
-            throw new ClubMembershipConflictException("Only join-requested members can be approved");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MEMBER);
@@ -223,7 +221,7 @@ public class ClubService {
     public void decline(Integer clubId, Integer userId) {
         ClubMembership membership = membership(clubId, userId);
         if (membership.getStatus() != ClubMembershipStatus.INVITED) {
-            throw new ClubMembershipConflictException("Only invited members can decline");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         Club club = activeClub(clubId);
         User target = user(userId);
@@ -242,11 +240,11 @@ public class ClubService {
     public void leave(Integer userId, Integer clubId) {
         Club club = activeClub(clubId);
         if (club.getCreatorUserId().equals(userId)) {
-            throw new ClubMembershipConflictException("The club creator cannot leave the club");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         ClubMembership membership = membership(clubId, userId);
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
-            throw new ClubMembershipConflictException("Only an accepted member can leave the club");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         User user = user(userId);
         membership.setRole(ClubMembershipRole.MEMBER);
@@ -261,11 +259,11 @@ public class ClubService {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
         if (club.getCreatorUserId().equals(targetUserId)) {
-            throw new ClubMembershipConflictException("The club creator cannot be kicked");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         ClubMembership membership = membership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
-            throw new ClubMembershipConflictException("Only an accepted member can be kicked");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MEMBER);
@@ -282,7 +280,7 @@ public class ClubService {
         requireManager(club, requesterId);
         ClubMembership membership = membership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.KICKED) {
-            throw new ClubMembershipConflictException("Only a kicked member can be unkicked");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MEMBER);
@@ -298,12 +296,12 @@ public class ClubService {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
         if (club.getCreatorUserId().equals(targetUserId)) {
-            throw new ClubMembershipConflictException("The club creator already owns the creator role");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         ClubMembership membership = membership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED
                 || membership.getRole() == ClubMembershipRole.MODERATOR) {
-            throw new ClubMembershipConflictException("Only an accepted member can become a moderator");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MODERATOR);
@@ -320,7 +318,7 @@ public class ClubService {
         ClubMembership membership = membership(clubId, targetUserId);
         if (membership.getRole() != ClubMembershipRole.MODERATOR
                 || membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
-            throw new ClubMembershipConflictException("Only an accepted moderator can be demoted");
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MEMBER);
@@ -391,25 +389,24 @@ public class ClubService {
 
     private Club activeClub(Integer clubId) {
         return clubRepository.findByIdAndDeletedFalse(clubId)
-                .orElseThrow(() -> new ClubNotFoundException("Club not found with id: " + clubId));
+                .orElseThrow(() -> new ClubException(BusinessErrorCodes.CLUB_NOT_FOUND));
     }
 
     private ClubMembership membership(Integer clubId, Integer userId) {
         return membershipRepository.findByClubIdAndUserId(clubId, userId)
-                .orElseThrow(() -> new ClubMembershipNotFoundException(
-                        "Club membership not found for club: " + clubId + " and user: " + userId));
+                .orElseThrow(() -> new ClubException(BusinessErrorCodes.MEMBERSHIP_NOT_FOUND));
     }
 
     private User user(Integer userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
     }
 
     private void requireManager(Club club, Integer userId) {
         if (!club.getCreatorUserId().equals(userId)
                 && !membershipRepository.existsByClubIdAndUserIdAndStatusAndRoleAndDeletedFalse(
                 club.getId(), userId, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR)) {
-            throw new ClubAccessDeniedException("Only the club creator or an active moderator can manage the club");
+            throw new ClubException(BusinessErrorCodes.CLUB_ACCESS_FORBIDDEN);
         }
     }
 

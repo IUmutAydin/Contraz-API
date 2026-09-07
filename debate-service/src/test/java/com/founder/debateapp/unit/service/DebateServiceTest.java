@@ -9,7 +9,7 @@ import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.event.debate.DebateDepletedEvent;
 import com.founder.debateapp.exception.error.club.*;
 import com.founder.debateapp.exception.error.debate.*;
-import com.founder.debateapp.exception.error.tag.TagNotFoundException;
+import com.founder.debateapp.exception.error.tag.TagException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
@@ -35,6 +35,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -188,11 +189,11 @@ class DebateServiceTest {
     void update_liveDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new InvalidDebateStatusException("Debate can only be updated in DRAFT or SCHEDULED status"))
+        doThrow(new DebateException(DEBATE_STATE_INVALID))
                 .when(helper).checkUpdatableStatus(debate);
 
         assertThatThrownBy(() -> debateService.update(1, 42, mock(DebateUpdateRequest.class)))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
 
         verify(debateRepository, never()).save(any());
     }
@@ -201,21 +202,21 @@ class DebateServiceTest {
     void update_completedDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.COMPLETED);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new InvalidDebateStatusException("Debate can only be updated in DRAFT or SCHEDULED status"))
+        doThrow(new DebateException(DEBATE_STATE_INVALID))
                 .when(helper).checkUpdatableStatus(debate);
 
         assertThatThrownBy(() -> debateService.update(1, 42, mock(DebateUpdateRequest.class)))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
     void update_notOwner_shouldThrowNotCreator() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new NotCreatorException()).when(helper).checkOwnership(debate, 99);
+        doThrow(new DebateException(CREATOR_PERMISSION_REQUIRED)).when(helper).checkOwnership(debate, 99);
 
         assertThatThrownBy(() -> debateService.update(1, 99, mock(DebateUpdateRequest.class)))
-                .isInstanceOf(NotCreatorException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -265,11 +266,11 @@ class DebateServiceTest {
     void patch_liveDebate_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new InvalidDebateStatusException("Debate can only be updated in DRAFT or SCHEDULED status"))
+        doThrow(new DebateException(DEBATE_STATE_INVALID))
                 .when(helper).checkUpdatableStatus(debate);
 
         assertThatThrownBy(() -> debateService.patch(1, 42, mock(DebatePatchRequest.class)))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -313,7 +314,7 @@ class DebateServiceTest {
         when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.delete(1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
 
         verify(debateRepository, never()).save(any());
     }
@@ -369,17 +370,17 @@ class DebateServiceTest {
         when(debateRepository.startIfValid(eq(1), any())).thenReturn(0);
 
         assertThatThrownBy(() -> debateService.start(1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
     void start_notCreatorOrModerator_shouldThrow() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new NotCreatorOrModeratorException()).when(helper).checkCreatorOrModerator(debate, 99);
+        doThrow(new DebateException(MANAGEMENT_PERMISSION_REQUIRED)).when(helper).checkCreatorOrModerator(debate, 99);
 
         assertThatThrownBy(() -> debateService.start(1, 99))
-                .isInstanceOf(NotCreatorOrModeratorException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -402,8 +403,8 @@ class DebateServiceTest {
         when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.end(1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class)
-                .hasMessage("Voting must be closed before debate ends");
+                .isInstanceOf(DebateException.class)
+                .hasMessage("Invalid debate state for this operation");
 
         verify(debateRepository, never()).endIfValid(anyInt(), any());
         verify(outcomeRepository, never()).save(any());
@@ -433,7 +434,7 @@ class DebateServiceTest {
         when(debateRepository.endIfValid(eq(1), any())).thenReturn(0);
 
         assertThatThrownBy(() -> debateService.end(1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
         verify(outcomeRepository, never()).save(any());
     }
 
@@ -458,8 +459,8 @@ class DebateServiceTest {
         when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.cancel(1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class)
-                .hasMessage("Only scheduled debates can be cancelled");
+                .isInstanceOf(DebateException.class)
+                .hasMessage("Invalid debate state for this operation");
 
         verify(debateRepository, never()).save(any());
         verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
@@ -471,7 +472,7 @@ class DebateServiceTest {
         when(helper.findActiveById(1)).thenReturn(debate);
 
         assertThatThrownBy(() -> debateService.cancel(1, 42))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(DebateException.class);
         verify(outcomeRepository, never()).save(any());
     }
 
@@ -497,7 +498,7 @@ class DebateServiceTest {
         when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of());
 
         assertThatThrownBy(() -> debateService.create(42, request))
-                .isInstanceOf(TagNotFoundException.class);
+                .isInstanceOf(TagException.class);
     }
 
     @Test

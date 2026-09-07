@@ -1,4 +1,5 @@
 package com.founder.userservice.unit.service.authentication;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 
 import com.founder.userservice.dto.request.authentication.AuthenticationRequest;
 import com.founder.userservice.dto.request.authentication.RegistrationRequest;
@@ -8,10 +9,8 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.exception.error.authentication.AccountAlreadyActivatedException;
-import com.founder.userservice.exception.error.authentication.ActivationTokenException;
-import com.founder.userservice.exception.error.authentication.RefreshTokenException;
-import com.founder.userservice.exception.error.user.UserAlreadyExistsException;
+import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.UserException;
 import com.founder.userservice.event.user.UserCreatedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
@@ -118,8 +117,8 @@ class AuthenticationServiceTest {
         when(userRepository.existsByEmail("john@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> authenticationService.register(request))
-                .isInstanceOf(UserAlreadyExistsException.class)
-                .hasMessage("Email is already registered");
+                .isInstanceOf(UserException.class)
+                .hasMessage("User already exists");
 
         verify(userRepository, never()).save(any());
     }
@@ -131,8 +130,8 @@ class AuthenticationServiceTest {
         when(userRepository.existsByUserName("johndoe")).thenReturn(true);
 
         assertThatThrownBy(() -> authenticationService.register(request))
-                .isInstanceOf(UserAlreadyExistsException.class)
-                .hasMessage("Username is already taken");
+                .isInstanceOf(UserException.class)
+                .hasMessage("User already exists");
 
         verify(userRepository, never()).save(any());
     }
@@ -197,11 +196,11 @@ class AuthenticationServiceTest {
     @Test
     void refreshToken_invalidToken_throwsException() {
         when(refreshTokenService.validateAndRotate("invalid"))
-                .thenThrow(new RefreshTokenException("Invalid refresh token"));
+                .thenThrow(new AuthenticationException(BusinessErrorCodes.REFRESH_TOKEN_INVALID));
 
         assertThatThrownBy(() -> authenticationService.refreshToken("invalid"))
-                .isInstanceOf(RefreshTokenException.class)
-                .hasMessage("Invalid refresh token");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Refresh token is invalid or expired");
     }
 
     @Test
@@ -243,8 +242,8 @@ class AuthenticationServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authenticationService.activate("999999", "john@example.com"))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Invalid verification code");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
     }
 
     @Test
@@ -264,8 +263,8 @@ class AuthenticationServiceTest {
                 .thenReturn(Optional.of(token));
 
         assertThatThrownBy(() -> authenticationService.activate("123456", "john@example.com"))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Verification code has expired");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
         verify(tokenRepository).save(token);
@@ -292,7 +291,7 @@ class AuthenticationServiceTest {
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
 
         assertThatThrownBy(() -> authenticationService.resendActivation("john@example.com"))
-                .isInstanceOf(AccountAlreadyActivatedException.class)
+                .isInstanceOf(AuthenticationException.class)
                 .hasMessage("Account is already activated");
     }
 
@@ -405,8 +404,8 @@ class AuthenticationServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authenticationService.resetPassword("999999", "NewStr0ng!Pass"))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Invalid password reset token");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
     }
 
     @Test
@@ -426,8 +425,8 @@ class AuthenticationServiceTest {
                 .thenReturn(Optional.of(token));
 
         assertThatThrownBy(() -> authenticationService.resetPassword("123456", "NewStr0ng!Pass"))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Password reset token has expired");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
 
         assertThat(token.getStatus()).isEqualTo(TokenStatus.EXPIRED);
         verify(tokenRepository).save(token);
@@ -439,7 +438,7 @@ class AuthenticationServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> authenticationService.resetPassword("123456", "NewStr0ng!Pass"))
-                .isInstanceOf(ActivationTokenException.class)
-                .hasMessage("Invalid password reset token");
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Verification token is invalid");
     }
 }

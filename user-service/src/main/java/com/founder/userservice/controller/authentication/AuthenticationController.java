@@ -39,17 +39,17 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Email must be valid\",\"Password must be at least 8 characters\"]}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":390,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"))),
             @ApiResponse(responseCode = "409", description = "User with given email or username already exists",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "USER_ALREADY_EXISTS",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":303,\"businessErrorDescription\":\"User already exists\",\"error\":\"User already exists with email: foo@bar.com\"}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":409,\"code\":\"USER_ALREADY_EXISTS\",\"businessErrorCode\":311,\"message\":\"User already exists\",\"path\":\"/api/v1/resource\"}"))),
             @ApiResponse(responseCode = "500", description = "Failed to send email",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "EMAIL_SEND_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Failed to send email, please try again\",\"error\":\"Failed to connect to email server\"}")))
+                            examples = @ExampleObject(name = "EMAIL_SEND_FAILED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"EMAIL_SEND_FAILED\",\"businessErrorCode\":340,\"message\":\"Failed to send email\",\"path\":\"/api/v1/resource\"}")))
     })
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -65,7 +65,7 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Username must be between 3 and 30 characters\"]}")))
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":390,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}")))
     })
     @GetMapping("/check-username")
     public ResponseEntity<Boolean> checkUsername(
@@ -81,26 +81,26 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Email must be valid\",\"Password must be at least 8 characters\"]}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":390,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"))),
             @ApiResponse(responseCode = "401", description = "Invalid email or password",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "BAD_CREDENTIALS",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":300,\"businessErrorDescription\":\"Login and / or Password is incorrect\",\"error\":\"Bad credentials\"}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"BAD_CREDENTIALS\",\"businessErrorCode\":300,\"message\":\"Login and / or Password is incorrect\",\"path\":\"/api/v1/resource\"}"))),
             @ApiResponse(responseCode = "403", description = "Account disabled or locked",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = {
                                     @ExampleObject(name = "ACCOUNT_DISABLED",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":308,\"businessErrorDescription\":\"Account is disabled\",\"error\":\"User is disabled\"}"),
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"ACCOUNT_DISABLED\",\"businessErrorCode\":306,\"message\":\"Account is disabled\",\"path\":\"/api/v1/resource\"}"),
                                     @ExampleObject(name = "ACCOUNT_LOCKED",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":309,\"businessErrorDescription\":\"Account is locked\",\"error\":\"User account is locked\"}")
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"ACCOUNT_LOCKED\",\"businessErrorCode\":307,\"message\":\"Account is locked\",\"path\":\"/api/v1/resource\"}")
                             })),
             @ApiResponse(responseCode = "500", description = "Internal server error",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}")))
+                            examples = @ExampleObject(name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":392,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}")))
     })
     @PostMapping("/authenticate")
     @ResponseStatus(HttpStatus.OK)
@@ -115,17 +115,17 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Refresh token must not be blank\"]}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":390,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"))),
             @ApiResponse(responseCode = "401", description = "Invalid or expired refresh token",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "REFRESH_TOKEN_INVALID",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":307,\"businessErrorDescription\":\"Refresh token is invalid or expired\",\"error\":\"Refresh token is invalid or expired\"}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"REFRESH_TOKEN_INVALID\",\"businessErrorCode\":305,\"message\":\"Refresh token is invalid or expired\",\"path\":\"/api/v1/resource\"}"))),
             @ApiResponse(responseCode = "500", description = "Internal server error",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}")))
+                            examples = @ExampleObject(name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":392,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}")))
     })
     @PostMapping("/refresh")
     @ResponseStatus(HttpStatus.OK)
@@ -140,12 +140,12 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Refresh token must not be blank\"]}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":390,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"))),
             @ApiResponse(responseCode = "500", description = "Internal server error",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}")))
+                            examples = @ExampleObject(name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":392,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}")))
     })
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -161,16 +161,16 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = {
-                                    @ExampleObject(name = "ACTIVATION_TOKEN_INVALID",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":301,\"businessErrorDescription\":\"Activation token is invalid\",\"error\":\"Activation token is invalid or expired\"}"),
+                                    @ExampleObject(name = "VERIFICATION_TOKEN_INVALID",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VERIFICATION_TOKEN_INVALID\",\"businessErrorCode\":301,\"message\":\"Verification token is invalid\",\"path\":\"/api/v1/resource\"}"),
                                     @ExampleObject(name = "ACCOUNT_ALREADY_ACTIVATED",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":304,\"businessErrorDescription\":\"Account is already activated\",\"error\":\"Account is already activated\"}")
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"ACCOUNT_ALREADY_ACTIVATED\",\"businessErrorCode\":302,\"message\":\"Account is already activated\",\"path\":\"/api/v1/resource\"}")
                             })),
             @ApiResponse(responseCode = "500", description = "Internal server error",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}")))
+                            examples = @ExampleObject(name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":392,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}")))
     })
     @GetMapping("/activate-account")
     public ResponseEntity<Void> activateAccount(
@@ -189,17 +189,17 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "ACCOUNT_ALREADY_ACTIVATED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":304,\"businessErrorDescription\":\"Account is already activated\",\"error\":\"Account is already activated\"}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"ACCOUNT_ALREADY_ACTIVATED\",\"businessErrorCode\":302,\"message\":\"Account is already activated\",\"path\":\"/api/v1/resource\"}"))),
             @ApiResponse(responseCode = "404", description = "No user found with the given email",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "USER_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":302,\"businessErrorDescription\":\"User not found\",\"error\":\"User not found with email: foo@bar.com\"}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"USER_NOT_FOUND\",\"businessErrorCode\":310,\"message\":\"User not found\",\"path\":\"/api/v1/resource\"}"))),
             @ApiResponse(responseCode = "500", description = "Failed to send email",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "EMAIL_SEND_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Failed to send email, please try again\",\"error\":\"Failed to connect to email server\"}")))
+                            examples = @ExampleObject(name = "EMAIL_SEND_FAILED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"EMAIL_SEND_FAILED\",\"businessErrorCode\":340,\"message\":\"Failed to send email\",\"path\":\"/api/v1/resource\"}")))
     })
     @PostMapping("/resend-activation")
     public ResponseEntity<Void> resendActivation(
@@ -216,12 +216,12 @@ public class AuthenticationController {
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Email must be valid\"]}"))),
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":390,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"))),
             @ApiResponse(responseCode = "500", description = "Failed to send email",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "EMAIL_SEND_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Failed to send email, please try again\",\"error\":\"Failed to connect to email server\"}")))
+                            examples = @ExampleObject(name = "EMAIL_SEND_FAILED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"EMAIL_SEND_FAILED\",\"businessErrorCode\":340,\"message\":\"Failed to send email\",\"path\":\"/api/v1/resource\"}")))
     })
     @PostMapping("/forgot-password")
     public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
@@ -237,15 +237,15 @@ public class AuthenticationController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = {
                                     @ExampleObject(name = "VALIDATION_ERROR",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"Password must be at least 8 characters\"]}"),
-                                    @ExampleObject(name = "ACTIVATION_TOKEN_INVALID",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":301,\"businessErrorDescription\":\"Activation token is invalid\",\"error\":\"Activation token is invalid or expired\"}")
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":390,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"),
+                                    @ExampleObject(name = "VERIFICATION_TOKEN_INVALID",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VERIFICATION_TOKEN_INVALID\",\"businessErrorCode\":301,\"message\":\"Verification token is invalid\",\"path\":\"/api/v1/resource\"}")
                             })),
             @ApiResponse(responseCode = "500", description = "Internal server error",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}")))
+                            examples = @ExampleObject(name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":392,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}")))
     })
     @PostMapping("/reset-password")
     public ResponseEntity<Void> resetPassword(@Valid @RequestBody PasswordResetRequest request) {

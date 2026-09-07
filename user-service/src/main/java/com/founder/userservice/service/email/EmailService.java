@@ -1,7 +1,8 @@
 package com.founder.userservice.service.email;
 
 import com.founder.userservice.dto.request.authentication.ResendEmailRequest;
-import com.founder.userservice.exception.error.email.EmailSendException;
+import com.founder.userservice.exception.error.email.EmailException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -53,7 +54,7 @@ public class EmailService {
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientException e) {
-            throw new EmailSendException("Failed to send email: " + e.getMessage());
+            throw new EmailException(BusinessErrorCodes.EMAIL_SEND_FAILED, e);
         }
     }
 }

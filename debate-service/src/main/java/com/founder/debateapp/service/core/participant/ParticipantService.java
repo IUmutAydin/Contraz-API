@@ -5,13 +5,8 @@ import com.founder.debateapp.dto.response.debate.ParticipantContextResponse;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.exception.error.club.InvalidClubScopeException;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.participant.AlreadyParticipantException;
-import com.founder.debateapp.exception.error.participant.CreatorRoleCannotBeRemovedException;
-import com.founder.debateapp.exception.error.participant.KickedParticipantException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.participant.ParticipantNotKickedException;
+import com.founder.debateapp.exception.error.club.ClubException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
@@ -25,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 
 @Service
 @RequiredArgsConstructor
@@ -55,10 +52,10 @@ public class ParticipantService {
         if (existing.isPresent()) {
             var participant = existing.get();
             if (participant.getStatus() == ParticipantStatus.KICKED) {
-                throw new KickedParticipantException();
+                throw new ParticipantException(PARTICIPANT_KICKED);
             }
             if (isActiveStatus(participant.getStatus())) {
-                throw new AlreadyParticipantException("User is already a participant or has a pending request");
+                throw new ParticipantException(PARTICIPANT_CONFLICT);
             }
             var creator = debate.getCreatorId().equals(userId);
             var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate, userId);
@@ -93,10 +90,10 @@ public class ParticipantService {
                         .userId(request.userId())
                         .build());
         if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
-            throw new AlreadyParticipantException("User is already an accepted participant");
+            throw new ParticipantException(PARTICIPANT_CONFLICT);
         }
         if (participant.getStatus() == ParticipantStatus.KICKED) {
-            throw new KickedParticipantException();
+            throw new ParticipantException(PARTICIPANT_KICKED);
         }
         participant.setSide(ParticipantSide.OBSERVER);
         participant.setRole(ParticipantRole.PARTICIPANT);
@@ -112,9 +109,9 @@ public class ParticipantService {
     @Transactional
     public ParticipantResponse accept(Integer debateId, Integer userId) {
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("No pending invitation or request found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.INVITED) {
-            throw new InvalidDebateStatusException("Only invited participants can accept");
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         var debate = helper.findActiveById(debateId);
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
@@ -133,9 +130,9 @@ public class ParticipantService {
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
         helper.checkCreatorOrModerator(debate, approverId);
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("Participant not found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.JOIN_REQUESTED) {
-            throw new InvalidDebateStatusException("Only join-requested participants can be approved");
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
@@ -149,7 +146,7 @@ public class ParticipantService {
     @Transactional
     public void decline(Integer debateId, Integer userId) {
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("No pending invitation found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         participant.setStatus(ParticipantStatus.DECLINED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_DECLINED,
@@ -162,7 +159,7 @@ public class ParticipantService {
     @Transactional
     public void leave(Integer debateId, Integer userId) {
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("You are not a participant"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() == ParticipantStatus.LEFT || participant.getStatus() == ParticipantStatus.KICKED) {
             return;
         }
@@ -181,9 +178,9 @@ public class ParticipantService {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, moderatorId);
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("Participant not found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getRole() == ParticipantRole.CREATOR) {
-            throw new CreatorRoleCannotBeRemovedException("Cannot kick the creator");
+            throw new ParticipantException(CREATOR_ROLE_PROTECTED);
         }
         participant.setStatus(ParticipantStatus.KICKED);
         if (participant.getRole() == ParticipantRole.MODERATOR) {
@@ -202,9 +199,9 @@ public class ParticipantService {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, moderatorId);
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("Participant not found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.KICKED) {
-            throw new ParticipantNotKickedException();
+            throw new ParticipantException(PARTICIPANT_NOT_KICKED);
         }
         participant.setStatus(ParticipantStatus.LEFT);
         participant.setSide(ParticipantSide.OBSERVER);
@@ -218,9 +215,9 @@ public class ParticipantService {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, assignerId);
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("Participant not found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
-            throw new InvalidDebateStatusException("Only accepted participants can be assigned as moderator");
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         participant.setRole(ParticipantRole.MODERATOR);
         participantRepository.save(participant);
@@ -236,9 +233,9 @@ public class ParticipantService {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, removerId);
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("Participant not found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getRole() != ParticipantRole.MODERATOR) {
-            throw new InvalidDebateStatusException("Participant is not a moderator");
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         participant.setRole(ParticipantRole.PARTICIPANT);
         participantRepository.save(participant);
@@ -254,9 +251,9 @@ public class ParticipantService {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, changerId);
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new NotParticipantException("Participant not found"));
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
-            throw new InvalidDebateStatusException("Only accepted participants can have their side changed");
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         if (newSide != ParticipantSide.OBSERVER) {
             helper.checkCapacity(debate);
@@ -291,7 +288,7 @@ public class ParticipantService {
     private ParticipantStatus resolveJoinStatus(Debate debate, Integer userId) {
         if (debate.getVisibility() == DebateVisibility.CLUB) {
             if (debate.getClub() == null) {
-                throw new InvalidClubScopeException("Club debate has no club reference");
+                throw new ClubException(CLUB_SCOPE_INVALID);
             }
             return helper.findAcceptedClub(debate.getClub().getId(), userId).isPresent()
                     ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;

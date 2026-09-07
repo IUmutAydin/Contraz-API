@@ -9,9 +9,8 @@ import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
-import com.founder.userservice.exception.error.authentication.AccountAlreadyActivatedException;
-import com.founder.userservice.exception.error.authentication.ActivationTokenException;
-import com.founder.userservice.exception.error.user.UserAlreadyExistsException;
+import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
@@ -36,6 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 
 import static com.founder.userservice.entity.authentication.TokenType.ACTIVATION;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.*;
 
 @Service
 @RequiredArgsConstructor
@@ -59,11 +59,11 @@ public class AuthenticationService {
     @Transactional
     public void register(RegistrationRequest request) {
         if (userRepository.existsByEmail(request.email())) {
-            throw new UserAlreadyExistsException("Email is already registered");
+            throw new UserException(USER_ALREADY_EXISTS);
         }
 
         if (userRepository.existsByUserName(request.userName())) {
-            throw new UserAlreadyExistsException("Username is already taken");
+            throw new UserException(USER_ALREADY_EXISTS);
         }
 
         var userRole = roleRepository.findByName("USER")
@@ -140,7 +140,7 @@ public class AuthenticationService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         if (user.isEnabled()) {
-            throw new AccountAlreadyActivatedException("Account is already activated");
+            throw new AuthenticationException(ACCOUNT_ALREADY_ACTIVATED);
         }
 
         generateAndSendToken(user, ACTIVATION);
@@ -169,16 +169,16 @@ public class AuthenticationService {
 
     private Token validateToken(String code, TokenType expectedType, String email) {
         var token = tokenRepository.findByTokenAndTypeAndStatus(code, expectedType, TokenStatus.PENDING)
-                .orElseThrow(() -> new ActivationTokenException("Invalid verification code"));
+                .orElseThrow(() -> new AuthenticationException(VERIFICATION_TOKEN_INVALID));
 
         if (!token.getUser().getEmail().equals(email)) {
-            throw new ActivationTokenException("Invalid verification code");
+            throw new AuthenticationException(VERIFICATION_TOKEN_INVALID);
         }
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
             tokenRepository.save(token);
-            throw new ActivationTokenException("Verification code has expired");
+            throw new AuthenticationException(VERIFICATION_TOKEN_INVALID);
         }
 
         return token;
@@ -227,12 +227,12 @@ public class AuthenticationService {
     @Transactional
     public void resetPassword(String tokenCode, String newPassword) {
         var token = tokenRepository.findByTokenAndTypeAndStatus(tokenCode, TokenType.PASSWORD_RESET, TokenStatus.PENDING)
-                .orElseThrow(() -> new ActivationTokenException("Invalid password reset token"));
+                .orElseThrow(() -> new AuthenticationException(VERIFICATION_TOKEN_INVALID));
 
         if (token.getExpiresAt().isBefore(LocalDateTime.now())) {
             token.setStatus(TokenStatus.EXPIRED);
             tokenRepository.save(token);
-            throw new ActivationTokenException("Password reset token has expired");
+            throw new AuthenticationException(VERIFICATION_TOKEN_INVALID);
         }
 
         var user = token.getUser();

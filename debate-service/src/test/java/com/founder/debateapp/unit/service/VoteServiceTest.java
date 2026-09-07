@@ -3,12 +3,9 @@ package com.founder.debateapp.unit.service;
 import com.founder.debateapp.dto.request.debate.VoteRequest;
 import com.founder.debateapp.dto.response.debate.VoteCountResponse;
 import com.founder.debateapp.entity.debate.*;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
-import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.vote.OnlyObserverCanVoteException;
-import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
+import com.founder.debateapp.exception.error.vote.VoteException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
 import com.founder.debateapp.repository.debate.DebateRepository;
@@ -32,6 +29,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -111,10 +109,10 @@ class VoteServiceTest {
         var debate = Debate.builder().id(1).creatorId(1).title("d")
                 .status(DebateStatus.DRAFT).build();
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).checkLiveStatus(debate);
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
-                .isInstanceOf(DebateNotLiveException.class);
+                .isInstanceOf(DebateException.class);
 
         verify(voteRepository, never()).save(any());
     }
@@ -123,40 +121,40 @@ class VoteServiceTest {
     void castVote_votingNotOpen_shouldThrowVotingNotOpen() {
         var debate = buildLiveDebateVoteClosed(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new VotingNotOpenException()).when(helper).checkVoteOpen(debate);
+        doThrow(new VoteException(VOTING_NOT_OPEN)).when(helper).checkVoteOpen(debate);
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
-                .isInstanceOf(VotingNotOpenException.class);
+                .isInstanceOf(VoteException.class);
 
         verify(voteRepository, never()).save(any());
     }
 
     @Test
     void castVote_debateNotFound_shouldThrowDebateNotFound() {
-        when(helper.findActiveById(99)).thenThrow(new DebateNotFoundException());
+        when(helper.findActiveById(99)).thenThrow(new DebateException(DEBATE_NOT_FOUND));
 
         assertThatThrownBy(() -> voteService.castVote(99, 10, new VoteRequest(ParticipantSide.FOR)))
-                .isInstanceOf(DebateNotFoundException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
     void castVote_notParticipant_shouldThrowNotParticipant() {
         var debate = buildLiveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(helper.requireAcceptedObserver(1, 10)).thenThrow(new NotParticipantException());
+        when(helper.requireAcceptedObserver(1, 10)).thenThrow(new ParticipantException(PARTICIPATION_REQUIRED));
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
     void castVote_nonObserver_shouldThrowOnlyObserverCanVote() {
         var debate = buildLiveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
-        when(helper.requireAcceptedObserver(1, 10)).thenThrow(new OnlyObserverCanVoteException());
+        when(helper.requireAcceptedObserver(1, 10)).thenThrow(new VoteException(OBSERVER_SIDE_REQUIRED));
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
-                .isInstanceOf(OnlyObserverCanVoteException.class);
+                .isInstanceOf(VoteException.class);
     }
 
     @Test
@@ -177,7 +175,7 @@ class VoteServiceTest {
         when(debateRepository.openVoteIfValid(anyInt(), any())).thenReturn(0);
 
         assertThatThrownBy(() -> voteService.openVote(1, 1, null))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoteException.class);
     }
 
     @Test
@@ -189,7 +187,7 @@ class VoteServiceTest {
         when(debateRepository.openVoteIfValid(anyInt(), any())).thenReturn(0);
 
         assertThatThrownBy(() -> voteService.openVote(1, 1, null))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoteException.class);
     }
 
     @Test
@@ -197,10 +195,10 @@ class VoteServiceTest {
         var debate = Debate.builder().id(1).creatorId(1).title("d")
                 .status(DebateStatus.DRAFT).build();
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).checkLiveStatus(debate);
 
         assertThatThrownBy(() -> voteService.openVote(1, 1, null))
-                .isInstanceOf(DebateNotLiveException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -290,7 +288,7 @@ class VoteServiceTest {
         when(debateRepository.closeVoteIfValid(1)).thenReturn(0);
 
         assertThatThrownBy(() -> voteService.closeVote(1, 1))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(VoteException.class);
 
         verify(voteCacheService, never()).getCachedVoteCounts(anyInt());
         verify(outcomeRepository, never()).save(any());
@@ -317,10 +315,10 @@ class VoteServiceTest {
         var debate = Debate.builder().id(1).creatorId(1).title("d")
                 .status(DebateStatus.DRAFT).build();
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new DebateNotLiveException()).when(helper).checkLiveStatus(debate);
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).checkLiveStatus(debate);
 
         assertThatThrownBy(() -> voteService.closeVote(1, 1))
-                .isInstanceOf(DebateNotLiveException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test

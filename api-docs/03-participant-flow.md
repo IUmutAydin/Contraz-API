@@ -80,14 +80,14 @@ Açıklamalar → Detay: 07-error-codes.md
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /debates/{id}/join | 400 (DEBATE_NOT_FOUND), 408 (JOIN_REQUEST_ALREADY_PENDING), 413 (DEBATE_FULL) |
-| POST /debates/{id}/invite | 400, 409 (NOT_CREATOR_OR_MODERATOR) |
+| POST /debates/{id}/join | 400 (DEBATE_NOT_FOUND), 411 (PARTICIPANT_CONFLICT), 404 (DEBATE_CAPACITY_REACHED) |
+| POST /debates/{id}/invite | 400, 406 (MANAGEMENT_PERMISSION_REQUIRED) |
 | POST /debates/{id}/accept | 400 |
 | POST /debates/{id}/approve/{userId} | 400, 409 |
 | POST /debates/{id}/decline | 400 |
 | POST /debates/{id}/leave | 400 |
-| DELETE /debates/{id}/kick/{userId} | 400, 409, 410 (CANNOT_REMOVE_CREATOR_ROLE) |
-| POST /debates/{id}/moderator/{userId} | 400, 410, 412 (NOT_CREATOR) |
+| DELETE /debates/{id}/kick/{userId} | 400, 406, 416 (CREATOR_ROLE_PROTECTED) |
+| POST /debates/{id}/moderator/{userId} | 400, 416, 405 (CREATOR_PERMISSION_REQUIRED) |
 | DELETE /debates/{id}/moderator/{userId} | 400, 410, 412 |
 | PATCH /debates/{id}/side/{userId} | 400, 409 |
 

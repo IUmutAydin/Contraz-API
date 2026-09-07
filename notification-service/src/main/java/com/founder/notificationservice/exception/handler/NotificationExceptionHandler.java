@@ -19,6 +19,6 @@ public class NotificationExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleException(
             NotificationException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                exception.getErrorCode(), exception.getMessage(), request.getRequestURI());
+                exception.getErrorCode(), request.getRequestURI());
     }
 }

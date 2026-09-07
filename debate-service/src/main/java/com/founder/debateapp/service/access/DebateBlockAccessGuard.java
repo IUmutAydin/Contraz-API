@@ -1,7 +1,8 @@
 package com.founder.debateapp.service.access;
 
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.participant.UserCannotBeInvitedException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.repository.mongo.SocialRelationMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -14,13 +15,13 @@ public class DebateBlockAccessGuard {
 
     public void ensureAllowed(Integer requesterId, Integer creatorId) {
         if (isBlockedBetween(requesterId, creatorId)) {
-            throw new DebateAccessDeniedException();
+            throw new DebateException(BusinessErrorCodes.DEBATE_ACCESS_FORBIDDEN);
         }
     }
 
     public void ensureInviteAllowed(Integer requesterId, Integer targetId) {
         if (isBlockedBetween(requesterId, targetId)) {
-            throw new UserCannotBeInvitedException();
+            throw new ParticipantException(BusinessErrorCodes.INVITATION_NOT_ALLOWED);
         }
     }
 

@@ -48,8 +48,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -61,7 +61,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "DEBATE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -72,8 +72,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -99,7 +99,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"content must not be blank\"]}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":490,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
                             )
                     )
             ),
@@ -109,8 +109,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -122,16 +122,16 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = {
                                     @ExampleObject(
-                                            name = "DEBATE_ACCESS_DENIED",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":402,\"businessErrorDescription\":\"You do not have access to this debate\",\"error\":\"You do not have access to this debate\"}"
+                                            name = "DEBATE_ACCESS_FORBIDDEN",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"DEBATE_ACCESS_FORBIDDEN\",\"businessErrorCode\":402,\"message\":\"You do not have access to this debate\",\"path\":\"/api/v1/resource\"}"
                                     ),
                                     @ExampleObject(
-                                            name = "NOT_PARTICIPANT",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":403,\"businessErrorDescription\":\"You are not a participant of this debate\",\"error\":\"You are not a participant of this debate\"}"
+                                            name = "PARTICIPATION_REQUIRED",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"PARTICIPATION_REQUIRED\",\"businessErrorCode\":410,\"message\":\"You are not a participant of this debate\",\"path\":\"/api/v1/resource\"}"
                                     ),
                                     @ExampleObject(
-                                            name = "OBSERVER_NOT_ALLOWED",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":404,\"businessErrorDescription\":\"Observers cannot perform this action\",\"error\":\"Observers cannot perform this action\"}"
+                                            name = "OBSERVER_ACTION_FORBIDDEN",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"OBSERVER_ACTION_FORBIDDEN\",\"businessErrorCode\":415,\"message\":\"Observers cannot perform this action\",\"path\":\"/api/v1/resource\"}"
                                     )
                             }
                     )
@@ -144,7 +144,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "DEBATE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -155,8 +155,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -180,7 +180,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"content must not be blank\"]}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":490,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
                             )
                     )
             ),
@@ -190,8 +190,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -202,8 +202,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "NOT_OWNER",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":405,\"businessErrorDescription\":\"You can only modify your own content\",\"error\":\"You can only modify your own content\"}"
+                                    name = "CONTENT_OWNER_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"CONTENT_OWNER_REQUIRED\",\"businessErrorCode\":430,\"message\":\"You can only modify your own content\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -216,11 +216,11 @@ public class DebateActionController {
                             examples = {
                                     @ExampleObject(
                                             name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: 550e8400-e29b-41d4-a716-446655440000\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"ARGUMENT_NOT_FOUND\",\"businessErrorCode\":431,\"message\":\"Argument not found\",\"path\":\"/api/v1/resource\"}"
                                     ),
                                     @ExampleObject(
                                             name = "DEBATE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
                                     )
                             }
                     )
@@ -232,8 +232,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -256,8 +256,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -268,8 +268,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "NOT_OWNER",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":405,\"businessErrorDescription\":\"You can only modify your own content\",\"error\":\"You can only modify your own content\"}"
+                                    name = "CONTENT_OWNER_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"CONTENT_OWNER_REQUIRED\",\"businessErrorCode\":430,\"message\":\"You can only modify your own content\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -282,11 +282,11 @@ public class DebateActionController {
                             examples = {
                                     @ExampleObject(
                                             name = "ARGUMENT_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":406,\"businessErrorDescription\":\"Argument not found\",\"error\":\"Argument not found with id: 550e8400-e29b-41d4-a716-446655440000\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"ARGUMENT_NOT_FOUND\",\"businessErrorCode\":431,\"message\":\"Argument not found\",\"path\":\"/api/v1/resource\"}"
                                     ),
                                     @ExampleObject(
                                             name = "DEBATE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
                                     )
                             }
                     )
@@ -298,8 +298,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -322,8 +322,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -334,8 +334,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "DEBATE_ACCESS_DENIED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":402,\"businessErrorDescription\":\"You do not have access to this debate\",\"error\":\"You do not have access to this debate\"}"
+                                    name = "DEBATE_ACCESS_FORBIDDEN",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"DEBATE_ACCESS_FORBIDDEN\",\"businessErrorCode\":402,\"message\":\"You do not have access to this debate\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -347,7 +347,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "DEBATE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":400,\"businessErrorDescription\":\"Debate not found\",\"error\":\"Debate not found with id: 42\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -358,8 +358,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -384,11 +384,11 @@ public class DebateActionController {
                             examples = {
                                     @ExampleObject(
                                             name = "VALIDATION_ERROR",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"type must not be null\"]}"
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":490,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
                                     ),
                                     @ExampleObject(
-                                            name = "DUPLICATE_REACTION",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":416,\"businessErrorDescription\":\"You have already reacted to this argument\",\"error\":\"You have already reacted to this argument\"}"
+                                            name = "REACTION_ALREADY_EXISTS",
+                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"REACTION_ALREADY_EXISTS\",\"businessErrorCode\":433,\"message\":\"You have already reacted to this argument\",\"path\":\"/api/v1/resource\"}"
                                     )
                             }
                     )
@@ -399,8 +399,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -411,8 +411,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -437,7 +437,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"validationErrors\":[\"type must not be null\"]}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":490,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
                             )
                     )
             ),
@@ -447,8 +447,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -460,7 +460,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "REACTION_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":417,\"businessErrorDescription\":\"Reaction not found\",\"error\":\"Reaction not found\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"REACTION_NOT_FOUND\",\"businessErrorCode\":434,\"message\":\"Reaction not found\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -471,8 +471,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )
@@ -495,8 +495,8 @@ public class DebateActionController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    name = "UNAUTHORIZED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"error\":\"Unauthorized access\"}"
+                                    name = "AUTHENTICATION_REQUIRED",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -508,7 +508,7 @@ public class DebateActionController {
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
                                     name = "REACTION_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorCode\":417,\"businessErrorDescription\":\"Reaction not found\",\"error\":\"Reaction not found\"}"
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"REACTION_NOT_FOUND\",\"businessErrorCode\":434,\"message\":\"Reaction not found\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             ),
@@ -519,8 +519,8 @@ public class DebateActionController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = ExceptionResponse.class),
                             examples = @ExampleObject(
-                                    name = "INTERNAL_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"businessErrorDescription\":\"Internal error, please contact the admin\",\"error\":\"Unexpected error occurred\"}"
+                                    name = "SERVER_ERROR",
+                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
                             )
                     )
             )

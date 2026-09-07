@@ -2,200 +2,167 @@
 
 ## Ortak response sözleşmesi
 
-Tüm HTTP servisleri ve API gateway aynı hata response gövdesini kullanır. `businessErrorCode` geriye dönük sayısal uyumluluk alanıdır; yeni istemciler makine tarafından işlenecek stabil `code` alanını kullanmalıdır.
+Tüm HTTP servisleri ve API gateway, kendi numeric code aralığıyla aynı response şeklini kullanır. `code` localization için stabil symbolic anahtar, `businessErrorCode` ise servis bazlı numeric koddur.
+
+```json
+{
+  "timestamp": "2026-09-06T10:30:00Z",
+  "status": 409,
+  "code": "PARTICIPANT_CONFLICT",
+  "businessErrorCode": 411,
+  "message": "Participant is already in this debate",
+  "path": "/api/v1/debates/42/join"
+}
+```
 
 | Alan | Tip | Açıklama |
-|------|-----|----------|
+|---|---|---|
 | `timestamp` | Instant | Hatanın üretildiği zaman |
 | `status` | int | HTTP status kodu |
 | `code` | String | Stabil business hata kodu; enum adı |
-| `businessErrorCode` | Integer | Servis içi sayısal uyumluluk kodu |
-| `title` | String | Kodun güvenli ve sabit açıklaması |
-| `message` | String | İstek bağlamındaki güvenli açıklama |
+| `businessErrorCode` | Integer | Servis içi sayısal kod |
+| `message` | String | Error code'dan gelen statik mesaj |
 | `path` | String | İstek yolu |
-| `validationErrors` | Map<String,List<String>> | Alan bazlı doğrulama hataları |
+| `validationErrors` | Map<String,List<String>> | Yalnız validation response'larında alan bazlı hatalar |
 
-Boş alanlar JSON’a yazılmaz. `validationErrors` yalnızca doğrulama hatalarında doldurulur.
+`title` ve `parameters` alanları yoktur. Domain exception mesajı response'a doğrudan aktarılmaz; factory her zaman error code catalog'undaki statik mesajı kullanır. Teknik ayrıntılar yalnızca loglanır.
 
-Response body üretimi MVC servislerinde `ErrorResponseFactory`, Security callback response yazımı ise `ErrorResponseWriter` üzerinden yapılır. API gateway’in reactive filtreleri de aynı sorumluluk ayrımıyla gateway’e ait factory ve writer’ı kullanır.
+## Ortak code mesajları
 
-İç exception ayrıntıları loglanır; beklenmeyen hatalarda istemciye yalnızca güvenli genel mesaj döner. Domain hatalarında `message`, domain’in kullanıcıya gösterilebilir açıklamasıdır.
+Numeric değerler servisler arasında farklı olabilir; ortak symbolic code mesajları birebir aynıdır.
 
-## Kodların yorumu
-
-Sayısal kodlar servisler arasında global olarak unique değildir. Aynı iş anlamı farklı servislerde aynı enum adı, HTTP status ve açıklama ile korunur; servis bazlı kod aralıkları mevcut client uyumluluğu nedeniyle farklı olabilir.
-
-| Servis | Kod aralığı |
-|--------|-------------|
-| api-gateway | 700–702 |
-| user-service | 300–323 |
-| debate-service | 400–430, 432–435, 490–491 |
-| file-service | 500–512 |
-| notification-service | 600–607 |
-
-## Downstream security kodları
-
-| Servis | Authentication required | Authorization / token error |
-|--------|-------------------------|--------------|
-| debate-service | 434 / 401 | 435 / 403 |
-| file-service | 511 / 401 | 512 / 403 |
-| notification-service | 605 / 401 | 606 / 403 |
-| user-service | 320 / 401 | 321 / 403 |
-| api-gateway | 700 / 401 | Invalid token: 701 / 401 |
+| Code | Mesaj |
+|---|---|
+| `VALIDATION_ERROR` | Validation failed |
+| `RESOURCE_CONFLICT` | Resource conflict |
+| `SERVER_ERROR` | Unexpected server error |
+| `INVALID_PARAMETER` | Request parameter is invalid |
+| `INVALID_REQUEST` | Request is invalid |
+| `AUTHENTICATION_REQUIRED` | Authentication is required |
+| `ACCESS_DENIED` | Access to this resource is denied |
 
 ## user-service
 
-| Code | HTTP | Enum adı | Açıklama |
-|------|------|----------|----------|
-| 300 | 401 | BAD_CREDENTIALS | Login and / or Password is incorrect |
-| 301 | 400 | ACTIVATION_TOKEN_INVALID | Activation token is invalid |
-| 302 | 404 | USER_NOT_FOUND | User not found |
-| 303 | 409 | USER_ALREADY_EXISTS | User already exists |
-| 304 | 400 | ACCOUNT_ALREADY_ACTIVATED | Account is already activated |
-| 305 | 400 | PASSWORD_MISMATCH | Password confirmation does not match |
-| 306 | 400 | INCORRECT_PASSWORD | Current password is incorrect |
-| 307 | 401 | REFRESH_TOKEN_INVALID | Refresh token is invalid or expired |
-| 308 | 403 | ACCOUNT_DISABLED | Account is disabled |
-| 309 | 403 | ACCOUNT_LOCKED | Account is locked |
-| 310 | 400 | SELF_SOCIAL_INTERACTION | A user cannot follow or block themselves |
-| 311 | 403 | BLOCKED_USER_INTERACTION | This social interaction is blocked |
-| 312 | 404 | CLUB_NOT_FOUND | Club not found |
-| 313 | 403 | CLUB_ACCESS_DENIED | Club access denied |
-| 314 | 404 | CLUB_MEMBERSHIP_NOT_FOUND | Club membership not found |
-| 315 | 409 | CLUB_MEMBERSHIP_CONFLICT | Club membership operation is not allowed |
-| 316 | 500 | EMAIL_SEND_FAILED | Failed to send email |
-| 317 | 400 | VALIDATION_ERROR | Validation error |
-| 318 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
-| 319 | 500 | INTERNAL_ERROR | An unexpected error occurred |
-| 320 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
-| 321 | 403 | ACCESS_DENIED | Access to this resource is denied |
-| 322 | 400 | INVALID_PARAMETER | Request parameter is invalid |
-| 323 | 400 | INVALID_REQUEST | Request is invalid |
+Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `390–399` Common.
+
+| Code | HTTP | Enum adı | Mesaj |
+|---:|---:|---|---|
+| 300 | 401 | `BAD_CREDENTIALS` | Login and / or Password is incorrect |
+| 301 | 400 | `VERIFICATION_TOKEN_INVALID` | Verification token is invalid |
+| 302 | 400 | `ACCOUNT_ALREADY_ACTIVATED` | Account is already activated |
+| 303 | 400 | `PASSWORD_MISMATCH` | Password confirmation does not match |
+| 304 | 400 | `INCORRECT_PASSWORD` | Current password is incorrect |
+| 305 | 401 | `REFRESH_TOKEN_INVALID` | Refresh token is invalid or expired |
+| 306 | 403 | `ACCOUNT_DISABLED` | Account is disabled |
+| 307 | 403 | `ACCOUNT_LOCKED` | Account is locked |
+| 310 | 404 | `USER_NOT_FOUND` | User not found |
+| 311 | 409 | `USER_ALREADY_EXISTS` | User already exists |
+| 320 | 400 | `SOCIAL_SELF_INTERACTION` | A user cannot follow or block themselves |
+| 321 | 403 | `SOCIAL_INTERACTION_BLOCKED` | This social interaction is blocked |
+| 330 | 404 | `CLUB_NOT_FOUND` | Club not found |
+| 331 | 403 | `CLUB_ACCESS_FORBIDDEN` | Club access denied |
+| 332 | 404 | `MEMBERSHIP_NOT_FOUND` | Club membership not found |
+| 333 | 409 | `MEMBERSHIP_CONFLICT` | Club membership operation is not allowed |
+| 340 | 500 | `EMAIL_SEND_FAILED` | Failed to send email |
+| 390 | 400 | `VALIDATION_ERROR` | Validation failed |
+| 391 | 409 | `RESOURCE_CONFLICT` | Resource conflict |
+| 392 | 500 | `SERVER_ERROR` | Unexpected server error |
+| 393 | 400 | `INVALID_PARAMETER` | Request parameter is invalid |
+| 394 | 400 | `INVALID_REQUEST` | Request is invalid |
+| 395 | 401 | `AUTHENTICATION_REQUIRED` | Authentication is required |
+| 396 | 403 | `ACCESS_DENIED` | Access to this resource is denied |
 
 ## debate-service
 
-| Code | HTTP | Enum adı | Açıklama |
-|------|------|----------|----------|
-| 400 | 404 | DEBATE_NOT_FOUND | Debate not found |
-| 401 | 403 | DEBATE_NOT_LIVE | Debate is not live |
-| 402 | 403 | DEBATE_ACCESS_DENIED | You do not have access to this debate |
-| 403 | 403 | NOT_PARTICIPANT | You are not a participant of this debate |
-| 404 | 403 | OBSERVER_NOT_ALLOWED | Observers cannot perform this action |
-| 405 | 403 | NOT_OWNER | You can only modify your own content |
-| 406 | 404 | ARGUMENT_NOT_FOUND | Argument not found |
-| 407 | 404 | MESSAGE_NOT_FOUND | Message not found |
-| 408 | 400 | JOIN_REQUEST_ALREADY_PENDING | You already have a pending join request |
-| 409 | 403 | NOT_CREATOR_OR_MODERATOR | Only creator or moderator can perform this action |
-| 410 | 400 | CANNOT_REMOVE_CREATOR_ROLE | Cannot remove creator role |
-| 411 | 400 | INVALID_DEBATE_STATUS | Invalid debate status for this operation |
-| 412 | 403 | NOT_CREATOR | Only the creator can perform this action |
-| 413 | 400 | DEBATE_FULL | Debate has reached maximum participant capacity |
-| 414 | 404 | TAG_NOT_FOUND | Tag not found |
-| 415 | 403 | ONLY_OBSERVER_CAN_VOTE | Only observers can vote |
-| 416 | 400 | DUPLICATE_REACTION | You have already reacted to this argument |
-| 417 | 404 | REACTION_NOT_FOUND | Reaction not found |
-| 418 | 403 | VOTING_NOT_OPEN | Voting is not open for this debate |
-| 419 | 503 | LIVEKIT_API_ERROR | LiveKit API call failed |
-| 420 | 400 | PARTICIPANT_NOT_KICKED | Participant is not kicked |
-| 421 | 403 | KICKED_PARTICIPANT | Kicked participants cannot rejoin this debate |
-| 422 | 403 | USER_CANNOT_BE_INVITED | User cannot be invited to this debate |
-| 423 | 404 | CLUB_NOT_FOUND | Club not found |
-| 424 | 403 | CLUB_ACCESS_DENIED | Club access denied |
-| 425 | 400 | INVALID_CLUB_SCOPE | Invalid club debate scope |
-| 426 | 400 | CLUB_ID_IMMUTABLE | Club id cannot be changed after debate creation |
-| 427 | 503 | CLUB_NOT_SYNCHRONIZED | Club is not synchronized yet |
-| 428 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
-| 429 | 400 | VALIDATION_ERROR | Validation error |
-| 430 | 500 | INTERNAL_ERROR | An unexpected error occurred |
-| 432 | 400 | MVP_CANDIDATE_NOT_ELIGIBLE | MVP candidate must be an accepted participant |
-| 433 | 400 | SELF_VOTE_NOT_ALLOWED | Participants cannot vote for themselves |
-| 434 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
-| 435 | 403 | ACCESS_DENIED | Access to this resource is denied |
-| 490 | 400 | INVALID_PARAMETER | Request parameter is invalid |
-| 491 | 400 | INVALID_REQUEST | Request is invalid |
+Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `430–439` Content, `440–449` Vote, `450–459` Voice, `490–499` Common.
+
+| Code | HTTP | Base class | Enum adı | Mesaj |
+|---:|---:|---|---|---|
+| 400 | 404 | `DebateException` | `DEBATE_NOT_FOUND` | Debate not found |
+| 401 | 403 | `DebateException` | `DEBATE_NOT_LIVE` | Debate is not live |
+| 402 | 403 | `DebateException` | `DEBATE_ACCESS_FORBIDDEN` | You do not have access to this debate |
+| 403 | 400 | `DebateException` | `DEBATE_STATE_INVALID` | Invalid debate state for this operation |
+| 404 | 409 | `DebateException` | `DEBATE_CAPACITY_REACHED` | Debate has reached maximum participant capacity |
+| 405 | 403 | `DebateException` | `CREATOR_PERMISSION_REQUIRED` | Only the creator can perform this action |
+| 406 | 403 | `DebateException` | `MANAGEMENT_PERMISSION_REQUIRED` | Only creator or moderator can perform this action |
+| 410 | 403 | `ParticipantException` | `PARTICIPATION_REQUIRED` | You are not a participant of this debate |
+| 411 | 409 | `ParticipantException` | `PARTICIPANT_CONFLICT` | Participant is already in this debate |
+| 412 | 403 | `ParticipantException` | `PARTICIPANT_KICKED` | Kicked participants cannot rejoin this debate |
+| 413 | 400 | `ParticipantException` | `PARTICIPANT_NOT_KICKED` | Participant is not kicked |
+| 414 | 409 | `ParticipantException` | `PARTICIPANT_STATE_INVALID` | Invalid participant state for this operation |
+| 415 | 403 | `ParticipantException` | `OBSERVER_ACTION_FORBIDDEN` | Observers cannot perform this action |
+| 416 | 409 | `ParticipantException` | `CREATOR_ROLE_PROTECTED` | Cannot remove creator role |
+| 417 | 403 | `ParticipantException` | `INVITATION_NOT_ALLOWED` | User cannot be invited to this debate |
+| 420 | 404 | `ClubException` | `CLUB_NOT_FOUND` | Club not found |
+| 421 | 403 | `ClubException` | `CLUB_ACCESS_FORBIDDEN` | Club access denied |
+| 422 | 400 | `ClubException` | `CLUB_SCOPE_INVALID` | Invalid club debate scope |
+| 423 | 400 | `ClubException` | `CLUB_ID_IMMUTABLE` | Club id cannot be changed after debate creation |
+| 430 | 403 | `ArgumentException` / `ChatException` | `CONTENT_OWNER_REQUIRED` | You can only modify your own content |
+| 431 | 404 | `ArgumentException` | `ARGUMENT_NOT_FOUND` | Argument not found |
+| 432 | 404 | `ChatException` | `MESSAGE_NOT_FOUND` | Message not found |
+| 433 | 400 | `ReactionException` | `REACTION_ALREADY_EXISTS` | You have already reacted to this argument |
+| 434 | 404 | `ReactionException` | `REACTION_NOT_FOUND` | Reaction not found |
+| 435 | 404 | `TagException` | `TAG_NOT_FOUND` | Tag not found |
+| 440 | 403 | `VoteException` | `OBSERVER_SIDE_REQUIRED` | Only OBSERVER-side participants can vote |
+| 441 | 403 | `VoteException` | `VOTING_NOT_OPEN` | Voting is not open for this debate |
+| 442 | 400 | `VoteException` | `VOTING_STATE_INVALID` | Invalid voting state for this operation |
+| 443 | 400 | `VoteException` | `SELF_VOTE_FORBIDDEN` | Participants cannot vote for themselves |
+| 444 | 400 | `VoteException` | `MVP_CANDIDATE_INELIGIBLE` | MVP candidate must be an accepted participant |
+| 450 | 503 | `VoiceException` | `VOICE_PROVIDER_UNAVAILABLE` | Voice provider is unavailable |
+| 451 | 403 | `VoiceException` | `VOICE_ACTION_FORBIDDEN` | You are not allowed to perform this voice action |
+| 490 | 400 | Common | `VALIDATION_ERROR` | Validation failed |
+| 491 | 409 | Common | `RESOURCE_CONFLICT` | Resource conflict |
+| 492 | 500 | Common | `SERVER_ERROR` | Unexpected server error |
+| 493 | 400 | Common | `INVALID_PARAMETER` | Request parameter is invalid |
+| 494 | 400 | Common | `INVALID_REQUEST` | Request is invalid |
+| 495 | 401 | Common | `AUTHENTICATION_REQUIRED` | Authentication is required |
+| 496 | 403 | Common | `ACCESS_DENIED` | Access to this resource is denied |
 
 ## file-service
 
-| Code | HTTP | Enum adı | Açıklama |
-|------|------|----------|----------|
-| 500 | 404 | FILE_NOT_FOUND | File not found |
-| 501 | 413 | FILE_TOO_LARGE | File exceeds maximum allowed size |
-| 502 | 415 | UNSUPPORTED_FILE_TYPE | File type is not supported |
-| 503 | 403 | FILE_ACCESS_DENIED | You do not have permission to access this file |
-| 504 | 403 | CLUB_ACCESS_DENIED | Club access denied |
-| 505 | 400 | FILE_STATE_INVALID | File is not in a confirmable state |
-| 506 | 400 | VALIDATION_ERROR | Validation error |
-| 507 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
-| 508 | 500 | INTERNAL_ERROR | An unexpected error occurred |
-| 509 | 400 | INVALID_PARAMETER | Request parameter is invalid |
-| 510 | 400 | INVALID_REQUEST | Request is invalid |
-| 511 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
-| 512 | 403 | ACCESS_DENIED | Access to this resource is denied |
+Kod blokları: `500–509` File, `510–519` Club, `590–599` Common.
+
+| Code | HTTP | Base class | Enum adı | Mesaj |
+|---:|---:|---|---|---|
+| 500 | 404 | `FileException` | `FILE_NOT_FOUND` | File not found |
+| 501 | 413 | `FileException` | `FILE_TOO_LARGE` | File exceeds maximum allowed size |
+| 502 | 415 | `FileException` | `UNSUPPORTED_FILE_TYPE` | File type is not supported |
+| 503 | 403 | `FileException` | `FILE_ACCESS_FORBIDDEN` | You do not have permission to access this file |
+| 504 | 409 | `FileException` | `FILE_STATE_INVALID` | File state does not allow this operation |
+| 510 | 403 | `ClubException` | `CLUB_ACCESS_FORBIDDEN` | Club access denied |
+| 590 | 400 | Common | `VALIDATION_ERROR` | Validation failed |
+| 591 | 409 | Common | `RESOURCE_CONFLICT` | Resource conflict |
+| 592 | 500 | Common | `SERVER_ERROR` | Unexpected server error |
+| 593 | 400 | Common | `INVALID_PARAMETER` | Request parameter is invalid |
+| 594 | 400 | Common | `INVALID_REQUEST` | Request is invalid |
+| 595 | 401 | Common | `AUTHENTICATION_REQUIRED` | Authentication is required |
+| 596 | 403 | Common | `ACCESS_DENIED` | Access to this resource is denied |
 
 ## notification-service
 
-| Code | HTTP | Enum adı | Açıklama |
-|------|------|----------|----------|
-| 600 | 404 | NOTIFICATION_NOT_FOUND | Notification not found |
-| 601 | 400 | INVALID_REQUEST | Request is invalid |
-| 602 | 400 | VALIDATION_ERROR | Validation error |
-| 603 | 409 | DATA_INTEGRITY_ERROR | Data integrity violation |
-| 604 | 500 | INTERNAL_ERROR | An unexpected error occurred |
-| 605 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
-| 606 | 403 | ACCESS_DENIED | Access to this resource is denied |
-| 607 | 400 | INVALID_PARAMETER | Request parameter is invalid |
+Kod blokları: `600–609` Notification, `690–699` Common.
+
+| Code | HTTP | Base class | Enum adı | Mesaj |
+|---:|---:|---|---|---|
+| 600 | 404 | `NotificationException` | `NOTIFICATION_NOT_FOUND` | Notification not found |
+| 690 | 400 | Common | `VALIDATION_ERROR` | Validation failed |
+| 691 | 409 | Common | `RESOURCE_CONFLICT` | Resource conflict |
+| 692 | 500 | Common | `SERVER_ERROR` | Unexpected server error |
+| 693 | 400 | Common | `INVALID_PARAMETER` | Request parameter is invalid |
+| 694 | 400 | Common | `INVALID_REQUEST` | Request is invalid |
+| 695 | 401 | Common | `AUTHENTICATION_REQUIRED` | Authentication is required |
+| 696 | 403 | Common | `ACCESS_DENIED` | Access to this resource is denied |
 
 ## api-gateway
 
-| Code | HTTP | Enum adı | Açıklama |
-|------|------|----------|----------|
-| 700 | 401 | AUTHENTICATION_REQUIRED | Authentication is required |
-| 701 | 401 | INVALID_TOKEN | Access token is invalid or expired |
-| 702 | 429 | RATE_LIMIT_EXCEEDED | Too many requests |
+Kod blokları: `700–709` Authentication, `710–719` Rate limit.
 
-## Örnek — business hata
+| Code | HTTP | Enum adı | Mesaj |
+|---:|---:|---|---|
+| 700 | 401 | `AUTHENTICATION_REQUIRED` | Authentication is required |
+| 701 | 401 | `INVALID_TOKEN` | Access token is invalid or expired |
+| 710 | 429 | `RATE_LIMIT_EXCEEDED` | Too many requests |
 
-```json
-{
-  "timestamp": "2026-09-03T10:15:30Z",
-  "status": 403,
-  "code": "ONLY_OBSERVER_CAN_VOTE",
-  "businessErrorCode": 415,
-  "title": "Only observers can vote",
-  "message": "Only observers can vote",
-  "path": "/api/v1/debates/42/vote"
-}
-```
+## Kaldırılan adlandırmalar
 
-## Örnek — validation hatası
-
-```json
-{
-  "timestamp": "2026-09-03T10:15:30Z",
-  "status": 400,
-  "code": "VALIDATION_ERROR",
-  "businessErrorCode": 317,
-  "title": "Validation error",
-  "message": "Validation error",
-  "path": "/api/v1/auth/register",
-  "validationErrors": {
-    "email": ["must be a well-formed email address"]
-  }
-}
-```
-
-## Örnek — gateway rate limit
-
-Rate limit aşıldığında gateway HTTP 429 ve `Retry-After` başlığı döner. Backend servisine istek iletilmez.
-
-```json
-{
-  "timestamp": "2026-09-03T10:15:30Z",
-  "status": 429,
-  "code": "RATE_LIMIT_EXCEEDED",
-  "businessErrorCode": 702,
-  "title": "Too many requests",
-  "message": "Too many requests",
-  "path": "/api/v1/debates"
-}
-```
+`CLUB_SYNC_UNAVAILABLE`, `INVALID_DEBATE_STATUS`, `ONLY_OBSERVER_CAN_VOTE`, `LIVEKIT_API_ERROR`, `DATA_INTEGRITY_ERROR`, `INTERNAL_ERROR`, `ACTIVATION_TOKEN_INVALID`, `DEBATE_ACCESS_DENIED`, `CLUB_ACCESS_DENIED`, `FILE_ACCESS_DENIED`, `NOT_OWNER` ve tekil leaf exception sınıfları yeni contract'ta kullanılmaz.

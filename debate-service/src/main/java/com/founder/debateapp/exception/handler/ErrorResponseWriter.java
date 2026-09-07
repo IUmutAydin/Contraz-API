@@ -18,12 +18,11 @@ public class ErrorResponseWriter {
     public void write(
             HttpServletRequest request,
             HttpServletResponse response,
-            BusinessErrorCodes errorCode,
-            String message) throws IOException {
+            BusinessErrorCodes errorCode) throws IOException {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         response.setStatus(errorCode.getHttpStatus().value());
         objectMapper.writeValue(response.getWriter(), errorResponseFactory.body(
-                errorCode, message, request.getRequestURI()));
+                errorCode, request.getRequestURI()));
     }
 }

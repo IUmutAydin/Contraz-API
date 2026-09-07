@@ -21,9 +21,9 @@ DEPLETED mekanizması için → Detay: 09-presence.md
 ### End ve cancel koşulları
 
 - `POST /debates/{id}/end` yalnız `LIVE` debate üzerinde creator veya moderator tarafından çağrılabilir.
-- Debate'in `voteStatus` değeri `OPEN` ise end reddedilir (`400`, `INVALID_DEBATE_STATUS`). Client önce `POST /debates/{id}/vote/close` çağırmalı, ardından end isteği göndermelidir.
+- Debate'in `voteStatus` değeri `OPEN` ise end reddedilir (`400`, `DEBATE_STATE_INVALID`). Client önce `POST /debates/{id}/vote/close` çağırmalı, ardından end isteği göndermelidir.
 - Oylama hiç açılmamış veya daha önce kapatılmışsa end işlemi devam eder. Oylama kapanırken Redis snapshot'ı `DebateOutcome` içine yazılmışsa bu outcome korunur.
-- `POST /debates/{id}/cancel` yalnız `SCHEDULED` debate üzerinde creator veya moderator tarafından çağrılabilir. `DRAFT`, `LIVE`, `COMPLETED`, `CANCELLED` ve `DEPLETED` durumları cancel için geçersizdir (`400`, `INVALID_DEBATE_STATUS`).
+- `POST /debates/{id}/cancel` yalnız `SCHEDULED` debate üzerinde creator veya moderator tarafından çağrılabilir. `DRAFT`, `LIVE`, `COMPLETED`, `CANCELLED` ve `DEPLETED` durumları cancel için geçersizdir (`400`, `DEBATE_STATE_INVALID`).
 - Cancel edilen debate için `DebateOutcome` oluşturulmaz; sonuç endpoint'leri boş sonuç döndürür.
 - `DEPLETED`, son creator/moderator ayrıldıktan sonra çalışan otomatik orphan-room temizliğidir. Client bu geçişi başlatamaz; vote close yerine kullanılmaz.
 
@@ -79,8 +79,8 @@ Açıklamalar → Detay: 07-error-codes.md
 | Endpoint | Error Codes |
 |----------|-------------|
 | POST /debates | 414 (TAG_NOT_FOUND) |
-| PUT/PATCH/DELETE /debates/{id} | 400 (DEBATE_NOT_FOUND), 412 (NOT_CREATOR) |
-| POST /debates/{id}/start | 400, 409 (NOT_CREATOR_OR_MODERATOR), 411 (INVALID_DEBATE_STATUS) |
+| PUT/PATCH/DELETE /debates/{id} | 400 (DEBATE_NOT_FOUND), 405 (CREATOR_PERMISSION_REQUIRED) |
+| POST /debates/{id}/start | 400, 406 (MANAGEMENT_PERMISSION_REQUIRED), 403 (DEBATE_STATE_INVALID) |
 | POST /debates/{id}/end | 400, 409, 411 |
 | POST /debates/{id}/cancel | 400, 409, 411 |
 

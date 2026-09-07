@@ -1,6 +1,6 @@
 package com.founder.fileservice.exception.handler;
 
-import com.founder.fileservice.exception.error.FileException;
+import com.founder.fileservice.exception.error.file.FileException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.annotation.Order;
@@ -19,6 +19,6 @@ public class FileExceptionHandler {
     public ResponseEntity<ExceptionResponse> handleException(
         FileException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
-                exception.getErrorCode(), exception.getMessage(), request.getRequestURI());
+                exception.getErrorCode(), request.getRequestURI());
     }
 }

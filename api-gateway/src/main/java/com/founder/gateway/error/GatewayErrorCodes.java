@@ -10,7 +10,7 @@ public enum GatewayErrorCodes {
 
     AUTHENTICATION_REQUIRED(700, UNAUTHORIZED, "Authentication is required"),
     INVALID_TOKEN(701, UNAUTHORIZED, "Access token is invalid or expired"),
-    RATE_LIMIT_EXCEEDED(702, TOO_MANY_REQUESTS, "Too many requests"),
+    RATE_LIMIT_EXCEEDED(710, TOO_MANY_REQUESTS, "Too many requests"),
     ;
 
     @Getter
@@ -18,11 +18,11 @@ public enum GatewayErrorCodes {
     @Getter
     private final HttpStatus httpStatus;
     @Getter
-    private final String description;
+    private final String message;
 
-    GatewayErrorCodes(int code, HttpStatus httpStatus, String description) {
+    GatewayErrorCodes(int code, HttpStatus httpStatus, String message) {
         this.code = code;
         this.httpStatus = httpStatus;
-        this.description = description;
+        this.message = message;
     }
 }

@@ -3,15 +3,9 @@ package com.founder.debateapp.service.core;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.club.Club;
 import com.founder.debateapp.entity.club.ClubMembershipStatus;
-import com.founder.debateapp.exception.error.debate.DebateFullException;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
-import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.debate.NotCreatorException;
-import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.vote.OnlyObserverCanVoteException;
-import com.founder.debateapp.exception.error.vote.VotingNotOpenException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
+import com.founder.debateapp.exception.error.vote.VoteException;
 import com.founder.debateapp.repository.club.ClubMembershipRepository;
 import com.founder.debateapp.repository.club.ClubRepository;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
@@ -21,6 +15,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
+
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 
 @Component
 @RequiredArgsConstructor
@@ -45,12 +41,12 @@ public class DebateServiceHelper {
 
     public Debate findActiveById(Integer id) {
         return debateRepository.findByIdAndDeletedFalse(id)
-                .orElseThrow(DebateNotFoundException::new);
+                .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
     }
 
     public void checkOwnership(Debate debate, Integer userId) {
         if (!debate.getCreatorId().equals(userId)) {
-            throw new NotCreatorException();
+            throw new DebateException(CREATOR_PERMISSION_REQUIRED);
         }
     }
 
@@ -59,21 +55,19 @@ public class DebateServiceHelper {
         var participant = participantRepository.findByDebateIdAndUserIdAndRoleIn(
                 debate.getId(), userId, MODERATOR_ROLES);
         if (participant.isEmpty()) {
-            throw new NotCreatorOrModeratorException();
+            throw new DebateException(MANAGEMENT_PERMISSION_REQUIRED);
         }
     }
 
     public void checkUpdatableStatus(Debate debate) {
         if (!UPDATABLE_STATUSES.contains(debate.getStatus())) {
-            throw new InvalidDebateStatusException(
-                    "Debate can only be updated in DRAFT or SCHEDULED status");
+            throw new DebateException(DEBATE_STATE_INVALID);
         }
     }
 
     public void checkJoinableStatus(Debate debate) {
         if (!JOINABLE_STATUSES.contains(debate.getStatus())) {
-            throw new InvalidDebateStatusException(
-                    "Cannot join a debate with status " + debate.getStatus().name());
+            throw new DebateException(DEBATE_STATE_INVALID);
         }
     }
 
@@ -90,39 +84,39 @@ public class DebateServiceHelper {
         long current = participantRepository.countAcceptedByDebateIdAndSideNot(
                 debate.getId(), ParticipantSide.OBSERVER);
         if (current >= debate.getMaxParticipants()) {
-            throw new DebateFullException("Debate has reached maximum capacity of " + debate.getMaxParticipants() + " participants");
+            throw new DebateException(DEBATE_CAPACITY_REACHED);
         }
     }
 
     public void checkLiveStatus(Debate debate) {
         if (debate.getStatus() != DebateStatus.LIVE) {
-            throw new DebateNotLiveException();
+            throw new DebateException(DEBATE_NOT_LIVE);
         }
     }
 
     public void checkVoteOpen(Debate debate) {
         if (debate.getVoteStatus() != VoteStatus.OPEN) {
-            throw new VotingNotOpenException();
+            throw new VoteException(VOTING_NOT_OPEN);
         }
     }
 
     public DebateParticipant requireAcceptedObserver(Integer debateId, Integer userId) {
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(NotParticipantException::new);
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
-            throw new NotParticipantException();
+            throw new ParticipantException(PARTICIPATION_REQUIRED);
         }
         if (participant.getSide() != ParticipantSide.OBSERVER) {
-            throw new OnlyObserverCanVoteException();
+            throw new VoteException(OBSERVER_SIDE_REQUIRED);
         }
         return participant;
     }
 
     public DebateParticipant requireAcceptedParticipant(Integer debateId, Integer userId) {
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(NotParticipantException::new);
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
-            throw new NotParticipantException();
+            throw new ParticipantException(PARTICIPATION_REQUIRED);
         }
         return participant;
     }

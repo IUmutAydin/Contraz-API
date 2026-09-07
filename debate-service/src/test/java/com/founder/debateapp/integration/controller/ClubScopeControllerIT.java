@@ -51,7 +51,7 @@ class ClubScopeControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createJson("CLUB", 7)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(424));
+                .andExpect(jsonPath("$.businessErrorCode").value(421));
     }
 
     @Test
@@ -79,7 +79,7 @@ class ClubScopeControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson("Updated Debate", "PUBLIC", 8)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(426));
+                .andExpect(jsonPath("$.businessErrorCode").value(423));
 
         var persistedClubId = jdbcTemplate.queryForObject(
                 "SELECT club_id FROM debates WHERE debate_id = 20", Integer.class);
@@ -97,7 +97,7 @@ class ClubScopeControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"settings\":{\"clubId\":8}}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(426));
+                .andExpect(jsonPath("$.businessErrorCode").value(423));
 
         var persistedClubId = jdbcTemplate.queryForObject(
                 "SELECT club_id FROM debates WHERE debate_id = 21", Integer.class);

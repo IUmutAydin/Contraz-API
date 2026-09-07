@@ -134,11 +134,11 @@ Detay: [`07-error-codes.md`](07-error-codes.md)
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST `/files/profile-pictures` | `501 FILE_TOO_LARGE`, `502 UNSUPPORTED_FILE_TYPE`, `506 VALIDATION_ERROR` |
-| POST `/files/profile-pictures/{fileId}/confirm` | `500 FILE_NOT_FOUND`, `503 FILE_ACCESS_DENIED`, `505 FILE_STATE_INVALID` |
+| POST `/files/profile-pictures` | `501 FILE_TOO_LARGE`, `502 UNSUPPORTED_FILE_TYPE`, `590 VALIDATION_ERROR` |
+| POST `/files/profile-pictures/{fileId}/confirm` | `500 FILE_NOT_FOUND`, `503 FILE_ACCESS_FORBIDDEN`, `504 FILE_STATE_INVALID` |
 | DELETE `/files/profile-pictures` | Domain error yok; aktif görsel yoksa da `204 No Content` döner |
-| POST `/files/clubs/{clubId}/banner` | `501 FILE_TOO_LARGE`, `502 UNSUPPORTED_FILE_TYPE`, `504 CLUB_ACCESS_DENIED`, `506 VALIDATION_ERROR` |
-| POST `/files/clubs/{clubId}/banner/{fileId}/confirm` | `500 FILE_NOT_FOUND`, `503 FILE_ACCESS_DENIED`, `504 CLUB_ACCESS_DENIED`, `505 FILE_STATE_INVALID` |
-| DELETE `/files/clubs/{clubId}/banner` | `504 CLUB_ACCESS_DENIED` |
+| POST `/files/clubs/{clubId}/banner` | `501 FILE_TOO_LARGE`, `502 UNSUPPORTED_FILE_TYPE`, `510 CLUB_ACCESS_FORBIDDEN`, `590 VALIDATION_ERROR` |
+| POST `/files/clubs/{clubId}/banner/{fileId}/confirm` | `500 FILE_NOT_FOUND`, `503 FILE_ACCESS_FORBIDDEN`, `510 CLUB_ACCESS_FORBIDDEN`, `504 FILE_STATE_INVALID` |
+| DELETE `/files/clubs/{clubId}/banner` | `510 CLUB_ACCESS_FORBIDDEN` |
 
 Swagger: **Profile Pictures** ve **Club Banner** tag'leri.

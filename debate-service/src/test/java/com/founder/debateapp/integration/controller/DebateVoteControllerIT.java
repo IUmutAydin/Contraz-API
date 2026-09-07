@@ -65,7 +65,7 @@ class DebateVoteControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"side\": \"FOR\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(415));
+                .andExpect(jsonPath("$.businessErrorCode").value(440));
     }
 
     @Test
@@ -312,7 +312,7 @@ class DebateVoteControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"candidateId\": 2}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(433));
+                .andExpect(jsonPath("$.businessErrorCode").value(443));
     }
 
     @Test
@@ -338,7 +338,7 @@ class DebateVoteControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"candidateId\": 3}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(432));
+                .andExpect(jsonPath("$.businessErrorCode").value(444));
     }
 
     @Test
@@ -539,7 +539,7 @@ class DebateVoteControllerIT extends BaseIT {
                         .header("X-User-Email", "john@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.businessErrorCode").value(411));
+                .andExpect(jsonPath("$.businessErrorCode").value(442));
     }
 
     @Test
@@ -564,7 +564,7 @@ class DebateVoteControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"side\": \"FOR\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.businessErrorCode").value(418));
+                .andExpect(jsonPath("$.businessErrorCode").value(441));
     }
 
     @Test

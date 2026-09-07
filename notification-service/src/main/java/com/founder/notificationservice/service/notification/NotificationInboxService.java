@@ -5,8 +5,8 @@ import com.founder.notificationservice.dto.response.notification.NotificationRes
 import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
 import com.founder.notificationservice.entity.notification.NotificationType;
-import com.founder.notificationservice.exception.error.notification.InvalidNotificationRequestException;
-import com.founder.notificationservice.exception.error.notification.NotificationNotFoundException;
+import com.founder.notificationservice.exception.error.notification.NotificationException;
+import com.founder.notificationservice.exception.handler.BusinessErrorCodes;
 import com.founder.notificationservice.mapper.event.NotificationEventMapper;
 import com.founder.notificationservice.mapper.notification.NotificationResponseMapper;
 import com.founder.notificationservice.repository.notification.NotificationRepository;
@@ -103,7 +103,7 @@ public class NotificationInboxService {
 
     private Notification findOwned(Integer notificationId, Integer recipientUserId) {
         return notificationRepository.findByIdAndRecipientUserIdAndDeletedFalse(notificationId, recipientUserId)
-                .orElseThrow(() -> new NotificationNotFoundException("Notification not found"));
+                .orElseThrow(() -> new NotificationException(BusinessErrorCodes.NOTIFICATION_NOT_FOUND));
     }
 
     private Specification<Notification> baseSpecification(Integer recipientUserId,
@@ -123,14 +123,13 @@ public class NotificationInboxService {
 
     private void validateLimit(int limit) {
         if (limit < 1 || limit > MAX_LIMIT) {
-            throw new InvalidNotificationRequestException(
-                    "Notification limit must be between 1 and " + MAX_LIMIT);
+            throw new NotificationException(BusinessErrorCodes.INVALID_REQUEST);
         }
     }
 
     private void validateSyncRange(Integer after, Integer before) {
         if (after != null && before != null && after >= before) {
-            throw new InvalidNotificationRequestException("Notification sync cursor range is invalid");
+            throw new NotificationException(BusinessErrorCodes.INVALID_REQUEST);
         }
     }
 }

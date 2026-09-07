@@ -8,11 +8,9 @@ import com.founder.debateapp.entity.club.Club;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.outbox.EventType;
 import com.founder.debateapp.event.participant.ParticipantJoinedEvent;
-import com.founder.debateapp.exception.error.club.InvalidClubScopeException;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.debate.NotCreatorOrModeratorException;
-import com.founder.debateapp.exception.error.participant.*;
+import com.founder.debateapp.exception.error.club.ClubException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
@@ -34,6 +32,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -107,10 +106,10 @@ class ParticipantServiceTest {
 
     @Test
     void findCurrentParticipant_missingDebate_shouldNotQueryParticipants() {
-        when(helper.findActiveById(1)).thenThrow(new DebateNotFoundException());
+        when(helper.findActiveById(1)).thenThrow(new DebateException(DEBATE_NOT_FOUND));
 
         assertThatThrownBy(() -> participantService.findCurrentParticipant(1, 20))
-                .isInstanceOf(DebateNotFoundException.class);
+                .isInstanceOf(DebateException.class);
 
         verifyNoInteractions(participantRepository, debateMapper);
     }
@@ -182,7 +181,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> participantService.join(1, 20))
-                .isInstanceOf(AlreadyParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -193,7 +192,7 @@ class ParticipantServiceTest {
                 ParticipantRole.PARTICIPANT, ParticipantStatus.KICKED);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(kicked));
         assertThatThrownBy(() -> participantService.join(1, 20))
-                .isInstanceOf(KickedParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
         verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper, debateMapper);
     }
 
@@ -243,19 +242,19 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         debate.setStatus(DebateStatus.COMPLETED);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new InvalidDebateStatusException("Cannot join a debate with status COMPLETED"))
+        doThrow(new ParticipantException(PARTICIPANT_STATE_INVALID))
                 .when(helper).checkJoinableStatus(debate);
 
         assertThatThrownBy(() -> participantService.join(1, 20))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
     void join_debateNotFound_shouldThrowDebateNotFound() {
-        when(helper.findActiveById(99)).thenThrow(new DebateNotFoundException());
+        when(helper.findActiveById(99)).thenThrow(new DebateException(DEBATE_NOT_FOUND));
 
         assertThatThrownBy(() -> participantService.join(99, 20))
-                .isInstanceOf(DebateNotFoundException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -283,8 +282,8 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.invite(1, 10, new ParticipantInviteRequest(20)))
-                .isInstanceOf(AlreadyParticipantException.class)
-                .hasMessage("User is already an accepted participant");
+                .isInstanceOf(ParticipantException.class)
+                .hasMessage("Participant is already in this debate");
 
         verify(participantRepository, never()).save(any());
         verifyNoInteractions(eventMapper, outboxHelper, debateMapper);
@@ -299,7 +298,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.invite(1, 10, new ParticipantInviteRequest(20)))
-                .isInstanceOf(KickedParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
 
         verify(participantRepository, never()).save(any());
         verifyNoInteractions(eventMapper, outboxHelper, debateMapper);
@@ -310,11 +309,11 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
         doNothing().when(blockAccessGuard).ensureInviteAllowed(10, 10);
-        doThrow(new UserCannotBeInvitedException())
+        doThrow(new ParticipantException(INVITATION_NOT_ALLOWED))
                 .when(blockAccessGuard).ensureInviteAllowed(20, 10);
 
         assertThatThrownBy(() -> participantService.invite(1, 10, new ParticipantInviteRequest(20)))
-                .isInstanceOf(UserCannotBeInvitedException.class)
+                .isInstanceOf(ParticipantException.class)
                 .hasMessage("User cannot be invited to this debate");
 
         verifyNoInteractions(participantRepository, eventMapper, outboxHelper, debateMapper);
@@ -357,10 +356,10 @@ class ParticipantServiceTest {
     void invite_notCreatorOrModerator_shouldThrowNotCreatorOrModerator() {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new NotCreatorOrModeratorException()).when(helper).checkCreatorOrModerator(debate, 99);
+        doThrow(new DebateException(MANAGEMENT_PERMISSION_REQUIRED)).when(helper).checkCreatorOrModerator(debate, 99);
 
         assertThatThrownBy(() -> participantService.invite(1, 99, new ParticipantInviteRequest(20)))
-                .isInstanceOf(NotCreatorOrModeratorException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -385,7 +384,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.accept(1, 20))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -393,7 +392,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> participantService.accept(1, 20))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -419,7 +418,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.approve(1, 20, 10))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -505,7 +504,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(creator));
 
         assertThatThrownBy(() -> participantService.kick(1, 10, 30))
-                .isInstanceOf(CreatorRoleCannotBeRemovedException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -533,7 +532,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
 
         assertThatThrownBy(() -> participantService.unkickParticipant(1, 20, 10))
-                .isInstanceOf(ParticipantNotKickedException.class);
+                .isInstanceOf(ParticipantException.class);
 
         verify(participantRepository, never()).save(any());
         verifyNoInteractions(outboxHelper, eventMapper);
@@ -543,11 +542,11 @@ class ParticipantServiceTest {
     void unkick_unauthorizedUser_shouldThrowNotCreatorOrModerator() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
-        doThrow(new NotCreatorOrModeratorException())
+        doThrow(new DebateException(MANAGEMENT_PERMISSION_REQUIRED))
                 .when(helper).checkCreatorOrModerator(debate, 30);
 
         assertThatThrownBy(() -> participantService.unkickParticipant(1, 20, 30))
-                .isInstanceOf(NotCreatorOrModeratorException.class);
+                .isInstanceOf(DebateException.class);
 
         verifyNoInteractions(participantRepository, outboxHelper, eventMapper);
     }
@@ -576,7 +575,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
 
         assertThatThrownBy(() -> participantService.assignModerator(1, 20, 10))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -602,7 +601,7 @@ class ParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
 
         assertThatThrownBy(() -> participantService.removeModerator(1, 20, 10))
-                .isInstanceOf(InvalidDebateStatusException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test

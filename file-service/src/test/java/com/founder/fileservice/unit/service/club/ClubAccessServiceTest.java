@@ -1,7 +1,7 @@
 package com.founder.fileservice.unit.service.club;
 
 import com.founder.fileservice.entity.club.ClubMembershipAccess;
-import com.founder.fileservice.exception.error.club.ClubAccessDeniedException;
+import com.founder.fileservice.exception.error.club.ClubException;
 import com.founder.fileservice.repository.club.ClubMembershipAccessRepository;
 import com.founder.fileservice.service.club.ClubAccessService;
 import org.junit.jupiter.api.Test;
@@ -86,7 +86,7 @@ class ClubAccessServiceTest {
                 .thenReturn(false);
 
         assertThatThrownBy(() -> clubAccessService.requireManager(7, 2))
-                .isInstanceOf(ClubAccessDeniedException.class)
-                .hasMessageContaining("club 7");
+                .isInstanceOf(ClubException.class)
+                .hasMessage("Club access denied");
     }
 }

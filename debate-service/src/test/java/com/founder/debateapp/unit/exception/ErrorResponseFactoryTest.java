@@ -17,15 +17,13 @@ class ErrorResponseFactoryTest {
     void response_shouldCreateCanonicalErrorBody() {
         var response = factory.response(
                 BusinessErrorCodes.DEBATE_NOT_FOUND,
-                "Debate not found with id: 42",
                 "/debates/42");
 
         assertThat(response.getStatusCode().value()).isEqualTo(404);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().code()).isEqualTo("DEBATE_NOT_FOUND");
         assertThat(response.getBody().businessErrorCode()).isEqualTo(400);
-        assertThat(response.getBody().title()).isEqualTo("Debate not found");
-        assertThat(response.getBody().message()).isEqualTo("Debate not found with id: 42");
+        assertThat(response.getBody().message()).isEqualTo("Debate not found");
         assertThat(response.getBody().path()).isEqualTo("/debates/42");
     }
 
@@ -35,7 +33,6 @@ class ErrorResponseFactoryTest {
 
         var response = factory.response(
                 BusinessErrorCodes.VALIDATION_ERROR,
-                BusinessErrorCodes.VALIDATION_ERROR.getDescription(),
                 "/debates",
                 errors);
 

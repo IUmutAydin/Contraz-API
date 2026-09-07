@@ -4,7 +4,7 @@ import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.dto.response.profile.ProfileResponse;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
-import com.founder.userservice.exception.error.user.UserNotFoundException;
+import com.founder.userservice.exception.error.UserException;
 import com.founder.userservice.event.profile.ProfileUpdatedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
@@ -106,11 +106,11 @@ class ProfileServiceTest {
     }
 
     @Test
-    void updateProfilePicture_userNotFound_throwsUserNotFoundException() {
+    void updateProfilePicture_userNotFound_throwsUserException() {
         when(userRepository.findById(99)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> profileService.updateProfilePicture(99, PROFILE_PICTURE_URL))
-                .isInstanceOf(UserNotFoundException.class);
+                .isInstanceOf(UserException.class);
 
         verify(userProfileRepository, never()).findByUserId(anyInt());
         verify(outboxHelper, never()).saveOutbox(anyString(), anyString(), any(), any());

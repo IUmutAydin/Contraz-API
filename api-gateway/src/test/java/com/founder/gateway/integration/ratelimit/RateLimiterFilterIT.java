@@ -30,8 +30,7 @@ class RateLimiterFilterIT extends BaseIT {
                 .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
                 .expectHeader().value("Retry-After", value -> assertThat(value).isEqualTo("60"))
                 .expectBody()
-                .jsonPath("$.businessErrorCode").isEqualTo(702)
-                .jsonPath("$.title").isEqualTo("Too many requests")
+                .jsonPath("$.businessErrorCode").isEqualTo(710)
                 .jsonPath("$.message").isEqualTo("Too many requests");
     }
 

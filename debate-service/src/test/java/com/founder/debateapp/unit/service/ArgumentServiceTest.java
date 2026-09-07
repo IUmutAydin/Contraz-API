@@ -9,10 +9,9 @@ import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse.UserInfo;
 import com.founder.debateapp.dto.response.debate.ReplyPreviewResponse;
-import com.founder.debateapp.exception.error.argument.ArgumentNotFoundException;
-import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.debate.NotOwnerException;
-import com.founder.debateapp.exception.error.participant.ObserverNotAllowedException;
+import com.founder.debateapp.exception.error.argument.ArgumentException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateArgumentMongoRepository;
 import com.founder.debateapp.service.document.ArgumentService;
@@ -35,6 +34,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -193,7 +193,7 @@ class ArgumentServiceTest {
                 1,
                 10,
                 new ArgumentCreateRequest("Reply", "missing")))
-                .isInstanceOf(ArgumentNotFoundException.class);
+                .isInstanceOf(ArgumentException.class);
 
         verify(argumentRepository, never()).save(any());
         verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
@@ -201,20 +201,20 @@ class ArgumentServiceTest {
 
     @Test
     void addArgument_observer_shouldThrowObserverNotAllowed() {
-        when(helper.ensureLiveSideParticipant(1, 10)).thenThrow(new ObserverNotAllowedException());
+        when(helper.ensureLiveSideParticipant(1, 10)).thenThrow(new ParticipantException(OBSERVER_ACTION_FORBIDDEN));
 
         assertThatThrownBy(() -> service.addArgument(1, 10, new ArgumentCreateRequest("content", null)))
-                .isInstanceOf(ObserverNotAllowedException.class);
+                .isInstanceOf(ParticipantException.class);
 
         verify(argumentRepository, never()).save(any());
     }
 
     @Test
     void addArgument_debateNotLive_shouldThrowDebateNotLive() {
-        doThrow(new DebateNotLiveException()).when(helper).ensureLiveSideParticipant(1, 10);
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).ensureLiveSideParticipant(1, 10);
 
         assertThatThrownBy(() -> service.addArgument(1, 10, new ArgumentCreateRequest("content", null)))
-                .isInstanceOf(DebateNotLiveException.class);
+                .isInstanceOf(DebateException.class);
 
         verify(argumentRepository, never()).save(any());
     }
@@ -246,7 +246,7 @@ class ArgumentServiceTest {
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
 
         assertThatThrownBy(() -> service.updateArgument(1, "arg-1", 10, new ArgumentUpdateRequest("new content")))
-                .isInstanceOf(NotOwnerException.class);
+                .isInstanceOf(ArgumentException.class);
 
         verify(argumentRepository, never()).updateArgumentContent(anyInt(), anyString(), anyString(), any());
     }
@@ -257,7 +257,7 @@ class ArgumentServiceTest {
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.updateArgument(1, "arg-1", 10, new ArgumentUpdateRequest("new content")))
-                .isInstanceOf(ArgumentNotFoundException.class);
+                .isInstanceOf(ArgumentException.class);
 
         verify(argumentRepository, never()).updateArgumentContent(anyInt(), anyString(), anyString(), any());
     }
@@ -284,7 +284,7 @@ class ArgumentServiceTest {
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
 
         assertThatThrownBy(() -> service.deleteArgument(1, "arg-1", 10))
-                .isInstanceOf(NotOwnerException.class);
+                .isInstanceOf(ArgumentException.class);
 
         verify(argumentRepository, never()).softDeleteArgument(anyInt(), anyString());
     }
@@ -304,7 +304,7 @@ class ArgumentServiceTest {
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.findByArgumentIdOrThrow(1, "arg-1"))
-                .isInstanceOf(ArgumentNotFoundException.class);
+                .isInstanceOf(ArgumentException.class);
     }
 
     // --- getArguments() CURSOR PAGINATION + REACTION COUNT RESOLUTION ---
@@ -481,7 +481,7 @@ class ArgumentServiceTest {
         when(argumentRepository.findByArgumentId(1, "missing-cursor")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getArguments(1, "missing-cursor", "BEFORE", 10))
-                .isInstanceOf(ArgumentNotFoundException.class);
+                .isInstanceOf(ArgumentException.class);
 
         verify(argumentRepository, never()).findArgumentsBefore(anyInt(), any(), anyInt());
         verify(argumentRepository, never()).findArgumentsAfter(anyInt(), any(), anyInt());

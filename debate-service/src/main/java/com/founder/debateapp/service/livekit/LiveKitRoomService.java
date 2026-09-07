@@ -1,6 +1,7 @@
 package com.founder.debateapp.service.livekit;
 
-import com.founder.debateapp.exception.error.voice.LiveKitApiException;
+import com.founder.debateapp.exception.error.voice.VoiceException;
+import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 import com.founder.debateapp.properties.LiveKitProperties;
 import io.livekit.server.RoomServiceClient;
 import livekit.LivekitModels;
@@ -32,7 +33,7 @@ public class LiveKitRoomService {
         try {
             execute("deleteRoom", roomName, () -> roomServiceClient.deleteRoom(roomName).execute());
             log.info("LiveKit room deleted: {}", roomName);
-        } catch (LiveKitApiException e) {
+        } catch (VoiceException e) {
             log.warn("Failed to delete LiveKit room (may be closed): {}", roomName, e);
         }
     }
@@ -98,7 +99,7 @@ public class LiveKitRoomService {
             execute("removeParticipant", roomName,
                     () -> roomServiceClient.removeParticipant(roomName, identity).execute());
             log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
-        } catch (LiveKitApiException e) {
+        } catch (VoiceException e) {
             log.warn("Failed to remove LiveKit participant (may have left): room={}, user={}", roomName, identity, e);
         }
     }
@@ -107,14 +108,14 @@ public class LiveKitRoomService {
         try {
             Response<T> response = call.call();
             if (!response.isSuccessful()) {
-                throw new LiveKitApiException(operation + " failed: HTTP " + response.code());
+                throw new VoiceException(BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE);
             }
             return response.body();
-        } catch (LiveKitApiException e) {
+        } catch (VoiceException e) {
             throw e;
         } catch (Exception e) {
             log.error("LiveKit {} failed: room={}", operation, roomName, e);
-            throw new LiveKitApiException(operation + " failed", e);
+            throw new VoiceException(BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE, e);
         }
     }
 

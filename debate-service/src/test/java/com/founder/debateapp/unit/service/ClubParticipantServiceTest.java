@@ -9,8 +9,7 @@ import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.exception.error.participant.AlreadyParticipantException;
-import com.founder.debateapp.exception.error.participant.KickedParticipantException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
@@ -121,7 +120,7 @@ class ClubParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(DEBATE_ID, USER_ID)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.join(DEBATE_ID, USER_ID))
-                .isInstanceOf(KickedParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
         verify(helper, never()).findAcceptedClub(any(), any());
         verify(participantRepository, never()).save(any());
     }
@@ -137,7 +136,7 @@ class ClubParticipantServiceTest {
         when(participantRepository.findByDebateIdAndUserId(DEBATE_ID, USER_ID)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.join(DEBATE_ID, USER_ID))
-                .isInstanceOf(AlreadyParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
         verify(participantRepository, never()).save(any());
     }
 

@@ -7,11 +7,9 @@ import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.entity.debate.*;
 import com.founder.debateapp.entity.club.ClubMembershipStatus;
 import com.founder.debateapp.entity.outbox.EventType;
-import com.founder.debateapp.exception.error.club.ClubIdImmutableException;
-import com.founder.debateapp.exception.error.club.ClubAccessDeniedException;
-import com.founder.debateapp.exception.error.club.InvalidClubScopeException;
-import com.founder.debateapp.exception.error.debate.InvalidDebateStatusException;
-import com.founder.debateapp.exception.error.tag.TagNotFoundException;
+import com.founder.debateapp.exception.error.club.ClubException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.tag.TagException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateOutcomeRepository;
@@ -31,6 +29,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.LinkedHashSet;
+
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 
 @Service
 @RequiredArgsConstructor
@@ -53,11 +53,10 @@ public class DebateService {
         debate.setStatus(request.settings().scheduledAt() != null ? DebateStatus.SCHEDULED : DebateStatus.DRAFT);
         if (request.settings().clubId() != null) {
             debate.setClub(helper.findAcceptedClub(request.settings().clubId(), creatorId)
-                    .orElseThrow(() -> new ClubAccessDeniedException(
-                            "The debate creator must be an accepted club member")));
+                    .orElseThrow(() -> new ClubException(CLUB_ACCESS_FORBIDDEN)));
         }
         if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
-            throw new InvalidClubScopeException("A CLUB debate requires a club");
+            throw new ClubException(CLUB_SCOPE_INVALID);
         }
         debate.setTags(resolveTags(request.settings().tags()));
         enforceFormatConstraints(debate);
@@ -90,11 +89,11 @@ public class DebateService {
         if ((currentClubId == null && requestedClubId != null)
                 || (currentClubId != null
                 && (requestedClubId == null || currentClubId.intValue() != requestedClubId.intValue()))) {
-            throw new ClubIdImmutableException();
+            throw new ClubException(CLUB_ID_IMMUTABLE);
         }
         debateMapper.updateFromRequest(request.settings(), debate);
         if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
-            throw new InvalidClubScopeException("A CLUB debate requires a club");
+            throw new ClubException(CLUB_SCOPE_INVALID);
         }
         debate.setTags(resolveTags(request.settings().tags()));
         enforceFormatConstraints(debate);
@@ -114,12 +113,12 @@ public class DebateService {
         if (request.settings().clubId() != null) {
             Integer currentClubId = debate.getClub() == null ? null : debate.getClub().getId();
             if (currentClubId == null || currentClubId.intValue() != request.settings().clubId().intValue()) {
-                throw new ClubIdImmutableException();
+                throw new ClubException(CLUB_ID_IMMUTABLE);
             }
         }
         debateMapper.patchFromRequest(request.settings(), debate);
         if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
-            throw new InvalidClubScopeException("A CLUB debate requires a club");
+            throw new ClubException(CLUB_SCOPE_INVALID);
         }
         if (request.settings().tags() != null) {
             debate.setTags(resolveTags(request.settings().tags()));
@@ -138,7 +137,7 @@ public class DebateService {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, userId);
         if (debate.getStatus() == DebateStatus.LIVE) {
-            throw new InvalidDebateStatusException("Cannot delete a LIVE debate. Cancel it first.");
+            throw new DebateException(DEBATE_STATE_INVALID);
         }
         decrementTagUsage(debate.getTags());
         debate.setDeleted(true);
@@ -155,7 +154,7 @@ public class DebateService {
         Instant now = Instant.now();
         int updated = debateRepository.startIfValid(debateId, now);
         if (updated == 0) {
-            throw new InvalidDebateStatusException("Debate can only be started from DRAFT or SCHEDULED status");
+            throw new DebateException(DEBATE_STATE_INVALID);
         }
 
         outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_STARTED,
@@ -168,12 +167,12 @@ public class DebateService {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, userId);
         if (debate.getVoteStatus() == VoteStatus.OPEN) {
-            throw new InvalidDebateStatusException("Voting must be closed before debate ends");
+            throw new DebateException(DEBATE_STATE_INVALID);
         }
         Instant now = Instant.now();
         int updated = debateRepository.endIfValid(debateId, now);
         if (updated == 0) {
-            throw new InvalidDebateStatusException("Debate can only be ended from LIVE status");
+            throw new DebateException(DEBATE_STATE_INVALID);
         }
 
         if (outcomeRepository.findByDebateId(debateId).isEmpty()) {
@@ -198,7 +197,7 @@ public class DebateService {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, userId);
         if (debate.getStatus() != DebateStatus.SCHEDULED) {
-            throw new InvalidDebateStatusException("Only scheduled debates can be cancelled");
+            throw new DebateException(DEBATE_STATE_INVALID);
         }
 
         debate.setStatus(DebateStatus.CANCELLED);
@@ -248,7 +247,7 @@ public class DebateService {
         if (resolved.size() != tagNames.size()) {
             Set<String> missing = new HashSet<>(tagNames.stream().map(String::toLowerCase).toList());
             resolved.forEach(t -> missing.remove(t.getName().toLowerCase()));
-            throw new TagNotFoundException("Tags not found: " + String.join(", ", missing));
+            throw new TagException(TAG_NOT_FOUND);
         }
         return new HashSet<>(resolved);
     }

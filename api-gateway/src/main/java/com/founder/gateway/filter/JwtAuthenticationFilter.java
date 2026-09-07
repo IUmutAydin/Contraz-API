@@ -40,16 +40,14 @@ public class JwtAuthenticationFilter implements WebFilter {
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return errorResponseWriter.write(exchange,
-                    GatewayErrorCodes.AUTHENTICATION_REQUIRED,
-                    GatewayErrorCodes.AUTHENTICATION_REQUIRED.getDescription());
+                    GatewayErrorCodes.AUTHENTICATION_REQUIRED);
         }
 
         String token = authHeader.substring(7);
 
         if (!jwtService.isTokenValid(token)) {
             return errorResponseWriter.write(exchange,
-                    GatewayErrorCodes.INVALID_TOKEN,
-                    GatewayErrorCodes.INVALID_TOKEN.getDescription());
+                    GatewayErrorCodes.INVALID_TOKEN);
         }
 
         String email = jwtService.extractUsername(token);

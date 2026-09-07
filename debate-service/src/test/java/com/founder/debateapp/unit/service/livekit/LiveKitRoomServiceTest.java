@@ -1,6 +1,6 @@
 package com.founder.debateapp.unit.service.livekit;
 
-import com.founder.debateapp.exception.error.voice.LiveKitApiException;
+import com.founder.debateapp.exception.error.voice.VoiceException;
 import com.founder.debateapp.properties.LiveKitProperties;
 import com.founder.debateapp.service.livekit.LiveKitRoomService;
 import io.livekit.server.RoomServiceClient;
@@ -46,13 +46,13 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void createRoom_failure_throwsLiveKitApiException() throws Exception {
+    void createRoom_failure_throwsVoiceException() throws Exception {
         Call<LivekitModels.Room> mockCall = mock(Call.class);
         when(mockCall.execute()).thenThrow(new RuntimeException("LiveKit unavailable"));
         when(roomServiceClient.createRoom(anyString())).thenReturn(mockCall);
 
         assertThatThrownBy(() -> roomService.createRoom(1))
-                .isInstanceOf(LiveKitApiException.class);
+                .isInstanceOf(VoiceException.class);
     }
 
     @Test
@@ -102,14 +102,14 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void grantMic_failure_throwsLiveKitApiException() throws Exception {
+    void grantMic_failure_throwsVoiceException() throws Exception {
         Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
         when(mockCall.execute()).thenThrow(new RuntimeException("API error"));
         when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
                 .thenReturn(mockCall);
 
         assertThatThrownBy(() -> roomService.grantMic(1, 42))
-                .isInstanceOf(LiveKitApiException.class);
+                .isInstanceOf(VoiceException.class);
     }
 
     @Test

@@ -10,13 +10,12 @@ import java.util.Map;
 public class ErrorResponseFactory {
 
     public ExceptionResponse body(
-            GatewayErrorCodes errorCode, String message, String path) {
-        return body(errorCode, message, path, Map.of());
+            GatewayErrorCodes errorCode, String path) {
+        return body(errorCode, path, Map.of());
     }
 
     public ExceptionResponse body(
             GatewayErrorCodes errorCode,
-            String message,
             String path,
             Map<String, List<String>> validationErrors) {
         return ExceptionResponse.builder()
@@ -24,8 +23,7 @@ public class ErrorResponseFactory {
                 .status(errorCode.getHttpStatus().value())
                 .code(errorCode.name())
                 .businessErrorCode(errorCode.getCode())
-                .title(errorCode.getDescription())
-                .message(message)
+                .message(errorCode.getMessage())
                 .path(path)
                 .validationErrors(validationErrors)
                 .build();

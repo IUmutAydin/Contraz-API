@@ -5,8 +5,7 @@ import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.social.FollowRelation;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
-import com.founder.userservice.exception.error.social.BlockedUserInteractionException;
-import com.founder.userservice.exception.error.social.SelfSocialInteractionException;
+import com.founder.userservice.exception.error.social.SocialException;
 import com.founder.userservice.event.social.UserFollowedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.user.UserMapper;
@@ -115,7 +114,7 @@ class SocialGraphServiceTest {
     @Test
     void follow_self_throwsDomainException() {
         assertThatThrownBy(() -> socialGraphService.follow(1, 1))
-                .isInstanceOf(SelfSocialInteractionException.class);
+                .isInstanceOf(SocialException.class);
         verifyNoInteractions(userRepository, followRelationRepository, blockRelationRepository, outboxHelper);
     }
 
@@ -148,7 +147,7 @@ class SocialGraphServiceTest {
         when(blockRelationRepository.existsActiveRelation(1, 2)).thenReturn(true);
 
         assertThatThrownBy(() -> socialGraphService.follow(1, 2))
-                .isInstanceOf(BlockedUserInteractionException.class);
+                .isInstanceOf(SocialException.class);
 
         verify(followRelationRepository, never()).save(any());
         verify(outboxHelper, never()).saveOutbox(anyString(), anyString(), any(), any());
@@ -214,7 +213,7 @@ class SocialGraphServiceTest {
     @Test
     void removeFollower_self_throwsDomainException() {
         assertThatThrownBy(() -> socialGraphService.removeFollower(1, 1))
-                .isInstanceOf(SelfSocialInteractionException.class);
+                .isInstanceOf(SocialException.class);
         verifyNoInteractions(followRelationRepository, outboxHelper);
     }
 

@@ -61,8 +61,7 @@ public class SecurityConfig {
     public AuthenticationEntryPoint customAuthenticationEntryPoint() {
         return (HttpServletRequest request, HttpServletResponse response, AuthenticationException exception) -> {
             errorResponseWriter.write(request, response,
-                    AUTHENTICATION_REQUIRED,
-                    AUTHENTICATION_REQUIRED.getDescription());
+                    AUTHENTICATION_REQUIRED);
         };
     }
 
@@ -71,7 +70,6 @@ public class SecurityConfig {
         return (request, response, accessDeniedException) -> errorResponseWriter.write(
                 request,
                 response,
-                ACCESS_DENIED,
-                ACCESS_DENIED.getDescription());
+                ACCESS_DENIED);
     }
 }

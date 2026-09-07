@@ -17,14 +17,12 @@ class ErrorResponseFactoryTest {
     void response_shouldCreateCanonicalErrorBody() {
         var response = factory.response(
                 BusinessErrorCodes.NOTIFICATION_NOT_FOUND,
-                "Notification not found",
                 "/notifications/42");
 
         assertThat(response.getStatusCode().value()).isEqualTo(404);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().code()).isEqualTo("NOTIFICATION_NOT_FOUND");
         assertThat(response.getBody().businessErrorCode()).isEqualTo(600);
-        assertThat(response.getBody().title()).isEqualTo("Notification not found");
         assertThat(response.getBody().message()).isEqualTo("Notification not found");
         assertThat(response.getBody().path()).isEqualTo("/notifications/42");
     }
@@ -35,7 +33,6 @@ class ErrorResponseFactoryTest {
 
         var response = factory.response(
                 BusinessErrorCodes.VALIDATION_ERROR,
-                BusinessErrorCodes.VALIDATION_ERROR.getDescription(),
                 "/notifications",
                 errors);
 

@@ -1,14 +1,13 @@
 package com.founder.fileservice.unit.service.club;
+import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 
 import com.founder.fileservice.dto.request.club.ClubBannerUploadRequest;
 import com.founder.fileservice.entity.club.ClubBannerMetadata;
 import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.event.club.ClubBannerDeletedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
-import com.founder.fileservice.exception.error.club.ClubAccessDeniedException;
-import com.founder.fileservice.exception.error.file.FileAccessDeniedException;
-import com.founder.fileservice.exception.error.file.FileNotFoundException;
-import com.founder.fileservice.exception.error.file.FileStateInvalidException;
+import com.founder.fileservice.exception.error.club.ClubException;
+import com.founder.fileservice.exception.error.file.FileException;
 import com.founder.fileservice.properties.S3Properties;
 import com.founder.fileservice.service.club.ClubAccessService;
 import com.founder.fileservice.service.club.ClubBannerService;
@@ -98,11 +97,11 @@ class ClubBannerServiceTest {
     @Test
     void requestUploadUrl_nonManager_deniesBeforeCreatingMetadata() {
         var request = new ClubBannerUploadRequest("banner.png", "image/png", 4096L);
-        doThrow(new ClubAccessDeniedException("User 2 does not have manager access to club 7"))
+        doThrow(new ClubException(BusinessErrorCodes.CLUB_ACCESS_FORBIDDEN))
                 .when(clubAccessService).requireManager(7, 2);
 
         assertThatThrownBy(() -> clubBannerService.requestUploadUrl(7, 2, request))
-                .isInstanceOf(ClubAccessDeniedException.class);
+                .isInstanceOf(ClubException.class);
 
         verify(persistenceHelper, never()).saveNewClubBannerMetadata(
                 anyInt(), anyInt(), anyString(), anyString(), anyString(), anyLong());
@@ -154,9 +153,9 @@ class ClubBannerServiceTest {
         when(persistenceHelper.findClubBanner(12)).thenReturn(metadata);
 
         assertThatThrownBy(() -> clubBannerService.confirm(8, 12, 1))
-                .isInstanceOf(FileAccessDeniedException.class);
+                .isInstanceOf(FileException.class);
         assertThatThrownBy(() -> clubBannerService.confirm(7, 12, 2))
-                .isInstanceOf(FileAccessDeniedException.class);
+                .isInstanceOf(FileException.class);
 
         verify(s3Service, never()).headObject(anyString());
     }
@@ -169,7 +168,7 @@ class ClubBannerServiceTest {
                 .thenThrow(NoSuchKeyException.builder().build());
 
         assertThatThrownBy(() -> clubBannerService.confirm(7, 12, 1))
-                .isInstanceOf(FileNotFoundException.class);
+                .isInstanceOf(FileException.class);
         verify(persistenceHelper, never()).confirmClubBannerAndPublish(anyInt(), any(ClubBannerUploadedEvent.class),
                 any(Instant.class));
     }
@@ -181,7 +180,7 @@ class ClubBannerServiceTest {
         when(persistenceHelper.findClubBanner(12)).thenReturn(metadata);
 
         assertThatThrownBy(() -> clubBannerService.confirm(7, 12, 1))
-                .isInstanceOf(FileStateInvalidException.class);
+                .isInstanceOf(FileException.class);
         verify(s3Service, never()).headObject(anyString());
     }
 

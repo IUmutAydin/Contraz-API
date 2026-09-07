@@ -34,10 +34,9 @@ class ErrorResponseWriterTest {
         var exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/api/v1/debates").build());
 
-        StepVerifier.create(writer.write(
+                StepVerifier.create(writer.write(
                         exchange,
-                        GatewayErrorCodes.RATE_LIMIT_EXCEEDED,
-                        GatewayErrorCodes.RATE_LIMIT_EXCEEDED.getDescription()))
+                        GatewayErrorCodes.RATE_LIMIT_EXCEEDED))
                 .verifyComplete();
 
         DataBuffer body = DataBufferUtils.join(exchange.getResponse().getBody()).block();
@@ -48,7 +47,7 @@ class ErrorResponseWriterTest {
             assertThat(exchange.getResponse().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE))
                     .startsWith("application/json");
             assertThat(json).contains("\"code\":\"RATE_LIMIT_EXCEEDED\"");
-            assertThat(json).contains("\"businessErrorCode\":702");
+            assertThat(json).contains("\"businessErrorCode\":710");
             assertThat(json).contains("\"path\":\"/api/v1/debates\"");
         } finally {
             DataBufferUtils.release(body);

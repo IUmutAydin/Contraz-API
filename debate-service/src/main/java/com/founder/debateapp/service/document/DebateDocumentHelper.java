@@ -4,10 +4,8 @@ import com.founder.debateapp.document.debate.DebateSessionDocument;
 import com.founder.debateapp.document.debate.embed.ParticipantItem;
 import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.entity.club.ClubMembershipStatus;
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.participant.ObserverNotAllowedException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.club.ClubMembershipRepository;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
@@ -15,6 +13,8 @@ import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
+import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 
 @Component
 @RequiredArgsConstructor
@@ -59,9 +59,9 @@ public class DebateDocumentHelper {
 
     public ParticipantItem ensureAccepted(Integer debateId, Integer userId) {
         var participant = participantRepository.findActiveParticipant(debateId, userId)
-                .orElseThrow(NotParticipantException::new);
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (!"ACCEPTED".equals(participant.getStatus())) {
-            throw new NotParticipantException();
+            throw new ParticipantException(PARTICIPATION_REQUIRED);
         }
         return participant;
     }
@@ -69,7 +69,7 @@ public class DebateDocumentHelper {
     public ParticipantItem ensureSideParticipant(Integer debateId, Integer userId) {
         var participant = ensureAccepted(debateId, userId);
         if ("OBSERVER".equals(participant.getSide())) {
-            throw new ObserverNotAllowedException();
+            throw new ParticipantException(OBSERVER_ACTION_FORBIDDEN);
         }
         return participant;
     }
@@ -82,7 +82,7 @@ public class DebateDocumentHelper {
     private void requireLive(Integer debateId) {
         var session = sessionService.findByDebateIdOrThrow(debateId);
         if (!"LIVE".equals(session.getStatus())) {
-            throw new DebateNotLiveException();
+            throw new DebateException(DEBATE_NOT_LIVE);
         }
     }
 
@@ -98,8 +98,7 @@ public class DebateDocumentHelper {
             if ((clubId == null || !clubMembershipRepository.existsByClubIdAndUserIdAndStatus(
                     clubId, userId, ClubMembershipStatus.ACCEPTED))
                     && !participantRepository.isParticipant(doc.getDebateId(), userId)) {
-                throw new DebateAccessDeniedException(
-                        "Only accepted club members or debate participants can view a CLUB debate");
+                throw new DebateException(DEBATE_ACCESS_FORBIDDEN);
             }
             return;
         }
@@ -107,7 +106,7 @@ public class DebateDocumentHelper {
         if ("PUBLIC".equals(doc.getVisibility())) return;
         if ("INVITE_ONLY".equals(doc.getVisibility())) {
             if (!participantRepository.isParticipant(doc.getDebateId(), userId)) {
-                throw new DebateAccessDeniedException();
+                throw new DebateException(DEBATE_ACCESS_FORBIDDEN);
             }
         }
     }

@@ -7,55 +7,57 @@ import static org.springframework.http.HttpStatus.*;
 
 public enum BusinessErrorCodes {
 
-    AUTHENTICATION_REQUIRED(434, UNAUTHORIZED, "Authentication is required"),
-    ACCESS_DENIED(435, FORBIDDEN, "Access to this resource is denied"),
     DEBATE_NOT_FOUND(400, NOT_FOUND, "Debate not found"),
     DEBATE_NOT_LIVE(401, FORBIDDEN, "Debate is not live"),
-    DEBATE_ACCESS_DENIED(402, FORBIDDEN, "You do not have access to this debate"),
-    NOT_PARTICIPANT(403, FORBIDDEN, "You are not a participant of this debate"),
-    OBSERVER_NOT_ALLOWED(404, FORBIDDEN, "Observers cannot perform this action"),
-    NOT_OWNER(405, FORBIDDEN, "You can only modify your own content"),
-    ARGUMENT_NOT_FOUND(406, NOT_FOUND, "Argument not found"),
-    MESSAGE_NOT_FOUND(407, NOT_FOUND, "Message not found"),
-    JOIN_REQUEST_ALREADY_PENDING(408, BAD_REQUEST, "You already have a pending join request"),
-    NOT_CREATOR_OR_MODERATOR(409, FORBIDDEN, "Only creator or moderator can perform this action"),
-    CANNOT_REMOVE_CREATOR_ROLE(410, BAD_REQUEST, "Cannot remove creator role"),
-    INVALID_DEBATE_STATUS(411, BAD_REQUEST, "Invalid debate status for this operation"),
-    NOT_CREATOR(412, FORBIDDEN, "Only the creator can perform this action"),
-    DEBATE_FULL(413, BAD_REQUEST, "Debate has reached maximum participant capacity"),
-    TAG_NOT_FOUND(414, NOT_FOUND, "Tag not found"),
-    ONLY_OBSERVER_CAN_VOTE(415, FORBIDDEN, "Only observers can vote"),
-    DUPLICATE_REACTION(416, BAD_REQUEST, "You have already reacted to this argument"),
-    REACTION_NOT_FOUND(417, NOT_FOUND, "Reaction not found"),
-    VOTING_NOT_OPEN(418, FORBIDDEN, "Voting is not open for this debate"),
-    LIVEKIT_API_ERROR(419, SERVICE_UNAVAILABLE, "LiveKit API call failed"),
-    PARTICIPANT_NOT_KICKED(420, BAD_REQUEST, "Participant is not kicked"),
-    KICKED_PARTICIPANT(421, FORBIDDEN, "Kicked participants cannot rejoin this debate"),
-    USER_CANNOT_BE_INVITED(422, FORBIDDEN, "User cannot be invited to this debate"),
-    CLUB_NOT_FOUND(423, NOT_FOUND, "Club not found"),
-    CLUB_ACCESS_DENIED(424, FORBIDDEN, "Club access denied"),
-    INVALID_CLUB_SCOPE(425, BAD_REQUEST, "Invalid club debate scope"),
-    CLUB_ID_IMMUTABLE(426, BAD_REQUEST, "Club id cannot be changed after debate creation"),
-    CLUB_NOT_SYNCHRONIZED(427, SERVICE_UNAVAILABLE, "Club is not synchronized yet"),
-    DATA_INTEGRITY_ERROR(428, CONFLICT, "Data integrity violation"),
-    VALIDATION_ERROR(429, BAD_REQUEST, "Validation error"),
-    INTERNAL_ERROR(430, INTERNAL_SERVER_ERROR, "An unexpected error occurred"),
-    MVP_CANDIDATE_NOT_ELIGIBLE(432, BAD_REQUEST, "MVP candidate must be an accepted participant"),
-    SELF_VOTE_NOT_ALLOWED(433, BAD_REQUEST, "Participants cannot vote for themselves"),
-    INVALID_PARAMETER(490, BAD_REQUEST, "Request parameter is invalid"),
-    INVALID_REQUEST(491, BAD_REQUEST, "Request is invalid"),
+    DEBATE_ACCESS_FORBIDDEN(402, FORBIDDEN, "You do not have access to this debate"),
+    DEBATE_STATE_INVALID(403, BAD_REQUEST, "Invalid debate state for this operation"),
+    DEBATE_CAPACITY_REACHED(404, CONFLICT, "Debate has reached maximum participant capacity"),
+    CREATOR_PERMISSION_REQUIRED(405, FORBIDDEN, "Only the creator can perform this action"),
+    MANAGEMENT_PERMISSION_REQUIRED(406, FORBIDDEN, "Only creator or moderator can perform this action"),
+    PARTICIPATION_REQUIRED(410, FORBIDDEN, "You are not a participant of this debate"),
+    PARTICIPANT_CONFLICT(411, CONFLICT, "Participant is already in this debate"),
+    PARTICIPANT_KICKED(412, FORBIDDEN, "Kicked participants cannot rejoin this debate"),
+    PARTICIPANT_NOT_KICKED(413, BAD_REQUEST, "Participant is not kicked"),
+    PARTICIPANT_STATE_INVALID(414, CONFLICT, "Invalid participant state for this operation"),
+    OBSERVER_ACTION_FORBIDDEN(415, FORBIDDEN, "Observers cannot perform this action"),
+    CREATOR_ROLE_PROTECTED(416, CONFLICT, "Cannot remove creator role"),
+    INVITATION_NOT_ALLOWED(417, FORBIDDEN, "User cannot be invited to this debate"),
+    CLUB_NOT_FOUND(420, NOT_FOUND, "Club not found"),
+    CLUB_ACCESS_FORBIDDEN(421, FORBIDDEN, "Club access denied"),
+    CLUB_SCOPE_INVALID(422, BAD_REQUEST, "Invalid club debate scope"),
+    CLUB_ID_IMMUTABLE(423, BAD_REQUEST, "Club id cannot be changed after debate creation"),
+    CONTENT_OWNER_REQUIRED(430, FORBIDDEN, "You can only modify your own content"),
+    ARGUMENT_NOT_FOUND(431, NOT_FOUND, "Argument not found"),
+    MESSAGE_NOT_FOUND(432, NOT_FOUND, "Message not found"),
+    REACTION_ALREADY_EXISTS(433, BAD_REQUEST, "You have already reacted to this argument"),
+    REACTION_NOT_FOUND(434, NOT_FOUND, "Reaction not found"),
+    TAG_NOT_FOUND(435, NOT_FOUND, "Tag not found"),
+    OBSERVER_SIDE_REQUIRED(440, FORBIDDEN, "Only OBSERVER-side participants can vote"),
+    VOTING_NOT_OPEN(441, FORBIDDEN, "Voting is not open for this debate"),
+    VOTING_STATE_INVALID(442, BAD_REQUEST, "Invalid voting state for this operation"),
+    SELF_VOTE_FORBIDDEN(443, BAD_REQUEST, "Participants cannot vote for themselves"),
+    MVP_CANDIDATE_INELIGIBLE(444, BAD_REQUEST, "MVP candidate must be an accepted participant"),
+    VOICE_PROVIDER_UNAVAILABLE(450, SERVICE_UNAVAILABLE, "Voice provider is unavailable"),
+    VOICE_ACTION_FORBIDDEN(451, FORBIDDEN, "You are not allowed to perform this voice action"),
+    VALIDATION_ERROR(490, BAD_REQUEST, "Validation failed"),
+    RESOURCE_CONFLICT(491, CONFLICT, "Resource conflict"),
+    SERVER_ERROR(492, INTERNAL_SERVER_ERROR, "Unexpected server error"),
+    INVALID_PARAMETER(493, BAD_REQUEST, "Request parameter is invalid"),
+    INVALID_REQUEST(494, BAD_REQUEST, "Request is invalid"),
+    AUTHENTICATION_REQUIRED(495, UNAUTHORIZED, "Authentication is required"),
+    ACCESS_DENIED(496, FORBIDDEN, "Access to this resource is denied"),
     ;
 
     @Getter
     private final int code;
     @Getter
-    private final String description;
+    private final String message;
     @Getter
     private final HttpStatus httpStatus;
 
-    BusinessErrorCodes(int code, HttpStatus httpStatus, String description) {
+    BusinessErrorCodes(int code, HttpStatus httpStatus, String message) {
         this.code = code;
         this.httpStatus = httpStatus;
-        this.description = description;
+        this.message = message;
     }
 }

@@ -4,8 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateapp.config.RedisProperties;
 import com.founder.debateapp.document.debate.ReactionType;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
-import com.founder.debateapp.exception.error.reaction.DuplicateReactionException;
-import com.founder.debateapp.exception.error.reaction.ReactionNotFoundException;
+import com.founder.debateapp.exception.error.reaction.ReactionException;
 import com.founder.debateapp.service.redis.ReactionCacheService;
 import com.founder.debateapp.service.sync.reaction.PendingReaction;
 import com.founder.debateapp.websocket.dto.ReactionSnapshot;
@@ -113,7 +112,7 @@ class ReactionCacheServiceTest {
                 anyString(), anyString(), anyString(), anyString())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
-                .isInstanceOf(DuplicateReactionException.class);
+                .isInstanceOf(ReactionException.class);
     }
 
     @Test
@@ -158,7 +157,7 @@ class ReactionCacheServiceTest {
                 anyString(), anyString(), anyString())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
-                .isInstanceOf(ReactionNotFoundException.class);
+                .isInstanceOf(ReactionException.class);
     }
 
     @Test
@@ -183,7 +182,7 @@ class ReactionCacheServiceTest {
                 anyString(), anyString(), anyString())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID))
-                .isInstanceOf(ReactionNotFoundException.class);
+                .isInstanceOf(ReactionException.class);
     }
 
     @Test

@@ -3,9 +3,9 @@ package com.founder.userservice.service.social;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.social.FollowRelation;
-import com.founder.userservice.exception.error.social.BlockedUserInteractionException;
-import com.founder.userservice.exception.error.social.SelfSocialInteractionException;
-import com.founder.userservice.exception.error.user.UserNotFoundException;
+import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.social.SocialException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.event.social.UserBlockedEvent;
 import com.founder.userservice.event.social.UserFollowedEvent;
 import com.founder.userservice.event.social.UserUnblockedEvent;
@@ -40,14 +40,14 @@ public class SocialGraphService {
     @Transactional
     public void follow(Integer requesterId, Integer targetId) {
         if (requesterId.equals(targetId)) {
-            throw new SelfSocialInteractionException("A user cannot interact with themselves");
+            throw new SocialException(BusinessErrorCodes.SOCIAL_SELF_INTERACTION);
         }
         userRepository.findById(targetId)
                 .filter(user -> user.isEnabled() && !user.isDeleted())
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + targetId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         if (blockRelationRepository.existsActiveRelation(requesterId, targetId)
                 || blockRelationRepository.existsActiveRelation(targetId, requesterId)) {
-            throw new BlockedUserInteractionException("Social interaction is blocked between users");
+            throw new SocialException(BusinessErrorCodes.SOCIAL_INTERACTION_BLOCKED);
         }
         var relation = followRelationRepository.findActiveRelation(requesterId, targetId)
                 .orElseGet(() -> FollowRelation.builder()
@@ -68,7 +68,7 @@ public class SocialGraphService {
     @Transactional
     public void unfollow(Integer requesterId, Integer targetId) {
         if (requesterId.equals(targetId)) {
-            throw new SelfSocialInteractionException("A user cannot interact with themselves");
+            throw new SocialException(BusinessErrorCodes.SOCIAL_SELF_INTERACTION);
         }
         followRelationRepository.findActiveRelation(requesterId, targetId)
                 .ifPresent(relation -> {
@@ -84,7 +84,7 @@ public class SocialGraphService {
     @Transactional
     public void removeFollower(Integer requesterId, Integer followerId) {
         if (requesterId.equals(followerId)) {
-            throw new SelfSocialInteractionException("A user cannot interact with themselves");
+            throw new SocialException(BusinessErrorCodes.SOCIAL_SELF_INTERACTION);
         }
         followRelationRepository.findActiveRelation(followerId, requesterId)
                 .ifPresent(relation -> {
@@ -118,11 +118,11 @@ public class SocialGraphService {
     @Transactional
     public void block(Integer requesterId, Integer targetId) {
         if (requesterId.equals(targetId)) {
-            throw new SelfSocialInteractionException("A user cannot interact with themselves");
+            throw new SocialException(BusinessErrorCodes.SOCIAL_SELF_INTERACTION);
         }
         userRepository.findById(targetId)
                 .filter(user -> user.isEnabled() && !user.isDeleted())
-                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + targetId));
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         var relation = blockRelationRepository.findActiveRelation(requesterId, targetId)
                 .orElseGet(() -> BlockRelation.builder()
                         .blockerUser(userRepository.findById(requesterId).orElseThrow())
@@ -160,7 +160,7 @@ public class SocialGraphService {
     @Transactional
     public void unblock(Integer requesterId, Integer targetId) {
         if (requesterId.equals(targetId)) {
-            throw new SelfSocialInteractionException("A user cannot interact with themselves");
+            throw new SocialException(BusinessErrorCodes.SOCIAL_SELF_INTERACTION);
         }
         blockRelationRepository.findActiveRelation(requesterId, targetId)
                 .ifPresent(relation -> {

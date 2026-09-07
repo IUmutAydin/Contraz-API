@@ -5,7 +5,7 @@ import com.founder.debateapp.entity.club.ClubMembership;
 import com.founder.debateapp.entity.club.ClubMembershipRole;
 import com.founder.debateapp.entity.club.ClubMembershipStatus;
 import com.founder.debateapp.entity.club.ClubVisibility;
-import com.founder.debateapp.exception.error.club.ClubNotSynchronizedException;
+import com.founder.debateapp.exception.error.club.ClubException;
 import com.founder.debateapp.kafka.inbound.club.ClubCreatedEvent;
 import com.founder.debateapp.kafka.inbound.club.ClubDeletedEvent;
 import com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent;
@@ -137,8 +137,8 @@ class ClubSyncServiceTest {
         when(clubRepository.existsById(7)).thenReturn(false);
 
         assertThatThrownBy(() -> service.syncMembership(membershipEvent("MEMBER", "ACCEPTED")))
-                .isInstanceOf(ClubNotSynchronizedException.class)
-                .hasMessageContaining("7");
+                .isInstanceOf(ClubException.class)
+                .hasMessage("Club not found");
         verify(membershipRepository, never()).save(any(ClubMembership.class));
     }
 

@@ -5,14 +5,13 @@ import com.founder.fileservice.entity.FileStatus;
 import com.founder.fileservice.entity.outbox.EventType;
 import com.founder.fileservice.event.club.ClubBannerDeletedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
-import com.founder.fileservice.exception.error.file.FileNotFoundException;
+import com.founder.fileservice.exception.error.file.FileException;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
 import com.founder.fileservice.repository.club.ClubBannerRepository;
 import com.founder.fileservice.repository.profile.ProfilePictureRepository;
 import com.founder.fileservice.service.FilePersistenceHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,7 +21,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -64,7 +62,7 @@ class ClubFilePersistenceHelperTest {
         when(clubBannerRepository.findByIdAndDeletedFalse(12)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> persistenceHelper.findClubBanner(12))
-                .isInstanceOf(FileNotFoundException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test

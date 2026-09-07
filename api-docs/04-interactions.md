@@ -163,8 +163,8 @@ Tamamlanmış debate detail örneği:
 
 ### End ve cancel koşulları
 
-- `POST /debates/{id}/end`: yalnız `LIVE` debate'i bitirir ve creator/moderator çağırabilir. `voteStatus=OPEN` ise `400` (`INVALID_DEBATE_STATUS`) döner; önce `/vote/close` çağrılmalıdır. Kapatılmış veya hiç açılmamış oylamada end devam eder.
-- `POST /debates/{id}/cancel`: yalnız `SCHEDULED` debate için geçerlidir ve creator/moderator çağırabilir. `DRAFT`, `LIVE`, `COMPLETED`, `CANCELLED` veya `DEPLETED` durumlarında `400` (`INVALID_DEBATE_STATUS`) döner. Cancel, `DebateOutcome` oluşturmaz; `/votes` sıfır sayımlı response, `/mvp-votes` ise boş liste döndürür.
+- `POST /debates/{id}/end`: yalnız `LIVE` debate'i bitirir ve creator/moderator çağırabilir. `voteStatus=OPEN` ise `400` (`DEBATE_STATE_INVALID`) döner; önce `/vote/close` çağrılmalıdır. Kapatılmış veya hiç açılmamış oylamada end devam eder.
+- `POST /debates/{id}/cancel`: yalnız `SCHEDULED` debate için geçerlidir ve creator/moderator çağırabilir. `DRAFT`, `LIVE`, `COMPLETED`, `CANCELLED` veya `DEPLETED` durumlarında `400` (`DEBATE_STATE_INVALID`) döner. Cancel, `DebateOutcome` oluşturmaz; `/votes` sıfır sayımlı response, `/mvp-votes` ise boş liste döndürür.
 - `DEPLETED`, son creator/moderator ayrıldıktan sonra çalışan otomatik orphan-room temizliğidir; client tarafından çağrılmaz ve manuel vote close yerine geçmez.
 
 ## WS Event'leri
@@ -262,23 +262,23 @@ Açıklamalar: `07-error-codes.md`. Burada sadece numaralar + isim:
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /debates/{id}/chat | 400 DEBATE_NOT_FOUND, 403 NOT_PARTICIPANT |
-| PUT /debates/{id}/chat/{msgId} | 400, 405 NOT_OWNER, 407 MESSAGE_NOT_FOUND |
-| DELETE /debates/{id}/chat/{msgId} | 400, 405 NOT_OWNER, 407 MESSAGE_NOT_FOUND |
-| POST /debates/{id}/argument | 400, 403 NOT_PARTICIPANT, 404 OBSERVER_NOT_ALLOWED |
-| PUT /debates/{id}/argument/{argId} | 400, 405 NOT_OWNER, 406 ARGUMENT_NOT_FOUND |
-| DELETE /debates/{id}/argument/{argId} | 400, 405 NOT_OWNER, 406 ARGUMENT_NOT_FOUND |
-| POST /debates/{id}/argument/{argId}/react | 400 validation, 416 DUPLICATE_REACTION |
-| PUT /debates/{id}/argument/{argId}/react | 400 validation, 417 REACTION_NOT_FOUND |
-| DELETE /debates/{id}/argument/{argId}/react | 417 REACTION_NOT_FOUND |
-| POST /debates/{id}/vote | 400, 415 ONLY_OBSERVER_CAN_VOTE, 418 VOTING_NOT_OPEN |
-| POST /debates/{id}/mvp-vote | 400 validation, 432 MVP_CANDIDATE_NOT_ELIGIBLE, 433 SELF_VOTE_NOT_ALLOWED, 403 DEBATE_NOT_LIVE, NOT_PARTICIPANT, VOTING_NOT_OPEN |
-| POST /debates/{id}/vote/open | 400, 409 NOT_CREATOR_OR_MODERATOR |
-| POST /debates/{id}/vote/close | 400, 409 NOT_CREATOR_OR_MODERATOR |
+| POST /debates/{id}/chat | 400 DEBATE_NOT_FOUND, 410 PARTICIPATION_REQUIRED |
+| PUT /debates/{id}/chat/{msgId} | 400, 430 CONTENT_OWNER_REQUIRED, 432 MESSAGE_NOT_FOUND |
+| DELETE /debates/{id}/chat/{msgId} | 400, 430 CONTENT_OWNER_REQUIRED, 432 MESSAGE_NOT_FOUND |
+| POST /debates/{id}/argument | 400, 410 PARTICIPATION_REQUIRED, 415 OBSERVER_ACTION_FORBIDDEN |
+| PUT /debates/{id}/argument/{argId} | 400, 430 CONTENT_OWNER_REQUIRED, 431 ARGUMENT_NOT_FOUND |
+| DELETE /debates/{id}/argument/{argId} | 400, 430 CONTENT_OWNER_REQUIRED, 431 ARGUMENT_NOT_FOUND |
+| POST /debates/{id}/argument/{argId}/react | 400 validation, 433 REACTION_ALREADY_EXISTS |
+| PUT /debates/{id}/argument/{argId}/react | 400 validation, 434 REACTION_NOT_FOUND |
+| DELETE /debates/{id}/argument/{argId}/react | 434 REACTION_NOT_FOUND |
+| POST /debates/{id}/vote | 400, 440 OBSERVER_SIDE_REQUIRED, 441 VOTING_NOT_OPEN |
+| POST /debates/{id}/mvp-vote | 400 validation, 444 MVP_CANDIDATE_INELIGIBLE, 443 SELF_VOTE_FORBIDDEN, 401 DEBATE_NOT_LIVE, 410 PARTICIPATION_REQUIRED, 441 VOTING_NOT_OPEN |
+| POST /debates/{id}/vote/open | 400, 406 MANAGEMENT_PERMISSION_REQUIRED |
+| POST /debates/{id}/vote/close | 400, 406 MANAGEMENT_PERMISSION_REQUIRED |
 | GET /debates/{id}/votes | 401, 404 DEBATE_NOT_FOUND |
 | GET /debates/{id}/mvp-votes | 401, 404 DEBATE_NOT_FOUND |
-| POST /debates/{id}/end | 400, 409, 411 INVALID_DEBATE_STATUS (`voteStatus=OPEN` dahil) |
-| POST /debates/{id}/cancel | 400, 409, 411 INVALID_DEBATE_STATUS (yalnız SCHEDULED) |
+| POST /debates/{id}/end | 400, 406, 403 DEBATE_STATE_INVALID (`voteStatus=OPEN` dahil) |
+| POST /debates/{id}/cancel | 400, 406, 403 DEBATE_STATE_INVALID (yalnız SCHEDULED) |
 
 Detay: Swagger → Debate Chat, Debate Action, Debate Vote
 

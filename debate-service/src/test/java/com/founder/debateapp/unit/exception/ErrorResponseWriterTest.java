@@ -28,7 +28,7 @@ class ErrorResponseWriterTest {
         var request = request("/debates/42");
         var response = new MockHttpServletResponse();
 
-        writer.write(request, response, BusinessErrorCodes.DEBATE_NOT_FOUND, "Debate not found");
+        writer.write(request, response, BusinessErrorCodes.DEBATE_NOT_FOUND);
 
         var json = new ObjectMapper().readTree(response.getContentAsString());
         assertThat(response.getStatus()).isEqualTo(404);

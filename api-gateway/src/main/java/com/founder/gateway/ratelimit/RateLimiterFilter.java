@@ -52,8 +52,7 @@ public class RateLimiterFilter implements WebFilter {
                     exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER,
                             String.valueOf(routeLimit.getRefillSeconds()));
                     return errorResponseWriter.write(exchange,
-                            GatewayErrorCodes.RATE_LIMIT_EXCEEDED,
-                            GatewayErrorCodes.RATE_LIMIT_EXCEEDED.getDescription());
+                            GatewayErrorCodes.RATE_LIMIT_EXCEEDED);
                 });
     }
 

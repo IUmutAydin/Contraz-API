@@ -8,7 +8,8 @@ import com.founder.fileservice.event.club.ClubBannerDeletedEvent;
 import com.founder.fileservice.event.profile.ProfilePictureUploadedEvent;
 import com.founder.fileservice.event.profile.ProfilePictureDeletedEvent;
 import com.founder.fileservice.event.club.ClubBannerUploadedEvent;
-import com.founder.fileservice.exception.error.file.FileNotFoundException;
+import com.founder.fileservice.exception.error.file.FileException;
+import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
 import com.founder.fileservice.repository.profile.ProfilePictureRepository;
 import com.founder.fileservice.repository.club.ClubBannerRepository;
@@ -55,7 +56,7 @@ public class FilePersistenceHelper {
     @Transactional(readOnly = true)
     public ProfilePictureMetadata findProfilePicture(Integer fileId) {
         return profilePictureRepository.findByIdAndDeletedFalse(fileId)
-                .orElseThrow(() -> new FileNotFoundException(fileId));
+                .orElseThrow(() -> new FileException(BusinessErrorCodes.FILE_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
@@ -129,7 +130,7 @@ public class FilePersistenceHelper {
     @Transactional(readOnly = true)
     public ClubBannerMetadata findClubBanner(Integer fileId) {
         return clubBannerRepository.findByIdAndDeletedFalse(fileId)
-                .orElseThrow(() -> new FileNotFoundException(fileId));
+                .orElseThrow(() -> new FileException(BusinessErrorCodes.FILE_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)

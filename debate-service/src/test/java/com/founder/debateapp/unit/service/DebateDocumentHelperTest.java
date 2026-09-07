@@ -7,11 +7,8 @@ import com.founder.debateapp.document.debate.embed.UserEmbed;
 import com.founder.debateapp.document.debate.embed.ClubEmbed;
 import com.founder.debateapp.entity.club.ClubMembershipStatus;
 import com.founder.debateapp.document.user.UserProfileDocument;
-import com.founder.debateapp.exception.error.debate.DebateAccessDeniedException;
-import com.founder.debateapp.exception.error.debate.DebateNotFoundException;
-import com.founder.debateapp.exception.error.debate.DebateNotLiveException;
-import com.founder.debateapp.exception.error.participant.NotParticipantException;
-import com.founder.debateapp.exception.error.participant.ObserverNotAllowedException;
+import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.DebateParticipantMongoRepository;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
@@ -116,7 +113,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.findActiveParticipant(1, 99)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> helper.ensureAccepted(1, 99))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -129,7 +126,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.findActiveParticipant(1, 5)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> helper.ensureAccepted(1, 5))
-                .isInstanceOf(NotParticipantException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -173,7 +170,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.findActiveParticipant(1, 7)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> helper.ensureSideParticipant(1, 7))
-                .isInstanceOf(ObserverNotAllowedException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -240,7 +237,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.isParticipant(1, 5)).thenReturn(false);
 
         assertThatThrownBy(() -> helper.ensureReadAccess(1, 5))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -250,7 +247,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.isParticipant(1, 99)).thenReturn(false);
 
         assertThatThrownBy(() -> helper.ensureReadAccess(1, 99))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -271,7 +268,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.isParticipant(1, 99)).thenReturn(false);
 
         assertThatThrownBy(() -> helper.findForRead(1, 99))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -318,7 +315,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.isParticipant(1, 99)).thenReturn(false);
 
         assertThatThrownBy(() -> helper.findForRead(1, 99))
-                .isInstanceOf(DebateAccessDeniedException.class);
+                .isInstanceOf(DebateException.class);
     }
 
     @Test
@@ -353,7 +350,7 @@ class DebateDocumentHelperTest {
         when(participantRepository.findActiveParticipant(1, 7)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> helper.ensureLiveSideParticipant(1, 7))
-                .isInstanceOf(ObserverNotAllowedException.class);
+                .isInstanceOf(ParticipantException.class);
     }
 
     @Test
@@ -362,7 +359,7 @@ class DebateDocumentHelperTest {
         when(sessionService.findByDebateIdOrThrow(1)).thenReturn(session);
 
         assertThatThrownBy(() -> helper.ensureLiveSideParticipant(1, 5))
-                .isInstanceOf(DebateNotLiveException.class);
+                .isInstanceOf(DebateException.class);
 
         verify(participantRepository, never()).findActiveParticipant(anyInt(), anyInt());
     }

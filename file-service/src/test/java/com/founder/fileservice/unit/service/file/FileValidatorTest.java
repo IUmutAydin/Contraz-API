@@ -1,7 +1,6 @@
 package com.founder.fileservice.unit.service.file;
 
-import com.founder.fileservice.exception.error.file.FileTooLargeException;
-import com.founder.fileservice.exception.error.file.UnsupportedFileTypeException;
+import com.founder.fileservice.exception.error.file.FileException;
 import com.founder.fileservice.properties.S3Properties;
 import com.founder.fileservice.service.FileValidator;
 import org.junit.jupiter.api.Test;
@@ -68,38 +67,38 @@ class FileValidatorTest {
     @Test
     void preValidate_invalidExtension_throwsUnsupportedFileType() {
         assertThatThrownBy(() -> fileValidator.preValidate("malware.exe", "image/png", 1000))
-                .isInstanceOf(UnsupportedFileTypeException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
     void preValidate_invalidMimeType_throwsUnsupportedFileType() {
         assertThatThrownBy(() -> fileValidator.preValidate("file.png", "application/x-msdownload", 1000))
-                .isInstanceOf(UnsupportedFileTypeException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
     void preValidate_extensionMimeTypeMismatch_throwsUnsupportedFileType() {
         assertThatThrownBy(() -> fileValidator.preValidate("image.pdf", "image/png", 1000))
-                .isInstanceOf(UnsupportedFileTypeException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
     void preValidate_nullFileName_throwsUnsupportedFileType() {
         assertThatThrownBy(() -> fileValidator.preValidate(null, "image/png", 1000))
-                .isInstanceOf(UnsupportedFileTypeException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
     void preValidate_nullContentType_throwsUnsupportedFileType() {
         assertThatThrownBy(() -> fileValidator.preValidate("file.png", null, 1000))
-                .isInstanceOf(UnsupportedFileTypeException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
     void preValidate_exceedsMaxSize_throwsFileTooLarge() {
         mockMaxSize(5242880L);
         assertThatThrownBy(() -> fileValidator.preValidate("big.png", "image/png", 5242881L))
-                .isInstanceOf(FileTooLargeException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
@@ -133,12 +132,12 @@ class FileValidatorTest {
     @Test
     void preValidateProfilePicture_nonImagePdf_throwsUnsupportedFileType() {
         assertThatThrownBy(() -> fileValidator.preValidateProfilePicture("doc.pdf", "application/pdf", 1000))
-                .isInstanceOf(UnsupportedFileTypeException.class);
+                .isInstanceOf(FileException.class);
     }
 
     @Test
     void preValidateProfilePicture_nonImageCsv_throwsUnsupportedFileType() {
         assertThatThrownBy(() -> fileValidator.preValidateProfilePicture("data.csv", "text/csv", 1000))
-                .isInstanceOf(UnsupportedFileTypeException.class);
+                .isInstanceOf(FileException.class);
     }
 }

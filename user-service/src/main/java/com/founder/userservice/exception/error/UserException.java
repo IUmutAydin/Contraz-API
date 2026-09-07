@@ -9,17 +9,12 @@ public class UserException extends RuntimeException {
     private final BusinessErrorCodes errorCode;
 
     public UserException(BusinessErrorCodes errorCode) {
-        super(errorCode.getDescription());
+        super(errorCode.getMessage());
         this.errorCode = errorCode;
     }
 
-    public UserException(BusinessErrorCodes errorCode, String message) {
-        super(message);
-        this.errorCode = errorCode;
-    }
-
-    public UserException(BusinessErrorCodes errorCode, String message, Throwable cause) {
-        super(message, cause);
+    public UserException(BusinessErrorCodes errorCode, Throwable cause) {
+        super(errorCode.getMessage(), cause);
         this.errorCode = errorCode;
     }
 }
