@@ -49,6 +49,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/webjars/**",
                                 "/swagger-ui.html",
+                                "/ws/**",
+                                "/ws/info/**",
                                 "/actuator/**"
                         ).permitAll()
                         .anyRequest().authenticated())
