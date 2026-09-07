@@ -9,18 +9,12 @@ import com.founder.debateapp.dto.response.debate.TagResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
-import com.founder.debateapp.exception.handler.ExceptionResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.query.DebateQueryService;
 import com.founder.debateapp.service.core.tag.TagService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,64 +31,14 @@ import java.util.List;
 @RestController
 @RequestMapping("/debates")
 @RequiredArgsConstructor
-@Tag(name = "Debate")
+@Tag(name = "Debates")
 public class DebateController {
 
     private final DebateService debateService;
     private final DebateQueryService debateQueryService;
     private final TagService tagService;
 
-    @Operation(summary = "Create a new debate", description = "Creates a new debate with the provided details. The authenticated user becomes the creator.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Debate created successfully"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Invalid request body — validation failed",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":490,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "One or more tags not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "TAG_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"TAG_NOT_FOUND\",\"businessErrorCode\":435,\"message\":\"Tag not found\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "Create a new debate")
     @PostMapping
     public ResponseEntity<DebateDetailResponse> create(
             @AuthenticationPrincipal UserPrincipal currentUser,
@@ -102,75 +46,7 @@ public class DebateController {
         return ResponseEntity.ok(debateService.create(currentUser.id(), request));
     }
 
-    @Operation(summary = "Full update a debate", description = "Replaces all editable fields of an existing debate. Only the creator can update.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Debate updated successfully"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Invalid request body — validation failed",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":490,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "403",
-                    description = "Only the creator can perform this action",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "CREATOR_PERMISSION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"CREATOR_PERMISSION_REQUIRED\",\"businessErrorCode\":405,\"message\":\"Only the creator can perform this action\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate not found or one or more tags not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "DEBATE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "TAG_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"TAG_NOT_FOUND\",\"businessErrorCode\":435,\"message\":\"Tag not found\",\"path\":\"/api/v1/resource\"}"
-                                    )
-                            }
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "Full update a debate")
     @PutMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> update(
             @AuthenticationPrincipal UserPrincipal currentUser,
@@ -179,75 +55,7 @@ public class DebateController {
         return ResponseEntity.ok(debateService.update(id, currentUser.id(), request));
     }
 
-    @Operation(summary = "Partial update a debate", description = "Partially updates the provided editable settings. Debate status is not updated by this endpoint. Only the creator can patch.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Debate patched successfully"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "Invalid request body — validation failed",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "VALIDATION_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":400,\"code\":\"VALIDATION_ERROR\",\"businessErrorCode\":490,\"message\":\"Validation failed\",\"path\":\"/api/v1/resource\",\"validationErrors\":{\"field\":[\"Validation failed\"]}}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "403",
-                    description = "Only the creator can perform this action",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "CREATOR_PERMISSION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"CREATOR_PERMISSION_REQUIRED\",\"businessErrorCode\":405,\"message\":\"Only the creator can perform this action\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate not found or one or more tags not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "DEBATE_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "TAG_NOT_FOUND",
-                                            value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"TAG_NOT_FOUND\",\"businessErrorCode\":435,\"message\":\"Tag not found\",\"path\":\"/api/v1/resource\"}"
-                                    )
-                            }
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "Partial update a debate")
     @PatchMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> patch(
             @AuthenticationPrincipal UserPrincipal currentUser,
@@ -256,57 +64,7 @@ public class DebateController {
         return ResponseEntity.ok(debateService.patch(id, currentUser.id(), request));
     }
 
-    @Operation(summary = "Delete a debate", description = "Soft-deletes a debate. Only the creator can delete.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Debate deleted successfully"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "403",
-                    description = "Only the creator can perform this action",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "CREATOR_PERMISSION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":403,\"code\":\"CREATOR_PERMISSION_REQUIRED\",\"businessErrorCode\":405,\"message\":\"Only the creator can perform this action\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "DEBATE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "Delete a debate")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal UserPrincipal currentUser,
@@ -315,33 +73,7 @@ public class DebateController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "List debates with filters", description = "Returns a paginated list of debates with optional filtering by status, visibility, format, tags, and search term.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Paginated debate list returned"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "List debates with filters")
     @GetMapping
     public ResponseEntity<Page<DebateListResponse>> list(
             @Parameter(description = "Filter by debate status") @RequestParam(required = false) DebateStatus status,
@@ -357,33 +89,7 @@ public class DebateController {
                 currentUser.id(), pageable));
     }
 
-    @Operation(summary = "List debates a user participated in", description = "Returns a paginated list of debates where the specified user has a participant record, excluding DECLINED. JOIN_REQUESTED records are currently included.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Paginated participated debate list returned"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "List debates a user participated in")
     @GetMapping("/participated")
     public ResponseEntity<Page<DebateListResponse>> listParticipated(
             @AuthenticationPrincipal UserPrincipal currentUser,
@@ -393,33 +99,7 @@ public class DebateController {
         return ResponseEntity.ok(debateQueryService.listParticipated(userId, currentUser.id(), pageable));
     }
 
-    @Operation(summary = "Get ongoing live debates", description = "Returns debates that are currently in LIVE status from Redis cache.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Live debate list returned"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "Get ongoing live debates")
     @GetMapping("/live")
     public ResponseEntity<List<DebateListResponse>> liveDebates(
             @AuthenticationPrincipal UserPrincipal currentUser,
@@ -430,77 +110,13 @@ public class DebateController {
         return ResponseEntity.ok(debateQueryService.liveDebates(format, visibility, tags, search, currentUser.id()));
     }
 
-    @Operation(summary = "List all tags with usage counts", description = "Returns all tags ordered by name, each with the number of debates using that tag.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Tag list returned"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "List all tags with usage counts")
     @GetMapping("/tags")
     public ResponseEntity<List<TagResponse>> listTags() {
         return ResponseEntity.ok(tagService.listTags());
     }
 
-    @Operation(summary = "Get debate detail by ID", description = "Returns full debate details including participants, votes, and session info.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Debate detail returned"),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized — missing or invalid gateway headers",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    name = "AUTHENTICATION_REQUIRED",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":401,\"code\":\"AUTHENTICATION_REQUIRED\",\"businessErrorCode\":495,\"message\":\"Authentication is required\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Debate not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "DEBATE_NOT_FOUND",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":404,\"code\":\"DEBATE_NOT_FOUND\",\"businessErrorCode\":400,\"message\":\"Debate not found\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "500",
-                    description = "Internal server error",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ExceptionResponse.class),
-                            examples = @ExampleObject(
-                                    name = "SERVER_ERROR",
-                                    value = "{\"timestamp\":\"2026-07-07T10:30:00Z\",\"status\":500,\"code\":\"SERVER_ERROR\",\"businessErrorCode\":492,\"message\":\"Unexpected server error\",\"path\":\"/api/v1/resource\"}"
-                            )
-                    )
-            )
-    })
+    @Operation(summary = "Get debate detail by ID")
     @GetMapping("/{id}")
     public ResponseEntity<DebateDetailResponse> detail(
             @AuthenticationPrincipal UserPrincipal currentUser,
