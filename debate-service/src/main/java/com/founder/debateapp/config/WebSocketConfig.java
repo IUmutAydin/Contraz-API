@@ -35,9 +35,30 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:*}")
     private String allowedOrigins;
 
+    @Value("${websocket.transport.message-size-limit-bytes:65536}")
+    private int messageSizeLimitBytes = 64 * 1024;
+
+    @Value("${websocket.transport.send-time-limit-ms:10000}")
+    private int sendTimeLimitMs = 10_000;
+
+    @Value("${websocket.transport.send-buffer-size-limit-bytes:524288}")
+    private int sendBufferSizeLimitBytes = 512 * 1024;
+
+    @Value("${websocket.transport.time-to-first-message-ms:60000}")
+    private int timeToFirstMessageMs = 60_000;
+
+    @Value("${websocket.channel.core-pool-size:4}")
+    private int channelCorePoolSize = 4;
+
+    @Value("${websocket.channel.max-pool-size:16}")
+    private int channelMaxPoolSize = 16;
+
+    @Value("${websocket.channel.queue-capacity:256}")
+    private int channelQueueCapacity = 256;
+
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
-        config.setPreservePublishOrder(true);
+        config.setPreservePublishOrder(false);
         config.enableSimpleBroker("/topic")
                 .setHeartbeatValue(new long[]{30000, 30000})
                 .setTaskScheduler(heartbeatScheduler());
@@ -54,6 +75,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
+        configureChannelExecutor(registration);
         registration.interceptors(
                 authChannelInterceptor,
                 subscriptionAuthorizationInterceptor,
@@ -61,9 +83,25 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     }
 
     @Override
+    public void configureClientOutboundChannel(ChannelRegistration registration) {
+        configureChannelExecutor(registration);
+    }
+
+    @Override
     public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
+        registration.setMessageSizeLimit(messageSizeLimitBytes);
+        registration.setSendTimeLimit(sendTimeLimitMs);
+        registration.setSendBufferSizeLimit(sendBufferSizeLimitBytes);
+        registration.setTimeToFirstMessage(timeToFirstMessageMs);
         registration.addDecoratorFactory(handler ->
                 new WebSocketSessionRegistryDecorator(handler, webSocketSessionRegistry));
+    }
+
+    private void configureChannelExecutor(ChannelRegistration registration) {
+        registration.taskExecutor()
+                .corePoolSize(channelCorePoolSize)
+                .maxPoolSize(channelMaxPoolSize)
+                .queueCapacity(channelQueueCapacity);
     }
 
     @Bean

@@ -61,6 +61,7 @@ class WebSocketSessionRegistryTest {
         var registry = new WebSocketSessionRegistry();
         var replacement = org.mockito.Mockito.mock(WebSocketSession.class);
         when(session.getAttributes()).thenReturn(Map.of("userId", 42));
+        when(session.isOpen()).thenReturn(true);
         when(replacement.getAttributes()).thenReturn(Map.of("userId", 42));
         when(replacement.getId()).thenReturn("replacement");
         when(replacement.isOpen()).thenReturn(true);
@@ -72,5 +73,21 @@ class WebSocketSessionRegistryTest {
         registry.close(42, 10, CloseStatus.NORMAL);
 
         verify(replacement).close(CloseStatus.NORMAL);
+    }
+
+    @Test
+    void register_replacementSession_shouldClosePreviousSession() throws Exception {
+        var registry = new WebSocketSessionRegistry();
+        var replacement = org.mockito.Mockito.mock(WebSocketSession.class);
+        when(session.getAttributes()).thenReturn(Map.of("userId", 42));
+        when(session.getId()).thenReturn("session-42");
+        when(session.isOpen()).thenReturn(true);
+        when(replacement.getAttributes()).thenReturn(Map.of("userId", 42));
+        when(replacement.getId()).thenReturn("replacement");
+
+        registry.register(session);
+        registry.register(replacement);
+
+        verify(session).close(CloseStatus.SESSION_NOT_RELIABLE);
     }
 }

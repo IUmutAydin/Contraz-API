@@ -24,7 +24,10 @@ public class WebSocketSessionRegistry {
             log.debug("WebSocket session registration skipped: missing userId, sessionId={}", session.getId());
             return;
         }
-        sessions.put(userId, new RegisteredSession(session, null));
+        var previous = sessions.put(userId, new RegisteredSession(session, null));
+        if (previous != null && previous.session() != session) {
+            closeSession(userId, previous.session(), CloseStatus.SESSION_NOT_RELIABLE);
+        }
         log.debug("WebSocket session registered for userId={}, sessionId={}", userId, session.getId());
     }
 

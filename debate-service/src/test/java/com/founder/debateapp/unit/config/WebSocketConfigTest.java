@@ -14,11 +14,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.messaging.simp.config.SimpleBrokerRegistration;
+import org.springframework.messaging.simp.config.TaskExecutorRegistration;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,8 +54,11 @@ class WebSocketConfigTest {
     @Mock
     private WebSocketTransportRegistration webSocketTransportRegistration;
 
+    @Mock
+    private TaskExecutorRegistration taskExecutorRegistration;
+
     @Test
-    void configureMessageBroker_shouldPreservePublishOrder() {
+    void configureMessageBroker_shouldDisablePreservePublishOrder() {
         WebSocketConfig config = new WebSocketConfig(
                 handshakeInterceptor,
                 authChannelInterceptor,
@@ -67,7 +72,7 @@ class WebSocketConfigTest {
 
         config.configureMessageBroker(messageBrokerRegistry);
 
-        verify(messageBrokerRegistry).setPreservePublishOrder(true);
+        verify(messageBrokerRegistry).setPreservePublishOrder(false);
     }
 
     @Test
@@ -78,6 +83,7 @@ class WebSocketConfigTest {
                 subscriptionAuthorizationInterceptor,
                 presenceChannelInterceptor,
                 webSocketSessionRegistry);
+        stubChannelExecutor();
 
         config.configureClientInboundChannel(registration);
 
@@ -87,6 +93,23 @@ class WebSocketConfigTest {
                 authChannelInterceptor,
                 subscriptionAuthorizationInterceptor,
                 presenceChannelInterceptor);
+    }
+
+    @Test
+    void configureClientOutboundChannel_shouldUseBoundedExecutor() {
+        WebSocketConfig config = new WebSocketConfig(
+                handshakeInterceptor,
+                authChannelInterceptor,
+                subscriptionAuthorizationInterceptor,
+                presenceChannelInterceptor,
+                webSocketSessionRegistry);
+        stubChannelExecutor();
+
+        config.configureClientOutboundChannel(registration);
+
+        verify(taskExecutorRegistration).corePoolSize(4);
+        verify(taskExecutorRegistration).maxPoolSize(16);
+        verify(taskExecutorRegistration).queueCapacity(256);
     }
 
     @Test
@@ -100,6 +123,17 @@ class WebSocketConfigTest {
 
         config.configureWebSocketTransport(webSocketTransportRegistration);
 
+        verify(webSocketTransportRegistration).setMessageSizeLimit(64 * 1024);
+        verify(webSocketTransportRegistration).setSendTimeLimit(10_000);
+        verify(webSocketTransportRegistration).setSendBufferSizeLimit(512 * 1024);
+        verify(webSocketTransportRegistration).setTimeToFirstMessage(60_000);
         verify(webSocketTransportRegistration).addDecoratorFactory(any());
+    }
+
+    private void stubChannelExecutor() {
+        when(registration.taskExecutor()).thenReturn(taskExecutorRegistration);
+        when(taskExecutorRegistration.corePoolSize(anyInt())).thenReturn(taskExecutorRegistration);
+        when(taskExecutorRegistration.maxPoolSize(anyInt())).thenReturn(taskExecutorRegistration);
+        when(taskExecutorRegistration.queueCapacity(anyInt())).thenReturn(taskExecutorRegistration);
     }
 }

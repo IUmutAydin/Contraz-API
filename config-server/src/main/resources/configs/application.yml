@@ -54,6 +54,17 @@ jwt:
 gateway:
   secret: ${GATEWAY_SECRET}
 
+websocket:
+  transport:
+    message-size-limit-bytes: 65536
+    send-time-limit-ms: 10000
+    send-buffer-size-limit-bytes: 524288
+    time-to-first-message-ms: 60000
+  channel:
+    core-pool-size: 4
+    max-pool-size: 16
+    queue-capacity: 256
+
 springdoc:
   api-docs:
     enabled: ${SWAGGER_ENABLED:true}
