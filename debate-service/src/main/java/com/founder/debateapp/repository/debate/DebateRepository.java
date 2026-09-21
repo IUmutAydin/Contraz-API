@@ -1,7 +1,9 @@
 package com.founder.debateapp.repository.debate;
 
 import com.founder.debateapp.entity.debate.Debate;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +15,10 @@ import java.util.Optional;
 @Repository
 public interface DebateRepository extends JpaRepository<Debate, Integer> {
     Optional<Debate> findByIdAndDeletedFalse(Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Debate d WHERE d.id = :id AND d.deleted = false")
+    Optional<Debate> findByIdAndDeletedFalseForUpdate(@Param("id") Integer id);
 
     @Modifying
     @Query("UPDATE Debate d SET d.status = 'LIVE', d.startedAt = :now WHERE d.id = :id AND d.status IN ('DRAFT','SCHEDULED')")

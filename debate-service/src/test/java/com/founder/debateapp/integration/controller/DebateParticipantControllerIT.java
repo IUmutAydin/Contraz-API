@@ -275,9 +275,9 @@ class DebateParticipantControllerIT extends BaseIT {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (104, 'Leave Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (104, 'Leave Test', 1, 'SCHEDULED', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
-        seedMongoSession(104, "Leave Test", "DRAFT", "PUBLIC");
+        seedMongoSession(104, "Leave Test", "SCHEDULED", "PUBLIC");
 
         jdbcTemplate.execute("""
                 INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
@@ -298,7 +298,7 @@ class DebateParticipantControllerIT extends BaseIT {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (128, 'Creator Leave Test', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                VALUES (128, 'Creator Leave Test', 1, 'SCHEDULED', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
                 """);
         jdbcTemplate.execute("""
                 INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)

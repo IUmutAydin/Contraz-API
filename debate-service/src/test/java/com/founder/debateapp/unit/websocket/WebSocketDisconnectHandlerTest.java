@@ -8,6 +8,7 @@ import com.founder.debateapp.entity.debate.ParticipantStatus;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.PresenceService;
 import com.founder.debateapp.service.redis.PresenceTimerService;
+import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
 import com.founder.debateapp.websocket.handler.WebSocketDisconnectHandler;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,9 @@ class WebSocketDisconnectHandlerTest {
     @Mock
     private PresenceTimerService presenceTimerService;
 
+    @Mock
+    private DebateServiceHelper debateServiceHelper;
+
     @InjectMocks
     private WebSocketDisconnectHandler handler;
 
@@ -62,6 +66,9 @@ class WebSocketDisconnectHandlerTest {
                         .userId(userId)
                         .currentDebate(debateId)
                         .build()));
+        if (debateId != null) {
+            when(debateServiceHelper.isLive(debateId)).thenReturn(true);
+        }
     }
 
     @Test
@@ -214,6 +221,18 @@ class WebSocketDisconnectHandlerTest {
                 .status("KICKED")
                 .build();
         when(participantCacheService.findCachedParticipant(10, 42)).thenReturn(participant);
+
+        handler.handleDisconnect(event);
+
+        verify(presenceTimerService, never()).startParticipantGrace(anyInt(), anyInt());
+        verify(presenceTimerService, never()).startDebateDepletion(anyInt());
+    }
+
+    @Test
+    void handleDisconnect_terminalDebate_shouldSkipGraceAndDepletion() {
+        var event = createDisconnectEvent(42);
+        givenOfflinePresence(event, 42, 10);
+        when(debateServiceHelper.isLive(10)).thenReturn(false);
 
         handler.handleDisconnect(event);
 

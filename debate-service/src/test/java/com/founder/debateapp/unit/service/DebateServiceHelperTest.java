@@ -58,6 +58,29 @@ class DebateServiceHelperTest {
     }
 
     @Test
+    void isLive_liveDebate_shouldReturnTrue() {
+        when(debateRepository.findByIdAndDeletedFalse(1))
+                .thenReturn(Optional.of(Debate.builder().status(DebateStatus.LIVE).build()));
+
+        assertThat(helper.isLive(1)).isTrue();
+    }
+
+    @Test
+    void isLive_terminalDebate_shouldReturnFalse() {
+        when(debateRepository.findByIdAndDeletedFalse(1))
+                .thenReturn(Optional.of(Debate.builder().status(DebateStatus.COMPLETED).build()));
+
+        assertThat(helper.isLive(1)).isFalse();
+    }
+
+    @Test
+    void isLive_missingDebate_shouldReturnFalse() {
+        when(debateRepository.findByIdAndDeletedFalse(99)).thenReturn(Optional.empty());
+
+        assertThat(helper.isLive(99)).isFalse();
+    }
+
+    @Test
     void checkOwnership_owner_shouldPass() {
         var debate = Debate.builder().id(1).creatorId(10).build();
 

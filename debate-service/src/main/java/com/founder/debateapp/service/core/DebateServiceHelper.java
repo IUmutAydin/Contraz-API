@@ -44,6 +44,12 @@ public class DebateServiceHelper {
                 .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
     }
 
+    public boolean isLive(Integer debateId) {
+        return debateRepository.findByIdAndDeletedFalse(debateId)
+                .map(debate -> debate.getStatus() == DebateStatus.LIVE)
+                .orElse(false);
+    }
+
     public void checkOwnership(Debate debate, Integer userId) {
         if (!debate.getCreatorId().equals(userId)) {
             throw new DebateException(CREATOR_PERMISSION_REQUIRED);

@@ -3,6 +3,7 @@ package com.founder.debateapp.websocket.handler;
 import com.founder.debateapp.service.redis.DebateParticipantCacheService;
 import com.founder.debateapp.service.redis.PresenceService;
 import com.founder.debateapp.service.redis.PresenceTimerService;
+import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,7 @@ public class WebSocketDisconnectHandler {
     private final DebateParticipantCacheService participantCacheService;
     private final ParticipantService participantService;
     private final PresenceTimerService presenceTimerService;
+    private final DebateServiceHelper debateServiceHelper;
 
     @EventListener
     public void handleDisconnect(SessionDisconnectEvent event) {
@@ -47,6 +49,12 @@ public class WebSocketDisconnectHandler {
 
         if (currentDebate == null) {
             log.debug("Disconnect handler skipped: no currentDebate for userId={}", userId);
+            return;
+        }
+
+        if (!debateServiceHelper.isLive(currentDebate)) {
+            log.debug("Disconnect handler skipped: debate is no longer live for debateId={}, userId={}",
+                    currentDebate, userId);
             return;
         }
 

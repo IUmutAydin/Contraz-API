@@ -14,6 +14,7 @@ import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
+import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.core.participant.ParticipantService;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.*;
 class ParticipantServiceTest {
 
     @Mock private DebateParticipantRepository participantRepository;
+    @Mock private DebateRepository debateRepository;
     @Mock private EventMapper eventMapper;
     @Mock private DebateMapper debateMapper;
     @Mock private OutboxHelper outboxHelper;
@@ -434,7 +436,10 @@ class ParticipantServiceTest {
 
     @Test
     void leave_participant_shouldSetLeft() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        debate.setStatus(DebateStatus.LIVE);
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 20);
@@ -446,7 +451,10 @@ class ParticipantServiceTest {
 
     @Test
     void leave_moderator_shouldStripModeratorRole() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        debate.setStatus(DebateStatus.LIVE);
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.MODERATOR, ParticipantStatus.ACCEPTED);
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 20);
@@ -458,7 +466,10 @@ class ParticipantServiceTest {
 
     @Test
     void leave_creator_shouldSetLeftAndPreserveCreatorRole() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        debate.setStatus(DebateStatus.SCHEDULED);
         var participant = buildParticipant(1, 1, 10, ParticipantSide.FOR, ParticipantRole.CREATOR, ParticipantStatus.ACCEPTED);
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
         when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
 
         participantService.leave(1, 10);
@@ -467,6 +478,28 @@ class ParticipantServiceTest {
         assertThat(participant.getRole()).isEqualTo(ParticipantRole.CREATOR);
         assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
+    }
+
+    @Test
+    void leave_terminalDebate_shouldKeepParticipantAccepted() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        debate.setStatus(DebateStatus.COMPLETED);
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
+
+        participantService.leave(1, 20);
+
+        verifyNoInteractions(participantRepository, outboxHelper, eventMapper);
+    }
+
+    @Test
+    void leave_draftDebate_shouldKeepParticipantAccepted() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
+
+        participantService.leave(1, 20);
+
+        verify(participantRepository, never()).save(any());
+        verifyNoInteractions(outboxHelper, eventMapper);
     }
 
     @Test

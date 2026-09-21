@@ -10,6 +10,7 @@ import com.founder.debateapp.exception.error.participant.ParticipantException;
 import com.founder.debateapp.mapper.debate.DebateMapper;
 import com.founder.debateapp.mapper.event.EventMapper;
 import com.founder.debateapp.repository.debate.DebateParticipantRepository;
+import com.founder.debateapp.repository.debate.DebateRepository;
 import com.founder.debateapp.service.core.DebateServiceHelper;
 import com.founder.debateapp.service.access.DebateBlockAccessGuard;
 import com.founder.debateapp.kafka.outbox.OutboxHelper;
@@ -28,6 +29,7 @@ import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 public class ParticipantService {
 
     private final DebateParticipantRepository participantRepository;
+    private final DebateRepository debateRepository;
     private final EventMapper eventMapper;
     private final DebateMapper debateMapper;
     private final OutboxHelper outboxHelper;
@@ -158,6 +160,12 @@ public class ParticipantService {
 
     @Transactional
     public void leave(Integer debateId, Integer userId) {
+        var debate = debateRepository.findByIdAndDeletedFalseForUpdate(debateId).orElse(null);
+        if (debate == null || (debate.getStatus() != DebateStatus.LIVE
+                && debate.getStatus() != DebateStatus.SCHEDULED)) {
+            return;
+        }
+
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
                 .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() == ParticipantStatus.LEFT || participant.getStatus() == ParticipantStatus.KICKED) {
