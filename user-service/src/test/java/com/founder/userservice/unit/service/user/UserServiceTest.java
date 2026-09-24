@@ -128,38 +128,6 @@ class UserServiceTest {
     }
 
     @Test
-    void grantAdminRole_existingAdminWithModerator_repairsRoles() {
-        var user = buildUser();
-        user.getRoles().add(Role.builder().name("ADMIN").build());
-        user.getRoles().add(Role.builder().name("MODERATOR").build());
-
-        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
-
-        userService.grantAdminRole(1);
-
-        assertThat(user.getRoles()).extracting(Role::getName).containsExactly("ADMIN");
-        verify(userRepository).save(user);
-        verify(refreshTokenService).revokeAll(1);
-        verifyNoInteractions(roleRepository);
-    }
-
-    @Test
-    void grantModeratorRole_existingAdminWithModerator_removesModerator() {
-        var user = buildUser();
-        user.getRoles().add(Role.builder().name("ADMIN").build());
-        user.getRoles().add(Role.builder().name("MODERATOR").build());
-
-        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
-
-        userService.grantModeratorRole(1);
-
-        assertThat(user.getRoles()).extracting(Role::getName).containsExactly("ADMIN");
-        verify(userRepository).save(user);
-        verify(refreshTokenService).revokeAll(1);
-        verifyNoInteractions(roleRepository);
-    }
-
-    @Test
     void getUserInfo_found() {
         var user = buildUser();
         var response = UserResponse.builder()

@@ -91,21 +91,13 @@ public class UserService {
         var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
-        boolean hasAdminRole = user.getRoles().stream()
-                .anyMatch(role -> "ADMIN".equals(role.getName()));
-        boolean removedModeratorRole = user.getRoles()
-                .removeIf(role -> "MODERATOR".equals(role.getName()));
-
-        if (hasAdminRole) {
-            if (removedModeratorRole) {
-                userRepository.save(user);
-                refreshTokenService.revokeAll(userId);
-            }
+        if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName()))) {
             return;
         }
 
         var adminRole = roleRepository.findByName("ADMIN")
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.SERVER_ERROR));
+        user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()));
         user.getRoles().add(adminRole);
         userRepository.save(user);
         refreshTokenService.revokeAll(userId);
@@ -116,21 +108,8 @@ public class UserService {
         var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
-        boolean hasAdminRole = user.getRoles().stream()
-                .anyMatch(role -> "ADMIN".equals(role.getName()));
-        boolean hasModeratorRole = user.getRoles().stream()
-                .anyMatch(role -> "MODERATOR".equals(role.getName()));
-
-        if (hasAdminRole) {
-            if (hasModeratorRole) {
-                user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()));
-                userRepository.save(user);
-                refreshTokenService.revokeAll(userId);
-            }
-            return;
-        }
-
-        if (hasModeratorRole) {
+        if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())
+                || "MODERATOR".equals(role.getName()))) {
             return;
         }
 
