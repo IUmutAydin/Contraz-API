@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static com.founder.debateapp.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
@@ -74,7 +75,7 @@ class MvpVoteServiceTest {
         assertThat(captor.getValue().getDebate()).isEqualTo(debate);
         assertThat(captor.getValue().getVoterId()).isEqualTo(10);
         assertThat(captor.getValue().getCandidateId()).isEqualTo(20);
-        verify(outboxHelper).saveOutbox(1, EventType.MVP_VOTE_CAST, event);
+        verify(outboxHelper).saveOutbox("1", "debate", EventType.MVP_VOTE_CAST, event);
     }
 
     @Test
@@ -97,7 +98,7 @@ class MvpVoteServiceTest {
 
         assertThat(existingVote.getCandidateId()).isEqualTo(30);
         verify(mvpVoteRepository).save(existingVote);
-        verify(outboxHelper).saveOutbox(1, EventType.MVP_VOTE_CAST, event);
+        verify(outboxHelper).saveOutbox("1", "debate", EventType.MVP_VOTE_CAST, event);
     }
 
     @Test
@@ -139,7 +140,7 @@ class MvpVoteServiceTest {
                 .isInstanceOf(VoteException.class);
 
         verify(mvpVoteRepository, never()).save(any());
-        verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
+        verify(outboxHelper, never()).saveOutbox(anyString(), eq("debate"), any(), any());
     }
 
     @Test

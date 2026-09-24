@@ -56,7 +56,7 @@ public class MvpVoteService {
             Integer previousCandidateId = vote.getCandidateId();
             vote.setCandidateId(candidateId);
             mvpVoteRepository.save(vote);
-            outboxHelper.saveOutbox(debateId, EventType.MVP_VOTE_CAST,
+            outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.MVP_VOTE_CAST,
                     eventMapper.toMvpVoteCastEvent(vote, previousCandidateId));
             return;
         }
@@ -67,7 +67,7 @@ public class MvpVoteService {
                 .candidateId(candidateId)
                 .build();
         mvpVoteRepository.save(vote);
-        outboxHelper.saveOutbox(debateId, EventType.MVP_VOTE_CAST,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.MVP_VOTE_CAST,
                 eventMapper.toMvpVoteCastEvent(vote, null));
     }
 

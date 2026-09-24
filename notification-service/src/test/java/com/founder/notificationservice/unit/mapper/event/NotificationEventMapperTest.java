@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.notificationservice.entity.notification.Notification;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
 import com.founder.notificationservice.entity.notification.NotificationType;
+import com.founder.notificationservice.entity.outbox.EventType;
 import com.founder.notificationservice.event.debate.DebateStartedNotificationEvent;
 import com.founder.notificationservice.event.participant.ParticipantInvitedNotificationEvent;
 import com.founder.notificationservice.event.social.UserFollowedNotificationEvent;
+import com.founder.notificationservice.event.moderation.ModerationNotificationEvent;
 import com.founder.notificationservice.mapper.event.NotificationEventMapper;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -154,11 +156,44 @@ class NotificationEventMapperTest {
         for (var type : NotificationType.values()) {
             var mapping = mapper.toEvent(notification(type, objectMapper.createObjectNode()));
 
-            assertThat(mapping.type().name()).isEqualTo(type.name());
+            if (type.name().startsWith("MODERATION_")) {
+                assertThat(mapping.type()).isEqualTo(EventType.MODERATION_NOTIFICATION);
+            } else {
+                assertThat(mapping.type().name()).isEqualTo(type.name());
+            }
             assertThat(mapping.event()).isNotNull();
             var eventJson = objectMapper.valueToTree(mapping.event());
             assertThat(eventJson.get("category").asText()).isEqualTo(type.getCategory().name());
         }
+    }
+
+    @Test
+    void toEvent_moderation_shouldExposeActionDataWithoutInternalFields() {
+        var payload = objectMapper.createObjectNode()
+                .put("actionId", 12)
+                .put("reportId", 8)
+                .put("category", "DEBATE")
+                .put("targetId", "42")
+                .put("targetUserId", 7)
+                .put("decision", "TEMP_BAN")
+                .put("occurredAt", "2026-08-24T12:00:00Z")
+                .put("endsAt", "2026-08-25T12:00:00Z");
+        var notification = notification(NotificationType.MODERATION_TEMP_BAN, payload);
+
+        var mapping = mapper.toEvent(notification);
+
+        assertThat(mapping.type()).isEqualTo(EventType.MODERATION_NOTIFICATION);
+        assertThat(mapping.event()).isInstanceOf(ModerationNotificationEvent.class);
+        var eventJson = objectMapper.valueToTree(mapping.event());
+        assertThat(eventJson.get("notificationType").asText()).isEqualTo("MODERATION_TEMP_BAN");
+        assertThat(eventJson.get("category").asText()).isEqualTo("SECURITY");
+        assertThat(eventJson.has("targetType")).isFalse();
+        assertThat(eventJson.has("targetId")).isFalse();
+        assertThat(eventJson.get("decision").asText()).isEqualTo("TEMP_BAN");
+        assertThat(eventJson.has("actionId")).isFalse();
+        assertThat(eventJson.has("reportId")).isFalse();
+        assertThat(eventJson.has("targetUserId")).isFalse();
+        assertThat(eventJson.has("occurredAt")).isFalse();
     }
 
     private Notification notification(NotificationType type, com.fasterxml.jackson.databind.JsonNode payload) {

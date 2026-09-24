@@ -12,6 +12,8 @@ Register → Activate → Login → Token → Refresh → Logout
 Token: Access JWT 15dk, Refresh UUID 7gün
 Diğer: GET /auth/check-username, POST /auth/resend-activation, POST /auth/forgot-password, POST /auth/reset-password
 
+Access JWT içindeki `authorities` claim'i kullanıcının global rollerini taşır. Değerler `USER`, `ADMIN` veya `MODERATOR` olabilir. Client bu claim'i yalnızca UI görünürlüğü ve yönlendirme için kullanabilir; API yetkisi her zaman server tarafından kontrol edilir. Rol değişiminden sonra yeni claim'in alınması için yeniden login veya refresh gerekir.
+
 Detay: Swagger → Authentication
 Kullanıcı/Profil: Swagger → User / Profile
 
@@ -29,7 +31,7 @@ Kullanıcı/Profil: Swagger → User / Profile
 | GET /user/me/profile | Kendi profilini getir |
 | PUT /user/me/profile | Kendi profilini güncelle |
 | GET /users/search | Kullanıcı ara |
-| GET /users/{id}/profile | Public kullanıcı profilini ve sayfalı takipçi/takip edilen listelerini getir |
+| GET /users/{id}/profile | Aktif ve kilitli olmayan public kullanıcı profilini ve sayfalı takipçi/takip edilen listelerini getir |
 
 Club ve membership endpoint'leri için `11-clubs.md` esas alınmalıdır. Club listesi ve profili membership gerektirmez; private görünürlük yalnız join sonucunu etkiler.
 

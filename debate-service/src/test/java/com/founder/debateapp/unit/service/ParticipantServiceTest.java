@@ -140,7 +140,7 @@ class ParticipantServiceTest {
         assertThat(result.side()).isEqualTo("OBSERVER");
         verify(userProfileCacheService).getOrLoad(20);
         verify(eventMapper).toParticipantJoinedEvent(any(DebateParticipant.class), eq(profile));
-        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_JOINED, event);
+        verify(outboxHelper).saveOutbox("1", "debate", EventType.PARTICIPANT_JOINED, event);
     }
 
     @Test
@@ -236,7 +236,7 @@ class ParticipantServiceTest {
         assertThat(creator.getStatus()).isEqualTo(ParticipantStatus.ACCEPTED);
         assertThat(creator.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         assertThat(creator.getRole()).isEqualTo(ParticipantRole.CREATOR);
-        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_JOINED, null);
+        verify(outboxHelper).saveOutbox("1", "debate", EventType.PARTICIPANT_JOINED, null);
     }
 
     @Test
@@ -351,7 +351,7 @@ class ParticipantServiceTest {
         assertThat(result.id()).isEqualTo(5);
         verify(participantRepository).save(participant);
         verify(eventMapper).toParticipantInvitedEvent(participant, profile);
-        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_INVITED, null);
+        verify(outboxHelper).saveOutbox("1", "debate", EventType.PARTICIPANT_INVITED, null);
     }
 
     @Test
@@ -377,7 +377,8 @@ class ParticipantServiceTest {
         var result = participantService.accept(1, 20);
 
         assertThat(result.status()).isEqualTo("ACCEPTED");
-        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_ACCEPTED), any());
+        verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_ACCEPTED), any());
     }
 
     @Test
@@ -446,7 +447,8 @@ class ParticipantServiceTest {
 
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.LEFT);
         assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
-        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
+        verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
     }
 
     @Test
@@ -477,7 +479,8 @@ class ParticipantServiceTest {
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.LEFT);
         assertThat(participant.getRole()).isEqualTo(ParticipantRole.CREATOR);
         assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
-        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
+        verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.PARTICIPANT_LEFT), any());
     }
 
     @Test
@@ -553,7 +556,7 @@ class ParticipantServiceTest {
         assertThat(target.getStatus()).isEqualTo(ParticipantStatus.LEFT);
         assertThat(target.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         verify(participantRepository).save(target);
-        verify(outboxHelper).saveOutbox(1, EventType.PARTICIPANT_UNKICKED, null);
+        verify(outboxHelper).saveOutbox("1", "debate", EventType.PARTICIPANT_UNKICKED, null);
     }
 
     @Test

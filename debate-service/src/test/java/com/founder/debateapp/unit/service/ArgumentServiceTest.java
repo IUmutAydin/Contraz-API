@@ -277,6 +277,29 @@ class ArgumentServiceTest {
     }
 
     @Test
+    void deleteByAdmin_success_shouldSoftDeleteWithoutWebSocketPublish() {
+        var doc = buildArgumentDoc("arg-1", 10, "content");
+        when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
+
+        service.deleteByAdmin(1, "arg-1");
+
+        verify(argumentRepository).softDeleteArgument(1, "arg-1");
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
+    }
+
+    @Test
+    void restoreArgument_success_shouldRestoreWithoutWebSocketPublish() {
+        var doc = buildArgumentDoc("arg-1", 10, "content");
+        doc.setDeleted(true);
+        when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
+
+        service.restoreArgument(1, "arg-1");
+
+        verify(argumentRepository).restoreArgument(1, "arg-1");
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
+    }
+
+    @Test
     void deleteArgument_notOwner_shouldThrowNotOwner() {
         var doc = buildArgumentDoc("arg-1", 20, "content");
 

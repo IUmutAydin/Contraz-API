@@ -16,6 +16,8 @@ import java.util.UUID;
 
 import static com.founder.userservice.entity.authentication.TokenStatus.PENDING;
 import static com.founder.userservice.entity.authentication.TokenStatus.REVOKED;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.ACCOUNT_DISABLED;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.ACCOUNT_LOCKED;
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.REFRESH_TOKEN_INVALID;
 
 @Slf4j
@@ -51,6 +53,22 @@ public class RefreshTokenService {
             token.setStatus(TokenStatus.EXPIRED);
             refreshTokenRepository.save(token);
             throw new AuthenticationException(REFRESH_TOKEN_INVALID);
+        }
+
+        var user = token.getUser();
+        if (!user.isEnabled()) {
+            token.setStatus(REVOKED);
+            refreshTokenRepository.save(token);
+            throw new AuthenticationException(ACCOUNT_DISABLED);
+        }
+        if (!user.isAccountNonLocked()) {
+            token.setStatus(REVOKED);
+            refreshTokenRepository.save(token);
+            throw new AuthenticationException(ACCOUNT_LOCKED);
+        }
+        if (user.getAccountLockedUntil() != null) {
+            user.setAccountLocked(false);
+            user.setAccountLockedUntil(null);
         }
 
         token.setStatus(TokenStatus.USED);

@@ -75,7 +75,8 @@ class ClubParticipantServiceTest {
 
         assertThat(result.status()).isEqualTo("ACCEPTED");
         verify(helper).findAcceptedClub(CLUB_ID, USER_ID);
-        verify(outboxHelper).saveOutbox(eq(DEBATE_ID), eq(EventType.PARTICIPANT_JOINED), any());
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(DEBATE_ID)), eq("debate"),
+                eq(EventType.PARTICIPANT_JOINED), any());
     }
 
     @Test
@@ -91,7 +92,8 @@ class ClubParticipantServiceTest {
         var result = participantService.join(DEBATE_ID, USER_ID);
 
         assertThat(result.status()).isEqualTo("JOIN_REQUESTED");
-        verify(outboxHelper).saveOutbox(eq(DEBATE_ID), eq(EventType.PARTICIPANT_JOIN_REQUESTED), any());
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(DEBATE_ID)), eq("debate"),
+                eq(EventType.PARTICIPANT_JOIN_REQUESTED), any());
     }
 
     @Test
@@ -106,7 +108,8 @@ class ClubParticipantServiceTest {
 
         assertThat(result.status()).isEqualTo("INVITED");
         verify(helper, never()).findAcceptedClub(any(), any());
-        verify(outboxHelper).saveOutbox(eq(DEBATE_ID), eq(EventType.PARTICIPANT_INVITED), any());
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(DEBATE_ID)), eq("debate"),
+                eq(EventType.PARTICIPANT_INVITED), any());
     }
 
     @Test

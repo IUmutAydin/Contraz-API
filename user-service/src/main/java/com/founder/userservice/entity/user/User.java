@@ -11,6 +11,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -57,6 +58,9 @@ public class User extends BaseEntity implements UserDetails {
     @Column(nullable = false)
     private boolean accountLocked;
 
+    @Column
+    private Instant accountLockedUntil;
+
     @Column(nullable = false)
     private boolean enabled;
 
@@ -86,7 +90,10 @@ public class User extends BaseEntity implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return !accountLocked;
+        if (!accountLocked) {
+            return true;
+        }
+        return accountLockedUntil != null && !accountLockedUntil.isAfter(Instant.now());
     }
 
     @Override

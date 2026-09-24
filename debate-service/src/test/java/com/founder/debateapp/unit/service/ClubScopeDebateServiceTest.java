@@ -87,7 +87,8 @@ class ClubScopeDebateServiceTest {
         assertThat(debate.getClub()).isSameAs(club);
         verify(helper).findAcceptedClub(CLUB_ID, CREATOR_ID);
         verify(participantRepository).save(any());
-        verify(outboxHelper).saveOutbox(eq(DEBATE_ID), eq(EventType.DEBATE_CREATED), any());
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(DEBATE_ID)), eq("debate"),
+                eq(EventType.DEBATE_CREATED), any());
     }
 
     @Test
@@ -144,7 +145,8 @@ class ClubScopeDebateServiceTest {
 
         assertThat(debate.getClub().getId()).isEqualTo(CLUB_ID);
         verify(debateRepository).save(debate);
-        verify(outboxHelper).saveOutbox(eq(DEBATE_ID), eq(EventType.DEBATE_UPDATED), any());
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(DEBATE_ID)), eq("debate"),
+                eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test
@@ -173,7 +175,8 @@ class ClubScopeDebateServiceTest {
 
         verify(helper, never()).findAcceptedClub(anyInt(), anyInt());
         verify(debateRepository).save(debate);
-        verify(outboxHelper).saveOutbox(eq(DEBATE_ID), eq(EventType.DEBATE_UPDATED), any());
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(DEBATE_ID)), eq("debate"),
+                eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test

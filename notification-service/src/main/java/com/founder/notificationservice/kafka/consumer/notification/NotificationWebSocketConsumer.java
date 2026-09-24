@@ -20,6 +20,7 @@ import com.founder.notificationservice.event.participant.ParticipantModeratorAss
 import com.founder.notificationservice.event.participant.ParticipantModeratorRemovedNotificationEvent;
 import com.founder.notificationservice.event.participant.ParticipantSideChangedNotificationEvent;
 import com.founder.notificationservice.event.social.UserFollowedNotificationEvent;
+import com.founder.notificationservice.event.moderation.ModerationNotificationEvent;
 import com.founder.notificationservice.entity.notification.NotificationType;
 import com.founder.notificationservice.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
@@ -146,6 +147,11 @@ public class NotificationWebSocketConsumer {
     @KafkaHandler
     public void handleUserFollowed(UserFollowedNotificationEvent event, ConsumerRecord<?, ?> record) {
         publish(NotificationType.USER_FOLLOWED, event, record);
+    }
+
+    @KafkaHandler
+    public void handleModeration(ModerationNotificationEvent event, ConsumerRecord<?, ?> record) {
+        publish(event.notificationType(), event, record);
     }
 
     @KafkaHandler(isDefault = true)

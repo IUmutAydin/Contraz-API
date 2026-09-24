@@ -20,7 +20,10 @@ public enum NotificationType {
     CLUB_MEMBER_KICKED(NotificationCategory.CLUB),
     CLUB_MEMBER_MODERATOR_ASSIGNED(NotificationCategory.CLUB),
     CLUB_MEMBER_MODERATOR_REMOVED(NotificationCategory.CLUB),
-    USER_FOLLOWED(NotificationCategory.SOCIAL);
+    USER_FOLLOWED(NotificationCategory.SOCIAL),
+    MODERATION_WARNING(NotificationCategory.SECURITY),
+    MODERATION_TEMP_BAN(NotificationCategory.SECURITY),
+    MODERATION_PERMANENT_BAN(NotificationCategory.SECURITY);
 
     private final NotificationCategory category;
 

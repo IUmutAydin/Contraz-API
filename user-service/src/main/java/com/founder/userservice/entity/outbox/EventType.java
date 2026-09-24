@@ -22,6 +22,10 @@ import com.founder.userservice.event.user.UserCreatedEvent;
 import com.founder.userservice.event.user.UserDeletedEvent;
 import com.founder.userservice.event.user.UserSoftDeletedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
+import com.founder.userservice.event.moderation.ClubBannerRemovalRequestedEvent;
+import com.founder.userservice.event.moderation.DebateContentRemovalRequestedEvent;
+import com.founder.userservice.event.moderation.ModerationUserActionAppliedEvent;
+import com.founder.userservice.event.moderation.ProfilePictureRemovalRequestedEvent;
 
 public enum EventType {
 
@@ -46,7 +50,11 @@ public enum EventType {
     CLUB_MEMBER_UNKICKED(ClubMemberUnkickedEvent.class),
     CLUB_MEMBER_JOIN_REQUESTED(ClubMemberJoinRequestedEvent.class),
     CLUB_MEMBER_MODERATOR_ASSIGNED(ClubMemberModeratorAssignedEvent.class),
-    CLUB_MEMBER_MODERATOR_REMOVED(ClubMemberModeratorRemovedEvent.class);
+    CLUB_MEMBER_MODERATOR_REMOVED(ClubMemberModeratorRemovedEvent.class),
+    MODERATION_DEBATE_CONTENT_REMOVAL_REQUESTED(DebateContentRemovalRequestedEvent.class),
+    MODERATION_PROFILE_PICTURE_REMOVAL_REQUESTED(ProfilePictureRemovalRequestedEvent.class),
+    MODERATION_CLUB_BANNER_REMOVAL_REQUESTED(ClubBannerRemovalRequestedEvent.class),
+    MODERATION_USER_ACTION_APPLIED(ModerationUserActionAppliedEvent.class);
 
     private final Class<?> eventClass;
 

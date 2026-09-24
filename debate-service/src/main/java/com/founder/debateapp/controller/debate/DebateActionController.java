@@ -3,14 +3,17 @@ package com.founder.debateapp.controller.debate;
 import com.founder.debateapp.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateapp.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateapp.dto.request.debate.ReactionRequest;
+import com.founder.debateapp.dto.request.moderation.DebateModerationReportRequest;
 import com.founder.debateapp.dto.response.debate.ArgumentPageResponse;
 import com.founder.debateapp.dto.response.debate.ArgumentResponse;
 import com.founder.debateapp.dto.response.debate.ReactionResponse;
+import com.founder.debateapp.dto.response.moderation.DebateModerationReportAcceptedResponse;
 import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.document.ArgumentService;
 import com.founder.debateapp.service.document.ReactionService;
 import com.founder.debateapp.service.query.DebateQueryService;
 import com.founder.debateapp.service.redis.ReactionCacheService;
+import com.founder.debateapp.service.moderation.DebateReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +35,7 @@ public class DebateActionController {
     private final DebateQueryService debateQueryService;
     private final ReactionService reactionService;
     private final ReactionCacheService reactionCacheService;
+    private final DebateReportService reportService;
 
     @Operation(summary = "Get arguments for a debate")
     @GetMapping("/{id}/arguments")
@@ -71,6 +75,17 @@ public class DebateActionController {
             @Parameter(description = "Argument UUID", example = "550e8400-e29b-41d4-a716-446655440000", required = true) @PathVariable String argId) {
         argumentService.deleteArgument(id, argId, currentUser.id());
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Report an argument")
+    @PostMapping("/{id}/argument/{argId}/reports")
+    public ResponseEntity<DebateModerationReportAcceptedResponse> reportArgument(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Argument UUID", required = true) @PathVariable String argId,
+            @RequestBody @Valid DebateModerationReportRequest request) {
+        return ResponseEntity.accepted()
+                .body(reportService.reportArgument(currentUser.id(), id, argId, request));
     }
 
     @Operation(summary = "Get reactions for an argument")

@@ -9,7 +9,7 @@ import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
-import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.kafka.outbox.OutboxHelper;

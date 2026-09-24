@@ -57,4 +57,5 @@ public class ClubBannerController {
         clubBannerService.deleteBanner(clubId, currentUser.id());
         return ResponseEntity.noContent().build();
     }
+
 }

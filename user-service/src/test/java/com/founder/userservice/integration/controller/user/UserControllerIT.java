@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -43,6 +44,62 @@ class UserControllerIT extends BaseIT {
     void getUserInfo_withoutAuth_returns401() throws Exception {
         mockMvc.perform(get("/user/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminRoles_canBeGrantedAndRevoked() throws Exception {
+        var admin = saveUser("admin@example.com", "Admin", "User");
+        var target = saveUser("target@example.com", "Target", "User");
+        var userRole = roleRepository.findByName("USER").orElseThrow();
+        var adminRole = roleRepository.findByName("ADMIN").orElseThrow();
+        var moderatorRole = roleRepository.findByName("MODERATOR").orElseThrow();
+        admin.setRoles(List.of(userRole, adminRole));
+        userRepository.save(admin);
+
+        mockMvc.perform(put("/admin/users/{userId}/roles/moderator", target.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", admin.getId().toString())
+                        .header("X-User-Email", admin.getEmail())
+                        .header("X-User-Roles", "ADMIN"))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_role WHERE user_id = ? AND role_id = ?",
+                Integer.class, target.getId(), moderatorRole.getId())).isEqualTo(1);
+
+        mockMvc.perform(delete("/admin/users/{userId}/roles/moderator", target.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", admin.getId().toString())
+                        .header("X-User-Email", admin.getEmail())
+                        .header("X-User-Roles", "MODERATOR"))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_role WHERE user_id = ? AND role_id = ?",
+                Integer.class, target.getId(), moderatorRole.getId())).isEqualTo(0);
+
+        mockMvc.perform(put("/admin/users/{userId}/roles/admin", target.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", admin.getId().toString())
+                        .header("X-User-Email", admin.getEmail())
+                        .header("X-User-Roles", "ADMIN"))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_role WHERE user_id = ? AND role_id = ?",
+                Integer.class, target.getId(), adminRole.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void moderatorRoleAssignment_nonAdmin_returnsForbidden() throws Exception {
+        var user = saveUser();
+
+        mockMvc.perform(put("/admin/users/{userId}/roles/moderator", user.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", user.getId().toString())
+                        .header("X-User-Email", user.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

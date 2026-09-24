@@ -27,4 +27,5 @@ public class TopicConfig {
                 .replicas(replicationFactor)
                 .build();
     }
+
 }

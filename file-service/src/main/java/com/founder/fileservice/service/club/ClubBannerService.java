@@ -82,6 +82,10 @@ public class ClubBannerService {
 
     public void deleteBanner(Integer clubId, Integer userId) {
         clubAccessService.requireManager(clubId, userId);
+        deleteBanner(clubId);
+    }
+
+    public void deleteBanner(Integer clubId) {
         var metadata = persistenceHelper.findActiveClubBanner(clubId);
         if (metadata.isEmpty()) {
             return;

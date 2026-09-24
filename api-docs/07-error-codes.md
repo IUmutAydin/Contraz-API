@@ -56,7 +56,7 @@ Numeric değerler servisler arasında farklı olabilir; ortak symbolic code mesa
 
 ## user-service
 
-Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `390–399` Common.
+Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `350–359` Moderation, `390–399` Common.
 
 | Code | HTTP | Enum adı | Mesaj |
 |---:|---:|---|---|
@@ -77,6 +77,11 @@ Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social,
 | 332 | 404 | `MEMBERSHIP_NOT_FOUND` | Club membership not found |
 | 333 | 409 | `MEMBERSHIP_CONFLICT` | Club membership operation is not allowed |
 | 340 | 500 | `EMAIL_SEND_FAILED` | Failed to send email |
+| 350 | 404 | `MODERATION_REPORT_NOT_FOUND` | Moderation report not found |
+| 351 | 400 | `MODERATION_ACTION_INVALID` | Moderation action is invalid |
+| 352 | 400 | `MODERATION_REPORT_STATE_INVALID` | Moderation report state is invalid |
+| 353 | 500 | `MODERATION_EVIDENCE_FAILED` | Failed to create moderation evidence |
+| 354 | 400 | `MODERATION_TARGET_INVALID` | Moderation target is invalid |
 | 390 | 400 | `VALIDATION_ERROR` | Validation failed |
 | 391 | 409 | `RESOURCE_CONFLICT` | Resource conflict |
 | 392 | 500 | `SERVER_ERROR` | Unexpected server error |
@@ -87,7 +92,7 @@ Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social,
 
 ## debate-service
 
-Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `430–439` Content, `440–449` Vote, `450–459` Voice, `490–499` Common.
+Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `430–439` Content, `440–449` Vote, `450–459` Voice, `470–479` Moderation, `490–499` Common.
 
 | Code | HTTP | Base class | Enum adı | Mesaj |
 |---:|---:|---|---|---|
@@ -123,6 +128,8 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | 444 | 400 | `VoteException` | `MVP_CANDIDATE_INELIGIBLE` | MVP candidate must be an accepted participant |
 | 450 | 503 | `VoiceException` | `VOICE_PROVIDER_UNAVAILABLE` | Voice provider is unavailable |
 | 451 | 403 | `VoiceException` | `VOICE_ACTION_FORBIDDEN` | You are not allowed to perform this voice action |
+| 470 | 400 | `ModerationException` | `MODERATION_TARGET_INVALID` | Moderation target is invalid |
+| 471 | 500 | `ModerationException` | `MODERATION_EVIDENCE_FAILED` | Failed to create moderation evidence |
 | 490 | 400 | Common | `VALIDATION_ERROR` | Validation failed |
 | 491 | 409 | Common | `RESOURCE_CONFLICT` | Resource conflict |
 | 492 | 500 | Common | `SERVER_ERROR` | Unexpected server error |
@@ -133,7 +140,7 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 
 ## file-service
 
-Kod blokları: `500–509` File, `510–519` Club, `590–599` Common.
+Kod blokları: `500–509` File, `510–519` Club, `590–599` Common. File-service moderation cleanup için client'a özel moderation business code yoktur; cleanup event'i idempotent çalışır.
 
 | Code | HTTP | Base class | Enum adı | Mesaj |
 |---:|---:|---|---|---|
@@ -153,7 +160,7 @@ Kod blokları: `500–509` File, `510–519` Club, `590–599` Common.
 
 ## notification-service
 
-Kod blokları: `600–609` Notification, `690–699` Common.
+Kod blokları: `600–609` Notification, `690–699` Common. Notification moderation consumer'ı client'a moderation business code üretmez; bilinmeyen veya eksik kararları yok sayar.
 
 | Code | HTTP | Base class | Enum adı | Mesaj |
 |---:|---:|---|---|---|
@@ -175,6 +182,26 @@ Kod blokları: `700–709` Authentication, `710–719` Rate limit.
 | 700 | 401 | `AUTHENTICATION_REQUIRED` | Authentication is required |
 | 701 | 401 | `INVALID_TOKEN` | Access token is invalid or expired |
 | 710 | 429 | `RATE_LIMIT_EXCEEDED` | Too many requests |
+
+## Moderation client hata davranışı
+
+Report endpoint'lerinde client'ın görebileceği moderation kodları servis sınırlarına göre ayrılır:
+
+| Servis | Kod aralığı | Kod | HTTP | Kullanım |
+|---|---:|---|---:|---|
+| `user-service` | 350 | `MODERATION_REPORT_NOT_FOUND` | 404 | Admin report detail veya action hedefi bulunamadığında |
+| `user-service` | 351 | `MODERATION_ACTION_INVALID` | 400 | Geçersiz content/user action, eksik medya veya geçersiz süre gönderildiğinde |
+| `user-service` | 352 | `MODERATION_REPORT_STATE_INVALID` | 400 | Report lifecycle için geçersiz geçiş yapıldığında |
+| `user-service` | 353 | `MODERATION_EVIDENCE_FAILED` | 500 | Profil veya club evidence'ı oluşturulamadığında |
+| `user-service` | 354 | `MODERATION_TARGET_INVALID` | 400 | Report target metadata'sı eksik veya geçersiz olduğunda |
+| `debate-service` | 470 | `MODERATION_TARGET_INVALID` | 400 | Debate, chat veya argument target formatı geçersiz olduğunda |
+| `debate-service` | 471 | `MODERATION_EVIDENCE_FAILED` | 500 | Debate/chat/argument evidence'ı oluşturulamadığında |
+
+Report hedefinin artık mevcut olmaması normal domain kodlarıyla da dönebilir: user-service için `USER_NOT_FOUND` (310) veya `CLUB_NOT_FOUND` (330), debate-service için `DEBATE_NOT_FOUND` (400), `ARGUMENT_NOT_FOUND` (431) veya `MESSAGE_NOT_FOUND` (432). Chat ve argument report'larında erişim yoksa `DEBATE_ACCESS_FORBIDDEN` (402) döner.
+
+Ban uygulanan session'lar user-service'ten `ACCOUNT_LOCKED` (307) veya authentication akışına bağlı erişim hatası alabilir. Client session'ı kapatmalı ve kullanıcıya mevcut moderation notification'ını göstermelidir.
+
+Moderation kodları servisler arasında ortak numeric değer paylaşmaz; client `code` alanını stabil anahtar olarak, `businessErrorCode` alanını servis bağlamındaki numeric değer olarak kullanmalıdır.
 
 ## Kaldırılan adlandırmalar
 

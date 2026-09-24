@@ -1,6 +1,8 @@
 package com.founder.userservice.controller.profile;
 
+import com.founder.userservice.dto.request.moderation.ModerationReportRequest;
 import com.founder.userservice.dto.response.profile.ProfileResponse;
+import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
 import com.founder.userservice.dto.response.user.UserSearchResponse;
 import com.founder.userservice.service.profile.ProfileService;
 import com.founder.userservice.service.user.UserService;
@@ -8,6 +10,7 @@ import com.founder.userservice.security.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -18,6 +21,8 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -51,4 +56,25 @@ public class UserProfileController {
                                                              @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(profileService.getPublicProfile(id, currentUser.id(), pageable));
     }
+
+    @Operation(summary = "Report a user profile")
+    @PostMapping("/{id}/profile/reports")
+    public ResponseEntity<ModerationReportAcceptedResponse> reportProfile(
+            @PathVariable Integer id,
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Valid @RequestBody ModerationReportRequest request) {
+        return ResponseEntity.accepted()
+                .body(profileService.report(currentUser.id(), id, request));
+    }
+
+    @Operation(summary = "Report a profile picture")
+    @PostMapping("/{id}/profile-picture/reports")
+    public ResponseEntity<ModerationReportAcceptedResponse> reportProfilePicture(
+            @PathVariable Integer id,
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Valid @RequestBody ModerationReportRequest request) {
+        return ResponseEntity.accepted()
+                .body(profileService.reportProfilePicture(currentUser.id(), id, request));
+    }
+
 }

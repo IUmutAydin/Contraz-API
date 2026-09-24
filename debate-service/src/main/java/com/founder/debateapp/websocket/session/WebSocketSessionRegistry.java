@@ -62,6 +62,14 @@ public class WebSocketSessionRegistry {
         closeSession(userId, registered.session(), closeStatus);
     }
 
+    public boolean hasDebate(Integer debateId) {
+        if (debateId == null) return false;
+        for (var registered : sessions.values()) {
+            if (debateId.equals(registered.debateId())) return true;
+        }
+        return false;
+    }
+
     private void closeSession(Integer userId, WebSocketSession session, CloseStatus closeStatus) {
         if (!session.isOpen()) return;
 

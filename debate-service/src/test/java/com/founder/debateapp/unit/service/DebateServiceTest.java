@@ -112,7 +112,7 @@ class DebateServiceTest {
         assertThat(participantCaptor.getValue().getStatus()).isEqualTo(ParticipantStatus.ACCEPTED);
         assertThat(participantCaptor.getValue().getSide()).isEqualTo(ParticipantSide.OBSERVER);
 
-        verify(outboxHelper, times(1)).saveOutbox(anyInt(), any(EventType.class), any());
+        verify(outboxHelper, times(1)).saveOutbox(anyString(), eq("debate"), any(EventType.class), any());
     }
 
     @Test
@@ -182,7 +182,7 @@ class DebateServiceTest {
         debateService.update(1, 42, request);
 
         verify(debateMapper).updateFromRequest(any(DebateUpdateRequest.Settings.class), eq(debate));
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_UPDATED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test
@@ -259,7 +259,7 @@ class DebateServiceTest {
         debateService.patch(1, 42, request);
 
         verify(debateMapper).patchFromRequest(any(DebatePatchRequest.Settings.class), eq(debate));
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_UPDATED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_UPDATED), any());
     }
 
     @Test
@@ -305,7 +305,7 @@ class DebateServiceTest {
         debateService.delete(1, 42);
 
         assertThat(debate.isDeleted()).isTrue();
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DELETED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_DELETED), any());
     }
 
     @Test
@@ -330,6 +330,31 @@ class DebateServiceTest {
     }
 
     @Test
+    void deleteByAdmin_liveDebate_shouldSoftDelete() {
+        var debate = buildDebate(1, 42, DebateStatus.LIVE);
+        when(debateRepository.findById(1)).thenReturn(Optional.of(debate));
+
+        debateService.deleteByAdmin(1);
+
+        assertThat(debate.isDeleted()).isTrue();
+        verify(debateRepository).save(debate);
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_DELETED), any());
+    }
+
+    @Test
+    void restore_deletedDebate_shouldMakeItVisibleAgain() {
+        var debate = buildDebate(1, 42, DebateStatus.DRAFT);
+        debate.setDeleted(true);
+        when(debateRepository.findById(1)).thenReturn(Optional.of(debate));
+
+        debateService.restore(1);
+
+        assertThat(debate.isDeleted()).isFalse();
+        verify(debateRepository).save(debate);
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_UPDATED), any());
+    }
+
+    @Test
     void start_draftDebate_shouldSetLive() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(helper.findActiveById(1)).thenReturn(debate);
@@ -338,7 +363,7 @@ class DebateServiceTest {
         debateService.start(1, 42);
 
         verify(debateRepository).startIfValid(eq(1), any());
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_STARTED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_STARTED), any());
     }
 
     @Test
@@ -393,7 +418,7 @@ class DebateServiceTest {
         debateService.end(1, 42);
 
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_COMPLETED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_COMPLETED), any());
     }
 
     @Test
@@ -408,7 +433,7 @@ class DebateServiceTest {
 
         verify(debateRepository, never()).endIfValid(anyInt(), any());
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
+        verify(outboxHelper, never()).saveOutbox(anyString(), eq("debate"), any(), any());
     }
 
     @Test
@@ -450,7 +475,7 @@ class DebateServiceTest {
         assertThat(debate.getStatus()).isEqualTo(DebateStatus.CANCELLED);
         assertThat(debate.getVoteStatus()).isEqualTo(VoteStatus.CLOSED);
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_CANCELLED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_CANCELLED), any());
     }
 
     @Test
@@ -463,7 +488,7 @@ class DebateServiceTest {
                 .hasMessage("Invalid debate state for this operation");
 
         verify(debateRepository, never()).save(any());
-        verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
+        verify(outboxHelper, never()).saveOutbox(anyString(), eq("debate"), any(), any());
     }
 
     @Test
@@ -515,7 +540,7 @@ class DebateServiceTest {
         var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DEPLETED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_DEPLETED), any());
     }
 
     @Test
@@ -528,7 +553,7 @@ class DebateServiceTest {
         debateService.deplete(1);
 
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper).saveOutbox(eq(1), eq(EventType.DEBATE_DEPLETED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_DEPLETED), any());
     }
 
     @Test
@@ -539,7 +564,7 @@ class DebateServiceTest {
 
         verify(debateRepository).depleteIfValid(eq(1), any());
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper, never()).saveOutbox(anyInt(), any(), any());
+        verify(outboxHelper, never()).saveOutbox(anyString(), eq("debate"), any(), any());
     }
 
     @Test
@@ -552,7 +577,8 @@ class DebateServiceTest {
                 .hasMessage("Debate not found after depletion");
 
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper, never()).saveOutbox(anyInt(), eq(EventType.DEBATE_DEPLETED), any());
+        verify(outboxHelper, never()).saveOutbox(anyString(), eq("debate"),
+                eq(EventType.DEBATE_DEPLETED), any());
     }
 
     @Test

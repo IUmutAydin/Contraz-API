@@ -8,6 +8,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -101,6 +102,13 @@ public class GlobalExceptionHandler {
         log.error("Data integrity violation: path={}", request.getRequestURI(), exception);
         return errorResponseFactory.response(
                 RESOURCE_CONFLICT, request.getRequestURI());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ExceptionResponse> handleAccessDenied(
+            AccessDeniedException exception, HttpServletRequest request) {
+        return errorResponseFactory.response(
+                ACCESS_DENIED, request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)

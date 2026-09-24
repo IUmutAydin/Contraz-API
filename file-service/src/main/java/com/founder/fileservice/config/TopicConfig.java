@@ -43,4 +43,20 @@ public class TopicConfig {
                 .replicas(replicationFactor)
                 .build();
     }
+
+    @Bean
+    public NewTopic moderationFileEvents() {
+        return TopicBuilder.name("moderation.file.events")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic moderationFileEventsDlt() {
+        return TopicBuilder.name("moderation.file.events.DLT")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
 }

@@ -32,7 +32,7 @@ public class ChatService {
     private final WsPublisher wsPublisher;
 
     public ChatMessageResponse sendMessage(Integer debateId, Integer userId, ChatMessageRequest request) {
-        helper.ensureAccepted(debateId, userId);
+        helper.ensureLiveAccepted(debateId, userId);
         var reply = resolveNewReply(debateId, request.replyTo());
         var userEmbed = helper.resolveUserEmbed(userId);
         var msg = DebateMessageDocument.builder()
@@ -50,7 +50,7 @@ public class ChatService {
     }
 
     public ChatMessageResponse editMessage(Integer debateId, String messageId, Integer userId, ChatMessageEditRequest request) {
-        helper.ensureAccepted(debateId, userId);
+        helper.ensureLiveAccepted(debateId, userId);
         var msg = repository.findByMessageId(debateId, messageId)
                 .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
         if (msg.isDeleted()) {
@@ -69,7 +69,7 @@ public class ChatService {
     }
 
     public void deleteMessage(Integer debateId, String messageId, Integer userId) {
-        helper.ensureAccepted(debateId, userId);
+        helper.ensureLiveAccepted(debateId, userId);
         var msg = repository.findByMessageId(debateId, messageId)
                 .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
         if (!msg.getUser().getUserId().equals(userId)) {
@@ -78,7 +78,27 @@ public class ChatService {
 
         repository.softDeleteMessage(debateId, messageId);
         wsPublisher.publishToDebate(debateId, "CHAT_MESSAGE_DELETED",
-                Map.of("messageId", messageId, "deletedBy", userId));
+                Map.of("messageId", messageId));
+    }
+
+    public void deleteByAdmin(Integer debateId, String messageId) {
+        var msg = repository.findByMessageId(debateId, messageId)
+                .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
+        if (msg.isDeleted()) {
+            return;
+        }
+
+        repository.softDeleteMessage(debateId, messageId);
+    }
+
+    public void restoreMessage(Integer debateId, String messageId) {
+        var msg = repository.findByMessageId(debateId, messageId)
+                .orElseThrow(() -> new ChatException(BusinessErrorCodes.MESSAGE_NOT_FOUND));
+        if (!msg.isDeleted()) {
+            return;
+        }
+
+        repository.restoreMessage(debateId, messageId);
     }
 
     public ChatPageResponse getMessages(Integer debateId, Integer userId, String cursor, String direction, int limit) {

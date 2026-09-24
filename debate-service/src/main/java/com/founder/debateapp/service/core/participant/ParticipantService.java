@@ -101,7 +101,7 @@ public class ParticipantService {
         participant.setRole(ParticipantRole.PARTICIPANT);
         participant.setStatus(ParticipantStatus.INVITED);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debate.getId(), EventType.PARTICIPANT_INVITED,
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.PARTICIPANT_INVITED,
                 eventMapper.toParticipantInvitedEvent(
                         participant,
                         userProfileCacheService.getOrLoad(participant.getUserId())));
@@ -119,7 +119,7 @@ public class ParticipantService {
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_ACCEPTED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_ACCEPTED,
                 eventMapper.toParticipantAcceptedEvent(
                         participant,
                         userProfileCacheService.getOrLoad(participant.getUserId())));
@@ -138,7 +138,7 @@ public class ParticipantService {
         }
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_ACCEPTED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_ACCEPTED,
                 eventMapper.toParticipantAcceptedEvent(
                         participant,
                         userProfileCacheService.getOrLoad(participant.getUserId())));
@@ -151,7 +151,7 @@ public class ParticipantService {
                 .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         participant.setStatus(ParticipantStatus.DECLINED);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_DECLINED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_DECLINED,
                 eventMapper.toParticipantDeclinedEvent(
                         participant,
                         userProfileCacheService.getOrLoad(userId),
@@ -177,7 +177,7 @@ public class ParticipantService {
             participant.setRole(ParticipantRole.PARTICIPANT);
         }
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_LEFT,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_LEFT,
                 eventMapper.toParticipantLeftEvent(participant));
     }
 
@@ -196,7 +196,7 @@ public class ParticipantService {
         }
         participant.setSide(ParticipantSide.OBSERVER);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_KICKED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_KICKED,
                 eventMapper.toParticipantKickedEvent(
                         participant,
                         userProfileCacheService.getOrLoad(participant.getUserId())));
@@ -214,7 +214,7 @@ public class ParticipantService {
         participant.setStatus(ParticipantStatus.LEFT);
         participant.setSide(ParticipantSide.OBSERVER);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_UNKICKED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_UNKICKED,
                 eventMapper.toParticipantUnkickedEvent(participant));
     }
 
@@ -229,7 +229,7 @@ public class ParticipantService {
         }
         participant.setRole(ParticipantRole.MODERATOR);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_MODERATOR_ASSIGNED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_MODERATOR_ASSIGNED,
                 eventMapper.toParticipantModeratorAssignedEvent(
                         participant,
                         userProfileCacheService.getOrLoad(participant.getUserId())));
@@ -247,7 +247,7 @@ public class ParticipantService {
         }
         participant.setRole(ParticipantRole.PARTICIPANT);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_MODERATOR_REMOVED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_MODERATOR_REMOVED,
                 eventMapper.toParticipantModeratorRemovedEvent(
                         participant,
                         userProfileCacheService.getOrLoad(participant.getUserId())));
@@ -268,7 +268,7 @@ public class ParticipantService {
         }
         participant.setSide(newSide);
         participantRepository.save(participant);
-        outboxHelper.saveOutbox(debateId, EventType.PARTICIPANT_SIDE_CHANGED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_SIDE_CHANGED,
                 eventMapper.toParticipantSideChangedEvent(
                         participant));
         return debateMapper.toParticipantResponse(participant);
@@ -283,7 +283,7 @@ public class ParticipantService {
                 ? eventMapper.toParticipantJoinedEvent(participant, profile)
                 : eventMapper.toParticipantJoinRequestedEvent(
                         participant, profile, findCreatorAndModeratorIds(participant.getDebate().getId()));
-        outboxHelper.saveOutbox(participant.getDebate().getId(), eventType, event);
+        outboxHelper.saveOutbox(String.valueOf(participant.getDebate().getId()), "debate", eventType, event);
         return debateMapper.toParticipantResponse(participant);
     }
 

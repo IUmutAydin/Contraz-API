@@ -103,6 +103,8 @@ Her servis domain handler'ı `@Order(1)`, global validation/persistence/catch-al
 | `VoteException` | `MVP_CANDIDATE_INELIGIBLE` 444 | 400 | MVP candidate must be an accepted participant |
 | `VoiceException` | `VOICE_PROVIDER_UNAVAILABLE` 450 | 503 | Voice provider is unavailable |
 | `VoiceException` | `VOICE_ACTION_FORBIDDEN` 451 | 403 | You are not allowed to perform this voice action |
+| `ModerationException` | `MODERATION_TARGET_INVALID` 470 | 400 | Moderation target is invalid |
+| `ModerationException` | `MODERATION_EVIDENCE_FAILED` 471 | 500 | Failed to create moderation evidence |
 | Common | `VALIDATION_ERROR` 490 | 400 | Validation failed |
 | Common | `RESOURCE_CONFLICT` 491 | 409 | Resource conflict |
 | Common | `SERVER_ERROR` 492 | 500 | Unexpected server error |
@@ -111,7 +113,7 @@ Her servis domain handler'ı `@Order(1)`, global validation/persistence/catch-al
 | Common | `AUTHENTICATION_REQUIRED` 495 | 401 | Authentication is required |
 | Common | `ACCESS_DENIED` 496 | 403 | Access to this resource is denied |
 
-Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `430–439` Content, `440–449` Vote, `450–459` Voice, `490–499` Common.
+Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `430–439` Content, `440–449` Vote, `450–459` Voice, `470–479` Moderation, `490–499` Common.
 
 `CLUB_SYNC_UNAVAILABLE`, `INVALID_DEBATE_STATUS`, `ONLY_OBSERVER_CAN_VOTE`, `LIVEKIT_API_ERROR`, `DATA_INTEGRITY_ERROR` ve `INTERNAL_ERROR` kaldırılmış veya yeni code'larla değiştirilmiştir. Yerel Club projection'ı bulunamadığında `CLUB_NOT_FOUND` kullanılır.
 
@@ -136,6 +138,11 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | `ClubException` | `MEMBERSHIP_NOT_FOUND` 332 | 404 | Club membership not found |
 | `ClubException` | `MEMBERSHIP_CONFLICT` 333 | 409 | Club membership operation is not allowed |
 | `EmailException` | `EMAIL_SEND_FAILED` 340 | 500 | Failed to send email |
+| `ModerationException` | `MODERATION_REPORT_NOT_FOUND` 350 | 404 | Moderation report not found |
+| `ModerationException` | `MODERATION_ACTION_INVALID` 351 | 400 | Moderation action is invalid |
+| `ModerationException` | `MODERATION_REPORT_STATE_INVALID` 352 | 400 | Moderation report state is invalid |
+| `ModerationException` | `MODERATION_EVIDENCE_FAILED` 353 | 500 | Failed to create moderation evidence |
+| `ModerationException` | `MODERATION_TARGET_INVALID` 354 | 400 | Moderation target is invalid |
 | Common | `VALIDATION_ERROR` 390 | 400 | Validation failed |
 | Common | `RESOURCE_CONFLICT` 391 | 409 | Resource conflict |
 | Common | `SERVER_ERROR` 392 | 500 | Unexpected server error |
@@ -144,7 +151,7 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | Common | `AUTHENTICATION_REQUIRED` 395 | 401 | Authentication is required |
 | Common | `ACCESS_DENIED` 396 | 403 | Access to this resource is denied |
 
-Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `390–399` Common. `ACTIVATION_TOKEN_INVALID` yerine ortak `VERIFICATION_TOKEN_INVALID` kullanılır.
+Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `350–359` Moderation, `390–399` Common. `ACTIVATION_TOKEN_INVALID` yerine ortak `VERIFICATION_TOKEN_INVALID` kullanılır.
 
 ## file-service
 
@@ -164,7 +171,7 @@ Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social,
 | Common | `AUTHENTICATION_REQUIRED` 595 | 401 | Authentication is required |
 | Common | `ACCESS_DENIED` 596 | 403 | Access to this resource is denied |
 
-Kod blokları: `500–509` File, `510–519` Club, `590–599` Common. File projection'ı source of truth olmadığı için ayrıca `CLUB_NOT_FOUND` kullanılmaz.
+Kod blokları: `500–509` File, `510–519` Club, `570–579` Moderation, `590–599` Common. Moderation media cleanup trusted event ile idempotent yürüdüğü için şu an file-service'e özel moderation business code üretilmez. File projection'ı source of truth olmadığı için ayrıca `CLUB_NOT_FOUND` kullanılmaz.
 
 ## notification-service
 
@@ -179,7 +186,7 @@ Kod blokları: `500–509` File, `510–519` Club, `590–599` Common. File proj
 | Common | `AUTHENTICATION_REQUIRED` 695 | 401 | Authentication is required |
 | Common | `ACCESS_DENIED` 696 | 403 | Access to this resource is denied |
 
-Kod blokları: `600–609` Notification, `690–699` Common. Notification limit ve cursor hataları `INVALID_REQUEST` ile eşlenir.
+Kod blokları: `600–609` Notification, `670–679` Moderation, `690–699` Common. Moderation consumer'ı domain exception üretmediği için bu aralık şu an kullanılmaz. Notification limit ve cursor hataları `INVALID_REQUEST` ile eşlenir.
 
 ## Ortak statik mesaj sözleşmesi
 

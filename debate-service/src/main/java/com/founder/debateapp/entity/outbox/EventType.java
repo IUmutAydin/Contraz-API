@@ -28,6 +28,7 @@ import com.founder.debateapp.event.vote.VoteCastEvent;
 import com.founder.debateapp.event.vote.VoteClosedEvent;
 import com.founder.debateapp.event.vote.VoteOpenedEvent;
 import com.founder.debateapp.event.vote.MvpVoteCastEvent;
+import com.founder.debateapp.event.moderation.ModerationReportCreatedEvent;
 
 public enum EventType {
 
@@ -63,7 +64,9 @@ public enum EventType {
 
     CHAT_MESSAGE_SENT(ChatMessageSentEvent.class),
     CHAT_MESSAGE_EDITED(ChatMessageEditedEvent.class),
-    CHAT_MESSAGE_DELETED(ChatMessageDeletedEvent.class);
+    CHAT_MESSAGE_DELETED(ChatMessageDeletedEvent.class),
+
+    MODERATION_REPORT_CREATED(ModerationReportCreatedEvent.class);
 
     private final Class<?> eventClass;
 

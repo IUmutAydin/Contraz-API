@@ -1,6 +1,6 @@
 package com.founder.userservice.exception.handler;
 
-import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.BaseException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.annotation.Order;
@@ -17,13 +17,13 @@ import static com.founder.userservice.exception.handler.BusinessErrorCodes.*;
 @RestControllerAdvice
 @Order(1)
 @RequiredArgsConstructor
-public class UserExceptionHandler {
+public class DomainExceptionHandler {
 
     private final ErrorResponseFactory errorResponseFactory;
 
-    @ExceptionHandler(UserException.class)
+    @ExceptionHandler(BaseException.class)
     public ResponseEntity<ExceptionResponse> handleException(
-            UserException exception, HttpServletRequest request) {
+            BaseException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
                 exception.getErrorCode(), request.getRequestURI());
     }

@@ -84,7 +84,8 @@ class VoteServiceTest {
         voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR));
 
         verify(voteRepository).save(any(Vote.class));
-        verify(outboxHelper).saveOutbox(anyInt(), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CAST), any());
+        verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CAST), any());
     }
 
     @Test
@@ -165,7 +166,8 @@ class VoteServiceTest {
 
         voteService.openVote(1, 1, null);
 
-        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), any());
     }
 
     @Test
@@ -219,7 +221,8 @@ class VoteServiceTest {
         assertThat(outcomeCaptor.getValue().getForVotes()).isEqualTo(5);
         assertThat(outcomeCaptor.getValue().getAgainstVotes()).isEqualTo(3);
         verify(voteCacheService).getCachedVoteCounts(1);
-        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
     }
 
     @Test
@@ -237,7 +240,8 @@ class VoteServiceTest {
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.DRAW);
         assertThat(outcomeCaptor.getValue().getWinningSide()).isNull();
-        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
     }
 
     @Test
@@ -253,7 +257,8 @@ class VoteServiceTest {
         var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateapp.entity.debate.DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
-        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.VOTE_CLOSED), any());
         verify(mvpVoteCacheService, never()).getCachedMvpVotes(anyInt());
     }
 
@@ -331,7 +336,8 @@ class VoteServiceTest {
 
         verify(debateRepository).openVoteIfValid(eq(1), argThat(endsAt -> endsAt != null));
         var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.vote.VoteOpenedEvent.class);
-        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
         assertThat(captor.getValue().voteEndsAt()).isNotNull();
     }
 
@@ -345,7 +351,8 @@ class VoteServiceTest {
 
         verify(debateRepository).openVoteIfValid(eq(1), isNull());
         var captor = ArgumentCaptor.forClass(com.founder.debateapp.event.vote.VoteOpenedEvent.class);
-        verify(outboxHelper).saveOutbox(eq(1), eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(com.founder.debateapp.entity.outbox.EventType.VOTE_OPENED), captor.capture());
         assertThat(captor.getValue().voteEndsAt()).isNull();
     }
 

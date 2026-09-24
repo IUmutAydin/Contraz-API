@@ -3,9 +3,11 @@ package com.founder.debateapp.controller.debate;
 import com.founder.debateapp.dto.request.debate.DebateCreateRequest;
 import com.founder.debateapp.dto.request.debate.DebatePatchRequest;
 import com.founder.debateapp.dto.request.debate.DebateUpdateRequest;
+import com.founder.debateapp.dto.request.moderation.DebateModerationReportRequest;
 import com.founder.debateapp.dto.response.debate.DebateDetailResponse;
 import com.founder.debateapp.dto.response.debate.DebateListResponse;
 import com.founder.debateapp.dto.response.debate.TagResponse;
+import com.founder.debateapp.dto.response.moderation.DebateModerationReportAcceptedResponse;
 import com.founder.debateapp.entity.debate.DebateFormat;
 import com.founder.debateapp.entity.debate.DebateStatus;
 import com.founder.debateapp.entity.debate.DebateVisibility;
@@ -13,6 +15,7 @@ import com.founder.debateapp.security.UserPrincipal;
 import com.founder.debateapp.service.core.debate.DebateService;
 import com.founder.debateapp.service.query.DebateQueryService;
 import com.founder.debateapp.service.core.tag.TagService;
+import com.founder.debateapp.service.moderation.DebateReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,6 +40,7 @@ public class DebateController {
     private final DebateService debateService;
     private final DebateQueryService debateQueryService;
     private final TagService tagService;
+    private final DebateReportService reportService;
 
     @Operation(summary = "Create a new debate")
     @PostMapping
@@ -122,5 +126,15 @@ public class DebateController {
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
         return ResponseEntity.ok(debateQueryService.detail(id, currentUser.id()));
+    }
+
+    @Operation(summary = "Report a debate")
+    @PostMapping("/{id}/reports")
+    public ResponseEntity<DebateModerationReportAcceptedResponse> report(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @RequestBody @Valid DebateModerationReportRequest request) {
+        return ResponseEntity.accepted()
+                .body(reportService.reportDebate(currentUser.id(), id, request));
     }
 }

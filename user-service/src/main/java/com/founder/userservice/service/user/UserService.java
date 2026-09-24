@@ -8,15 +8,17 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
-import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
 import com.founder.userservice.mapper.user.UserMapper;
+import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.authentication.TokenRepository;
 import com.founder.userservice.repository.profile.UserProfileRepository;
+import com.founder.userservice.service.authentication.RefreshTokenService;
 import com.founder.userservice.service.email.EmailService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
@@ -26,6 +28,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Service
@@ -33,6 +36,7 @@ import java.time.LocalDateTime;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final UserProfileRepository userProfileRepository;
     private final TokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -40,6 +44,7 @@ public class UserService {
     private final OutboxHelper outboxHelper;
     private final EventMapper eventMapper;
     private final EmailService emailService;
+    private final RefreshTokenService refreshTokenService;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -51,6 +56,79 @@ public class UserService {
 
     public boolean isUsernameAvailable(String username) {
         return !userRepository.existsByUserName(username);
+    }
+
+    @Transactional
+    public void banUser(Integer userId, Instant lockedUntil) {
+        var user = userRepository.findByIdAndDeletedFalse(userId)
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+        user.setAccountLocked(true);
+        user.setAccountLockedUntil(lockedUntil);
+        userRepository.save(user);
+        refreshTokenService.revokeAll(userId);
+    }
+
+    @Transactional
+    public void banUser(Integer userId, Long durationMs) {
+        if (durationMs != null && durationMs <= 0) {
+            throw new UserException(BusinessErrorCodes.INVALID_PARAMETER);
+        }
+        Instant lockedUntil = durationMs == null ? null : Instant.now().plusMillis(durationMs);
+        banUser(userId, lockedUntil);
+    }
+
+    @Transactional
+    public void unbanUser(Integer userId) {
+        var user = userRepository.findByIdAndDeletedFalse(userId)
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+        user.setAccountLocked(false);
+        user.setAccountLockedUntil(null);
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public void grantAdminRole(Integer userId) {
+        var user = userRepository.findByIdAndDeletedFalse(userId)
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+
+        if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName()))) {
+            return;
+        }
+
+        var adminRole = roleRepository.findByName("ADMIN")
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.SERVER_ERROR));
+        user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()));
+        user.getRoles().add(adminRole);
+        userRepository.save(user);
+        refreshTokenService.revokeAll(userId);
+    }
+
+    @Transactional
+    public void grantModeratorRole(Integer userId) {
+        var user = userRepository.findByIdAndDeletedFalse(userId)
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+
+        if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())
+                || "MODERATOR".equals(role.getName()))) {
+            return;
+        }
+
+        var moderatorRole = roleRepository.findByName("MODERATOR")
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.SERVER_ERROR));
+        user.getRoles().add(moderatorRole);
+        userRepository.save(user);
+        refreshTokenService.revokeAll(userId);
+    }
+
+    @Transactional
+    public void revokeModeratorRole(Integer userId) {
+        var user = userRepository.findByIdAndDeletedFalse(userId)
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+
+        if (user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()))) {
+            userRepository.save(user);
+            refreshTokenService.revokeAll(userId);
+        }
     }
 
     @Transactional(readOnly = true)

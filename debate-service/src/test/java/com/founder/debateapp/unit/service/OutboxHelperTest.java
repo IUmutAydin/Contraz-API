@@ -36,7 +36,7 @@ class OutboxHelperTest {
         var json = "{\"value\":\"data\"}";
         when(objectMapper.writeValueAsString(payload)).thenReturn(json);
 
-        outboxHelper.saveOutbox(1, EventType.DEBATE_CREATED, payload);
+        outboxHelper.saveOutbox("1", "debate", EventType.DEBATE_CREATED, payload);
 
         var captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(captor.capture());
@@ -53,7 +53,7 @@ class OutboxHelperTest {
         when(objectMapper.writeValueAsString(payload)).thenThrow(new JsonProcessingException("boom") {});
 
         assertThatThrownBy(() ->
-                outboxHelper.saveOutbox(2, EventType.VOTE_CAST, payload))
+                outboxHelper.saveOutbox("2", "debate", EventType.VOTE_CAST, payload))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Failed to serialize outbox payload");
         verify(outboxEventRepository, never()).save(any());

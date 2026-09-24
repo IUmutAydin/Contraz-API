@@ -52,7 +52,7 @@ public class VoteService {
             vote.setSide(request.side());
             voteRepository.save(vote);
 
-            outboxHelper.saveOutbox(debateId, EventType.VOTE_CAST,
+            outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.VOTE_CAST,
                     eventMapper.toVoteCastEvent(vote, previousSide));
         } else {
             var vote = Vote.builder()
@@ -62,7 +62,7 @@ public class VoteService {
                     .build();
             voteRepository.save(vote);
 
-            outboxHelper.saveOutbox(debateId, EventType.VOTE_CAST,
+            outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.VOTE_CAST,
                     eventMapper.toVoteCastEvent(vote));
         }
     }
@@ -78,7 +78,7 @@ public class VoteService {
             throw new VoteException(BusinessErrorCodes.VOTING_STATE_INVALID);
         }
 
-        outboxHelper.saveOutbox(debateId, EventType.VOTE_OPENED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.VOTE_OPENED,
                 new VoteOpenedEvent(debateId, "OPEN", voteEndsAt));
     }
 
@@ -100,7 +100,7 @@ public class VoteService {
         }
         outcomeRepository.save(outcome);
 
-        outboxHelper.saveOutbox(debateId, EventType.VOTE_CLOSED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.VOTE_CLOSED,
                 new VoteClosedEvent(debateId, "COMPLETED"));
     }
 

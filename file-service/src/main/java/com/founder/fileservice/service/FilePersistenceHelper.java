@@ -99,6 +99,7 @@ public class FilePersistenceHelper {
     public void softDeleteProfilePictureById(Integer id) {
         profilePictureRepository.findById(id).ifPresent(m -> {
             m.setDeleted(true);
+            m.setStatus(FileStatus.DELETED);
             profilePictureRepository.save(m);
         });
     }
@@ -160,6 +161,7 @@ public class FilePersistenceHelper {
                 })
                 .orElse(false);
     }
+
 
     @Transactional
     public void markClubBannerAsFailed(Integer id) {

@@ -36,6 +36,7 @@ api.contraz.app/swagger-ui.html (dev)
 | Presence | Presence | /presence/* | debate-service | 09-presence.md |
 | Profil Resmi ve Club Banner | Profile Pictures, Club Banner | /files/profile-pictures/*, /files/clubs/* | file-service | 05-file-upload.md, 11-clubs.md |
 | Notifications | Notifications | /notifications/* | notification-service | 10-client-social-and-notifications.md |
+| Moderation | Moderation | /admin/moderation/*, /users/{id}/*/reports, /clubs/{id}/reports, /debates/{id}/*/reports | user-service, debate-service | 12-moderation-and-reporting.md |
 | WebSocket | — (Swagger'da yok) | /ws/debate, /ws/notifications | debate-service, notification-service | 08-websocket.md, 10-client-social-and-notifications.md |
 
 ## Auth
@@ -59,6 +60,7 @@ Detay: 08-websocket.md — Server-push-only mimarisi, client STOMP üzerinden me
 | WS bağlantı kurma | 08-websocket.md (bir kez) |
 | Social Graph ve profil ilişkileri | 10-client-social-and-notifications.md |
 | Notification inbox ve notification WS | 10-client-social-and-notifications.md |
+| Report oluşturma ve moderation admin akışı | 12-moderation-and-reporting.md |
 | Error handling | 07-error-codes.md (lookup) |
 | Genel kural kontrolü | 06-business-rules.md (checklist) |
 
@@ -68,3 +70,4 @@ Detay: 08-websocket.md — Server-push-only mimarisi, client STOMP üzerinden me
 - 09-presence.md — Presence (online/offline) + depletion timer
 - 10-client-social-and-notifications.md — Social Graph ve notification client sync akışları
 - 11-clubs.md — Club, club membership, club-scope debate ve banner kapsamı
+- 12-moderation-and-reporting.md — Report, evidence, admin action ve moderation notification sözleşmesi

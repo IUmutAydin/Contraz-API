@@ -3,7 +3,7 @@ package com.founder.userservice.service.social;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.social.FollowRelation;
-import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.error.social.SocialException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.event.social.UserBlockedEvent;

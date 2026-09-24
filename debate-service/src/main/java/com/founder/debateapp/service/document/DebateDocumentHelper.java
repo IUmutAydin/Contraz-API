@@ -79,6 +79,11 @@ public class DebateDocumentHelper {
         return ensureSideParticipant(debateId, userId);
     }
 
+    public ParticipantItem ensureLiveAccepted(Integer debateId, Integer userId) {
+        requireLive(debateId);
+        return ensureAccepted(debateId, userId);
+    }
+
     private void requireLive(Integer debateId) {
         var session = sessionService.findByDebateIdOrThrow(debateId);
         if (!"LIVE".equals(session.getStatus())) {

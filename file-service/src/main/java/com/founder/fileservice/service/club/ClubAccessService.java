@@ -41,4 +41,11 @@ public class ClubAccessService {
             throw new ClubException(BusinessErrorCodes.CLUB_ACCESS_FORBIDDEN);
         }
     }
+
+    @Transactional(readOnly = true)
+    public Integer findCreatorUserId(Integer clubId) {
+        return repository.findByClubIdAndStatusAndRoleAndDeletedFalse(clubId, "ACCEPTED", "CREATOR")
+                .map(ClubMembershipAccess::getUserId)
+                .orElse(null);
+    }
 }

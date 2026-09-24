@@ -12,6 +12,9 @@ public interface ClubMembershipAccessRepository extends JpaRepository<ClubMember
 
     Optional<ClubMembershipAccess> findByClubIdAndUserId(Integer clubId, Integer userId);
 
+    Optional<ClubMembershipAccess> findByClubIdAndStatusAndRoleAndDeletedFalse(
+            Integer clubId, String status, String role);
+
     boolean existsByClubIdAndUserIdAndStatusAndRoleIn(Integer clubId, Integer userId, String status,
                                                        java.util.Collection<String> roles);
 

@@ -20,6 +20,7 @@ import com.founder.notificationservice.event.participant.ParticipantModeratorAss
 import com.founder.notificationservice.event.participant.ParticipantModeratorRemovedNotificationEvent;
 import com.founder.notificationservice.event.participant.ParticipantSideChangedNotificationEvent;
 import com.founder.notificationservice.event.social.UserFollowedNotificationEvent;
+import com.founder.notificationservice.event.moderation.ModerationNotificationEvent;
 
 public enum EventType {
     DEBATE_STARTED(DebateStartedNotificationEvent.class),
@@ -41,7 +42,8 @@ public enum EventType {
     CLUB_MEMBER_KICKED(ClubMemberKickedNotificationEvent.class),
     CLUB_MEMBER_MODERATOR_ASSIGNED(ClubMemberModeratorAssignedNotificationEvent.class),
     CLUB_MEMBER_MODERATOR_REMOVED(ClubMemberModeratorRemovedNotificationEvent.class),
-    USER_FOLLOWED(UserFollowedNotificationEvent.class);
+    USER_FOLLOWED(UserFollowedNotificationEvent.class),
+    MODERATION_NOTIFICATION(ModerationNotificationEvent.class);
 
     private final Class<?> eventClass;
 

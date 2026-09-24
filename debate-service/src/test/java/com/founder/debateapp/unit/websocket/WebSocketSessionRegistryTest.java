@@ -10,6 +10,7 @@ import org.springframework.web.socket.WebSocketSession;
 
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -54,6 +55,25 @@ class WebSocketSessionRegistryTest {
         registry.close(42, 10, CloseStatus.NORMAL);
 
         verify(session, never()).close(CloseStatus.NORMAL);
+    }
+
+    @Test
+    void hasDebate_boundSession_shouldReturnTrue() {
+        var registry = new WebSocketSessionRegistry();
+        when(session.getAttributes()).thenReturn(Map.of("userId", 42));
+        when(session.getId()).thenReturn("session-42");
+
+        registry.register(session);
+        registry.bindDebate(42, "session-42", 10);
+
+        assertThat(registry.hasDebate(10)).isTrue();
+    }
+
+    @Test
+    void hasDebate_withoutBoundSession_shouldReturnFalse() {
+        var registry = new WebSocketSessionRegistry();
+
+        assertThat(registry.hasDebate(10)).isFalse();
     }
 
     @Test

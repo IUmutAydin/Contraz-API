@@ -361,6 +361,42 @@ class ProfileControllerIT extends BaseIT {
     }
 
     @Test
+    void getPublicProfile_lockedUser_returnsUserNotFound() throws Exception {
+        var requester = saveUser("requester@example.com", "Requesting", "User");
+        var locked = saveUser("locked@example.com", "Locked", "User");
+        locked.setAccountLocked(true);
+        userRepository.save(locked);
+
+        mockMvc.perform(get("/users/{id}/profile", locked.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.businessErrorCode").value(310))
+                .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("User not found"));
+    }
+
+    @Test
+    void getPublicProfile_deletedUser_returnsUserNotFound() throws Exception {
+        var requester = saveUser("requester@example.com", "Requesting", "User");
+        var deleted = saveUser("deleted@example.com", "Deleted", "User");
+        deleted.setDeleted(true);
+        userRepository.save(deleted);
+
+        mockMvc.perform(get("/users/{id}/profile", deleted.getId())
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", requester.getId().toString())
+                        .header("X-User-Email", requester.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.businessErrorCode").value(310))
+                .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("User not found"));
+    }
+
+    @Test
     void getPublicProfile_userWithoutProfile_returns200() throws Exception {
         var user = saveUser("noprofile@test.com", "No", "Profile");
 

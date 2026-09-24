@@ -114,7 +114,7 @@ class ChatServiceTest {
         assertThat(result.user().userId()).isEqualTo(10);
         assertThat(result.user().firstName()).isEqualTo("John");
         assertThat(result.deleted()).isFalse();
-        verify(helper).ensureAccepted(1, 10);
+        verify(helper).ensureLiveAccepted(1, 10);
         verify(helper).resolveUserEmbed(10);
         verify(repository).save(any(DebateMessageDocument.class));
         verify(documentMapper).toChatMessageResponse(any(DebateMessageDocument.class));
@@ -161,12 +161,22 @@ class ChatServiceTest {
 
     @Test
     void sendMessage_notParticipant_shouldThrow() {
-        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureAccepted(99, 10);
+        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureLiveAccepted(99, 10);
 
         assertThatThrownBy(() -> service.sendMessage(99, 10, new ChatMessageRequest("Hello", null)))
                 .isInstanceOf(ParticipantException.class);
 
-        verify(helper).ensureAccepted(99, 10);
+        verify(helper).ensureLiveAccepted(99, 10);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void sendMessage_nonLiveDebate_shouldThrowDebateNotLive() {
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).ensureLiveAccepted(1, 10);
+
+        assertThatThrownBy(() -> service.sendMessage(1, 10, new ChatMessageRequest("Hello", null)))
+                .isInstanceOf(DebateException.class);
+
         verify(repository, never()).save(any());
     }
 
@@ -185,7 +195,7 @@ class ChatServiceTest {
 
         assertThat(result.content()).isEqualTo("edited content");
         assertThat(result.messageId()).isEqualTo("msg-1");
-        verify(helper).ensureAccepted(1, 10);
+        verify(helper).ensureLiveAccepted(1, 10);
         verify(repository).updateMessageContent(eq(1), eq("msg-1"), eq("edited content"), any());
         verify(wsPublisher).publishToDebate(eq(1), eq("CHAT_MESSAGE_EDITED"), any(ChatMessageResponse.class));
     }
@@ -231,10 +241,21 @@ class ChatServiceTest {
 
     @Test
     void editMessage_notParticipant_shouldThrowNotParticipant() {
-        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureAccepted(99, 10);
+        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureLiveAccepted(99, 10);
 
         assertThatThrownBy(() -> service.editMessage(99, "msg-1", 10, new ChatMessageEditRequest("edited")))
                 .isInstanceOf(ParticipantException.class);
+
+        verify(repository, never()).findByMessageId(anyInt(), anyString());
+    }
+
+    @Test
+    void editMessage_nonLiveDebate_shouldThrowDebateNotLive() {
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).ensureLiveAccepted(1, 10);
+
+        assertThatThrownBy(() -> service.editMessage(
+                1, "msg-1", 10, new ChatMessageEditRequest("edited")))
+                .isInstanceOf(DebateException.class);
 
         verify(repository, never()).findByMessageId(anyInt(), anyString());
     }
@@ -247,10 +268,44 @@ class ChatServiceTest {
 
         service.deleteMessage(1, "msg-1", 10);
 
-        verify(helper).ensureAccepted(1, 10);
+        verify(helper).ensureLiveAccepted(1, 10);
         verify(repository).findByMessageId(1, "msg-1");
         verify(repository).softDeleteMessage(1, "msg-1");
         verify(wsPublisher).publishToDebate(eq(1), eq("CHAT_MESSAGE_DELETED"), anyMap());
+    }
+
+    @Test
+    void deleteByAdmin_success_shouldSoftDeleteWithoutWebSocketPublish() {
+        var existingMsg = buildMessage("msg-1", 10);
+        when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(existingMsg));
+
+        service.deleteByAdmin(1, "msg-1");
+
+        verify(repository).softDeleteMessage(1, "msg-1");
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
+    }
+
+    @Test
+    void deleteMessage_nonLiveDebate_shouldThrowDebateNotLive() {
+        doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).ensureLiveAccepted(1, 10);
+
+        assertThatThrownBy(() -> service.deleteMessage(1, "msg-1", 10))
+                .isInstanceOf(DebateException.class);
+
+        verify(repository, never()).softDeleteMessage(anyInt(), anyString());
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
+    }
+
+    @Test
+    void restoreMessage_success_shouldRestoreWithoutWebSocketPublish() {
+        var deletedMsg = buildMessage("msg-1", 10);
+        deletedMsg.setDeleted(true);
+        when(repository.findByMessageId(1, "msg-1")).thenReturn(Optional.of(deletedMsg));
+
+        service.restoreMessage(1, "msg-1");
+
+        verify(repository).restoreMessage(1, "msg-1");
+        verify(wsPublisher, never()).publishToDebate(anyInt(), anyString(), any());
     }
 
     @Test
@@ -276,7 +331,7 @@ class ChatServiceTest {
 
     @Test
     void deleteMessage_notParticipant_shouldThrowNotParticipant() {
-        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureAccepted(99, 10);
+        doThrow(new ParticipantException(PARTICIPATION_REQUIRED)).when(helper).ensureLiveAccepted(99, 10);
 
         assertThatThrownBy(() -> service.deleteMessage(99, "msg-1", 10))
                 .isInstanceOf(ParticipantException.class);

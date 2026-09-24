@@ -12,6 +12,7 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByEmail(String email);
+    Optional<User> findByIdAndDeletedFalse(Integer id);
     boolean existsByEmail(String email);
     boolean existsByUserName(String userName);
 
@@ -20,7 +21,12 @@ public interface UserRepository extends JpaRepository<User, Integer> {
             SELECT u FROM User u
             WHERE u.deleted = false
               AND u.enabled = true
-              AND u.accountLocked = false
+              AND (
+                    u.accountLocked = false
+                 OR (u.accountLocked = true
+                     AND u.accountLockedUntil IS NOT NULL
+                     AND u.accountLockedUntil <= CURRENT_TIMESTAMP)
+              )
               AND (
                     LOWER(u.userName) LIKE LOWER(CONCAT('%', :query, '%'))
                  OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%'))

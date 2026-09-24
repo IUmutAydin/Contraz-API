@@ -73,7 +73,7 @@ public class DebateService {
 
         incrementTagUsage(debate.getTags());
 
-        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CREATED,
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_CREATED,
                 eventMapper.toDebateCreatedEvent(debate, creatorParticipant.getId()));
 
         return debateMapper.toResponse(debate);
@@ -99,7 +99,7 @@ public class DebateService {
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
-        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_UPDATED,
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_UPDATED,
                 eventMapper.toDebateUpdatedEvent(debate));
 
         return debateMapper.toResponse(debate);
@@ -126,7 +126,7 @@ public class DebateService {
         enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
-        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_UPDATED,
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_UPDATED,
                 eventMapper.toDebateUpdatedEvent(debate));
 
         return debateMapper.toResponse(debate);
@@ -143,8 +143,40 @@ public class DebateService {
         debate.setDeleted(true);
         debateRepository.save(debate);
 
-        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_DELETED,
-                new DebateDeletedEvent(debate.getId()));
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_DELETED,
+                DebateDeletedEvent.builder().debateId(debate.getId()).build());
+    }
+
+    @Transactional
+    public void deleteByAdmin(Integer debateId) {
+        var debate = debateRepository.findById(debateId)
+                .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
+        if (debate.isDeleted()) {
+            return;
+        }
+
+        decrementTagUsage(debate.getTags());
+        debate.setDeleted(true);
+        debateRepository.save(debate);
+
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_DELETED,
+                DebateDeletedEvent.builder().debateId(debate.getId()).build());
+    }
+
+    @Transactional
+    public void restore(Integer debateId) {
+        var debate = debateRepository.findById(debateId)
+                .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
+        if (!debate.isDeleted()) {
+            return;
+        }
+
+        incrementTagUsage(debate.getTags());
+        debate.setDeleted(false);
+        debateRepository.save(debate);
+
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_UPDATED,
+                eventMapper.toDebateUpdatedEvent(debate));
     }
 
     @Transactional
@@ -157,7 +189,7 @@ public class DebateService {
             throw new DebateException(DEBATE_STATE_INVALID);
         }
 
-        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_STARTED,
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_STARTED,
                 eventMapper.toDebateStartedEvent(
                         debate, now, recipientUserIds(debate)));
     }
@@ -187,7 +219,7 @@ public class DebateService {
             outcomeRepository.save(outcome);
         }
 
-        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_COMPLETED,
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_COMPLETED,
                 eventMapper.toDebateCompletedEvent(
                         debate, now, recipientUserIds(debate)));
     }
@@ -204,7 +236,7 @@ public class DebateService {
         debate.setVoteStatus(VoteStatus.CLOSED);
         debateRepository.save(debate);
 
-        outboxHelper.saveOutbox(debate.getId(), EventType.DEBATE_CANCELLED,
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_CANCELLED,
                 eventMapper.toDebateCancelledEvent(
                         debate, recipientUserIds(debate)));
     }
@@ -230,7 +262,7 @@ public class DebateService {
         if (debate == null) {
             throw new IllegalStateException("Debate not found after depletion");
         }
-        outboxHelper.saveOutbox(debateId, EventType.DEBATE_DEPLETED,
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.DEBATE_DEPLETED,
                 eventMapper.toDebateDepletedEvent(
                         debate, now, recipientUserIds(debate)));
     }

@@ -242,6 +242,21 @@ class ClubBannerServiceTest {
         verify(s3Service, never()).deleteFile(anyString());
     }
 
+    @Test
+    void deleteBanner_forModeration_deletesWithoutManagerCheck() {
+        var metadata = pendingMetadata(12, 7, 1, "clubs/7/banner");
+        metadata.setStatus(FileStatus.COMPLETED);
+        when(persistenceHelper.findActiveClubBanner(7)).thenReturn(Optional.of(metadata));
+        when(persistenceHelper.deleteClubBannerAndPublish(eq(12), any(ClubBannerDeletedEvent.class)))
+                .thenReturn(true);
+
+        clubBannerService.deleteBanner(7);
+
+        verify(clubAccessService, never()).requireManager(anyInt(), anyInt());
+        verify(s3Service).deleteFile(metadata.getObjectKey());
+        verify(persistenceHelper).deleteClubBannerAndPublish(eq(12), any(ClubBannerDeletedEvent.class));
+    }
+
     private ClubBannerMetadata pendingMetadata(Integer id, Integer clubId, Integer userId, String objectKey) {
         return ClubBannerMetadata.builder()
                 .id(id)

@@ -91,4 +91,12 @@ public class DebateMessageMongoRepository {
                 .set("deleted", true),
                 DebateMessageDocument.class);
     }
+
+    public void restoreMessage(Integer debateId, String messageId) {
+        var query = Query.query(Criteria.where("session.debateId").is(debateId)
+                .and("messageId").is(messageId));
+        mongoTemplate.updateFirst(query, new Update()
+                .set("deleted", false),
+                DebateMessageDocument.class);
+    }
 }

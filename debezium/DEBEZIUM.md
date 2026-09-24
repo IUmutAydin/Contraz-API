@@ -131,7 +131,11 @@ Aggregate type değerleri topic'e şu şekilde route edilir:
 | user-service | `user` | `user.events` |
 | user-service | `social` | `social.events` |
 | user-service | `club` | `club.events` |
+| user-service | `moderation` | `moderation.events` |
+| user-service | `moderation.debate` | `moderation.debate.events` |
+| user-service | `moderation.file` | `moderation.file.events` |
 | debate-service | `debate` | `debate.events` |
+| debate-service | `moderation` | `moderation.events` |
 | file-service | `profile-picture` | `profile-picture.events` |
 | file-service | `club-banner` | `club-banner.events` |
 | notification-service | `notification` | `notification.events` |
@@ -160,6 +164,10 @@ Notification connector'ı `postgres-notification/notification_db` veritabanında
 | notification club sync | `club.events` | `notification-club-sync` |
 | notification debate sync | `debate.events` | `notification-debate-sync` |
 | notification WebSocket sync | `notification.events` | `notification-websocket-sync` |
+| user moderation report sync | `moderation.events` | `user-moderation-sync` |
+| debate moderation content sync | `moderation.debate.events` | `debate-moderation-content-sync` |
+| file moderation content sync | `moderation.file.events` | `file-moderation-content-sync` |
+| notification moderation sync | `moderation.events` | `notification-moderation-sync` |
 
 ---
 

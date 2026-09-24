@@ -1,6 +1,6 @@
-package com.founder.debateapp.exception.handler;
+package com.founder.fileservice.exception.handler;
 
-import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.fileservice.exception.error.BaseException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.annotation.Order;
@@ -11,13 +11,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 @Order(1)
 @RequiredArgsConstructor
-public class DebateExceptionHandler {
+public class DomainExceptionHandler {
 
     private final ErrorResponseFactory errorResponseFactory;
 
-    @ExceptionHandler(DebateException.class)
+    @ExceptionHandler(BaseException.class)
     public ResponseEntity<ExceptionResponse> handleException(
-            DebateException exception, HttpServletRequest request) {
+            BaseException exception, HttpServletRequest request) {
         return errorResponseFactory.response(
                 exception.getErrorCode(), request.getRequestURI());
     }

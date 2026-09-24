@@ -1,9 +1,9 @@
 package com.founder.debateapp.exception.error.voice;
 
-import com.founder.debateapp.exception.error.debate.DebateException;
+import com.founder.debateapp.exception.error.BaseException;
 import com.founder.debateapp.exception.handler.BusinessErrorCodes;
 
-public class VoiceException extends DebateException {
+public class VoiceException extends BaseException {
 
     public VoiceException(BusinessErrorCodes errorCode) {
         super(errorCode);

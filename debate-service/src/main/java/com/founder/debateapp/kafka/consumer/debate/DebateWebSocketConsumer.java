@@ -72,6 +72,9 @@ public class DebateWebSocketConsumer {
 
     @KafkaHandler
     public void handleDebateDeleted(DebateDeletedEvent event) {
+        if (!webSocketSessionRegistry.hasDebate(event.debateId())) {
+            return;
+        }
         wsPublisher.publishToDebate(event.debateId(),
                 "DEBATE_DELETED", wsMapper.toSessionPayload(event));
     }

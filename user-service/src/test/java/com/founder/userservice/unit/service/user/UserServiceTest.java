@@ -6,9 +6,10 @@ import com.founder.userservice.dto.response.user.UserSearchResponse;
 import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
+import com.founder.userservice.entity.role.Role;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
-import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.event.user.UserDeletedEvent;
 import com.founder.userservice.event.user.UserSoftDeletedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
@@ -16,8 +17,10 @@ import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
 import com.founder.userservice.mapper.user.UserMapper;
 import com.founder.userservice.repository.authentication.TokenRepository;
+import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.profile.UserProfileRepository;
+import com.founder.userservice.service.authentication.RefreshTokenService;
 import com.founder.userservice.service.email.EmailService;
 import com.founder.userservice.service.user.UserService;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,7 @@ import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +47,8 @@ class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private RoleRepository roleRepository;
     @Mock
     private UserProfileRepository userProfileRepository;
     @Mock
@@ -57,6 +63,8 @@ class UserServiceTest {
     private EventMapper eventMapper;
     @Mock
     private EmailService emailService;
+    @Mock
+    private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserService userService;
@@ -70,7 +78,53 @@ class UserServiceTest {
                 .password("encodedPassword")
                 .enabled(true)
                 .accountLocked(false)
+                .roles(new ArrayList<>())
                 .build();
+    }
+
+    @Test
+    void grantAdminRole_replacesModeratorRole() {
+        var user = buildUser();
+        user.getRoles().add(Role.builder().name("MODERATOR").build());
+        var adminRole = Role.builder().name("ADMIN").build();
+
+        when(userRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(user));
+        when(roleRepository.findByName("ADMIN")).thenReturn(Optional.of(adminRole));
+
+        userService.grantAdminRole(1);
+
+        assertThat(user.getRoles()).extracting(Role::getName).containsExactly("ADMIN");
+        verify(userRepository).save(user);
+        verify(refreshTokenService).revokeAll(1);
+    }
+
+    @Test
+    void grantModeratorRole_addsModeratorRole() {
+        var user = buildUser();
+        var moderatorRole = Role.builder().name("MODERATOR").build();
+
+        when(userRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(user));
+        when(roleRepository.findByName("MODERATOR")).thenReturn(Optional.of(moderatorRole));
+
+        userService.grantModeratorRole(1);
+
+        assertThat(user.getRoles()).extracting(Role::getName).containsExactly("MODERATOR");
+        verify(userRepository).save(user);
+        verify(refreshTokenService).revokeAll(1);
+    }
+
+    @Test
+    void revokeModeratorRole_removesModeratorRole() {
+        var user = buildUser();
+        user.getRoles().add(Role.builder().name("MODERATOR").build());
+
+        when(userRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(user));
+
+        userService.revokeModeratorRole(1);
+
+        assertThat(user.getRoles()).isEmpty();
+        verify(userRepository).save(user);
+        verify(refreshTokenService).revokeAll(1);
     }
 
     @Test

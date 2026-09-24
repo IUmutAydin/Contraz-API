@@ -27,6 +27,7 @@ import com.founder.notificationservice.event.participant.ParticipantModeratorAss
 import com.founder.notificationservice.event.participant.ParticipantModeratorRemovedNotificationEvent;
 import com.founder.notificationservice.event.participant.ParticipantSideChangedNotificationEvent;
 import com.founder.notificationservice.event.social.UserFollowedNotificationEvent;
+import com.founder.notificationservice.event.moderation.ModerationNotificationEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -81,6 +82,9 @@ public class NotificationEventMapper {
                     payload, ParticipantSideChangedNotificationEvent.class);
             case USER_FOLLOWED -> map(notification, EventType.USER_FOLLOWED,
                     payload, UserFollowedNotificationEvent.class);
+            case MODERATION_WARNING, MODERATION_TEMP_BAN, MODERATION_PERMANENT_BAN ->
+                    map(notification, EventType.MODERATION_NOTIFICATION,
+                    payload, ModerationNotificationEvent.class);
         };
     }
 
@@ -109,6 +113,10 @@ public class NotificationEventMapper {
         set(node, "category", notification.getCategory());
         if (notification.getNotificationType() == NotificationType.USER_FOLLOWED) {
             set(node, "actorUserId", notification.getActorUserId());
+        }
+        if (notification.getCategory() == NotificationCategory.SECURITY) {
+            node.remove(List.of("actionId", "reportId", "targetUserId", "occurredAt", "targetType", "targetId"));
+            set(node, "notificationType", notification.getNotificationType());
         }
         set(node, "createdAt", notification.getCreatedAt());
         set(node, "readAt", notification.getReadAt());

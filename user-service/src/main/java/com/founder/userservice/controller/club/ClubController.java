@@ -3,8 +3,10 @@ package com.founder.userservice.controller.club;
 import com.founder.userservice.dto.request.club.ClubCreateRequest;
 import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
 import com.founder.userservice.dto.request.club.ClubUpdateRequest;
+import com.founder.userservice.dto.request.moderation.ModerationReportRequest;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.dto.response.club.ClubResponse;
+import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.security.UserPrincipal;
@@ -23,6 +25,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -81,6 +84,26 @@ public class ClubController {
         return ResponseEntity.ok(clubService.get(clubId));
     }
 
+    @Operation(summary = "Report a club")
+    @PostMapping("/{clubId}/reports")
+    public ResponseEntity<ModerationReportAcceptedResponse> report(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Club identifier") @PathVariable Integer clubId,
+            @Valid @RequestBody ModerationReportRequest request) {
+        return ResponseEntity.accepted()
+                .body(clubService.report(currentUser.id(), clubId, request));
+    }
+
+    @Operation(summary = "Report a club banner")
+    @PostMapping("/{clubId}/banner/reports")
+    public ResponseEntity<ModerationReportAcceptedResponse> reportBanner(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Club identifier") @PathVariable Integer clubId,
+            @Valid @RequestBody ModerationReportRequest request) {
+        return ResponseEntity.accepted()
+                .body(clubService.reportBanner(currentUser.id(), clubId, request));
+    }
+
     @Operation(summary = "Update a club")
     @PatchMapping("/{clubId}")
     public ResponseEntity<ClubResponse> update(@AuthenticationPrincipal UserPrincipal currentUser,
@@ -94,6 +117,22 @@ public class ClubController {
     public ResponseEntity<Void> delete(@AuthenticationPrincipal UserPrincipal currentUser,
                                        @Parameter(description = "Club identifier") @PathVariable Integer clubId) {
         clubService.delete(currentUser.id(), clubId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Remove a club as an administrator")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    @DeleteMapping("/admin/{clubId}")
+    public ResponseEntity<Void> deleteByAdmin(@PathVariable Integer clubId) {
+        clubService.deleteByAdmin(clubId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Restore a club as an administrator")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    @PostMapping("/admin/{clubId}/restore")
+    public ResponseEntity<Void> restoreByAdmin(@PathVariable Integer clubId) {
+        clubService.restore(clubId);
         return ResponseEntity.noContent().build();
     }
 

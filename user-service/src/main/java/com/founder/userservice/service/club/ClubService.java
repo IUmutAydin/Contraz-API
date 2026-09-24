@@ -1,20 +1,28 @@
 package com.founder.userservice.service.club;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.founder.userservice.dto.request.moderation.ModerationReportRequest;
 import com.founder.userservice.dto.request.club.ClubCreateRequest;
 import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
 import com.founder.userservice.dto.request.club.ClubUpdateRequest;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.dto.response.club.ClubResponse;
+import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
 import com.founder.userservice.entity.club.Club;
 import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
+import com.founder.userservice.entity.moderation.ModerationTargetType;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.event.club.ClubDeletedEvent;
-import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.event.moderation.ClubModerationEvidence;
+import com.founder.userservice.event.moderation.ClubBannerModerationEvidence;
 import com.founder.userservice.exception.error.club.ClubException;
+import com.founder.userservice.exception.error.moderation.ModerationException;
+import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.club.ClubEventMapper;
@@ -23,6 +31,7 @@ import com.founder.userservice.mapper.club.ClubMembershipMapper;
 import com.founder.userservice.repository.club.ClubMembershipRepository;
 import com.founder.userservice.repository.club.ClubRepository;
 import com.founder.userservice.repository.user.UserRepository;
+import com.founder.userservice.service.moderation.ModerationReportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +39,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.MODERATION_EVIDENCE_FAILED;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +55,8 @@ public class ClubService {
     private final ClubMembershipMapper membershipMapper;
     private final ClubEventMapper eventMapper;
     private final OutboxHelper outboxHelper;
+    private final ObjectMapper objectMapper;
+    private final ModerationReportService moderationReportService;
 
     @Transactional
     public ClubResponse create(Integer creatorUserId, ClubCreateRequest request) {
@@ -96,6 +109,72 @@ public class ClubService {
     }
 
     @Transactional
+    public ModerationReportAcceptedResponse report(
+            Integer reporterUserId,
+            Integer clubId,
+            ModerationReportRequest request) {
+        var club = activeClub(clubId);
+        String evidence;
+        try {
+            evidence = objectMapper.writeValueAsString(new ClubModerationEvidence(
+                    club.getId(),
+                    club.getTitle(),
+                    club.getDescription(),
+                    club.getRules(),
+                    club.getBannerRef(),
+                    club.getVisibility(),
+                    club.getCreatorUserId()));
+        } catch (JsonProcessingException exception) {
+            throw new ModerationException(MODERATION_EVIDENCE_FAILED, exception);
+        }
+
+        var requestId = moderationReportService.createReport(
+                reporterUserId,
+                ModerationTargetType.CLUB,
+                String.valueOf(clubId),
+                club.getCreatorUserId(),
+                request.reasonCode(),
+                request.description(),
+                evidence);
+
+        return ModerationReportAcceptedResponse.builder()
+                .requestId(requestId)
+                .build();
+    }
+
+    @Transactional
+    public ModerationReportAcceptedResponse reportBanner(
+            Integer reporterUserId,
+            Integer clubId,
+            ModerationReportRequest request) {
+        var club = activeClub(clubId);
+        if (club.getBannerRef() == null || club.getBannerRef().isBlank()) {
+            throw new ModerationException(BusinessErrorCodes.MODERATION_ACTION_INVALID);
+        }
+
+        String evidence;
+        try {
+            evidence = objectMapper.writeValueAsString(new ClubBannerModerationEvidence(
+                    club.getId(), club.getBannerRef(), club.getCreatorUserId()));
+        } catch (JsonProcessingException exception) {
+            throw new ModerationException(MODERATION_EVIDENCE_FAILED, exception);
+        }
+
+        var requestId = moderationReportService.createReport(
+                reporterUserId,
+                ModerationTargetType.CLUB_BANNER,
+                String.valueOf(clubId),
+                club.getCreatorUserId(),
+                request.reasonCode(),
+                request.description(),
+                evidence);
+
+        return ModerationReportAcceptedResponse.builder()
+                .requestId(requestId)
+                .build();
+    }
+
+    @Transactional
     public ClubResponse update(Integer requesterId, Integer clubId, ClubUpdateRequest request) {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
@@ -118,7 +197,31 @@ public class ClubService {
         club.setDeleted(true);
         clubRepository.save(club);
         outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
-                EventType.CLUB_DELETED, new ClubDeletedEvent(clubId));
+                EventType.CLUB_DELETED, ClubDeletedEvent.builder().clubId(clubId).build());
+    }
+
+    @Transactional
+    public void deleteByAdmin(Integer clubId) {
+        Club club = findClub(clubId);
+        if (club.isDeleted()) {
+            return;
+        }
+        club.setDeleted(true);
+        clubRepository.save(club);
+        outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
+                EventType.CLUB_DELETED, ClubDeletedEvent.builder().clubId(clubId).build());
+    }
+
+    @Transactional
+    public void restore(Integer clubId) {
+        Club club = findClub(clubId);
+        if (!club.isDeleted()) {
+            return;
+        }
+        club.setDeleted(false);
+        clubRepository.save(club);
+        outboxHelper.saveOutbox(String.valueOf(clubId), CLUB_AGGREGATE_TYPE,
+                EventType.CLUB_UPDATED, eventMapper.toUpdatedEvent(club));
     }
 
     @Transactional
@@ -389,6 +492,11 @@ public class ClubService {
 
     private Club activeClub(Integer clubId) {
         return clubRepository.findByIdAndDeletedFalse(clubId)
+                .orElseThrow(() -> new ClubException(BusinessErrorCodes.CLUB_NOT_FOUND));
+    }
+
+    private Club findClub(Integer clubId) {
+        return clubRepository.findById(clubId)
                 .orElseThrow(() -> new ClubException(BusinessErrorCodes.CLUB_NOT_FOUND));
     }
 

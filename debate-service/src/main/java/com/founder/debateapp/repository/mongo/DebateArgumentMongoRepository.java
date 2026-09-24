@@ -91,4 +91,12 @@ public class DebateArgumentMongoRepository {
                 .set("deleted", true),
                 DebateArgumentDocument.class);
     }
+
+    public void restoreArgument(Integer debateId, String argumentId) {
+        var query = Query.query(Criteria.where("session.debateId").is(debateId)
+                .and("argumentId").is(argumentId));
+        mongoTemplate.updateFirst(query, new Update()
+                .set("deleted", false),
+                DebateArgumentDocument.class);
+    }
 }

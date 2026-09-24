@@ -47,6 +47,8 @@ spring:
           com.founder.userservice.event.club.ClubMemberModeratorAssignedEvent:com.founder.fileservice.kafka.inbound.club.ClubMembershipEvent,
           com.founder.userservice.event.club.ClubMemberModeratorRemovedEvent:com.founder.fileservice.kafka.inbound.club.ClubMembershipEvent,
           com.founder.userservice.event.club.ClubDeletedEvent:com.founder.fileservice.kafka.inbound.club.ClubDeletedEvent,
+          com.founder.userservice.event.moderation.ProfilePictureRemovalRequestedEvent:com.founder.fileservice.kafka.inbound.moderation.ProfilePictureRemovalRequestedEvent,
+          com.founder.userservice.event.moderation.ClubBannerRemovalRequestedEvent:com.founder.fileservice.kafka.inbound.moderation.ClubBannerRemovalRequestedEvent,
           com.founder.userservice.event.social.UserFollowedEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.userservice.event.social.UserUnfollowedEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.userservice.event.social.UserBlockedEvent:com.fasterxml.jackson.databind.JsonNode,

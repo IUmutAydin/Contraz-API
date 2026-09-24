@@ -27,4 +27,28 @@ public class TopicConfig {
                 .replicas(replicationFactor)
                 .build();
     }
+
+    @Bean
+    public NewTopic moderationReportEvents() {
+        return TopicBuilder.name("moderation.events")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic moderationDebateEvents() {
+        return TopicBuilder.name("moderation.debate.events")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
+
+    @Bean
+    public NewTopic moderationDebateEventsDlt() {
+        return TopicBuilder.name("moderation.debate.events.DLT")
+                .partitions(3)
+                .replicas(replicationFactor)
+                .build();
+    }
 }

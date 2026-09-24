@@ -87,7 +87,27 @@ public class ArgumentService {
         }
         argumentRepository.softDeleteArgument(debateId, argumentId);
         wsPublisher.publishToDebate(debateId, "ARGUMENT_DELETED",
-                Map.of("argumentId", argumentId, "deletedBy", userId));
+                Map.of("argumentId", argumentId));
+    }
+
+    public void deleteByAdmin(Integer debateId, String argumentId) {
+        var arg = argumentRepository.findByArgumentId(debateId, argumentId)
+                .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
+        if (arg.isDeleted()) {
+            return;
+        }
+
+        argumentRepository.softDeleteArgument(debateId, argumentId);
+    }
+
+    public void restoreArgument(Integer debateId, String argumentId) {
+        var arg = argumentRepository.findByArgumentId(debateId, argumentId)
+                .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
+        if (!arg.isDeleted()) {
+            return;
+        }
+
+        argumentRepository.restoreArgument(debateId, argumentId);
     }
 
     public DebateArgumentDocument findByArgumentIdOrThrow(Integer debateId, String argumentId) {

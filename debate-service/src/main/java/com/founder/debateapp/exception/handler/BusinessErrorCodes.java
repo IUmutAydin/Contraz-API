@@ -39,6 +39,8 @@ public enum BusinessErrorCodes {
     MVP_CANDIDATE_INELIGIBLE(444, BAD_REQUEST, "MVP candidate must be an accepted participant"),
     VOICE_PROVIDER_UNAVAILABLE(450, SERVICE_UNAVAILABLE, "Voice provider is unavailable"),
     VOICE_ACTION_FORBIDDEN(451, FORBIDDEN, "You are not allowed to perform this voice action"),
+    MODERATION_TARGET_INVALID(470, BAD_REQUEST, "Moderation target is invalid"),
+    MODERATION_EVIDENCE_FAILED(471, INTERNAL_SERVER_ERROR, "Failed to create moderation evidence"),
     VALIDATION_ERROR(490, BAD_REQUEST, "Validation failed"),
     RESOURCE_CONFLICT(491, CONFLICT, "Resource conflict"),
     SERVER_ERROR(492, INTERNAL_SERVER_ERROR, "Unexpected server error"),

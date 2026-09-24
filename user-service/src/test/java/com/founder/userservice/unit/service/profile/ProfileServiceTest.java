@@ -4,7 +4,8 @@ import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.dto.response.profile.ProfileResponse;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
-import com.founder.userservice.exception.error.UserException;
+import com.founder.userservice.exception.error.user.UserException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.event.profile.ProfileUpdatedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
@@ -146,8 +147,8 @@ class ProfileServiceTest {
                 .profilePictureId(PROFILE_PICTURE_URL)
                 .build();
 
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
-        when(userProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
+        when(userRepository.findByIdAndDeletedFalse(USER_ID)).thenReturn(Optional.of(user));
+        when(userProfileRepository.findByUserIdAndDeletedFalse(USER_ID)).thenReturn(Optional.of(profile));
         when(socialGraphService.isBlocking(USER_ID, 2)).thenReturn(true);
         when(profileMapper.toRestrictedResponse(profile)).thenReturn(response);
 
@@ -156,5 +157,31 @@ class ProfileServiceTest {
         assertThat(result).isEqualTo(response);
         verify(profileMapper).toRestrictedResponse(profile);
         verify(profileMapper, never()).toResponse(any(UserProfile.class), any());
+    }
+
+    @Test
+    void getPublicProfile_lockedUser_shouldBeHiddenFromOtherUsers() {
+        var user = buildUser();
+        user.setAccountLocked(true);
+        when(userRepository.findByIdAndDeletedFalse(USER_ID)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> profileService.getPublicProfile(USER_ID, 2, PageRequest.of(0, 20)))
+                .isInstanceOf(UserException.class)
+                .hasMessage(BusinessErrorCodes.USER_NOT_FOUND.getMessage());
+
+        verify(userProfileRepository, never()).findByUserIdAndDeletedFalse(anyInt());
+        verifyNoInteractions(socialGraphService, profileMapper);
+    }
+
+    @Test
+    void getPublicProfile_deletedUser_shouldBeHidden() {
+        when(userRepository.findByIdAndDeletedFalse(USER_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> profileService.getPublicProfile(USER_ID, 2, PageRequest.of(0, 20)))
+                .isInstanceOf(UserException.class)
+                .hasMessage(BusinessErrorCodes.USER_NOT_FOUND.getMessage());
+
+        verify(userProfileRepository, never()).findByUserIdAndDeletedFalse(anyInt());
+        verifyNoInteractions(socialGraphService, profileMapper);
     }
 }

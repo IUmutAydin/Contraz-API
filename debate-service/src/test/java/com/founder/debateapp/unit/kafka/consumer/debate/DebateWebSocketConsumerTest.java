@@ -3,6 +3,7 @@ package com.founder.debateapp.unit.kafka.consumer.debate;
 import com.founder.debateapp.dto.response.debate.ParticipantResponse;
 import com.founder.debateapp.event.debate.DebateCancelledEvent;
 import com.founder.debateapp.event.debate.DebateCompletedEvent;
+import com.founder.debateapp.event.debate.DebateDeletedEvent;
 import com.founder.debateapp.event.debate.DebateDepletedEvent;
 import com.founder.debateapp.event.debate.DebateStartedEvent;
 import com.founder.debateapp.event.debate.DebateUpdatedEvent;
@@ -113,6 +114,27 @@ class DebateWebSocketConsumerTest {
         consumer.handleDebateUpdated(event);
 
         verify(wsPublisher).publishToDebate(1, "DEBATE_UPDATED", payload);
+    }
+
+    @Test
+    void handleDebateDeleted_withoutLiveSubscription_shouldNotPublish() {
+        var event = DebateDeletedEvent.builder().debateId(1).build();
+
+        consumer.handleDebateDeleted(event);
+
+        verifyNoInteractions(wsPublisher, wsMapper);
+    }
+
+    @Test
+    void handleDebateDeleted_withLiveSubscription_shouldPublishWithoutActor() {
+        var event = DebateDeletedEvent.builder().debateId(1).build();
+        var payload = new WsSessionPayload(1, null, null, null, null, null, null, null);
+        when(webSocketSessionRegistry.hasDebate(1)).thenReturn(true);
+        when(wsMapper.toSessionPayload(event)).thenReturn(payload);
+
+        consumer.handleDebateDeleted(event);
+
+        verify(wsPublisher).publishToDebate(1, "DEBATE_DELETED", payload);
     }
 
     @Test

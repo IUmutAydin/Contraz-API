@@ -228,6 +228,31 @@ class ClubServiceTest {
     }
 
     @Test
+    void deleteByAdmin_softDeletesClubAndPublishesEvent() {
+        var club = club(ClubVisibility.PUBLIC);
+        when(clubRepository.findById(CLUB_ID)).thenReturn(Optional.of(club));
+
+        clubService.deleteByAdmin(CLUB_ID);
+
+        assertThat(club.isDeleted()).isTrue();
+        verify(clubRepository).save(club);
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(CLUB_ID)), eq("club"), eq(EventType.CLUB_DELETED), any());
+    }
+
+    @Test
+    void restore_deletedClub_makesClubVisibleAndPublishesEvent() {
+        var club = club(ClubVisibility.PUBLIC);
+        club.setDeleted(true);
+        when(clubRepository.findById(CLUB_ID)).thenReturn(Optional.of(club));
+
+        clubService.restore(CLUB_ID);
+
+        assertThat(club.isDeleted()).isFalse();
+        verify(clubRepository).save(club);
+        verify(outboxHelper).saveOutbox(eq(String.valueOf(CLUB_ID)), eq("club"), eq(EventType.CLUB_UPDATED), any());
+    }
+
+    @Test
     void join_publicClubAcceptsNewMemberAndPublishesJoinedEvent() {
         var user = user(MEMBER_ID);
         var club = club(ClubVisibility.PUBLIC);

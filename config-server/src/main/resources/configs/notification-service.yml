@@ -60,7 +60,9 @@ spring:
           com.founder.userservice.event.club.ClubMemberDeclinedEvent:com.founder.notificationservice.kafka.inbound.club.ClubMemberDeclinedEvent,
           com.founder.userservice.event.club.ClubMemberKickedEvent:com.founder.notificationservice.kafka.inbound.club.ClubMemberKickedEvent,
           com.founder.userservice.event.club.ClubMemberModeratorAssignedEvent:com.founder.notificationservice.kafka.inbound.club.ClubMemberModeratorAssignedEvent,
-          com.founder.userservice.event.club.ClubMemberModeratorRemovedEvent:com.founder.notificationservice.kafka.inbound.club.ClubMemberModeratorRemovedEvent
+          com.founder.userservice.event.club.ClubMemberModeratorRemovedEvent:com.founder.notificationservice.kafka.inbound.club.ClubMemberModeratorRemovedEvent,
+          com.founder.debateapp.event.moderation.ModerationReportCreatedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.userservice.event.moderation.ModerationUserActionAppliedEvent:com.founder.notificationservice.kafka.inbound.moderation.ModerationUserActionAppliedEvent
     listener:
       ack-mode: record
   task:

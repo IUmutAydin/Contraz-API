@@ -25,6 +25,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
     private static final String DEBATE_TOPIC = "debate.events";
     private static final String SOCIAL_TOPIC = "social.events";
     private static final String CLUB_TOPIC = "club.events";
+    private static final String MODERATION_TOPIC = "moderation.events";
     private static final String TYPE_HEADER = "__TypeId__";
     private static final String EVENT_ID_HEADER = "__EventId__";
 
@@ -274,6 +275,51 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("sourceUserName", "source-user");
 
         publish(SOCIAL_TOPIC, "3:4", "com.founder.userservice.event.social.UserUnfollowedEvent",
+                UUID.randomUUID(), payload);
+
+        await().atMost(5, SECONDS).untilAsserted(() -> assertThat(notificationRepository.count()).isZero());
+    }
+
+    @Test
+    void moderationUserAction_createsSecurityNotificationWithoutInternalFields() throws Exception {
+        var eventId = UUID.randomUUID();
+        var payload = objectMapper.createObjectNode()
+                .put("actionId", 12)
+                .put("reportId", 8)
+                .put("decision", "TEMP_BAN")
+                .put("category", "PROFILE")
+                .put("targetId", "7")
+                .put("targetUserId", 7)
+                .put("endsAt", "2026-08-25T12:00:00Z")
+                .put("occurredAt", "2026-08-24T12:00:00Z");
+
+        publish(MODERATION_TOPIC, "12",
+                "com.founder.userservice.event.moderation.ModerationUserActionAppliedEvent",
+                eventId, payload);
+
+        await().atMost(30, SECONDS).untilAsserted(() -> {
+            var notification = notificationRepository.findAll().stream().findFirst().orElseThrow();
+            assertThat(notification.getCategory()).isEqualTo(NotificationCategory.SECURITY);
+            assertThat(notification.getNotificationType()).isEqualTo(NotificationType.MODERATION_TEMP_BAN);
+            assertThat(notification.getRecipientUserId()).isEqualTo(7);
+            assertThat(notification.getActorUserId()).isNull();
+            assertThat(notification.getPayload().get("category").asText()).isEqualTo("PROFILE");
+            assertThat(notification.getPayload().has("actionId")).isFalse();
+            assertThat(notification.getPayload().has("reportId")).isFalse();
+            assertThat(notification.getPayload().has("targetUserId")).isFalse();
+        });
+    }
+
+    @Test
+    void moderationReportCreated_isIgnoredByNotificationConsumer() throws Exception {
+        var payload = objectMapper.createObjectNode()
+                .put("requestId", UUID.randomUUID().toString())
+                .put("reporterUserId", 5)
+                .put("category", "DEBATE")
+                .put("targetId", "42");
+
+        publish(MODERATION_TOPIC, "42",
+                "com.founder.debateapp.event.moderation.ModerationReportCreatedEvent",
                 UUID.randomUUID(), payload);
 
         await().atMost(5, SECONDS).untilAsserted(() -> assertThat(notificationRepository.count()).isZero());

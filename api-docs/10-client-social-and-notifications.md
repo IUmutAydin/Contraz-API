@@ -67,6 +67,7 @@ Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data`
 | `DEBATE_STARTED`, `DEBATE_COMPLETED`, `DEBATE_CANCELLED`, `DEBATE_DEPLETED` | İlgili `Debate*NotificationEvent` modeli |
 | `PARTICIPANT_INVITED`, `PARTICIPANT_ACCEPTED`, `PARTICIPANT_JOIN_REQUESTED`, `PARTICIPANT_DECLINED`, `PARTICIPANT_KICKED`, `PARTICIPANT_MODERATOR_ASSIGNED`, `PARTICIPANT_MODERATOR_REMOVED`, `PARTICIPANT_SIDE_CHANGED` | İlgili `Participant*NotificationEvent` modeli |
 | `USER_FOLLOWED` | `UserFollowedNotificationEvent` modeli |
+| `MODERATION_WARNING`, `MODERATION_TEMP_BAN`, `MODERATION_PERMANENT_BAN` | `ModerationNotificationEvent` modeli |
 
 Client envelope'ı `event` alanına göre ayrıştırmalı ve `data` alanını ilgili union/DTO tipine dönüştürmelidir. Yeni bir notification type eklendiğinde yeni event modeli ve discriminator branch eklenir; mevcut modellerin genel map alanına bağımlılığı yoktur.
 
