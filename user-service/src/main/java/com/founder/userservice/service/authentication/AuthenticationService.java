@@ -98,7 +98,7 @@ public class AuthenticationService {
 
         var jwtToken = jwtService.generateToken(claims, user);
         var refreshToken = refreshTokenService.create(user);
-        return new AuthenticationResponse(jwtToken, refreshToken.getToken());
+        return new AuthenticationResponse(jwtToken, refreshToken.getToken(), userMapper.toRoleNames(user.getRoles()));
     }
 
     @Transactional
@@ -111,7 +111,7 @@ public class AuthenticationService {
         claims.put("fullname", user.fullName());
 
         var jwtToken = jwtService.generateToken(claims, user);
-        return new AuthenticationResponse(jwtToken, refreshToken.getToken());
+        return new AuthenticationResponse(jwtToken, refreshToken.getToken(), userMapper.toRoleNames(user.getRoles()));
     }
 
     public void logout(String refreshTokenStr) {

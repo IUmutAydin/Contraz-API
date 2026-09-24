@@ -88,7 +88,7 @@ class UserServiceTest {
         user.getRoles().add(Role.builder().name("MODERATOR").build());
         var adminRole = Role.builder().name("ADMIN").build();
 
-        when(userRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
         when(roleRepository.findByName("ADMIN")).thenReturn(Optional.of(adminRole));
 
         userService.grantAdminRole(1);
@@ -103,7 +103,7 @@ class UserServiceTest {
         var user = buildUser();
         var moderatorRole = Role.builder().name("MODERATOR").build();
 
-        when(userRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
         when(roleRepository.findByName("MODERATOR")).thenReturn(Optional.of(moderatorRole));
 
         userService.grantModeratorRole(1);
@@ -118,13 +118,45 @@ class UserServiceTest {
         var user = buildUser();
         user.getRoles().add(Role.builder().name("MODERATOR").build());
 
-        when(userRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
 
         userService.revokeModeratorRole(1);
 
         assertThat(user.getRoles()).isEmpty();
         verify(userRepository).save(user);
         verify(refreshTokenService).revokeAll(1);
+    }
+
+    @Test
+    void grantAdminRole_existingAdminWithModerator_repairsRoles() {
+        var user = buildUser();
+        user.getRoles().add(Role.builder().name("ADMIN").build());
+        user.getRoles().add(Role.builder().name("MODERATOR").build());
+
+        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
+
+        userService.grantAdminRole(1);
+
+        assertThat(user.getRoles()).extracting(Role::getName).containsExactly("ADMIN");
+        verify(userRepository).save(user);
+        verify(refreshTokenService).revokeAll(1);
+        verifyNoInteractions(roleRepository);
+    }
+
+    @Test
+    void grantModeratorRole_existingAdminWithModerator_removesModerator() {
+        var user = buildUser();
+        user.getRoles().add(Role.builder().name("ADMIN").build());
+        user.getRoles().add(Role.builder().name("MODERATOR").build());
+
+        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
+
+        userService.grantModeratorRole(1);
+
+        assertThat(user.getRoles()).extracting(Role::getName).containsExactly("ADMIN");
+        verify(userRepository).save(user);
+        verify(refreshTokenService).revokeAll(1);
+        verifyNoInteractions(roleRepository);
     }
 
     @Test

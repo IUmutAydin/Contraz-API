@@ -159,11 +159,13 @@ class AuthenticationServiceTest {
         when(auth.getPrincipal()).thenReturn(user);
         when(jwtService.generateToken(anyMap(), eq(user))).thenReturn("jwt-token");
         when(refreshTokenService.create(user)).thenReturn(refreshToken);
+        when(userMapper.toRoleNames(user.getRoles())).thenReturn(List.of("USER", "MODERATOR"));
 
         var response = authenticationService.authenticate(request);
 
         assertThat(response.token()).isEqualTo("jwt-token");
         assertThat(response.refreshToken()).isEqualTo("rt-uuid");
+        assertThat(response.roles()).containsExactly("USER", "MODERATOR");
         verify(refreshTokenService).create(user);
     }
 
@@ -185,11 +187,13 @@ class AuthenticationServiceTest {
 
         when(refreshTokenService.validateAndRotate("old-rt-uuid")).thenReturn(rotatedToken);
         when(jwtService.generateToken(anyMap(), eq(user))).thenReturn("new-jwt");
+        when(userMapper.toRoleNames(user.getRoles())).thenReturn(List.of());
 
         var response = authenticationService.refreshToken("old-rt-uuid");
 
         assertThat(response.token()).isEqualTo("new-jwt");
         assertThat(response.refreshToken()).isEqualTo("new-rt-uuid");
+        assertThat(response.roles()).isEmpty();
         verify(refreshTokenService).validateAndRotate("old-rt-uuid");
     }
 

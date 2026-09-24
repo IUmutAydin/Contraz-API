@@ -88,16 +88,24 @@ public class UserService {
 
     @Transactional
     public void grantAdminRole(Integer userId) {
-        var user = userRepository.findByIdAndDeletedFalse(userId)
+        var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
-        if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName()))) {
+        boolean hasAdminRole = user.getRoles().stream()
+                .anyMatch(role -> "ADMIN".equals(role.getName()));
+        boolean removedModeratorRole = user.getRoles()
+                .removeIf(role -> "MODERATOR".equals(role.getName()));
+
+        if (hasAdminRole) {
+            if (removedModeratorRole) {
+                userRepository.save(user);
+                refreshTokenService.revokeAll(userId);
+            }
             return;
         }
 
         var adminRole = roleRepository.findByName("ADMIN")
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.SERVER_ERROR));
-        user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()));
         user.getRoles().add(adminRole);
         userRepository.save(user);
         refreshTokenService.revokeAll(userId);
@@ -105,11 +113,24 @@ public class UserService {
 
     @Transactional
     public void grantModeratorRole(Integer userId) {
-        var user = userRepository.findByIdAndDeletedFalse(userId)
+        var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
-        if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())
-                || "MODERATOR".equals(role.getName()))) {
+        boolean hasAdminRole = user.getRoles().stream()
+                .anyMatch(role -> "ADMIN".equals(role.getName()));
+        boolean hasModeratorRole = user.getRoles().stream()
+                .anyMatch(role -> "MODERATOR".equals(role.getName()));
+
+        if (hasAdminRole) {
+            if (hasModeratorRole) {
+                user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()));
+                userRepository.save(user);
+                refreshTokenService.revokeAll(userId);
+            }
+            return;
+        }
+
+        if (hasModeratorRole) {
             return;
         }
 
@@ -122,7 +143,7 @@ public class UserService {
 
     @Transactional
     public void revokeModeratorRole(Integer userId) {
-        var user = userRepository.findByIdAndDeletedFalse(userId)
+        var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()))) {

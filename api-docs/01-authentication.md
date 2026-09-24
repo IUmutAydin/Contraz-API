@@ -4,7 +4,7 @@ Register → Activate → Login → Token → Refresh → Logout
 
 1. POST /auth/register     → 202 (aktivasyon kodu email, 10dk)
 2. GET  /auth/activate-account → 200 (hesap aktif)
-3. POST /auth/authenticate → 200 { token, refreshToken }
+3. POST /auth/authenticate → 200 { token, refreshToken, roles }
 4. Authorization: Bearer <token>
 5. POST /auth/refresh      → 200 (rotation)
 6. POST /auth/logout       → 204
@@ -12,7 +12,7 @@ Register → Activate → Login → Token → Refresh → Logout
 Token: Access JWT 15dk, Refresh UUID 7gün
 Diğer: GET /auth/check-username, POST /auth/resend-activation, POST /auth/forgot-password, POST /auth/reset-password
 
-Access JWT içindeki `authorities` claim'i kullanıcının global rollerini taşır. Değerler `USER`, `ADMIN` veya `MODERATOR` olabilir. Client bu claim'i yalnızca UI görünürlüğü ve yönlendirme için kullanabilir; API yetkisi her zaman server tarafından kontrol edilir. Rol değişiminden sonra yeni claim'in alınması için yeniden login veya refresh gerekir.
+Authentication ve refresh response'ları `roles` alanında kullanıcının global rollerini döner. Client UI görünürlüğü için bu alanı kullanmalı; JWT decode etmek zorunda değildir. Access JWT içindeki `authorities` claim'i server yetkilendirmesi için tutulur. API yetkisi her zaman server tarafından kontrol edilir. Rol değişiminden sonra yeni rollerin access token'a yansıması için refresh veya yeniden login gerekir.
 
 Detay: Swagger → Authentication
 Kullanıcı/Profil: Swagger → User / Profile
