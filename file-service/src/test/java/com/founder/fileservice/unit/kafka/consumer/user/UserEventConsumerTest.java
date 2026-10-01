@@ -2,6 +2,8 @@ package com.founder.fileservice.unit.kafka.consumer.user;
 
 import com.founder.fileservice.kafka.consumer.user.UserEventConsumer;
 import com.founder.fileservice.kafka.inbound.user.UserDeletedEvent;
+import com.founder.fileservice.kafka.inbound.user.UserDeactivatedEvent;
+import com.founder.fileservice.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.fileservice.service.FileCleanupService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +26,22 @@ class UserEventConsumerTest {
         userEventConsumer.handleUserDeleted(event);
 
         verify(fileCleanupService).cleanupProfilePicturesByUserId(42);
+    }
+
+    @Test
+    void handleUserDeactivated_keepsFiles() {
+        userEventConsumer.handleUserDeactivated(new UserDeactivatedEvent(42));
+
+        verifyNoInteractions(fileCleanupService);
+    }
+
+    @Test
+    void handleUserReactivated_keepsFiles() {
+        userEventConsumer.handleUserReactivated(new UserReactivatedEvent(
+                42, "john@test.com", "John", "Doe", "johndoe", true,
+                null, null, "pic-1", "Istanbul"));
+
+        verifyNoInteractions(fileCleanupService);
     }
 
     @Test

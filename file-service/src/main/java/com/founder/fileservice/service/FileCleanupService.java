@@ -90,6 +90,7 @@ public class FileCleanupService {
             persistenceHelper.softDeleteProfilePictureById(picture.getId());
             log.info("Cleaned up profile picture for deleted user: fileId={}, userId={}", picture.getId(), userId);
         }
+        persistenceHelper.deleteUserOwnedData(userId);
         if (!pictures.isEmpty()) {
             log.info("Cleaned up {} profile pictures for deleted user: userId={}", pictures.size(), userId);
         }

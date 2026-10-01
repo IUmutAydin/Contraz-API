@@ -1,11 +1,11 @@
-// Tr: UserProfileSyncService unit testleri — 5 Kafka event tipi için MongoDB + Redis sync doğrular
 package com.founder.debateapp.unit.service;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserDeletedEvent;
-import com.founder.debateapp.kafka.inbound.user.UserSoftDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserDeactivatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
@@ -52,18 +52,35 @@ class UserProfileSyncServiceTest {
         var event = new UserUpdatedEvent(1, "a@b.com", "John", "Doe", "johndoe", true);
         var doc = UserProfileDocument.builder().userId(1).build();
         when(documentMapper.toUserProfileDocument(event)).thenReturn(doc);
+        when(userProfileRepository.updateByUserId(doc)).thenReturn(true);
 
         syncService.syncUserUpdated(event);
 
         verify(documentMapper).toUserProfileDocument(event);
-        verify(userProfileRepository).upsertByUserId(doc);
+        verify(userProfileRepository).updateByUserId(doc);
         verify(userProfileRepository).propagateUserUpdate(1, "John", "Doe", "johndoe");
         verify(userProfileCacheService).refreshProfile(1, "John", "Doe", "johndoe", null);
     }
 
     @Test
+    void syncUserUpdated_missingProfile_shouldNotRestoreAnonymizedEmbeds() {
+        var event = new UserUpdatedEvent(1, "a@b.com", "John", "Doe", "johndoe", true);
+        var doc = UserProfileDocument.builder().userId(1).build();
+        when(documentMapper.toUserProfileDocument(event)).thenReturn(doc);
+        when(userProfileRepository.updateByUserId(doc)).thenReturn(false);
+
+        syncService.syncUserUpdated(event);
+
+        verify(userProfileRepository).updateByUserId(doc);
+        verify(userProfileRepository, never()).propagateUserUpdate(any(), any(), any(), any());
+        verifyNoInteractions(userProfileCacheService);
+    }
+
+    @Test
     void syncProfileUpdated_shouldPartialUpdateAndPropagatePicture() {
         var event = new ProfileUpdatedEvent(1, "bio", "edu", "pic-1", "NYC");
+
+        when(userProfileRepository.partialUpdate(1, "bio", "edu", "pic-1", "NYC")).thenReturn(true);
 
         syncService.syncProfileUpdated(event);
 
@@ -76,6 +93,8 @@ class UserProfileSyncServiceTest {
     void syncProfileUpdated_nulls_shouldPassNullsThrough() {
         var event = new ProfileUpdatedEvent(5, null, null, null, null);
 
+        when(userProfileRepository.partialUpdate(5, null, null, null, null)).thenReturn(true);
+
         syncService.syncProfileUpdated(event);
 
         verify(userProfileRepository).partialUpdate(5, null, null, null, null);
@@ -84,18 +103,36 @@ class UserProfileSyncServiceTest {
     }
 
     @Test
-    void syncUserSoftDeleted_shouldMarkDeletedAndAnonymizeAndInvalidate() {
-        var event = new UserSoftDeletedEvent(1);
+    void syncUserDeactivated_shouldMarkDeactivatedAndAnonymizeAndInvalidate() {
+        var event = new UserDeactivatedEvent(1);
 
-        syncService.syncUserSoftDeleted(event);
+        syncService.syncUserDeactivated(event);
 
-        verify(userProfileRepository).markDeleted(1);
+        verify(userProfileRepository).markDeactivated(1);
         verify(userProfileRepository).anonymizeAllEmbeds(1);
         verify(userProfileCacheService).invalidateProfile(1);
     }
 
     @Test
-    void syncUserDeleted_shouldAnonymizeDeleteAndInvalidate() {
+    void syncUserReactivated_shouldRestoreProfileEmbedsAndCache() {
+        var event = new UserReactivatedEvent(
+                1, "john@test.com", "John", "Doe", "johndoe", true,
+                "bio", "education", "pic-1", "Istanbul");
+        when(userProfileRepository.restoreProfile(
+                1, "john@test.com", "John", "Doe", "johndoe", true,
+                "bio", "education", "pic-1", "Istanbul")).thenReturn(true);
+
+        syncService.syncUserReactivated(event);
+
+        verify(userProfileRepository).restoreProfile(
+                1, "john@test.com", "John", "Doe", "johndoe", true,
+                "bio", "education", "pic-1", "Istanbul");
+        verify(userProfileRepository).restoreAllEmbeds(1, "John", "Doe", "johndoe", "pic-1");
+        verify(userProfileCacheService).refreshProfile(1, "John", "Doe", "johndoe", "pic-1");
+    }
+
+    @Test
+    void syncUserDeleted_shouldAnonymizeDeleteAndInvalidateCache() {
         var event = new UserDeletedEvent(1);
 
         syncService.syncUserDeleted(event);

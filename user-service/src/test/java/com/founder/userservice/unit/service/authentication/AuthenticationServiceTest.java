@@ -9,6 +9,7 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.event.user.UserCreatedEvent;
@@ -170,6 +171,43 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void authenticate_deactivatedUser_reactivatesAndPublishesEvent() {
+        var request = new AuthenticationRequest("john@example.com", "Password123");
+        var user = User.builder()
+                .id(1)
+                .email("john@example.com")
+                .firstName("John")
+                .lastName("Doe")
+                .roles(List.of())
+                .enabled(false)
+                .accountStatus(AccountStatus.DEACTIVATED)
+                .build();
+        var auth = mock(Authentication.class);
+        var refreshToken = RefreshToken.builder()
+                .id(1)
+                .token("rt-uuid")
+                .user(user)
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .build();
+
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenReturn(auth);
+        when(auth.getPrincipal()).thenReturn(user);
+        when(jwtService.generateToken(anyMap(), eq(user))).thenReturn("jwt-token");
+        when(refreshTokenService.create(user)).thenReturn(refreshToken);
+        when(userMapper.toRoleNames(user.getRoles())).thenReturn(List.of("USER"));
+
+        var response = authenticationService.authenticate(request);
+
+        assertThat(response.token()).isEqualTo("jwt-token");
+        assertThat(user.getAccountStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(user.isEnabled()).isTrue();
+        verify(userRepository).save(user);
+        verify(outboxHelper).saveOutbox(eq("1"), eq("user"),
+                eq(com.founder.userservice.entity.outbox.EventType.USER_REACTIVATED), any());
+    }
+
+    @Test
     void refreshToken_success() {
         var user = User.builder()
                 .id(1)
@@ -290,7 +328,8 @@ class AuthenticationServiceTest {
 
     @Test
     void resendActivation_alreadyActivated_throwsException() {
-        var user = User.builder().id(1).email("john@example.com").enabled(true).build();
+        var user = User.builder().id(1).email("john@example.com").enabled(true)
+                .accountStatus(AccountStatus.ACTIVE).build();
 
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
 

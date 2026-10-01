@@ -1,6 +1,7 @@
 package com.founder.userservice.dto.response.user;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.founder.userservice.entity.user.AccountStatus;
 import lombok.Builder;
 
 import java.time.LocalDate;
@@ -19,6 +20,8 @@ public record UserResponse(
         String userName,
         @Schema(description = "Whether the account is activated", example = "true")
         boolean enabled,
+        @Schema(description = "Current account lifecycle status", example = "ACTIVE")
+        AccountStatus accountStatus,
         @Schema(description = "User's date of birth", example = "1995-06-15")
         LocalDate birthDate
 ) {}

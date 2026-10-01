@@ -1,6 +1,8 @@
 # Auth Akışı
 
 Register → Activate → Login → Token → Refresh → Logout
+                     ↘ Deactivate → Login ile reactivate
+                     ↘ Permanent delete
 
 1. POST /auth/register     → 202 (aktivasyon kodu email, 10dk)
 2. GET  /auth/activate-account → 200 (hesap aktif)
@@ -9,7 +11,7 @@ Register → Activate → Login → Token → Refresh → Logout
 5. POST /auth/refresh      → 200 (rotation)
 6. POST /auth/logout       → 204
 
-Token: Access JWT 15dk, Refresh UUID 7gün
+Token: Access JWT 15dk, Refresh UUID 7gün. Deactivation sırasında refresh token'lar revoke edilir; access token blacklist tutulmadığı için mevcut access token doğal süresi dolana kadar geçerlidir.
 Diğer: GET /auth/check-username, POST /auth/resend-activation, POST /auth/forgot-password, POST /auth/reset-password
 
 Authentication ve refresh response'ları `roles` alanında kullanıcının global rollerini döner. Client UI görünürlüğü için bu alanı kullanmalı; JWT decode etmek zorunda değildir. Access JWT içindeki `authorities` claim'i server yetkilendirmesi için tutulur. API yetkisi her zaman server tarafından kontrol edilir. Rol değişiminden sonra yeni rollerin access token'a yansıması için refresh veya yeniden login gerekir.
@@ -23,7 +25,8 @@ Kullanıcı/Profil: Swagger → User / Profile
 |----------|------|
 | GET /user/me | Giriş yapan kullanıcının hesabı |
 | PUT / PATCH /user/me | Hesap bilgilerini tam/kısmi güncelle |
-| DELETE /user/me | Hesabı soft-delete et |
+| POST /user/me/deactivate | Hesabı geri alınabilir şekilde dondur |
+| DELETE /user/me | Hesabı parola doğrulamasıyla kalıcı olarak sil |
 | POST /user/me/change-email | Email değişikliği başlat |
 | POST /user/me/confirm-email | Email değişikliğini doğrula |
 | POST /user/me/change-password | Şifre değişikliği başlat |
@@ -32,6 +35,24 @@ Kullanıcı/Profil: Swagger → User / Profile
 | PUT /user/me/profile | Kendi profilini güncelle |
 | GET /users/search | Kullanıcı ara |
 | GET /users/{id}/profile | Aktif ve kilitli olmayan public kullanıcı profilini ve sayfalı takipçi/takip edilen listelerini getir |
+
+## Hesap Durumu ve Silme Akışları
+
+`users.account_status` hesabın lifecycle kaynağıdır. Kullanılabilen değerler:
+
+| Durum | Davranış |
+|---|---|
+| `PENDING_ACTIVATION` | Email aktivasyonu tamamlanmadan login yapılamaz; yalnızca aktivasyon akışı ve aktivasyon kodu yenileme kullanılabilir. |
+| `ACTIVE` | Hesap normal şekilde kullanılabilir; arama ve public kullanıcı sonuçlarında görünür. |
+| `DEACTIVATED` | Hesap dondurulmuştur; arama, public profil, sosyal ve yeni içerik akışlarında görünmez. Profil ve kullanıcıya ait dosya korunur. |
+
+`POST /user/me/deactivate` parola istemez ve `204 No Content` döner. İşlem refresh token'ları revoke eder, downstream servislere `UserDeactivatedEvent` gönderir ve içerik kayıtlarını silmeden görünen kullanıcı alanlarını anonimleştirir. Profile picture dosyası file-service'te tutulur; Redis kullanıcı cache'i anonimleştirilmez, doğrudan invalidate edilir.
+
+Dondurulmuş hesap, mevcut email ve doğru parola ile `POST /auth/authenticate` çağrısında tekrar `ACTIVE` olur ve token çifti döner. Bu akış için email aktivasyon kodu gerekmez. Reaktivasyon mevcut profil ve dosya referanslarını korur; `UserReactivatedEvent` ile debate-service'teki anonim kullanıcı alanları geri yüklenir. Anonimleştirilmiş içerikler yalnızca bu event ile geri yüklenir; sonraki `UserUpdatedEvent` anonim içeriklere eski kullanıcı bilgilerini tekrar yazmaz.
+
+`DELETE /user/me`, request body içindeki mevcut parolayı doğruladıktan sonra kullanıcı kaydını user-service PostgreSQL'inden fiziksel olarak siler ve `204 No Content` döner. Bu işlem geri alınamaz; silinen kullanıcı tekrar login olamaz veya reaktive edilemez. User-service child kayıtları cascade ile temizlenir. Diğer servislerde içerik bütünlüğü korunur: debate içerikleri silinmez, plain `userId` retained content üzerinde korunur ancak görünen profil/yazar alanları anonim kalır; profil projection'ı ve Redis cache'i silinir/invalidate edilir, file-service profil resmi metadata'sını ve S3 nesnesini temizler fakat club banner içeriğini korur, notification-service kullanıcıya ait inbox kayıtlarını temizler.
+
+Deactivated veya fiziksel olarak silinmiş kullanıcılar hiçbir kullanıcı arama/public profil sonucunda görünmemelidir. Downstream consumer'lar ilgili event'leri idempotent işlemeli; gecikmiş `UserUpdatedEvent` silinmiş veya anonimleştirilmiş bir kullanıcı için yeni PII projection'ı oluşturmamalıdır.
 
 Club ve membership endpoint'leri için `11-clubs.md` esas alınmalıdır. Club listesi ve profili membership gerektirmez; private görünürlük yalnız join sonucunu etkiler.
 
@@ -57,12 +78,13 @@ Endpoint başına dönebilecek error code numaraları (sadece numara, açıklama
 | POST /auth/register | 311 (USER_ALREADY_EXISTS) |
 | GET /auth/activate-account | 301 (VERIFICATION_TOKEN_INVALID), 302 (ACCOUNT_ALREADY_ACTIVATED) |
 | POST /auth/authenticate | 300 (BAD_CREDENTIALS), 306 (ACCOUNT_DISABLED), 307 (ACCOUNT_LOCKED) |
-| POST /auth/refresh | 307 (REFRESH_TOKEN_INVALID) |
-| POST /auth/resend-activation | 302 (USER_NOT_FOUND), 304 (ACCOUNT_ALREADY_ACTIVATED) |
-| PUT /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
-| PATCH /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
-| DELETE /user/me | 302 (USER_NOT_FOUND), 306 (INCORRECT_PASSWORD) |
-| PUT /user/me/profile | 302 (USER_NOT_FOUND) |
+| POST /auth/refresh | 305 (REFRESH_TOKEN_INVALID), 306 (ACCOUNT_DISABLED), 307 (ACCOUNT_LOCKED) |
+| POST /auth/resend-activation | 310 (USER_NOT_FOUND), 302 (ACCOUNT_ALREADY_ACTIVATED) |
+| PUT /user/me | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
+| PATCH /user/me | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
+| POST /user/me/deactivate | 310 (USER_NOT_FOUND) |
+| DELETE /user/me | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
+| PUT /user/me/profile | 310 (USER_NOT_FOUND) |
 | POST /user/me/change-email | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
 | POST /user/me/confirm-email | 301 (VERIFICATION_TOKEN_INVALID), 310 (USER_NOT_FOUND) |
 | POST /user/me/change-password | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |

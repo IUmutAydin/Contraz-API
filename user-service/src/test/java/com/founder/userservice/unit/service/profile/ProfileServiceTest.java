@@ -4,6 +4,7 @@ import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.dto.response.profile.ProfileResponse;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.event.profile.ProfileUpdatedEvent;
@@ -52,6 +53,7 @@ class ProfileServiceTest {
                 .email("test@example.com")
                 .password("encoded")
                 .enabled(true)
+                .accountStatus(AccountStatus.ACTIVE)
                 .build();
     }
 
@@ -70,7 +72,7 @@ class ProfileServiceTest {
         var profile = buildProfile(user);
         var updatedEvent = new ProfileUpdatedEvent(USER_ID, "bio", null, PROFILE_PICTURE_URL, null);
 
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(USER_ID, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
         when(userProfileRepository.save(any(UserProfile.class))).thenReturn(profile);
         when(eventMapper.toProfileUpdatedEvent(profile)).thenReturn(updatedEvent);
@@ -90,7 +92,7 @@ class ProfileServiceTest {
         var savedProfile = UserProfile.builder().id(10).user(user).profilePictureId(PROFILE_PICTURE_URL).build();
         var updatedEvent = new ProfileUpdatedEvent(USER_ID, null, null, PROFILE_PICTURE_URL, null);
 
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(USER_ID, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.empty());
         when(userProfileRepository.save(any(UserProfile.class))).thenReturn(firstSave, savedProfile);
         when(eventMapper.toProfileUpdatedEvent(savedProfile)).thenReturn(updatedEvent);
@@ -108,7 +110,7 @@ class ProfileServiceTest {
 
     @Test
     void updateProfilePicture_userNotFound_throwsUserException() {
-        when(userRepository.findById(99)).thenReturn(Optional.empty());
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(99, AccountStatus.ACTIVE)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> profileService.updateProfilePicture(99, PROFILE_PICTURE_URL))
                 .isInstanceOf(UserException.class);
@@ -123,7 +125,7 @@ class ProfileServiceTest {
         var profile = buildProfile(user);
         var updatedEvent = new ProfileUpdatedEvent(USER_ID, "bio", null, PROFILE_PICTURE_URL, null);
 
-        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(USER_ID, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userProfileRepository.findByUserId(USER_ID)).thenReturn(Optional.of(profile));
         when(userProfileRepository.save(any(UserProfile.class))).thenReturn(profile);
         when(eventMapper.toProfileUpdatedEvent(profile)).thenReturn(updatedEvent);
@@ -147,7 +149,7 @@ class ProfileServiceTest {
                 .profilePictureId(PROFILE_PICTURE_URL)
                 .build();
 
-        when(userRepository.findByIdAndDeletedFalse(USER_ID)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(USER_ID, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userProfileRepository.findByUserIdAndDeletedFalse(USER_ID)).thenReturn(Optional.of(profile));
         when(socialGraphService.isBlocking(USER_ID, 2)).thenReturn(true);
         when(profileMapper.toRestrictedResponse(profile)).thenReturn(response);
@@ -163,7 +165,7 @@ class ProfileServiceTest {
     void getPublicProfile_lockedUser_shouldBeHiddenFromOtherUsers() {
         var user = buildUser();
         user.setAccountLocked(true);
-        when(userRepository.findByIdAndDeletedFalse(USER_ID)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(USER_ID, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
 
         assertThatThrownBy(() -> profileService.getPublicProfile(USER_ID, 2, PageRequest.of(0, 20)))
                 .isInstanceOf(UserException.class)
@@ -175,7 +177,7 @@ class ProfileServiceTest {
 
     @Test
     void getPublicProfile_deletedUser_shouldBeHidden() {
-        when(userRepository.findByIdAndDeletedFalse(USER_ID)).thenReturn(Optional.empty());
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(USER_ID, AccountStatus.ACTIVE)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> profileService.getPublicProfile(USER_ID, 2, PageRequest.of(0, 20)))
                 .isInstanceOf(UserException.class)

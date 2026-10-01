@@ -127,7 +127,8 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, so
 | GET | `/user/me` | Header | Kullanıcı bilgisi |
 | PUT | `/user/me` | Header | Full güncelleme |
 | PATCH | `/user/me` | Header | Kısmi güncelleme |
-| DELETE | `/user/me` | Header | Soft/hard delete (?permanent=true) |
+| POST | `/user/me/deactivate` | Header | Hesabı geri alınabilir şekilde dondurur |
+| DELETE | `/user/me` | Header | Parola ile kalıcı hesap silme |
 | GET | `/user/me/profile` | Header | Profil bilgisi |
 | GET | `/users/{id}/profile` | Header | Public profile lookup by user id; requester relationship context içerir |
 | POST | `/users/{id}/follow` | Header | Kullanıcıyı takip et |
@@ -171,7 +172,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, so
 
 | Entity | Key Fields |
 |--------|-----------|
-| User | id, firstName, lastName, userName (unique, NOT NULL), birthDate, email (unique), password, accountLocked, enabled, roles (ManyToMany → Role) |
+| User | id, firstName, lastName, userName (unique, NOT NULL), birthDate, email (unique), password, accountLocked, enabled, accountStatus, roles (ManyToMany → Role) |
 | UserProfile | id, userId, bio, education, location, profilePictureId |
 | Token | id, token, type (TokenType), status (TokenStatus), createdAt, expiresAt, validatedAt, user (ManyToOne → User) |
 | RefreshToken | id, token (UUID), status (TokenStatus), createdAt, expiresAt, user (ManyToOne → User) |
@@ -188,8 +189,9 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, so
 | UserCreatedEvent | register() |
 | UserUpdatedEvent | updateUser(), activate() |
 | ProfileUpdatedEvent | Profil güncelleme, profile-picture event bridge |
-| UserSoftDeletedEvent | delete() (soft, default) |
-| UserDeletedEvent | deletePermanently() (hard, ?permanent=true) |
+| UserDeactivatedEvent | deactivate() |
+| UserReactivatedEvent | Başarılı login ile dondurulmuş hesabın açılması |
+| UserDeletedEvent | deletePermanently() (hard) |
 | UserFollowedEvent | Follow komutu |
 | UserUnfollowedEvent | Unfollow veya block sırasında follow temizliği |
 | UserBlockedEvent | Block komutu |
@@ -215,11 +217,11 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
     → OutboxCleanupScheduler: periodically deletes processed outbox events older than 7 days
 ```
 
-### Soft/Hard Delete
+### Deactivation/Hard Delete
 
-- `DELETE /user/me` (default) → soft delete: `enabled=false`, `deleted=true` → `UserSoftDeletedEvent`
-- `DELETE /user/me?permanent=true` → hard delete: fiziksel silme (password gerekli) → `UserDeletedEvent`
-- Soft delete follow/block kayıtlarını silmez; aktif sosyal sorgular silinmiş ilişkileri dışlar.
+- `POST /user/me/deactivate` → `accountStatus=DEACTIVATED` ve `UserDeactivatedEvent`; login ile `ACTIVE` durumuna döner.
+- `DELETE /user/me` → hard delete: fiziksel silme (password gerekli) → `UserDeletedEvent`.
+- Deactivation follow/block kayıtlarını silmez; aktif sosyal sorgular deactivated kullanıcıları dışlar.
 - Hard delete PostgreSQL `ON DELETE CASCADE` ile sosyal ilişkileri fiziksel olarak temizler.
 - Hard delete PostgreSQL `ON DELETE CASCADE` ile club membership satırlarını da fiziksel olarak temizler; Club kaydı açık kalır.
 - Sosyal ilişki komutları follow/block kayıtlarını fiziksel olarak siler; soft delete ilişki lifecycle'ı olarak kullanılmaz.

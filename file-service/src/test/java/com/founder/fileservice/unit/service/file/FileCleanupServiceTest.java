@@ -183,6 +183,7 @@ class FileCleanupServiceTest {
         verify(s3Service).deleteFile("100/uuid2.png");
         verify(persistenceHelper).softDeleteProfilePictureById(10);
         verify(persistenceHelper).softDeleteProfilePictureById(11);
+        verify(persistenceHelper).deleteUserOwnedData(100);
     }
 
     @Test
@@ -194,6 +195,7 @@ class FileCleanupServiceTest {
 
         verify(s3Service, never()).deleteFile(anyString());
         verify(persistenceHelper, never()).softDeleteProfilePictureById(anyInt());
+        verify(persistenceHelper).deleteUserOwnedData(100);
     }
 
     @Test
@@ -206,6 +208,7 @@ class FileCleanupServiceTest {
         fileCleanupService.cleanupProfilePicturesByUserId(100);
 
         verify(persistenceHelper).softDeleteProfilePictureById(10);
+        verify(persistenceHelper).deleteUserOwnedData(100);
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.profile.UserProfile;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
@@ -74,6 +75,7 @@ public class AuthenticationService {
         user.setRoles(List.of(userRole));
         user.setAccountLocked(false);
         user.setEnabled(false);
+        user.setAccountStatus(AccountStatus.PENDING_ACTIVATION);
 
         userRepository.save(user);
         userProfileRepository.save(UserProfile.builder().user(user).build());
@@ -93,6 +95,13 @@ public class AuthenticationService {
 
         var claims = new HashMap<String, Object>();
         var user = (User) auth.getPrincipal();
+        if (user.getAccountStatus() == AccountStatus.DEACTIVATED) {
+            user.setAccountStatus(AccountStatus.ACTIVE);
+            user.setEnabled(true);
+            userRepository.save(user);
+            outboxHelper.saveOutbox(String.valueOf(user.getId()), "user", EventType.USER_REACTIVATED,
+                    eventMapper.toUserReactivatedEvent(user));
+        }
         claims.put("userId", user.getId());
         claims.put("fullname", user.fullName());
 
@@ -124,6 +133,7 @@ public class AuthenticationService {
         var user = token.getUser();
 
         user.setEnabled(true);
+        user.setAccountStatus(AccountStatus.ACTIVE);
         userRepository.save(user);
 
         token.setStatus(TokenStatus.USED);
@@ -139,7 +149,7 @@ public class AuthenticationService {
         var user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-        if (user.isEnabled()) {
+        if (user.getAccountStatus() != AccountStatus.PENDING_ACTIVATION) {
             throw new AuthenticationException(ACCOUNT_ALREADY_ACTIVATED);
         }
 

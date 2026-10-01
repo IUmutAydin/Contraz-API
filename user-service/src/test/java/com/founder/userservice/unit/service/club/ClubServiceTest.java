@@ -11,6 +11,7 @@ import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
 import com.founder.userservice.entity.outbox.EventType;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.club.ClubException;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
@@ -138,7 +139,8 @@ class ClubServiceTest {
         var club = club(ClubVisibility.PRIVATE);
         var response = ClubResponse.builder().id(CLUB_ID).title("Private Club").memberCount(1).build();
 
-        when(membershipRepository.findParticipatedClubs(MEMBER_ID, ClubMembershipStatus.ACCEPTED, pageable))
+        when(membershipRepository.findParticipatedClubs(
+                MEMBER_ID, ClubMembershipStatus.ACCEPTED, AccountStatus.ACTIVE, pageable))
                 .thenReturn(new PageImpl<>(List.of(club), pageable, 1));
         when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(1L);
         when(clubMapper.toResponse(club, 1L)).thenReturn(response);
@@ -146,7 +148,8 @@ class ClubServiceTest {
         var result = clubService.participated(MEMBER_ID, pageable);
 
         assertThat(result.getContent()).containsExactly(response);
-        verify(membershipRepository).findParticipatedClubs(MEMBER_ID, ClubMembershipStatus.ACCEPTED, pageable);
+        verify(membershipRepository).findParticipatedClubs(
+                MEMBER_ID, ClubMembershipStatus.ACCEPTED, AccountStatus.ACTIVE, pageable);
     }
 
     @Test
@@ -587,7 +590,8 @@ class ClubServiceTest {
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
         when(membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
                 CLUB_ID, List.of(ClubMembershipStatus.INVITED),
-                List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER), pageable))
+                List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER),
+                AccountStatus.ACTIVE, pageable))
                 .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
         when(membershipMapper.toResponse(membership)).thenReturn(response);
 
@@ -596,7 +600,8 @@ class ClubServiceTest {
         assertThat(result.getContent()).containsExactly(response);
         verify(membershipRepository).findAllByClubIdAndStatusInAndRoleIn(
                 CLUB_ID, List.of(ClubMembershipStatus.INVITED),
-                List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER), pageable);
+                List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER),
+                AccountStatus.ACTIVE, pageable);
     }
 
     @Test
@@ -610,7 +615,8 @@ class ClubServiceTest {
                 .build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
         when(membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
-                CLUB_ID, List.of(ClubMembershipStatus.ACCEPTED), List.of(ClubMembershipRole.MODERATOR), pageable))
+                CLUB_ID, List.of(ClubMembershipStatus.ACCEPTED), List.of(ClubMembershipRole.MODERATOR),
+                AccountStatus.ACTIVE, pageable))
                 .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
         when(membershipMapper.toResponse(membership)).thenReturn(response);
 
@@ -619,7 +625,8 @@ class ClubServiceTest {
 
         assertThat(result.getContent()).containsExactly(response);
         verify(membershipRepository).findAllByClubIdAndStatusInAndRoleIn(
-                CLUB_ID, List.of(ClubMembershipStatus.ACCEPTED), List.of(ClubMembershipRole.MODERATOR), pageable);
+                CLUB_ID, List.of(ClubMembershipStatus.ACCEPTED), List.of(ClubMembershipRole.MODERATOR),
+                AccountStatus.ACTIVE, pageable);
     }
 
     @Test
@@ -630,7 +637,7 @@ class ClubServiceTest {
                 .role(ClubMembershipRole.MEMBER).status(ClubMembershipStatus.ACCEPTED).build();
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PUBLIC)));
         when(membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
-                eq(CLUB_ID), anyList(), anyList(), eq(pageable)))
+                eq(CLUB_ID), anyList(), anyList(), eq(AccountStatus.ACTIVE), eq(pageable)))
                 .thenReturn(new PageImpl<>(List.of(membership), pageable, 1));
         when(membershipMapper.toResponse(membership)).thenReturn(response);
 

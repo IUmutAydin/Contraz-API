@@ -1,5 +1,6 @@
 package com.founder.userservice.repository.user;
 
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -14,11 +15,12 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByEmail(String email);
-    Optional<User> findByIdAndDeletedFalse(Integer id);
+    Optional<User> findByIdAndAccountStatusAndEnabledTrue(Integer id, AccountStatus accountStatus);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM User u WHERE u.id = :id AND u.deleted = false")
-    Optional<User> findByIdAndDeletedFalseForUpdate(@Param("id") Integer id);
+    @Query("SELECT u FROM User u WHERE u.id = :id AND u.accountStatus = :accountStatus AND u.enabled = true")
+    Optional<User> findByIdAndAccountStatusAndEnabledTrueForUpdate(@Param("id") Integer id,
+                                                                    @Param("accountStatus") AccountStatus accountStatus);
 
     boolean existsByEmail(String email);
     boolean existsByUserName(String userName);
@@ -26,7 +28,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @EntityGraph(attributePaths = "profile")
     @Query("""
             SELECT u FROM User u
-            WHERE u.deleted = false
+            WHERE u.accountStatus = :activeStatus
               AND u.enabled = true
               AND (
                     u.accountLocked = false
@@ -41,5 +43,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
                  OR LOWER(CONCAT(CONCAT(u.firstName, ' '), u.lastName)) LIKE LOWER(CONCAT('%', :query, '%'))
               )
             """)
-    Page<User> searchActiveUsers(@Param("query") String query, Pageable pageable);
+    Page<User> searchActiveUsers(@Param("query") String query,
+                                 @Param("activeStatus") AccountStatus activeStatus,
+                                 Pageable pageable);
 }

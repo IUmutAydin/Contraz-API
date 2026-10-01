@@ -3,6 +3,7 @@ package com.founder.userservice.integration.controller.profile;
 import com.founder.userservice.config.BaseIT;
 import com.founder.userservice.dto.request.profile.ProfileUpdateRequest;
 import com.founder.userservice.entity.profile.UserProfile;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.repository.profile.UserProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -379,13 +380,13 @@ class ProfileControllerIT extends BaseIT {
     }
 
     @Test
-    void getPublicProfile_deletedUser_returnsUserNotFound() throws Exception {
+    void getPublicProfile_deactivatedUser_returnsUserNotFound() throws Exception {
         var requester = saveUser("requester@example.com", "Requesting", "User");
-        var deleted = saveUser("deleted@example.com", "Deleted", "User");
-        deleted.setDeleted(true);
-        userRepository.save(deleted);
+        var deactivated = saveUser("deactivated@example.com", "Deactivated", "User");
+        deactivated.setAccountStatus(AccountStatus.DEACTIVATED);
+        userRepository.save(deactivated);
 
-        mockMvc.perform(get("/users/{id}/profile", deleted.getId())
+        mockMvc.perform(get("/users/{id}/profile", deactivated.getId())
                         .header("X-Gateway-Secret", "test-gateway-secret")
                         .header("X-User-Id", requester.getId().toString())
                         .header("X-User-Email", requester.getEmail())
@@ -457,9 +458,9 @@ class ProfileControllerIT extends BaseIT {
         var locked = saveUser("locked@example.com", "Hidden", "Locked");
         locked.setAccountLocked(true);
         userRepository.save(locked);
-        var deleted = saveUser("deleted@example.com", "Hidden", "Deleted");
-        deleted.setDeleted(true);
-        userRepository.save(deleted);
+        var deactivated = saveUser("deactivated@example.com", "Hidden", "Deactivated");
+        deactivated.setAccountStatus(AccountStatus.DEACTIVATED);
+        userRepository.save(deactivated);
 
         mockMvc.perform(get("/users/search")
                         .param("query", "Hidden")

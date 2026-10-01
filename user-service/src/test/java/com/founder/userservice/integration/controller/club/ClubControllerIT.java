@@ -264,9 +264,7 @@ class ClubControllerIT extends BaseIT {
         mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), member))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(authenticated(delete("/user/me"), member)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new DeleteAccountRequest("Password123!"))))
+        mockMvc.perform(authenticated(post("/user/me/deactivate"), member))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId), creator)
@@ -285,7 +283,6 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(status().isOk());
 
         mockMvc.perform(authenticated(delete("/user/me"), creator)
-                        .param("permanent", "true")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(new DeleteAccountRequest("Password123!"))))
                 .andExpect(status().isNoContent());

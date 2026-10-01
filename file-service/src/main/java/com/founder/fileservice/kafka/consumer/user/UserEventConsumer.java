@@ -1,6 +1,8 @@
 package com.founder.fileservice.kafka.consumer.user;
 
 import com.founder.fileservice.kafka.inbound.user.UserDeletedEvent;
+import com.founder.fileservice.kafka.inbound.user.UserDeactivatedEvent;
+import com.founder.fileservice.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.fileservice.service.FileCleanupService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +22,16 @@ public class UserEventConsumer {
     public void handleUserDeleted(UserDeletedEvent event) {
         log.info("Processing UserDeleted: userId={}", event.userId());
         fileCleanupService.cleanupProfilePicturesByUserId(event.userId());
+    }
+
+    @KafkaHandler
+    public void handleUserDeactivated(UserDeactivatedEvent event) {
+        log.info("Processing UserDeactivated without file deletion: userId={}", event.userId());
+    }
+
+    @KafkaHandler
+    public void handleUserReactivated(UserReactivatedEvent event) {
+        log.info("Processing UserReactivated without file changes: userId={}", event.userId());
     }
 
     @KafkaHandler(isDefault = true)

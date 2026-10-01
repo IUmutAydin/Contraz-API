@@ -10,7 +10,7 @@ import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserDeletedEvent;
-import com.founder.debateapp.kafka.inbound.user.UserSoftDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserDeactivatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -40,7 +40,7 @@ class UserEventConsumerIT extends KafkaBaseIT {
             assertThat(doc.getUserName()).isEqualTo("johndoe");
             assertThat(doc.getEmail()).isEqualTo("john@test.com");
             assertThat(doc.getEnabled()).isTrue();
-            assertThat(doc.getDeleted()).isFalse();
+            assertThat(doc.getAccountStatus()).isEqualTo("ACTIVE");
         });
     }
 
@@ -48,7 +48,7 @@ class UserEventConsumerIT extends KafkaBaseIT {
     void userUpdated_shouldUpdateProfile() {
         mongoTemplate.save(UserProfileDocument.builder()
                 .userId(2).firstName("Old").lastName("Name").userName("oldname")
-                .email("old@test.com").enabled(true).deleted(false).build());
+                .email("old@test.com").enabled(true).accountStatus("ACTIVE").build());
 
         var event = new UserUpdatedEvent(2, "new@test.com", "New", "Name", "newname", true);
         kafkaTemplate.send(TOPIC, "2", event);
@@ -68,7 +68,7 @@ class UserEventConsumerIT extends KafkaBaseIT {
     void userUpdated_shouldPropagateToEmbeds() {
         mongoTemplate.save(UserProfileDocument.builder()
                 .userId(3).firstName("Old").lastName("Name").userName("oldname")
-                .email("old@test.com").enabled(true).deleted(false).build());
+                .email("old@test.com").enabled(true).accountStatus("ACTIVE").build());
 
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(10).title("Test").status("DRAFT").format("ONE_VS_ONE")
@@ -93,7 +93,7 @@ class UserEventConsumerIT extends KafkaBaseIT {
     void profileUpdated_shouldUpdateProfileFields() {
         mongoTemplate.save(UserProfileDocument.builder()
                 .userId(4).firstName("John").lastName("Doe").userName("johndoe")
-                .email("john@test.com").enabled(true).deleted(false)
+                .email("john@test.com").enabled(true).accountStatus("ACTIVE")
                 .bio("old bio").education("old edu").location("old location").build());
 
         var event = new ProfileUpdatedEvent(4, "new bio", "PhD", "pic-123", "Istanbul");
@@ -114,7 +114,7 @@ class UserEventConsumerIT extends KafkaBaseIT {
     void profileUpdated_shouldPropagateProfilePictureToEmbeds() {
         mongoTemplate.save(UserProfileDocument.builder()
                 .userId(5).firstName("Jane").lastName("Smith").userName("janesmith")
-                .email("jane@test.com").enabled(true).deleted(false).build());
+                .email("jane@test.com").enabled(true).accountStatus("ACTIVE").build());
 
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(20).title("Test").status("LIVE").format("ONE_VS_ONE")
@@ -135,10 +135,10 @@ class UserEventConsumerIT extends KafkaBaseIT {
     }
 
     @Test
-    void userSoftDeleted_shouldAnonymize() {
+    void userDeactivated_shouldAnonymizeAndKeepUserIdForRestore() {
         mongoTemplate.save(UserProfileDocument.builder()
                 .userId(6).firstName("John").lastName("Doe").userName("johndoe")
-                .email("john@test.com").enabled(true).deleted(false).build());
+                .email("john@test.com").enabled(true).accountStatus("ACTIVE").build());
 
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(30).title("Test").status("LIVE").format("ONE_VS_ONE")
@@ -156,29 +156,29 @@ class UserEventConsumerIT extends KafkaBaseIT {
                         .side("FOR").role("PARTICIPANT").status("ACCEPTED").build()))
                 .build());
 
-        var event = new UserSoftDeletedEvent(6);
+        var event = new UserDeactivatedEvent(6);
         kafkaTemplate.send(TOPIC, "6", event);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var profile = mongoTemplate.findOne(
                     new Query(Criteria.where("userId").is(6)), UserProfileDocument.class);
             assertThat(profile).isNotNull();
-            assertThat(profile.getFirstName()).isEqualTo("[Deleted User]");
+            assertThat(profile.getFirstName()).isEqualTo("[Anonymous User]");
             assertThat(profile.getEmail()).isNull();
             assertThat(profile.getEnabled()).isFalse();
-            assertThat(profile.getDeleted()).isTrue();
+            assertThat(profile.getAccountStatus()).isEqualTo("DEACTIVATED");
 
             var session = mongoTemplate.findOne(
                     new Query(Criteria.where("debateId").is(30)), DebateSessionDocument.class);
             assertThat(session).isNotNull();
-            assertThat(session.getCreator().getFirstName()).isEqualTo("[Deleted User]");
+            assertThat(session.getCreator().getFirstName()).isEqualTo("[Anonymous User]");
             assertThat(session.getCreator().getProfilePictureId()).isNull();
 
             var participantDoc = mongoTemplate.findOne(
                     new Query(Criteria.where("session.debateId").is(30)), DebateParticipantDocument.class);
             assertThat(participantDoc).isNotNull();
             assertThat(participantDoc.getParticipants()).anySatisfy(p -> {
-                assertThat(p.getUser().getFirstName()).isEqualTo("[Deleted User]");
+                assertThat(p.getUser().getFirstName()).isEqualTo("[Anonymous User]");
                 assertThat(p.getUser().getProfilePictureId()).isNull();
             });
         });

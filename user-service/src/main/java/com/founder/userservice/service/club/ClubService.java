@@ -16,6 +16,7 @@ import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
 import com.founder.userservice.entity.moderation.ModerationTargetType;
 import com.founder.userservice.entity.outbox.EventType;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.event.club.ClubDeletedEvent;
 import com.founder.userservice.event.moderation.ClubModerationEvidence;
@@ -99,7 +100,8 @@ public class ClubService {
 
     @Transactional(readOnly = true)
     public Page<ClubResponse> participated(Integer userId, Pageable pageable) {
-        return membershipRepository.findParticipatedClubs(userId, ClubMembershipStatus.ACCEPTED, pageable)
+        return membershipRepository.findParticipatedClubs(
+                        userId, ClubMembershipStatus.ACCEPTED, AccountStatus.ACTIVE, pageable)
                 .map(this::response);
     }
 
@@ -445,7 +447,8 @@ public class ClubService {
         List<ClubMembershipRole> roles = role == null
                 ? List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER)
                 : List.of(role);
-        return membershipRepository.findAllByClubIdAndStatusInAndRoleIn(clubId, statuses, roles, pageable)
+        return membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
+                        clubId, statuses, roles, AccountStatus.ACTIVE, pageable)
                 .map(membershipMapper::toResponse);
     }
 

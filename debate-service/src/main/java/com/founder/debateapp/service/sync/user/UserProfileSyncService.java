@@ -3,7 +3,8 @@ package com.founder.debateapp.service.sync.user;
 import com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserDeletedEvent;
-import com.founder.debateapp.kafka.inbound.user.UserSoftDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserDeactivatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
 import com.founder.debateapp.mapper.document.DocumentMapper;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
@@ -20,14 +21,21 @@ public class UserProfileSyncService {
     private final MongoUserProfileRepository userProfileRepository;
     private final UserProfileCacheService userProfileCacheService;
     private final DocumentMapper documentMapper;
-
     public void syncUserCreated(UserCreatedEvent event) {
         userProfileRepository.upsertByUserId(documentMapper.toUserProfileDocument(event));
         log.info("UserCreated synced: userId={}", event.userId());
     }
 
     public void syncUserUpdated(UserUpdatedEvent event) {
-        userProfileRepository.upsertByUserId(documentMapper.toUserProfileDocument(event));
+        if (userProfileRepository.isDeactivated(event.userId())) {
+            log.info("Skipped UserUpdated for deactivated user: userId={}", event.userId());
+            return;
+        }
+        var document = documentMapper.toUserProfileDocument(event);
+        if (!userProfileRepository.updateByUserId(document)) {
+            log.info("Skipped UserUpdated for missing user profile: userId={}", event.userId());
+            return;
+        }
         userProfileRepository.propagateUserUpdate(
                 event.userId(), event.firstName(), event.lastName(), event.userName());
         userProfileCacheService.refreshProfile(
@@ -36,20 +44,41 @@ public class UserProfileSyncService {
     }
 
     public void syncProfileUpdated(ProfileUpdatedEvent event) {
-        userProfileRepository.partialUpdate(
+        if (userProfileRepository.isDeactivated(event.userId())) {
+            log.info("Skipped ProfileUpdated for deactivated user: userId={}", event.userId());
+            return;
+        }
+        if (!userProfileRepository.partialUpdate(
                 event.userId(), event.bio(), event.education(),
-                event.profilePictureId(), event.location());
+                event.profilePictureId(), event.location())) {
+            log.info("Skipped ProfileUpdated for missing user profile: userId={}", event.userId());
+            return;
+        }
         userProfileRepository.propagateProfilePicture(event.userId(), event.profilePictureId());
         userProfileCacheService.refreshProfile(
                 event.userId(), null, null, null, event.profilePictureId());
         log.info("ProfileUpdated synced: userId={}", event.userId());
     }
 
-    public void syncUserSoftDeleted(UserSoftDeletedEvent event) {
-        userProfileRepository.markDeleted(event.userId());
+    public void syncUserDeactivated(UserDeactivatedEvent event) {
+        userProfileRepository.markDeactivated(event.userId());
         userProfileRepository.anonymizeAllEmbeds(event.userId());
         userProfileCacheService.invalidateProfile(event.userId());
-        log.info("UserSoftDeleted synced: userId={}", event.userId());
+        log.info("UserDeactivated synced: userId={}", event.userId());
+    }
+
+    public void syncUserReactivated(UserReactivatedEvent event) {
+        if (!userProfileRepository.restoreProfile(
+                event.userId(), event.email(), event.firstName(), event.lastName(), event.userName(),
+                event.enabled(), event.bio(), event.education(), event.profilePictureId(), event.location())) {
+            log.info("Skipped UserReactivated for missing user profile: userId={}", event.userId());
+            return;
+        }
+        userProfileRepository.restoreAllEmbeds(
+                event.userId(), event.firstName(), event.lastName(), event.userName(), event.profilePictureId());
+        userProfileCacheService.refreshProfile(
+                event.userId(), event.firstName(), event.lastName(), event.userName(), event.profilePictureId());
+        log.info("UserReactivated synced: userId={}", event.userId());
     }
 
     public void syncUserDeleted(UserDeletedEvent event) {

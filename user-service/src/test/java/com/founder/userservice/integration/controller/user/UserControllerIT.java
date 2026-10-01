@@ -5,10 +5,9 @@ import com.founder.userservice.dto.request.user.*;
 import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.repository.authentication.TokenRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 
@@ -136,23 +135,35 @@ class UserControllerIT extends BaseIT {
     }
 
     @Test
-    void delete_softDelete_returns204() throws Exception {
+    void deactivate_deactivatesAccount_returns204() throws Exception {
         var user = saveUser();
-        var request = new DeleteAccountRequest("Password123!");
    
+        mockMvc.perform(post("/user/me/deactivate")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", user.getId().toString())
+                        .header("X-User-Email", user.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        var deactivated = userRepository.findByEmail("test@example.com").orElseThrow();
+        assertThat(deactivated.getAccountStatus()).isEqualTo(AccountStatus.DEACTIVATED);
+    }
+
+    @Test
+    void deleteAccount_removesUser_returns204() throws Exception {
+        var user = saveUser("delete@example.com", "Delete", "User");
+        var request = new DeleteAccountRequest("Password123!");
+
         mockMvc.perform(delete("/user/me")
                         .header("X-Gateway-Secret", "test-gateway-secret")
                         .header("X-User-Id", user.getId().toString())
                         .header("X-User-Email", user.getEmail())
                         .header("X-User-Roles", "USER")
-                        .param("permanent", "false")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isNoContent());
 
-        var deleted = userRepository.findByEmail("test@example.com").orElseThrow();
-        assertThat(deleted.isDeleted()).isTrue();
-        assertThat(deleted.isEnabled()).isFalse();
+        assertThat(userRepository.findById(user.getId())).isEmpty();
     }
 
     @Test

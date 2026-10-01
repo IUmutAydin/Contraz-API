@@ -1,6 +1,7 @@
 package com.founder.userservice.repository.social;
 
 import com.founder.userservice.entity.social.BlockRelation;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,12 +26,13 @@ public interface BlockRelationRepository extends JpaRepository<BlockRelation, In
             select relation.blockedUser from BlockRelation relation
             where relation.blockerUser.id = :blockerUserId
               and relation.deleted = false
-              and relation.blockedUser.deleted = false
+              and relation.blockedUser.accountStatus = :activeStatus
               and relation.blockedUser.enabled = true
               and relation.blockedUser.accountLocked = false
             order by relation.blockedUser.userName
             """)
     @EntityGraph(attributePaths = "blockedUser.profile")
     Page<User> findBlockedUsers(@Param("blockerUserId") Integer blockerUserId,
+                                @Param("activeStatus") AccountStatus activeStatus,
                                 Pageable pageable);
 }

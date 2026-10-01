@@ -8,6 +8,7 @@ import com.founder.debateapp.document.debate.embed.*;
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.dto.response.debate.*;
 import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
 import com.founder.debateapp.event.debate.DebateCreatedEvent;
 import com.founder.debateapp.event.debate.DebateUpdatedEvent;
@@ -229,12 +230,18 @@ public interface DocumentMapper {
 
     @Mapping(source = "userId", target = "userId")
     @Mapping(source = "enabled", target = "enabled")
-    @Mapping(target = "deleted", expression = "java(false)")
+    @Mapping(target = "accountStatus", expression = "java(event.enabled() ? \"ACTIVE\" : \"PENDING_ACTIVATION\")")
     UserProfileDocument toUserProfileDocument(UserCreatedEvent event);
 
     @Mapping(source = "userId", target = "userId")
     @Mapping(source = "enabled", target = "enabled")
+    @Mapping(target = "accountStatus", constant = "ACTIVE")
     UserProfileDocument toUserProfileDocument(UserUpdatedEvent event);
+
+    @Mapping(source = "userId", target = "userId")
+    @Mapping(source = "enabled", target = "enabled")
+    @Mapping(target = "accountStatus", constant = "ACTIVE")
+    UserProfileDocument toUserProfileDocument(UserReactivatedEvent event);
 
     default ChatPageResponse toChatPageResponse(List<ChatMessageResponse> messages, boolean hasOlder, boolean hasNewer) {
         return new ChatPageResponse(messages, hasOlder, hasNewer);

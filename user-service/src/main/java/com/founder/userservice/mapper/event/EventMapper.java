@@ -5,7 +5,8 @@ import com.founder.userservice.entity.profile.UserProfile;
 import com.founder.userservice.event.profile.ProfileUpdatedEvent;
 import com.founder.userservice.event.user.UserCreatedEvent;
 import com.founder.userservice.event.user.UserDeletedEvent;
-import com.founder.userservice.event.user.UserSoftDeletedEvent;
+import com.founder.userservice.event.user.UserDeactivatedEvent;
+import com.founder.userservice.event.user.UserReactivatedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -27,9 +28,17 @@ public interface EventMapper {
     @Mapping(source = "user.id", target = "userId")
     ProfileUpdatedEvent toProfileUpdatedEvent(UserProfile profile);
 
-    default UserSoftDeletedEvent toUserSoftDeletedEvent(Integer userId) {
-        return new UserSoftDeletedEvent(userId);
+    default UserDeactivatedEvent toUserDeactivatedEvent(Integer userId) {
+        return new UserDeactivatedEvent(userId);
     }
+
+    @Mapping(source = "id", target = "userId")
+    @Mapping(source = "userNameField", target = "userName")
+    @Mapping(source = "profile.bio", target = "bio")
+    @Mapping(source = "profile.education", target = "education")
+    @Mapping(source = "profile.profilePictureId", target = "profilePictureId")
+    @Mapping(source = "profile.location", target = "location")
+    UserReactivatedEvent toUserReactivatedEvent(User user);
 
     default UserDeletedEvent toUserDeletedEvent(Integer userId) {
         return new UserDeletedEvent(userId);

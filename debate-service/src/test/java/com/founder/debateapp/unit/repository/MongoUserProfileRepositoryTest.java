@@ -2,6 +2,7 @@ package com.founder.debateapp.unit.repository;
 
 import com.founder.debateapp.document.user.UserProfileDocument;
 import com.founder.debateapp.repository.mongo.MongoUserProfileRepository;
+import com.mongodb.client.result.UpdateResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -60,29 +61,28 @@ class MongoUserProfileRepositoryTest {
     }
 
     @Test
-    void markDeleted_shouldSetAllPIIToNull() {
+    void markDeactivated_shouldSetAllPIIToNull() {
         ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
         ArgumentCaptor<Update> updateCaptor = ArgumentCaptor.forClass(Update.class);
         ArgumentCaptor<Class<?>> classCaptor = ArgumentCaptor.forClass(Class.class);
 
-        repository.markDeleted(1);
+        repository.markDeactivated(1);
 
         verify(mongoTemplate, times(1)).updateFirst(queryCaptor.capture(), updateCaptor.capture(), classCaptor.capture());
         assertThat(classCaptor.getValue()).isEqualTo(UserProfileDocument.class);
         assertThat(queryCaptor.getValue().getQueryObject().get("userId")).isNotNull();
 
         Map<String, Object> setMap = extractSetMap(updateCaptor.getValue());
-        assertThat(setMap).containsEntry("deleted", true);
-        assertThat(setMap).containsEntry("firstName", "[Deleted User]");
+        assertThat(setMap).containsEntry("accountStatus", "DEACTIVATED");
+        assertThat(setMap).containsEntry("firstName", "[Anonymous User]");
         assertThat(setMap).containsEntry("lastName", "");
-        assertThat(setMap).containsEntry("userName", "[Deleted User]");
+        assertThat(setMap).containsEntry("userName", "[Anonymous User]");
         assertThat(setMap).containsEntry("email", null);
         assertThat(setMap).containsEntry("enabled", false);
         assertThat(setMap).containsEntry("bio", null);
         assertThat(setMap).containsEntry("education", null);
         assertThat(setMap).containsEntry("profilePictureId", null);
         assertThat(setMap).containsEntry("location", null);
-        assertThat(setMap).containsEntry("interestedTags", null);
     }
 
     @Test
@@ -128,6 +128,9 @@ class MongoUserProfileRepositoryTest {
 
     @Test
     void partialUpdate_allFields_shouldCallUpdateFirst() {
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(UserProfileDocument.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+
         repository.partialUpdate(1, "bio", "edu", "pic", "loc");
 
         ArgumentCaptor<Update> updateCaptor = ArgumentCaptor.forClass(Update.class);

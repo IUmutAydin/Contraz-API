@@ -20,7 +20,8 @@ import com.founder.userservice.event.social.UserUnblockedEvent;
 import com.founder.userservice.event.social.UserUnfollowedEvent;
 import com.founder.userservice.event.user.UserCreatedEvent;
 import com.founder.userservice.event.user.UserDeletedEvent;
-import com.founder.userservice.event.user.UserSoftDeletedEvent;
+import com.founder.userservice.event.user.UserDeactivatedEvent;
+import com.founder.userservice.event.user.UserReactivatedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
 import com.founder.userservice.event.moderation.ClubBannerRemovalRequestedEvent;
 import com.founder.userservice.event.moderation.DebateContentRemovalRequestedEvent;
@@ -32,7 +33,8 @@ public enum EventType {
     USER_CREATED(UserCreatedEvent.class),
     USER_UPDATED(UserUpdatedEvent.class),
     PROFILE_UPDATED(ProfileUpdatedEvent.class),
-    USER_SOFT_DELETED(UserSoftDeletedEvent.class),
+    USER_DEACTIVATED(UserDeactivatedEvent.class),
+    USER_REACTIVATED(UserReactivatedEvent.class),
     USER_DELETED(UserDeletedEvent.class),
     USER_FOLLOWED(UserFollowedEvent.class),
     USER_UNFOLLOWED(UserUnfollowedEvent.class),

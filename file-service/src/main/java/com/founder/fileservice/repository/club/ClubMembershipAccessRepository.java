@@ -21,4 +21,8 @@ public interface ClubMembershipAccessRepository extends JpaRepository<ClubMember
     @Modifying
     @Query("DELETE FROM ClubMembershipAccess access WHERE access.clubId = :clubId")
     void deleteAllByClubId(@Param("clubId") Integer clubId);
+
+    @Modifying
+    @Query("DELETE FROM ClubMembershipAccess access WHERE access.userId = :userId")
+    int deleteAllByUserId(@Param("userId") Integer userId);
 }

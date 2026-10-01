@@ -7,6 +7,8 @@ import com.founder.userservice.entity.profile.UserProfile;
 import com.founder.userservice.entity.role.Role;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -64,6 +66,11 @@ public class User extends BaseEntity implements UserDetails {
     @Column(nullable = false)
     private boolean enabled;
 
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "account_status", nullable = false, columnDefinition = "account_status")
+    private AccountStatus accountStatus = AccountStatus.PENDING_ACTIVATION;
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true,
             fetch = FetchType.LAZY)
     private List<Token> tokens;
@@ -103,7 +110,11 @@ public class User extends BaseEntity implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return enabled;
+        return enabled || accountStatus == AccountStatus.DEACTIVATED;
+    }
+
+    public boolean isActive() {
+        return accountStatus == AccountStatus.ACTIVE;
     }
 
     public String fullName() {

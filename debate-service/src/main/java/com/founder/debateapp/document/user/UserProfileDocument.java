@@ -35,7 +35,7 @@ public class UserProfileDocument {
     private String location;
 
     @Builder.Default
-    private Boolean deleted = false;
+    private String accountStatus = "ACTIVE";
 
     @Builder.Default
     private List<String> interestedTags = new ArrayList<>();

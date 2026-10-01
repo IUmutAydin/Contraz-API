@@ -3,6 +3,7 @@ package com.founder.userservice.unit.service.authentication;
 import com.founder.userservice.entity.authentication.RefreshToken;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
 import com.founder.userservice.service.authentication.RefreshTokenService;
@@ -31,7 +32,8 @@ class RefreshTokenServiceTest {
     @InjectMocks
     private RefreshTokenService refreshTokenService;
 
-    private final User user = User.builder().id(1).email("john@example.com").build();
+    private final User user = User.builder().id(1).email("john@example.com")
+            .enabled(true).accountStatus(AccountStatus.ACTIVE).build();
 
     @Test
     void create_revokesExistingAndSavesNew() {
@@ -68,6 +70,30 @@ class RefreshTokenServiceTest {
         assertThat(result.getStatus()).isEqualTo(TokenStatus.PENDING);
         assertThat(result.getUser()).isEqualTo(user);
         verify(refreshTokenRepository, times(2)).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void validateAndRotate_deactivatedUser_revokesTokenAndThrowsAccountDisabled() {
+        user.setAccountStatus(AccountStatus.DEACTIVATED);
+        user.setEnabled(false);
+        var token = RefreshToken.builder()
+                .id(1)
+                .token("deactivated-uuid")
+                .status(TokenStatus.PENDING)
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .user(user)
+                .build();
+
+        when(refreshTokenRepository.findByTokenAndStatus("deactivated-uuid", TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThatThrownBy(() -> refreshTokenService.validateAndRotate("deactivated-uuid"))
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("Account is disabled");
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.REVOKED);
+        verify(refreshTokenRepository).save(token);
     }
 
     @Test

@@ -22,4 +22,5 @@ public interface ClubRepository extends JpaRepository<Club, Integer> {
               and lower(club.title) like lower(concat('%', :query, '%'))
             """)
     Page<Club> searchActiveClubs(@Param("query") String query, Pageable pageable);
+
 }

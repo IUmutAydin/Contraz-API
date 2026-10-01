@@ -4,6 +4,7 @@ import com.founder.userservice.entity.club.Club;
 import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
+import com.founder.userservice.entity.user.AccountStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,24 +27,26 @@ public interface ClubMembershipRepository extends JpaRepository<ClubMembership, 
               and membership.status in :statuses
               and membership.role in :roles
               and membership.deleted = false
-              and user.deleted = false
+              and user.accountStatus = :activeStatus
             """)
     Page<ClubMembership> findAllByClubIdAndStatusInAndRoleIn(@Param("clubId") Integer clubId,
                                                      @Param("statuses") Collection<ClubMembershipStatus> statuses,
                                                      @Param("roles") Collection<ClubMembershipRole> roles,
+                                                     @Param("activeStatus") AccountStatus activeStatus,
                                                      Pageable pageable);
 
     @Query("""
             select membership.club
             from ClubMembership membership
             where membership.user.id = :userId
-              and membership.user.deleted = false
+              and membership.user.accountStatus = :activeStatus
               and membership.status = :status
               and membership.deleted = false
               and membership.club.deleted = false
             """)
     Page<Club> findParticipatedClubs(@Param("userId") Integer userId,
                                      @Param("status") ClubMembershipStatus status,
+                                     @Param("activeStatus") AccountStatus activeStatus,
                                      Pageable pageable);
 
     long countByClubIdAndStatus(Integer clubId, ClubMembershipStatus status);

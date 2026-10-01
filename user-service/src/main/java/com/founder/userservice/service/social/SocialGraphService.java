@@ -3,6 +3,7 @@ package com.founder.userservice.service.social;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.social.FollowRelation;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.error.social.SocialException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
@@ -43,7 +44,7 @@ public class SocialGraphService {
             throw new SocialException(BusinessErrorCodes.SOCIAL_SELF_INTERACTION);
         }
         userRepository.findById(targetId)
-                .filter(user -> user.isEnabled() && !user.isDeleted())
+                .filter(user -> user.isEnabled() && user.isActive())
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         if (blockRelationRepository.existsActiveRelation(requesterId, targetId)
                 || blockRelationRepository.existsActiveRelation(targetId, requesterId)) {
@@ -100,19 +101,22 @@ public class SocialGraphService {
     @Transactional(readOnly = true)
     public Page<UserSearchResponse> getFollowing(Integer userId, Pageable pageable) {
         var pagination = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return followRelationRepository.findFollowingUsers(userId, pagination).map(userMapper::toSearchResponse);
+        return followRelationRepository.findFollowingUsers(userId, AccountStatus.ACTIVE, pagination)
+                .map(userMapper::toSearchResponse);
     }
 
     @Transactional(readOnly = true)
     public Page<UserSearchResponse> getFollowers(Integer userId, Pageable pageable) {
         var pagination = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return followRelationRepository.findFollowerUsers(userId, pagination).map(userMapper::toSearchResponse);
+        return followRelationRepository.findFollowerUsers(userId, AccountStatus.ACTIVE, pagination)
+                .map(userMapper::toSearchResponse);
     }
 
     @Transactional(readOnly = true)
     public Page<UserSearchResponse> getBlockedUsers(Integer userId, Pageable pageable) {
         var pagination = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-        return blockRelationRepository.findBlockedUsers(userId, pagination).map(userMapper::toSearchResponse);
+        return blockRelationRepository.findBlockedUsers(userId, AccountStatus.ACTIVE, pagination)
+                .map(userMapper::toSearchResponse);
     }
 
     @Transactional
@@ -121,7 +125,7 @@ public class SocialGraphService {
             throw new SocialException(BusinessErrorCodes.SOCIAL_SELF_INTERACTION);
         }
         userRepository.findById(targetId)
-                .filter(user -> user.isEnabled() && !user.isDeleted())
+                .filter(user -> user.isEnabled() && user.isActive())
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         var relation = blockRelationRepository.findActiveRelation(requesterId, targetId)
                 .orElseGet(() -> BlockRelation.builder()

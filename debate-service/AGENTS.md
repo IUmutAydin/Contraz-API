@@ -18,7 +18,7 @@
 - **Cache bağımsızlığı:** Cache servisleri asla MongoDB'ye erişmez. İstisna: `UserProfileCacheService`
 - **WebSocket STOMP:** Gateway `/ws/debate` + `/ws/debate/**` proxy, downstream'da `AuthChannelInterceptor` session attribute → Principal; subscription allowlist yalnız `/topic/debate/{positiveId}`, debate topic MongoDB read access kontrolünden geçer
 - **Team vote kuralı:** `side=OBSERVER` ve `status=ACCEPTED` participant oy verebilir; MVP vote side bağımsız accepted participant'lar tarafından kullanılabilir ve iki aggregation birlikte tutulabilir
-- **Deleted user:** PG dokunulmaz, MongoDB UserEmbed → `[Deleted User]`, Redis invalidate
+- **Deactivated/deleted user:** debate içerikleri korunur; MongoDB UserEmbed → `[Anonymous User]`, Redis profile cache invalidate edilir; hard delete'te plain userId korunur, kullanıcı profili projection'dan fiziksel silinir
 - **Club scope:** Club profili ve genel debate listeleri herkese açıktır; CLUB debate detayı yalnız accepted club member veya accepted debate participant tarafından okunabilir
 - **Club read model:** MongoDB ve Redis club snapshot'ı yalnız id, title ve banner taşır
 
@@ -258,12 +258,12 @@ CoreService.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 Tüm consumer'lar `DefaultErrorHandler`: 3 retry (FixedBackOff 2s) → DLT
 
-### Deleted User Handling
+### Deactivated/Deleted User Handling
 
-| Katman | Soft Delete | Hard Delete |
+| Katman | Deactivation | Hard Delete |
 |--------|-------------|-------------|
 | PG | DOKUNMA | DOKUNMA |
-| MongoDB | `deleted=true`, `[Deleted User]`, PII null | Document sil |
+| MongoDB | `accountStatus=DEACTIVATED`, `[Anonymous User]`, PII null | Profile document fiziksel silinir; embed kullanıcı ID'si korunur, görünen alanlar anonimleştirilir |
 | Redis user:profile | Invalidate | Invalidate |
 
 ### Social Graph Projection

@@ -1,5 +1,5 @@
 package com.founder.debateapp.kafka.inbound.user;
 
-public record UserSoftDeletedEvent(
+public record UserDeactivatedEvent(
         Integer userId
 ) {}

@@ -5,7 +5,6 @@ import com.founder.userservice.dto.response.user.UserResponse;
 import com.founder.userservice.security.UserPrincipal;
 import com.founder.userservice.service.user.UserService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -41,17 +40,18 @@ public class UserController {
         return ResponseEntity.ok(userService.patchUser(currentUser.id(), request));
     }
 
-    @Operation(summary = "Delete account")
+    @Operation(summary = "Deactivate current account")
+    @PostMapping("/user/me/deactivate")
+    public ResponseEntity<Void> deactivateAccount(@AuthenticationPrincipal UserPrincipal currentUser) {
+        userService.deactivate(currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Permanently delete current account")
     @DeleteMapping("/user/me")
     public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal UserPrincipal currentUser,
-                                               @Parameter(description = "Whether to permanently delete the account")
-                                               @RequestParam(defaultValue = "false") boolean permanent,
                                                @Valid @RequestBody DeleteAccountRequest request) {
-        if (permanent) {
-            userService.deletePermanently(currentUser.id(), request.password());
-        } else {
-            userService.delete(currentUser.id());
-        }
+        userService.deletePermanently(currentUser.id(), request.password());
         return ResponseEntity.noContent().build();
     }
 

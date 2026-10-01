@@ -3,6 +3,7 @@ package com.founder.userservice.config;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.userservice.entity.role.Role;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.authentication.TokenRepository;
@@ -75,6 +76,7 @@ public abstract class BaseIT {
                 .password(passwordEncoder.encode("Password123!"))
                 .accountLocked(false)
                 .enabled(true)
+                .accountStatus(AccountStatus.ACTIVE)
                 .roles(List.of(role))
                 .build());
     }

@@ -4,7 +4,8 @@ import com.founder.debateapp.kafka.consumer.user.UserEventConsumer;
 import com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserDeletedEvent;
-import com.founder.debateapp.kafka.inbound.user.UserSoftDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserDeactivatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
 import com.founder.debateapp.service.sync.user.UserProfileSyncService;
 import org.junit.jupiter.api.Test;
@@ -53,12 +54,23 @@ class UserEventConsumerTest {
     }
 
     @Test
-    void handleUserSoftDeleted_shouldDelegateToSyncService() {
-        var event = new UserSoftDeletedEvent(1);
+    void handleUserDeactivated_shouldDelegateToSyncService() {
+        var event = new UserDeactivatedEvent(1);
 
-        consumer.handleUserSoftDeleted(event);
+        consumer.handleUserDeactivated(event);
 
-        verify(userProfileSyncService).syncUserSoftDeleted(event);
+        verify(userProfileSyncService).syncUserDeactivated(event);
+    }
+
+    @Test
+    void handleUserReactivated_shouldDelegateToSyncService() {
+        var event = new UserReactivatedEvent(
+                1, "a@b.com", "John", "Doe", "johndoe", true,
+                "bio", "edu", "pic-1", "NYC");
+
+        consumer.handleUserReactivated(event);
+
+        verify(userProfileSyncService).syncUserReactivated(event);
     }
 
     @Test

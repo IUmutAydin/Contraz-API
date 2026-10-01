@@ -7,6 +7,7 @@ import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
@@ -35,6 +36,8 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class UserService {
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserProfileRepository userProfileRepository;
@@ -46,10 +49,8 @@ public class UserService {
     private final EmailService emailService;
     private final RefreshTokenService refreshTokenService;
 
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
-
     public UserResponse getUserInfo(Integer userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         return userMapper.toResponse(user);
     }
@@ -60,7 +61,7 @@ public class UserService {
 
     @Transactional
     public void banUser(Integer userId, Instant lockedUntil) {
-        var user = userRepository.findByIdAndDeletedFalse(userId)
+        var user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         user.setAccountLocked(true);
         user.setAccountLockedUntil(lockedUntil);
@@ -79,7 +80,7 @@ public class UserService {
 
     @Transactional
     public void unbanUser(Integer userId) {
-        var user = userRepository.findByIdAndDeletedFalse(userId)
+        var user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         user.setAccountLocked(false);
         user.setAccountLockedUntil(null);
@@ -88,7 +89,7 @@ public class UserService {
 
     @Transactional
     public void grantAdminRole(Integer userId) {
-        var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
+        var user = userRepository.findByIdAndAccountStatusAndEnabledTrueForUpdate(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName()))) {
@@ -105,7 +106,7 @@ public class UserService {
 
     @Transactional
     public void grantModeratorRole(Integer userId) {
-        var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
+        var user = userRepository.findByIdAndAccountStatusAndEnabledTrueForUpdate(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (user.getRoles().stream().anyMatch(role -> "ADMIN".equals(role.getName())
@@ -122,7 +123,7 @@ public class UserService {
 
     @Transactional
     public void revokeModeratorRole(Integer userId) {
-        var user = userRepository.findByIdAndDeletedFalseForUpdate(userId)
+        var user = userRepository.findByIdAndAccountStatusAndEnabledTrueForUpdate(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (user.getRoles().removeIf(role -> "MODERATOR".equals(role.getName()))) {
@@ -133,13 +134,13 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public Page<UserSearchResponse> searchUsers(String query, Pageable pageable) {
-        return userRepository.searchActiveUsers(query.trim(), pageable)
+        return userRepository.searchActiveUsers(query.trim(), AccountStatus.ACTIVE, pageable)
                 .map(userMapper::toSearchResponse);
     }
 
     @Transactional
     public UserResponse updateUser(Integer userId, UserUpdateRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (request.email() != null && !request.email().equals(user.getEmail())) {
@@ -163,7 +164,7 @@ public class UserService {
 
     @Transactional
     public UserResponse patchUser(Integer userId, UserPatchRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (request.userName() != null && !request.userName().equals(user.getUserNameField())) {
@@ -180,15 +181,19 @@ public class UserService {
     }
 
     @Transactional
-    public void delete(Integer userId) {
+    public void deactivate(Integer userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
-        user.setDeleted(true);
-        user.setEnabled(false);
+        if (user.getAccountStatus() == AccountStatus.DEACTIVATED) {
+            return;
+        }
+
+        user.setAccountStatus(AccountStatus.DEACTIVATED);
         userRepository.save(user);
-        outboxHelper.saveOutbox(String.valueOf(userId), "user", EventType.USER_SOFT_DELETED,
-                eventMapper.toUserSoftDeletedEvent(userId));
+        refreshTokenService.revokeAll(userId);
+        outboxHelper.saveOutbox(String.valueOf(userId), "user", EventType.USER_DEACTIVATED,
+                eventMapper.toUserDeactivatedEvent(userId));
     }
 
     @Transactional
@@ -207,7 +212,7 @@ public class UserService {
 
     @Transactional
     public void changeEmail(Integer userId, EmailChangeRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
@@ -253,6 +258,9 @@ public class UserService {
         }
 
         User user = token.getUser();
+        if (!user.isActive()) {
+            throw new AuthenticationException(BusinessErrorCodes.ACCOUNT_DISABLED);
+        }
         user.setEmail(request.newEmail());
         userRepository.save(user);
         token.setStatus(TokenStatus.USED);
@@ -265,7 +273,7 @@ public class UserService {
 
     @Transactional
     public void changePassword(Integer userId, PasswordChangeRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
@@ -311,6 +319,9 @@ public class UserService {
         }
 
         User user = token.getUser();
+        if (!user.isActive()) {
+            throw new AuthenticationException(BusinessErrorCodes.ACCOUNT_DISABLED);
+        }
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
         token.setStatus(TokenStatus.USED);

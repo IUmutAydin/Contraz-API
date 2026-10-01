@@ -13,6 +13,7 @@ import com.founder.fileservice.exception.handler.BusinessErrorCodes;
 import com.founder.fileservice.kafka.outbox.OutboxHelper;
 import com.founder.fileservice.repository.profile.ProfilePictureRepository;
 import com.founder.fileservice.repository.club.ClubBannerRepository;
+import com.founder.fileservice.repository.club.ClubMembershipAccessRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,7 @@ public class FilePersistenceHelper {
 
     private final ProfilePictureRepository profilePictureRepository;
     private final ClubBannerRepository clubBannerRepository;
+    private final ClubMembershipAccessRepository clubMembershipAccessRepository;
     private final OutboxHelper outboxHelper;
 
     @Transactional
@@ -102,6 +104,11 @@ public class FilePersistenceHelper {
             m.setStatus(FileStatus.DELETED);
             profilePictureRepository.save(m);
         });
+    }
+
+    @Transactional
+    public void deleteUserOwnedData(Integer userId) {
+        clubMembershipAccessRepository.deleteAllByUserId(userId);
     }
 
     @Transactional

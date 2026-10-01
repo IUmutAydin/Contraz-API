@@ -3,7 +3,8 @@ package com.founder.debateapp.kafka.consumer.user;
 import com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserCreatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserDeletedEvent;
-import com.founder.debateapp.kafka.inbound.user.UserSoftDeletedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserDeactivatedEvent;
+import com.founder.debateapp.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent;
 import com.founder.debateapp.service.sync.user.UserProfileSyncService;
 import lombok.RequiredArgsConstructor;
@@ -39,9 +40,15 @@ public class UserEventConsumer {
     }
 
     @KafkaHandler
-    public void handleUserSoftDeleted(UserSoftDeletedEvent event) {
-        log.info("Processing UserSoftDeleted: userId={}", event.userId());
-        userProfileSyncService.syncUserSoftDeleted(event);
+    public void handleUserDeactivated(UserDeactivatedEvent event) {
+        log.info("Processing UserDeactivated: userId={}", event.userId());
+        userProfileSyncService.syncUserDeactivated(event);
+    }
+
+    @KafkaHandler
+    public void handleUserReactivated(UserReactivatedEvent event) {
+        log.info("Processing UserReactivated: userId={}", event.userId());
+        userProfileSyncService.syncUserReactivated(event);
     }
 
     @KafkaHandler

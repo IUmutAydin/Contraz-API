@@ -4,6 +4,7 @@ import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.social.FollowRelation;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.profile.UserProfile;
 import com.founder.userservice.exception.error.social.SocialException;
 import com.founder.userservice.event.social.UserFollowedEvent;
@@ -42,7 +43,8 @@ class SocialGraphServiceTest {
 
     private User user(Integer id) {
         return User.builder().id(id).firstName("First").lastName("Last")
-                .email(id + "@example.com").enabled(true).accountLocked(false).build();
+                .email(id + "@example.com").enabled(true).accountStatus(AccountStatus.ACTIVE)
+                .accountLocked(false).build();
     }
 
     @Test
@@ -70,6 +72,7 @@ class SocialGraphServiceTest {
                 .userName("alice")
                 .email("1@example.com")
                 .enabled(true)
+                .accountStatus(AccountStatus.ACTIVE)
                 .accountLocked(false)
                 .profile(UserProfile.builder().profilePictureId("picture-1").build())
                 .build();
@@ -222,7 +225,7 @@ class SocialGraphServiceTest {
         var following = user(2);
         var response = com.founder.userservice.dto.response.user.UserSearchResponse.builder()
                 .userId(2).userName("user2").firstName("First").lastName("Last").build();
-        when(followRelationRepository.findFollowingUsers(eq(1), any()))
+        when(followRelationRepository.findFollowingUsers(eq(1), eq(AccountStatus.ACTIVE), any()))
                 .thenReturn(new PageImpl<>(java.util.List.of(following)));
         when(userMapper.toSearchResponse(following)).thenReturn(response);
 

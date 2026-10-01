@@ -75,7 +75,7 @@ class DebateLifecycleIT extends KafkaBaseIT {
                 .lastName("User")
                 .userName("creator")
                 .email("creator@test.com")
-                .deleted(false)
+                .accountStatus("ACTIVE")
                 .build());
 
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), new DebateCreatedEvent(
@@ -175,7 +175,7 @@ class DebateLifecycleIT extends KafkaBaseIT {
                 .lastName("Smith")
                 .userName("alice")
                 .email("alice@test.com")
-                .deleted(false)
+                .accountStatus("ACTIVE")
                 .build());
 
         mongoTemplate.save(DebateSessionDocument.builder()

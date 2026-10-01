@@ -7,16 +7,21 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.role.Role;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.event.user.UserDeletedEvent;
-import com.founder.userservice.event.user.UserSoftDeletedEvent;
+import com.founder.userservice.event.user.UserDeactivatedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.event.EventMapper;
 import com.founder.userservice.mapper.user.UserMapper;
 import com.founder.userservice.repository.authentication.TokenRepository;
+import com.founder.userservice.repository.club.ClubRepository;
+import com.founder.userservice.repository.moderation.ModerationContentActionRepository;
+import com.founder.userservice.repository.moderation.ModerationReportRepository;
+import com.founder.userservice.repository.moderation.ModerationUserActionRepository;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.profile.UserProfileRepository;
@@ -50,6 +55,14 @@ class UserServiceTest {
     @Mock
     private RoleRepository roleRepository;
     @Mock
+    private ClubRepository clubRepository;
+    @Mock
+    private ModerationReportRepository moderationReportRepository;
+    @Mock
+    private ModerationContentActionRepository moderationContentActionRepository;
+    @Mock
+    private ModerationUserActionRepository moderationUserActionRepository;
+    @Mock
     private UserProfileRepository userProfileRepository;
     @Mock
     private TokenRepository tokenRepository;
@@ -77,6 +90,7 @@ class UserServiceTest {
                 .email("test@example.com")
                 .password("encodedPassword")
                 .enabled(true)
+                .accountStatus(AccountStatus.ACTIVE)
                 .accountLocked(false)
                 .roles(new ArrayList<>())
                 .build();
@@ -88,7 +102,7 @@ class UserServiceTest {
         user.getRoles().add(Role.builder().name("MODERATOR").build());
         var adminRole = Role.builder().name("ADMIN").build();
 
-        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrueForUpdate(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(roleRepository.findByName("ADMIN")).thenReturn(Optional.of(adminRole));
 
         userService.grantAdminRole(1);
@@ -103,7 +117,7 @@ class UserServiceTest {
         var user = buildUser();
         var moderatorRole = Role.builder().name("MODERATOR").build();
 
-        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrueForUpdate(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(roleRepository.findByName("MODERATOR")).thenReturn(Optional.of(moderatorRole));
 
         userService.grantModeratorRole(1);
@@ -118,7 +132,7 @@ class UserServiceTest {
         var user = buildUser();
         user.getRoles().add(Role.builder().name("MODERATOR").build());
 
-        when(userRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrueForUpdate(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
 
         userService.revokeModeratorRole(1);
 
@@ -134,7 +148,7 @@ class UserServiceTest {
                 .id(1).firstName("Test").lastName("User")
                 .email("test@example.com").enabled(true).build();
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userMapper.toResponse(user)).thenReturn(response);
 
         var result = userService.getUserInfo(1);
@@ -144,7 +158,7 @@ class UserServiceTest {
 
     @Test
     void getUserInfo_notFound() {
-        when(userRepository.findById(99)).thenReturn(Optional.empty());
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(99, AccountStatus.ACTIVE)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.getUserInfo(99))
                 .isInstanceOf(UserException.class)
@@ -162,7 +176,7 @@ class UserServiceTest {
                 .lastName("User")
                 .build();
 
-        when(userRepository.searchActiveUsers("test", pageable))
+        when(userRepository.searchActiveUsers("test", AccountStatus.ACTIVE, pageable))
                 .thenReturn(new PageImpl<>(java.util.List.of(user), pageable, 1));
         when(userMapper.toSearchResponse(user)).thenReturn(response);
 
@@ -170,7 +184,7 @@ class UserServiceTest {
 
         assertThat(result.getContent()).containsExactly(response);
         assertThat(result.getTotalElements()).isEqualTo(1);
-        verify(userRepository).searchActiveUsers("test", pageable);
+        verify(userRepository).searchActiveUsers("test", AccountStatus.ACTIVE, pageable);
     }
 
     @Test
@@ -181,7 +195,7 @@ class UserServiceTest {
                 .id(1).firstName("NewFirst").lastName("NewLast")
                 .userName("newuser").email("test@example.com").build();
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
         when(userMapper.toResponse(user)).thenReturn(response);
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", "NewFirst", "NewLast", "newuser", true));
@@ -199,7 +213,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new UserUpdateRequest(null, null, null, null, "other@example.com");
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userRepository.existsByEmail("other@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.updateUser(1, request))
@@ -211,7 +225,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new UserUpdateRequest(null, null, "takenname", null, null);
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userRepository.existsByUserName("takenname")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.updateUser(1, request))
@@ -228,7 +242,7 @@ class UserServiceTest {
                 .id(1).firstName("Test").lastName("User")
                 .userName("myname").email("test@example.com").build();
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
         when(userMapper.toResponse(user)).thenReturn(response);
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", null, null, "myname", true));
@@ -247,7 +261,7 @@ class UserServiceTest {
                 .id(1).firstName("Patched").lastName("User")
                 .email("test@example.com").build();
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
         when(userMapper.toResponse(user)).thenReturn(response);
         when(eventMapper.toUserUpdatedEvent(any(User.class))).thenReturn(new UserUpdatedEvent(1, "test@example.com", "Patched", "User", null, true));
@@ -265,7 +279,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new UserPatchRequest(null, null, "takenname", null);
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(userRepository.existsByUserName("takenname")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.patchUser(1, request))
@@ -274,19 +288,19 @@ class UserServiceTest {
     }
 
     @Test
-    void delete_softDelete() {
+    void deactivate_changesAccountStatusAndPublishesEvent() {
         var user = buildUser();
 
         when(userRepository.findById(1)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
-        when(eventMapper.toUserSoftDeletedEvent(1)).thenReturn(new UserSoftDeletedEvent(1));
+        when(eventMapper.toUserDeactivatedEvent(1)).thenReturn(new UserDeactivatedEvent(1));
 
-        userService.delete(1);
+        userService.deactivate(1);
 
-        assertThat(user.isDeleted()).isTrue();
-        assertThat(user.isEnabled()).isFalse();
+        assertThat(user.getAccountStatus()).isEqualTo(AccountStatus.DEACTIVATED);
+        verify(refreshTokenService).revokeAll(1);
         verify(outboxHelper).saveOutbox(eq("1"), eq("user"),
-                eq(com.founder.userservice.entity.outbox.EventType.USER_SOFT_DELETED), any());
+                eq(com.founder.userservice.entity.outbox.EventType.USER_DEACTIVATED), any());
     }
 
     @Test
@@ -322,7 +336,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new EmailChangeRequest("new@example.com", "Password123");
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
         when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
         when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -341,7 +355,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new EmailChangeRequest("new@example.com", "wrong");
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.changeEmail(1, request))
@@ -353,7 +367,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new EmailChangeRequest("taken@example.com", "Password123");
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
         when(userRepository.existsByEmail("taken@example.com")).thenReturn(true);
 
@@ -425,7 +439,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new PasswordChangeRequest("Password123", "NewPassword456", "NewPassword456");
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
         when(tokenRepository.save(any(Token.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -443,7 +457,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new PasswordChangeRequest("wrong", "NewPassword456", "NewPassword456");
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "encodedPassword")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.changePassword(1, request))
@@ -455,7 +469,7 @@ class UserServiceTest {
         var user = buildUser();
         var request = new PasswordChangeRequest("Password123", "NewPassword456", "DifferentPassword");
 
-        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Password123", "encodedPassword")).thenReturn(true);
 
         assertThatThrownBy(() -> userService.changePassword(1, request))

@@ -3,6 +3,7 @@ package com.founder.userservice.service.authentication;
 import com.founder.userservice.entity.authentication.RefreshToken;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +57,7 @@ public class RefreshTokenService {
         }
 
         var user = token.getUser();
-        if (!user.isEnabled()) {
+        if (user.getAccountStatus() == AccountStatus.DEACTIVATED || !user.isEnabled()) {
             token.setStatus(REVOKED);
             refreshTokenRepository.save(token);
             throw new AuthenticationException(ACCOUNT_DISABLED);

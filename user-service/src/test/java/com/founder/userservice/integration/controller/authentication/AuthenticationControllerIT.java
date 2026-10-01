@@ -9,6 +9,7 @@ import com.founder.userservice.dto.request.authentication.ForgotPasswordRequest;
 import com.founder.userservice.dto.request.authentication.PasswordResetRequest;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
 import com.founder.userservice.repository.authentication.TokenRepository;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class AuthenticationControllerIT extends BaseIT {
         var user = userRepository.findByEmail("john@example.com");
         assertThat(user).isPresent();
         assertThat(user.get().isEnabled()).isFalse();
+        assertThat(user.get().getAccountStatus()).isEqualTo(AccountStatus.PENDING_ACTIVATION);
         assertThat(user.get().getFirstName()).isEqualTo("John");
         assertThat(user.get().getUserNameField()).isEqualTo("johndoe");
 
@@ -161,6 +163,25 @@ class AuthenticationControllerIT extends BaseIT {
     }
 
     @Test
+    void refreshToken_afterDeactivation_returns401() throws Exception {
+        var refreshToken = authenticateAndGetRefreshToken("deactivated-refresh@example.com", "Deactivated", "Refresh");
+        var user = userRepository.findByEmail("deactivated-refresh@example.com").orElseThrow();
+
+        mockMvc.perform(post("/user/me/deactivate")
+                        .header("X-Gateway-Secret", "test-gateway-secret")
+                        .header("X-User-Id", user.getId().toString())
+                        .header("X-User-Email", user.getEmail())
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new RefreshTokenRequest(refreshToken))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("REFRESH_TOKEN_INVALID"));
+    }
+
+    @Test
     void logout_validToken_returns204() throws Exception {
         var rt = authenticateAndGetRefreshToken("john@example.com", "John", "Doe");
         var request = new RefreshTokenRequest(rt);
@@ -207,6 +228,27 @@ class AuthenticationControllerIT extends BaseIT {
 
         var updated = userRepository.findByEmail("john@example.com").orElseThrow();
         assertThat(updated.isEnabled()).isTrue();
+        assertThat(updated.getAccountStatus()).isEqualTo(AccountStatus.ACTIVE);
+    }
+
+    @Test
+    void authenticate_deactivatedUser_reactivatesAccount() throws Exception {
+        var user = saveUser("deactivated@example.com", "Deactivated", "User");
+        user.setAccountStatus(AccountStatus.DEACTIVATED);
+        user.setEnabled(false);
+        userRepository.save(user);
+
+        mockMvc.perform(post("/auth/authenticate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new AuthenticationRequest(
+                                "deactivated@example.com", "Password123!"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty());
+
+        var reactivated = userRepository.findById(user.getId()).orElseThrow();
+        assertThat(reactivated.getAccountStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThat(reactivated.isEnabled()).isTrue();
     }
 
     @Test

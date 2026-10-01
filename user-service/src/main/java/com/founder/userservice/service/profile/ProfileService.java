@@ -8,6 +8,7 @@ import com.founder.userservice.dto.response.profile.ProfileResponse;
 import com.founder.userservice.dto.response.profile.ProfileRelationshipResponse;
 import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
 import com.founder.userservice.entity.outbox.EventType;
+import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.profile.UserProfile;
 import com.founder.userservice.entity.moderation.ModerationTargetType;
@@ -48,7 +49,7 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(Integer userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         UserProfile profile = userProfileRepository.findByUserIdAndDeletedFalse(userId)
                 .orElseGet(() -> UserProfile.builder().user(user).build());
@@ -57,7 +58,7 @@ public class ProfileService {
 
     @Transactional(readOnly = true)
     public ProfileResponse getPublicProfile(Integer userId, Integer requesterId, Pageable pageable) {
-        User user = userRepository.findByIdAndDeletedFalse(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         if (!userId.equals(requesterId) && !user.isAccountNonLocked()) {
             throw new UserException(BusinessErrorCodes.USER_NOT_FOUND);
@@ -84,7 +85,7 @@ public class ProfileService {
 
     @Transactional
     public ProfileResponse updateProfile(Integer userId, ProfileUpdateRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
         UserProfile profile = userProfileRepository.findByUserId(userId)
@@ -103,7 +104,7 @@ public class ProfileService {
 
     @Transactional
     public void updateProfilePicture(Integer userId, String profilePictureUrl) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> {
@@ -121,7 +122,7 @@ public class ProfileService {
             Integer reporterUserId,
             Integer targetUserId,
             ModerationReportRequest request) {
-        User user = userRepository.findByIdAndDeletedFalse(targetUserId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(targetUserId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         UserProfile profile = userProfileRepository.findByUserIdAndDeletedFalse(targetUserId)
                 .orElseGet(() -> UserProfile.builder().user(user).build());
@@ -159,7 +160,7 @@ public class ProfileService {
             Integer reporterUserId,
             Integer targetUserId,
             ModerationReportRequest request) {
-        User user = userRepository.findByIdAndDeletedFalse(targetUserId)
+        User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(targetUserId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
         UserProfile profile = userProfileRepository.findByUserIdAndDeletedFalse(targetUserId)
                 .orElseThrow(() -> new ModerationException(BusinessErrorCodes.MODERATION_ACTION_INVALID));

@@ -72,7 +72,7 @@ com.founder.fileservice/
 │   ├── inbound/
 │   │   ├── club/{ClubDeletedEvent,ClubMembershipEvent}.java
 │   │   ├── profile/ProfileUpdatedEvent.java
-│   │   └── user/{UserCreatedEvent,UserDeletedEvent,UserSoftDeletedEvent,UserUpdatedEvent}.java
+│   │   └── user/{UserCreatedEvent,UserDeactivatedEvent,UserReactivatedEvent,UserDeletedEvent,UserUpdatedEvent}.java
 │   └── outbox/
 │       └── OutboxHelper.java              ← Outbox DB kayıt (saveOutbox only)
 ├── properties/

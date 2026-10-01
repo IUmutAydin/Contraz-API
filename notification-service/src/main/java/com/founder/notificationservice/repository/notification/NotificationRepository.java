@@ -68,6 +68,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Inte
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Transactional
+    @Query("DELETE FROM Notification n WHERE n.recipientUserId = :userId OR n.actorUserId = :userId")
+    int deleteAllByUserId(@Param("userId") Integer userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Transactional
     @Query("""
             delete from Notification n
              where n.createdAt < :cutoff
