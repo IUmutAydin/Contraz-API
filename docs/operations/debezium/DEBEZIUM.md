@@ -29,8 +29,8 @@ Script user, debate, file ve notification veritabanlarında Debezium SELECT yetk
 
 Bu akış yeni ve boş PostgreSQL/Kafka Connect volume'ları varsayar; mevcut production database/volume taşımak için kullanılmaz.
 
-1. Coolify environment'ında `GATEWAY_TRAEFIK_ENABLED=false` olduğunu doğrula. PostgreSQL ve Kafka Connect container'larını başlatıp health durumlarını doğrula. PostgreSQL data directory boş olmalıdır; init script'leri yalnız ilk `initdb` sırasında çalışır.
-2. Config Server ve uygulama servislerini başlat. API gateway çalışsa da Traefik rotası kapalı kalır. Servislerin Flyway migration'ları outbox tablolarını oluşturduktan sonra ilk kullanıcı trafiğini açmadan devam et.
+1. PostgreSQL ve Kafka Connect container'larını başlatıp health durumlarını doğrula. PostgreSQL data directory boş olmalıdır; init script'leri yalnız ilk `initdb` sırasında çalışır.
+2. Config Server ve uygulama servislerini başlat. API gateway rotası deploy ile açılır. Flyway migration'ları outbox tablolarını oluşturur; bu sırada kullanıcı trafiği event üretebilir.
 3. Host'tan `bash scripts/prepare-outbox-publications.sh` çalıştır.
 4. `DEBEZIUM_DB_PASSWORD` değerini host environment'ına secret manager'dan yükleyip connector'ları kaydet:
 
@@ -40,9 +40,11 @@ Bu akış yeni ve boş PostgreSQL/Kafka Connect volume'ları varsayar; mevcut pr
    ```
 
    Host'ta Docker CLI ve `python3` bulunmalıdır. Production Compose Kafka Connect REST portunu host'a publish etmez; script `docker exec` üzerinden container içindeki `curl` komutunu kullanır.
-5. Dört connector ve task'larının `RUNNING` olduğunu doğrula. Sonra Coolify environment'ında `GATEWAY_TRAEFIK_ENABLED=true` yapıp Compose'u yeniden deploy et. API rotası bundan sonra açılır.
+5. Dört connector ve task'larının `RUNNING` olduğunu doğrula. Bundan sonra oluşan event'ler CDC ile aktarılır; connector'lar hazır olmadan oluşmuş event'ler kaçırılmış olabilir.
 
 Connector'larda `snapshot.mode=never` kullanılır. İlk kurulumda connector'lar başlamadan outbox event'i üretilmemeli; önceki kayıtların snapshot'ı alınmaz.
+
+Compose'da API gateway'in Traefik rotası ilk deploy'dan itibaren açıktır. Bu nedenle connector'lar `RUNNING` olmadan gelen kullanıcı istekleri outbox event'i üretebilir ve bu kayıtlar sonradan connector'a aktarılmaz. İlk kurulumda bu kısa CDC penceresi kabul edilir; migration'lar biter bitmez publication ve connector adımlarını geciktirmeden tamamla.
 
 ## Kontrol komutları
 

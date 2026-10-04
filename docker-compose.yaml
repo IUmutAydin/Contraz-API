@@ -314,7 +314,7 @@ services:
     image: ghcr.io/iumutaydin/debate-app-api-gateway:main
     container_name: api-gateway
     labels:
-      - "traefik.enable=${GATEWAY_TRAEFIK_ENABLED:-false}"
+      - "traefik.enable=true"
       - "traefik.docker.network=coolify"
       - "traefik.http.routers.api.rule=Host(`api.contraz.app`) && !PathPrefix(`/actuator`)"
       - "traefik.http.routers.api.entrypoints=websecure"
