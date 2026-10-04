@@ -118,9 +118,12 @@ jobs:
         env:
           COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_ORIGIN_IP: ${{ secrets.COOLIFY_ORIGIN_IP }}
         run: |
           test -n "$COOLIFY_WEBHOOK"
           test -n "$COOLIFY_TOKEN"
+          test -n "$COOLIFY_ORIGIN_IP"
           curl --fail-with-body --silent --show-error \
+            --resolve "coolify.contraz.app:443:$COOLIFY_ORIGIN_IP" \
             --request POST "$COOLIFY_WEBHOOK" \
             --header "Authorization: Bearer $COOLIFY_TOKEN"
