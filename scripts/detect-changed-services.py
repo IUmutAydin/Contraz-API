@@ -58,6 +58,7 @@ def detect(paths):
             continue
 
         if path.startswith(config_prefix):
+            selected.update(SERVICES)
             deploy = True
             continue
 

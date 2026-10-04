@@ -247,7 +247,6 @@ services:
     container_name: config-server
     environment:
       SPRING_PROFILES_ACTIVE: native
-      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-data
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
@@ -263,8 +262,6 @@ services:
       POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER}
       POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
-    volumes:
-      - ./config-server/src/main/resources/configs:/config-data:ro
     networks:
       - debate-network
     healthcheck:
