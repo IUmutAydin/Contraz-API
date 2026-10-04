@@ -6,8 +6,8 @@ Bu dosya Coolify/GitHub Actions production çalışma düzenini özetler. Ayrın
 
 - Coolify Docker Compose kaynak uygulamasını yönetir. Java imajları GitHub Actions tarafından üretilip GHCR'a gönderilir.
 - Coolify Maven build yapmaz. Compose servis başına GHCR `:main` imaj tag'ini kullanır; servis başına image-tag environment variable yoktur.
-- Pull request'lerde değişen servislerin unit ve `*IT` testleri `scripts/dev.sh package-verify <service>` ile tek Maven çalıştırmasında çalışır. `main` push'unda aynı komut test edip JAR'ı paketler; GHCR'a `:main` ve commit SHA tag'leri gönderilir.
-- Coolify deploy'u authenticated webhook ile başlatılır. GitHub `COOLIFY_DEPLOY_ENABLED=true` değişkeni açılmadan workflow deploy yapmaz. Production environment review kuralı kullanılır.
+- Pull request'lerde değişen servislerin unit ve `*IT` testleri `scripts/dev.sh package-verify <service>` ile tek Maven çalıştırmasında çalışır. `main` push'unda aynı komut test edip JAR'ı paketler; ARM64 runtime imajları GHCR'a `:main` ve commit SHA tag'leriyle gönderilir.
+- Deploy gerektiren `main` push'unda CI testleri ve imaj build/push işleri başarıyla bitince authenticated Coolify webhook'u otomatik çağrılır. Zorunlu işlerden biri hata verirse deploy çalışmaz. `production` environment secrets kapsamı için kullanılır; anında otomatik deploy için required-reviewer onayı kapalı olmalıdır.
 - Coolify Git auto-deploy kapalı tutulur. GHCR private ise sunucuda `read:packages` credential tanımlanır.
 - CI paketleri veya uygulama secrets'ları repo'ya yazılmaz. Coolify environment alanı `.env.example` örneklerinin yerine gerçek production değerlerini tutar.
 
@@ -37,6 +37,6 @@ Bu dosya Coolify/GitHub Actions production çalışma düzenini özetler. Ayrın
 
 ## Geri dönüş
 
-- Compose sabit `:main` tag'ini kullandığı için GHCR'daki SHA tag'i Compose'tan doğrudan seçilemez; servis başına image-tag environment variable yoktur. Uygulama rollback'i ilgili commit'i `main` üzerinde revert ederek yapılır; Actions geri alınmış kaynaktan yeni `:main` imajı üretir ve Coolify webhook'unu tetikler. Tam olarak önceki SHA imajını seçmek mevcut akışta desteklenmez; bunun için Compose image referansının repoda geçici olarak SHA'ya çevrilip deploy edilmesi gerekir.
+- Compose sabit `:main` tag'ini kullandığı için GHCR'daki SHA tag'i Compose'tan doğrudan seçilemez; servis başına image-tag environment variable yoktur. Uygulama rollback'i ilgili commit'i `main` üzerinde revert ederek yapılır; Actions geri alınmış kaynaktan yeni `:main` imajı üretir ve başarılı pipeline sonunda Coolify'a otomatik deploy eder. Tam olarak önceki SHA imajını seçmek mevcut akışta desteklenmez; bunun için Compose image referansının repoda geçici olarak SHA'ya çevrilip deploy edilmesi gerekir.
 - File ve notification DB'leri `postgres-shared` içindeki ayrı logical DB'lerdir. Sıfırdan kurulumda eski DB volume cutover'ı yoktur; şema/deploy geri dönüşlerinden önce mevcut named volume için yedek alınır.
 - Kafka heap/limit değişikliğinden sonra ilk 24 saat, sonra 7 gün `memory.peak`, `memory.events`, restart sayısı, Connect health, consumer lag ve event gecikmesi izlenir.

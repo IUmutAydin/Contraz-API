@@ -109,7 +109,6 @@ jobs:
       always() && github.event_name == 'push' &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.deploy_required == 'true' &&
-      vars.COOLIFY_DEPLOY_ENABLED == 'true' &&
       (needs.test.result == 'success' || needs.test.result == 'skipped') &&
       (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
     runs-on: ubuntu-latest

@@ -46,6 +46,12 @@ eureka:
   client:
     enabled: false
 
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
 livekit:
   url: wss://localhost:7880
   api-url: http://localhost:7880

@@ -27,15 +27,13 @@ Debezium outbox akışında uygulama isteğinin `traceparent` bağlamı outbox k
 1. **Metrics:** Stack Overview'da Prometheus kartını açıp **Details** seç. Alloy/remote-write bölümündeki tam URL'yi ve kullanıcı/instance ID'yi kopyala. URL `/api/prom/push` ile biter.
 2. **Logs:** Loki kartında **Details** seç. Alloy ile log gönderme bölümündeki tam URL'yi ve kullanıcı/instance ID'yi kopyala. URL `/loki/api/v1/push` ile biter.
 3. **Traces:** Stack sayfasındaki **OpenTelemetry** kartından OTLP endpoint URL'sini ve o karta ait instance ID'yi kopyala. Endpoint `/otlp` ile biter. Bu kullanıcı adı metrics veya Loki instance ID'sinden farklı olabilir. Grafana'nın Tempo sorgu URL'sini gönderim endpoint'i olarak kullanma.
-4. Stack içindeki **Administration → Cloud access policies** bölümünde stack'e özel üç access policy oluştur:
+4. Stack içindeki **Administration → Cloud access policies** bölümünde stack'e özel tek access policy oluştur:
 
-   | Policy örnek adı | İzin (scope) |
-   |------------------|--------------|
-   | `debate-prod-metrics-write` | `metrics:write` |
-   | `debate-prod-logs-write` | `logs:write` |
-   | `debate-prod-traces-write` | `traces:write` |
+   | Policy örnek adı | İzinler (scopes) |
+   |------------------|------------------|
+   | `debate-prod-telemetry-write` | `metrics:write`, `logs:write`, `traces:write` |
 
-   Her policy'ye ayrı bir token üret. Bu kurulum yalnız veri gönderdiği için `read`, `delete`, admin veya Grafana UI yönetim izni verme. Token oluşturulunca yalnızca bir kez gösterilir; güvenli yere kopyala. Gerektiğinde tek sinyalin token'ını ayrı döndürebilmek için üç ayrı policy/token kullanılıyor. Grafana Cloud access policy kapsamı ve token oluşturma adımları [resmi dokümanda](https://grafana.com/docs/grafana-cloud/platform/security-and-account-management/security-and-access/authentication-and-permissions/access-policies/create-access-policies/) açıklanıyor.
+   Bu policy için tek token üret. Bu kurulum yalnız veri gönderdiği için `read`, `delete`, admin veya Grafana UI yönetim izni verme. Token oluşturulunca yalnızca bir kez gösterilir; güvenli yere kopyala. Alloy aynı token'ı metrics, logs ve traces gönderiminde kullanır. Grafana Cloud access policy kapsamı ve token oluşturma adımları [resmi dokümanda](https://grafana.com/docs/grafana-cloud/platform/security-and-account-management/security-and-access/authentication-and-permissions/access-policies/create-access-policies/) açıklanıyor.
 
 Metrics kartındaki remote-write URL/kullanıcı bilgileri ve Loki URL/kullanıcı bilgisi Cloud Portal'dan alınır; Grafana'nın [Prometheus entegrasyon rehberi](https://grafana.com/docs/grafana-cloud/send-data/metrics/metrics-prometheus/prometheus-config-examples/integration-guide/) ve [Logs kimlik doğrulama rehberi](https://grafana.com/docs/grafana-cloud/send-data/logs/authenticate-to-query-logs/) bu kaynak ekranlarını tarif eder. OTLP exporter, `/otlp` endpoint'i ve Basic Auth ile gönderimi destekler; Alloy örneği için [resmi exporter dokümanına](https://grafana.com/docs/grafana-cloud/send-data/alloy/reference/components/otelcol/otelcol.exporter.otlphttp/) bak.
 
@@ -47,13 +45,11 @@ Coolify'daki Compose uygulamasının Environment/Secrets bölümüne değerleri 
 |----------|----------------|
 | `GRAFANA_CLOUD_PROMETHEUS_URL` | Metrics Details ekranındaki remote-write URL'si, `/api/prom/push` dahil |
 | `GRAFANA_CLOUD_PROMETHEUS_USERNAME` | Prometheus instance ID |
-| `GRAFANA_ALLOY_SERVER_TOKEN` | Alloy'un Prometheus remote-write gönderimi için `metrics:write` token'ı (**secret**) |
+| `GRAFANA_ALLOY_SERVER_TOKEN` | Alloy'un metrics, logs ve traces gönderimi için `metrics:write`, `logs:write`, `traces:write` izinlerini içeren token (**secret**) |
 | `GRAFANA_CLOUD_LOKI_URL` | Loki Details ekranındaki push URL'si, `/loki/api/v1/push` dahil |
 | `GRAFANA_CLOUD_LOKI_USERNAME` | Loki/logs instance ID |
-| `GRAFANA_CLOUD_LOKI_TOKEN` | `logs:write` token'ı (**secret**) |
 | `GRAFANA_CLOUD_OTLP_ENDPOINT` | OpenTelemetry kartındaki OTLP endpoint'i, `/otlp` dahil |
 | `GRAFANA_CLOUD_OTLP_USERNAME` | OpenTelemetry kartındaki OTLP instance ID |
-| `GRAFANA_CLOUD_OTLP_TOKEN` | `traces:write` token'ı (**secret**) |
 
 Uygulama container'ları trace'leri Grafana Cloud'a doğrudan değil, Compose ağı içindeki `alloy:4318/v1/traces` adresine yollar. Bu endpoint Compose'ta Spring Boot 4.0.5'in desteklediği `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` ve `..._TRANSPORT` property'leriyle verilir; `.env`/Coolify'da ayrıca tanımlanmaz. Metrics, logs ve OTLP Cloud kimlik bilgileri yalnız Alloy'a verilir. `4317`, `4318` ve Alloy yönetim portu `12345` için public port/Traefik router açma; bu Compose kurulumunda Alloy portları host'a publish edilmez.
 

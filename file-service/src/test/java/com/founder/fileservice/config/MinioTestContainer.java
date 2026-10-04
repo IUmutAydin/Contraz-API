@@ -9,7 +9,7 @@ public class MinioTestContainer {
     private static final int MINIO_PORT = 9000;
 
     static {
-        INSTANCE = new GenericContainer<>(DockerImageName.parse("minio/minio:latest"))
+        INSTANCE = new GenericContainer<>(DockerImageName.parse("ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z"))
                 .withCommand("server", "/data")
                 .withEnv("MINIO_ROOT_USER", "minioadmin")
                 .withEnv("MINIO_ROOT_PASSWORD", "minioadmin123")

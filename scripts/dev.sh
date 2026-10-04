@@ -167,7 +167,7 @@ for svc in "${TARGET_SERVICES[@]}"; do
             run_maven "$svc" clean package -B -DskipTests
             ;;
         package-verify)
-            run_maven "$svc" clean package -B '-Dtest=Test*,*Test,*Tests,*TestCase,*IT' -DfailIfNoTests=false
+            run_maven "$svc" clean package -B '-Dtest=Test*,*Test,*Tests,*TestCase,*IT' -DfailIfNoTests=false -Dsurefire.failIfNoSpecifiedTests=false
             ;;
         test-compile)
             run_maven "$svc" clean test-compile -B

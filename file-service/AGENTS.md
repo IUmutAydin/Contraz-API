@@ -274,7 +274,7 @@ file:
 |-------|----------|
 | `application-test.yml` | Testcontainers PG + MinIO config |
 | `PostgresTestContainer` | Singleton PG container |
-| `MinioTestContainer` | GenericContainer with `minio/minio:latest` |
+| `MinioTestContainer` | GenericContainer with the pinned ARM64-capable `ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z` image |
 | `BaseIT` | Base integration test class |
 | `TestKafkaConfig` | NoOp KafkaTemplate |
 

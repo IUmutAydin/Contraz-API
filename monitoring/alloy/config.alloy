@@ -103,7 +103,7 @@ loki.write "grafana_cloud" {
 
     basic_auth {
       username = sys.env("GRAFANA_CLOUD_LOKI_USERNAME")
-      password = sys.env("GRAFANA_CLOUD_LOKI_TOKEN")
+      password = sys.env("GRAFANA_ALLOY_SERVER_TOKEN")
     }
   }
 }
@@ -131,5 +131,5 @@ otelcol.exporter.otlphttp "grafana_cloud" {
 
 otelcol.auth.basic "grafana_cloud" {
   username = sys.env("GRAFANA_CLOUD_OTLP_USERNAME")
-  password = sys.env("GRAFANA_CLOUD_OTLP_TOKEN")
+  password = sys.env("GRAFANA_ALLOY_SERVER_TOKEN")
 }
