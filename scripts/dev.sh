@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVICES=(debate-service user-service file-service notification-service api-gateway)
+SERVICES=(debate-service user-service file-service notification-service api-gateway config-server eureka-server)
 
 if [[ -z "${JAVA_HOME:-}" ]] && ! command -v java >/dev/null 2>&1; then
     echo "Error: Java was not found in PATH and JAVA_HOME is not set"
@@ -22,9 +22,10 @@ Commands:
                            Requires --service flag.
   test-compile [service]   Compile test sources without running tests.
   package [service]        Clean package (skip tests).
+  package-verify [service] Clean package and run tests.
 
 Services:
-  debate-service | user-service | file-service | notification-service | api-gateway | all (default: all)
+  debate-service | user-service | file-service | notification-service | api-gateway | config-server | eureka-server | all (default: all)
 
 Options:
   --service <name>         Specify single service (alternative to positional arg).
@@ -46,7 +47,7 @@ QUIET=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        compile|test|test-unit|test-it|test-pattern|test-compile|package)
+        compile|test|test-unit|test-it|test-pattern|test-compile|package|package-verify)
             CMD="$1"
             shift
             ;;
@@ -164,6 +165,9 @@ for svc in "${TARGET_SERVICES[@]}"; do
             ;;
         package)
             run_maven "$svc" clean package -B -DskipTests
+            ;;
+        package-verify)
+            run_maven "$svc" clean package -B '-Dtest=Test*,*Test,*Tests,*TestCase,*IT' -DfailIfNoTests=false
             ;;
         test-compile)
             run_maven "$svc" clean test-compile -B

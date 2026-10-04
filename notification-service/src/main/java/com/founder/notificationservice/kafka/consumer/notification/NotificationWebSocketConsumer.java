@@ -33,7 +33,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "notification.events", groupId = "notification-websocket-sync", concurrency = "3")
+@KafkaListener(topics = "notification.events", groupId = "notification-websocket-sync", concurrency = "1")
 public class NotificationWebSocketConsumer {
 
     private final WsPublisher wsPublisher;

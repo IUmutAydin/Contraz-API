@@ -41,7 +41,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 3
+        size: 2
       thread-name-prefix: user-cleanup-
 
 app:

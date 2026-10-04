@@ -2,7 +2,7 @@
   "name": "file-outbox-connector",
   "config": {
     "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-    "database.hostname": "postgres-file",
+    "database.hostname": "postgres-shared",
     "database.port": "5432",
     "database.user": "debezium",
     "database.password": "${DEBEZIUM_DB_PASSWORD}",

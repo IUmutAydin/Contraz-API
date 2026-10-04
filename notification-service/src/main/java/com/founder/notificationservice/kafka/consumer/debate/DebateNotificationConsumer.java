@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "debate.events", groupId = "notification-debate-sync", concurrency = "3")
+@KafkaListener(topics = "debate.events", groupId = "notification-debate-sync", concurrency = "1")
 public class DebateNotificationConsumer {
 
     private final NotificationEventSyncService notificationEventSyncService;

@@ -24,11 +24,10 @@ src/main/resources/
 └── configs/
     ├── application.yml               ← Shared: Kafka, JWT secret, gateway secret, MongoDB/Redis hosts, Eureka
     ├── api-gateway.yml               ← Routes, rate limit config, WS proxy
-    ├── user-service.yml              ← Port 8081, user_db, Flyway, MailDev, actuator
+    ├── user-service.yml              ← Port 8081, user_db, Flyway, mail, actuator
     ├── user-service-prod.yml         ← Production overrides
     ├── debate-service.yml            ← Port 8088, debate_db, MongoDB, Redis TTLs, Kafka, actuator
     ├── file-service.yml              ← Port 8082, file_db, Flyway, S3 config, cleanup scheduling, actuator
-    ├── file-service-dev.yml          ← Dev: localhost PG (5434), MinIO defaults
     ├── notification-service.yml      ← Port 8090, notification_db, Flyway, Kafka, WebSocket, actuator
     ├── eureka-server.yml             ← Port 8761, self-preservation disabled
     └── api-gateway-prod.yml          ← Production gateway overrides

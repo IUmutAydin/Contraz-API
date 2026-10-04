@@ -9,6 +9,7 @@ services:
       -c wal_level=logical
       -c max_wal_senders=4
       -c max_replication_slots=4
+      -c max_slot_wal_keep_size=2GB
     environment:
       POSTGRES_DB: ${POSTGRES_USER_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -18,16 +19,13 @@ services:
       POSTGRES_USER_DB: ${POSTGRES_USER_DB}
     volumes:
       - postgres_user_data:/var/lib/postgresql/data
+      - ./docker/init-scripts/postgres-user:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:${POSTGRES_USER_SSH_PORT:-15432}:5432"
-    configs:
-      - source: pg_user_init
-        target: /docker-entrypoint-initdb.d/01-create-users.sh
-        mode: 0755
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_USER_DB}"]
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_USER_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -37,6 +35,7 @@ services:
           memory: 768M
         reservations:
           memory: 384M
+    stop_grace_period: 60s
     restart: unless-stopped
 
   postgres-debate:
@@ -47,6 +46,7 @@ services:
       -c wal_level=logical
       -c max_wal_senders=4
       -c max_replication_slots=4
+      -c max_slot_wal_keep_size=2GB
     environment:
       POSTGRES_DB: ${POSTGRES_DEBATE_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -56,16 +56,13 @@ services:
       POSTGRES_DEBATE_DB: ${POSTGRES_DEBATE_DB}
     volumes:
       - postgres_debate_data:/var/lib/postgresql/data
+      - ./docker/init-scripts/postgres-debate:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:${POSTGRES_DEBATE_SSH_PORT:-15433}:5432"
-    configs:
-      - source: pg_debate_init
-        target: /docker-entrypoint-initdb.d/01-create-users.sh
-        mode: 0755
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DEBATE_DB}"]
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DEBATE_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -75,82 +72,48 @@ services:
           memory: 1G
         reservations:
           memory: 512M
+    stop_grace_period: 60s
     restart: unless-stopped
 
-  postgres-file:
+  postgres-shared:
     image: postgres:17-alpine
-    container_name: file-pg
+    container_name: postgres-shared
     command: >
       postgres
       -c wal_level=logical
       -c max_wal_senders=4
       -c max_replication_slots=4
+      -c max_slot_wal_keep_size=2GB
     environment:
       POSTGRES_DB: ${POSTGRES_FILE_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       POSTGRES_FILE_DB_PASSWORD: ${POSTGRES_FILE_DB_PASSWORD}
+      POSTGRES_FILE_DB_USER: ${POSTGRES_FILE_DB_USER}
       POSTGRES_FILE_DB: ${POSTGRES_FILE_DB}
-    volumes:
-      - postgres_file_data:/var/lib/postgresql/data
-    ports:
-      - "127.0.0.1:${POSTGRES_FILE_SSH_PORT:-15434}:5432"
-    configs:
-      - source: pg_file_init
-        target: /docker-entrypoint-initdb.d/01-create-users.sh
-        mode: 0755
-    networks:
-      - debate-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_FILE_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
-    restart: unless-stopped
-
-  postgres-notification:
-    image: postgres:17-alpine
-    container_name: notification-pg
-    command: >
-      postgres
-      -c wal_level=logical
-      -c max_wal_senders=4
-      -c max_replication_slots=4
-    environment:
-      POSTGRES_DB: ${POSTGRES_NOTIFICATION_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
-      POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
       POSTGRES_NOTIFICATION_DB: ${POSTGRES_NOTIFICATION_DB}
+      POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER}
+      POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
     volumes:
-      - postgres_notification_data:/var/lib/postgresql/data
+      - postgres_shared_data:/var/lib/postgresql/data
+      - ./docker/init-scripts/postgres-shared:/docker-entrypoint-initdb.d:ro
     ports:
-      - "127.0.0.1:${POSTGRES_NOTIFICATION_SSH_PORT:-15435}:5432"
-    configs:
-      - source: pg_notification_init
-        target: /docker-entrypoint-initdb.d/01-create-users.sh
-        mode: 0755
+      - "127.0.0.1:${POSTGRES_SHARED_SSH_PORT:-${POSTGRES_FILE_SSH_PORT:-15434}}:5432"
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_NOTIFICATION_DB}"]
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_FILE_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 768M
         reservations:
           memory: 256M
+    stop_grace_period: 60s
     restart: unless-stopped
 
   mongodb:
@@ -167,7 +130,7 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD", "mongosh", "-u", "${MONGO_USER}", "-p", "${MONGO_PASSWORD}", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "if (db.adminCommand({ ping: 1 }).ok !== 1) quit(1)"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -177,12 +140,15 @@ services:
           memory: 1G
         reservations:
           memory: 512M
+    stop_grace_period: 60s
     restart: unless-stopped
 
   app-redis:
     image: redis/redis-stack-server:7.4.0-v2
     container_name: app-redis
     command: redis-stack-server --requirepass "${REDIS_PASSWORD}" --notify-keyspace-events Ex
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
     ports:
@@ -190,7 +156,7 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      test: ["CMD", "redis-cli", "-e", "PING"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -200,6 +166,7 @@ services:
           memory: 512M
         reservations:
           memory: 256M
+    stop_grace_period: 30s
     restart: unless-stopped
 
   kafka:
@@ -223,16 +190,18 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092"]
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
       interval: 15s
       timeout: 10s
       retries: 5
+      start_period: 90s
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 2G
         reservations:
           memory: 512M
+    stop_grace_period: 120s
     restart: unless-stopped
 
   kafka-connect:
@@ -240,7 +209,6 @@ services:
     container_name: kafka-connect
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
-      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       GROUP_ID: kafka-connect-cluster
       CONFIG_STORAGE_TOPIC: connect_configs
       OFFSET_STORAGE_TOPIC: connect_offsets
@@ -255,61 +223,31 @@ services:
     networks:
       - debate-network
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8083/"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8083/"]
       interval: 15s
       timeout: 10s
       retries: 10
+      start_period: 60s
     deploy:
       resources:
         limits:
           memory: 768M
         reservations:
           memory: 384M
+    stop_grace_period: 90s
     restart: unless-stopped
-
-  debezium-connector-init:
-    image: curlimages/curl:8.12.1
-    container_name: connector-init
-    depends_on:
-      kafka-connect:
-        condition: service_started
-      user-service:
-        condition: service_healthy
-      debate-service:
-        condition: service_healthy
-      file-service:
-        condition: service_healthy
-      notification-service:
-        condition: service_healthy
-    configs:
-      - source: deploy_script
-        target: /deploy-connectors.sh
-        mode: 0755
-      - source: user_connector_config
-        target: /connectors/register-user-outbox-connector.json
-      - source: debate_connector_config
-        target: /connectors/register-debate-outbox-connector.json
-      - source: file_connector_config
-        target: /connectors/register-file-outbox-connector.json
-      - source: notification_connector_config
-        target: /connectors/register-notification-outbox-connector.json
-    entrypoint: ["/bin/sh", "/deploy-connectors.sh"]
-    environment:
-      KAFKA_CONNECT_URL: http://kafka-connect:8083
-      CONNECTORS_DIR: /connectors
-    networks:
-      - debate-network
-    restart: "no"
 
   # ──────────────────── Platform Services ────────────────────
 
   config-server:
-    build: ./config-server
+    image: ghcr.io/iumutaydin/debate-app-config-server:main
     container_name: config-server
     environment:
       SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-data
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
@@ -325,10 +263,12 @@ services:
       POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER}
       POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
+    volumes:
+      - ./config-server/src/main/resources/configs:/config-data:ro
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8888/actuator/health || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8888/actuator/health"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -339,13 +279,14 @@ services:
           memory: 256M
         reservations:
           memory: 128M
+    stop_grace_period: 45s
     restart: unless-stopped
 
   eureka-server:
-    build: ./eureka-server
+    image: ghcr.io/iumutaydin/debate-app-eureka-server:main
     container_name: eureka-server
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       CONFIG_SERVER_URL: http://config-server:8888
     depends_on:
       config-server:
@@ -353,7 +294,7 @@ services:
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8761/actuator/health || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8761/actuator/health"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -364,41 +305,44 @@ services:
           memory: 256M
         reservations:
           memory: 128M
+    stop_grace_period: 45s
     restart: unless-stopped
 
   # ──────────────────── Application Services ────────────────────
 
   api-gateway:
-    build: ./api-gateway
+    image: ghcr.io/iumutaydin/debate-app-api-gateway:main
     container_name: api-gateway
     labels:
-      - "traefik.enable=true"
+      - "traefik.enable=${GATEWAY_TRAEFIK_ENABLED:-false}"
       - "traefik.docker.network=coolify"
-      - "traefik.http.routers.api.rule=Host(`api.contraz.app`)"
+      - "traefik.http.routers.api.rule=Host(`api.contraz.app`) && !PathPrefix(`/actuator`)"
       - "traefik.http.routers.api.entrypoints=websecure"
       - "traefik.http.routers.api.tls=true"
       - "traefik.http.services.api.loadbalancer.server.port=8080"
     
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       CONFIG_SERVER_URL: http://config-server:8888
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://alloy:4318/v1/traces
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT: http
     depends_on:
       config-server:
         condition: service_healthy
       eureka-server:
-        condition: service_started
+        condition: service_healthy
       app-redis:
         condition: service_healthy
     networks:
       - debate-network
       - coolify
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8080/actuator/health || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/actuator/health/liveness"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -409,13 +353,14 @@ services:
           memory: 512M
         reservations:
           memory: 256M
+    stop_grace_period: 45s
     restart: unless-stopped
 
   user-service:
-    build: ./user-service
+    image: ghcr.io/iumutaydin/debate-app-user-service:main
     container_name: user-service
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_USER_DB_USER: ${POSTGRES_USER_DB_USER}
       POSTGRES_USER_DB_PASSWORD: ${POSTGRES_USER_DB_PASSWORD}
@@ -426,19 +371,21 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY}
       RESEND_API_URL: ${RESEND_API_URL}
       MAIL_FROM: ${MAIL_FROM}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://alloy:4318/v1/traces
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT: http
     depends_on:
       config-server:
         condition: service_healthy
       eureka-server:
-        condition: service_started
+        condition: service_healthy
       postgres-user:
         condition: service_healthy
       kafka:
-        condition: service_started
+        condition: service_healthy
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8081/api/v1/actuator/health || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8081/api/v1/actuator/health/liveness"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -449,13 +396,14 @@ services:
           memory: 512M
         reservations:
           memory: 256M
+    stop_grace_period: 45s
     restart: unless-stopped
 
   debate-service:
-    build: ./debate-service
+    image: ghcr.io/iumutaydin/debate-app-debate-service:main
     container_name: debate-service
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_DEBATE_DB_USER: ${POSTGRES_DEBATE_DB_USER}
       POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
@@ -471,11 +419,13 @@ services:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
       LIVEKIT_TOKEN_TTL_HOURS: ${LIVEKIT_TOKEN_TTL_HOURS}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://alloy:4318/v1/traces
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT: http
     depends_on:
       config-server:
         condition: service_healthy
       eureka-server:
-        condition: service_started
+        condition: service_healthy
       postgres-debate:
         condition: service_healthy
       mongodb:
@@ -483,11 +433,11 @@ services:
       app-redis:
         condition: service_healthy
       kafka:
-        condition: service_started
+        condition: service_healthy
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8088/api/v1/actuator/health/liveness || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8088/api/v1/actuator/health/liveness"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -498,13 +448,14 @@ services:
           memory: 1G
         reservations:
           memory: 512M
+    stop_grace_period: 60s
     restart: unless-stopped
 
   file-service:
-    build: ./file-service
+    image: ghcr.io/iumutaydin/debate-app-file-service:main
     container_name: file-service
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_FILE_DB_USER: ${POSTGRES_FILE_DB_USER}
       POSTGRES_FILE_DB_PASSWORD: ${POSTGRES_FILE_DB_PASSWORD}
@@ -517,17 +468,21 @@ services:
       STORAGE_PATH_STYLE: ${STORAGE_PATH_STYLE:-false}
       STORAGE_AUTO_CREATE: ${STORAGE_AUTO_CREATE:-false}
       STORAGE_PROFILES_PUBLIC_URL: ${STORAGE_PROFILES_PUBLIC_URL:-https://media.contraz.app}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://alloy:4318/v1/traces
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT: http
     depends_on:
       config-server:
         condition: service_healthy
       eureka-server:
-        condition: service_started
-      postgres-file:
+        condition: service_healthy
+      postgres-shared:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8082/api/v1/actuator/health || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8082/api/v1/actuator/health/liveness"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -538,29 +493,34 @@ services:
           memory: 512M
         reservations:
           memory: 256M
+    stop_grace_period: 45s
     restart: unless-stopped
 
   notification-service:
-    build: ./notification-service
+    image: ghcr.io/iumutaydin/debate-app-notification-service:main
     container_name: notification-service
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       CONFIG_SERVER_URL: http://config-server:8888
       POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER}
       POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
       GATEWAY_SECRET: ${GATEWAY_SECRET}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://alloy:4318/v1/traces
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_TRANSPORT: http
     depends_on:
       config-server:
         condition: service_healthy
       eureka-server:
-        condition: service_started
-      postgres-notification:
+        condition: service_healthy
+      postgres-shared:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     networks:
       - debate-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8090/api/v1/actuator/health/liveness || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8090/api/v1/actuator/health/liveness"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -571,6 +531,7 @@ services:
           memory: 512M
         reservations:
           memory: 256M
+    stop_grace_period: 45s
     restart: unless-stopped
 
   # ──────────────────── Monitoring ────────────────────
@@ -609,118 +570,39 @@ services:
           memory: 192M
     restart: unless-stopped
 
-  prometheus:
-    image: prom/prometheus:v3.3.1
-    container_name: prometheus
-    volumes:
-      - prometheus_data:/prometheus
-    configs:
-      - source: prometheus_config
-        target: /etc/prometheus/prometheus.yml
-    networks:
-      - debate-network
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
-    healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:9090/-/healthy || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 60s
-    restart: unless-stopped
-
-  grafana:
-    image: grafana/grafana:11.6.1
-    container_name: grafana
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.grafana.rule=Host(`grafana.contraz.app`)"
-      - "traefik.http.routers.grafana.entrypoints=websecure"
-      - "traefik.http.routers.grafana.tls=true"
-      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+  alloy:
+    image: grafana/alloy:v1.19.1
+    container_name: alloy
+    command: ["run", "--stability.level=experimental", "--server.http.enable-graphql", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "--disable-reporting", "/etc/alloy/config.alloy"]
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GRAFANA_CLOUD_PROMETHEUS_URL: ${GRAFANA_CLOUD_PROMETHEUS_URL:-}
+      GRAFANA_CLOUD_PROMETHEUS_USERNAME: ${GRAFANA_CLOUD_PROMETHEUS_USERNAME:-}
+      GRAFANA_ALLOY_SERVER_TOKEN: ${GRAFANA_ALLOY_SERVER_TOKEN:-}
+      GRAFANA_CLOUD_LOKI_URL: ${GRAFANA_CLOUD_LOKI_URL:-}
+      GRAFANA_CLOUD_LOKI_USERNAME: ${GRAFANA_CLOUD_LOKI_USERNAME:-}
+      GRAFANA_CLOUD_LOKI_TOKEN: ${GRAFANA_CLOUD_LOKI_TOKEN:-}
+      GRAFANA_CLOUD_OTLP_ENDPOINT: ${GRAFANA_CLOUD_OTLP_ENDPOINT:-}
+      GRAFANA_CLOUD_OTLP_USERNAME: ${GRAFANA_CLOUD_OTLP_USERNAME:-}
+      GRAFANA_CLOUD_OTLP_TOKEN: ${GRAFANA_CLOUD_OTLP_TOKEN:-}
+      DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-production}
     volumes:
-      - grafana_data:/var/lib/grafana
-    configs:
-      - source: grafana_datasources
-        target: /etc/grafana/provisioning/datasources/datasources.yml
-      - source: grafana_dashboard_provider
-        target: /etc/grafana/provisioning/dashboards/dashboard.yml
+      - ./monitoring/alloy:/etc/alloy:ro
+      - alloy_data:/var/lib/alloy
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - debate-network
-      - coolify
-    deploy:
-      resources:
-        limits:
-          memory: 384M
-        reservations:
-          memory: 192M
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:3000/api/health || exit 1"]
+      test: ["CMD-SHELL", "alloy gql 'alloy { isReady }' | grep -Eq '\"isReady\"[[:space:]]*:[[:space:]]*true'"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 30s
-    depends_on:
-      - prometheus
-      - loki
-    restart: unless-stopped
-
-  loki:
-    image: grafana/loki:3.4.3
-    container_name: loki
-    command: ["-target=all", "-config.file=/etc/loki/loki-config.yml"]
-    volumes:
-      - loki_data:/loki
-    configs:
-      - source: loki_config
-        target: /etc/loki/loki-config.yml
-    networks:
-      - debate-network
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:3100/ready || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-    restart: unless-stopped
-
-  promtail:
-    image: grafana/promtail:3.4.3
-    container_name: promtail
-    command: ["-config.file=/etc/promtail/promtail-config.yml"]
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    configs:
-      - source: promtail_config
-        target: /etc/promtail/promtail-config.yml
-    networks:
-      - debate-network
     deploy:
       resources:
         limits:
           memory: 192M
         reservations:
           memory: 96M
-    depends_on:
-      - loki
-    healthcheck:
-      test: ["CMD-SHELL", "cat /proc/1/cmdline | grep -q promtail || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
     restart: unless-stopped
 
 networks:
@@ -732,377 +614,8 @@ networks:
 volumes:
   postgres_user_data:
   postgres_debate_data:
-  postgres_file_data:
-  postgres_notification_data:
+  postgres_shared_data:
   redis_data:
   mongo_data:
-  prometheus_data:
-  grafana_data:
   kafka_data:
-  loki_data:
-
-configs:
-  pg_user_init:
-    content: |
-      #!/bin/bash
-      set -e
-
-      psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_USER_DB" <<-EOSQL
-          CREATE USER user_svc WITH PASSWORD '$$POSTGRES_USER_DB_PASSWORD';
-          GRANT ALL PRIVILEGES ON DATABASE "$$POSTGRES_USER_DB" TO user_svc;
-          GRANT ALL ON SCHEMA public TO user_svc;
-          ALTER DATABASE "$$POSTGRES_USER_DB" OWNER TO user_svc;
-
-          CREATE USER debezium WITH REPLICATION PASSWORD '$$DEBEZIUM_DB_PASSWORD';
-      EOSQL
-  pg_debate_init:
-    content: |
-      #!/bin/bash
-      set -e
-
-      psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DEBATE_DB" <<-EOSQL
-          CREATE USER debate_svc WITH PASSWORD '$$POSTGRES_DEBATE_DB_PASSWORD';
-          GRANT ALL PRIVILEGES ON DATABASE "$$POSTGRES_DEBATE_DB" TO debate_svc;
-          GRANT ALL ON SCHEMA public TO debate_svc;
-          ALTER DATABASE "$$POSTGRES_DEBATE_DB" OWNER TO debate_svc;
-
-          CREATE USER debezium WITH REPLICATION PASSWORD '$$DEBEZIUM_DB_PASSWORD';
-      EOSQL
-  pg_file_init:
-    content: |
-      #!/bin/bash
-      set -e
-
-      psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_FILE_DB" <<-EOSQL
-          CREATE USER file_svc WITH PASSWORD '$$POSTGRES_FILE_DB_PASSWORD';
-          GRANT ALL PRIVILEGES ON DATABASE "$$POSTGRES_FILE_DB" TO file_svc;
-          GRANT ALL ON SCHEMA public TO file_svc;
-          ALTER DATABASE "$$POSTGRES_FILE_DB" OWNER TO file_svc;
-
-          CREATE USER debezium WITH REPLICATION PASSWORD '$$DEBEZIUM_DB_PASSWORD';
-      EOSQL
-  pg_notification_init:
-    content: |
-      #!/bin/bash
-      set -e
-
-      psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_NOTIFICATION_DB" <<-EOSQL
-          CREATE USER notification_svc WITH PASSWORD '$$POSTGRES_NOTIFICATION_DB_PASSWORD';
-          GRANT ALL PRIVILEGES ON DATABASE "$$POSTGRES_NOTIFICATION_DB" TO notification_svc;
-          GRANT ALL ON SCHEMA public TO notification_svc;
-          ALTER DATABASE "$$POSTGRES_NOTIFICATION_DB" OWNER TO notification_svc;
-          CREATE USER debezium WITH REPLICATION PASSWORD '$$DEBEZIUM_DB_PASSWORD';
-      EOSQL
-  prometheus_config:
-    content: |
-      global:
-        scrape_interval: 15s
-        evaluation_interval: 15s
-
-      scrape_configs:
-        - job_name: 'api-gateway'
-          metrics_path: '/actuator/prometheus'
-          static_configs:
-            - targets: ['api-gateway:8080']
-
-        - job_name: 'user-service'
-          metrics_path: '/api/v1/actuator/prometheus'
-          static_configs:
-            - targets: ['user-service:8081']
-
-        - job_name: 'debate-service'
-          metrics_path: '/api/v1/actuator/prometheus'
-          static_configs:
-            - targets: ['debate-service:8088']
-
-        - job_name: 'file-service'
-          metrics_path: '/api/v1/actuator/prometheus'
-          static_configs:
-            - targets: ['file-service:8082']
-
-        - job_name: 'notification-service'
-          metrics_path: '/api/v1/actuator/prometheus'
-          static_configs:
-            - targets: ['notification-service:8090']
-  grafana_datasources:
-    content: |
-      apiVersion: 1
-
-      datasources:
-        - name: Prometheus
-          type: prometheus
-          access: proxy
-          url: http://prometheus:9090
-          isDefault: true
-          editable: true
-
-        - name: Loki
-          type: loki
-          access: proxy
-          url: http://loki:3100
-          editable: true
-  grafana_dashboard_provider:
-    content: |
-      apiVersion: 1
-
-      providers:
-        - name: 'Default'
-          orgId: 1
-          folder: ''
-          type: file
-          disableDeletion: false
-          updateIntervalSeconds: 10
-          allowUiUpdates: true
-          options:
-            path: /var/lib/grafana/dashboards
-            foldersFromFilesStructure: false
-  loki_config:
-    content: |
-      auth_enabled: false
-
-      server:
-        http_listen_port: 3100
-        grpc_listen_port: 9096
-        log_level: warn
-
-      ingester:
-        lifecycler:
-          address: 127.0.0.1
-          ring:
-            kvstore:
-              store: inmemory
-            replication_factor: 1
-          final_sleep: 0s
-        chunk_idle_period: 5m
-        chunk_retain_period: 30s
-
-      common:
-        path_prefix: /loki
-        storage:
-          filesystem:
-            chunks_directory: /loki/chunks
-            rules_directory: /loki/rules
-
-      schema_config:
-        configs:
-          - from: 2020-10-24
-            store: tsdb
-            object_store: filesystem
-            schema: v13
-            index:
-              prefix: index_
-              period: 24h
-
-      storage_config:
-        filesystem:
-          directory: /loki/storage
-        tsdb_shipper:
-          active_index_directory: /loki/tsdb-index
-          cache_location: /loki/tsdb-cache
-
-      limits_config:
-        allow_structured_metadata: false
-  promtail_config:
-    content: |
-      server:
-        http_listen_port: 9080
-        grpc_listen_port: 0
-
-      positions:
-        filename: /tmp/positions.yaml
-
-      clients:
-        - url: http://loki:3100/loki/api/v1/push
-
-      scrape_configs:
-        - job_name: docker-containers
-          docker_sd_configs:
-            - host: unix:///var/run/docker.sock
-              refresh_interval: 10s
-          relabel_configs:
-            - source_labels: ['__meta_docker_container_name']
-              target_label: 'container'
-              regex: '/(.*)'
-            - source_labels: ['__meta_docker_container_log_stream']
-              target_label: 'stream'
-          pipeline_stages:
-            - json:
-                expressions:
-                  level: level
-                  service: service
-                  timestamp: timestamp
-            - labels:
-                level:
-                service:
-            - timestamp:
-                source: timestamp
-                format: RFC3339Nano
-            - output:
-                source: message
-  deploy_script:
-    content: |
-      #!/bin/bash
-      set -e
-
-      KAFKA_CONNECT="$${KAFKA_CONNECT_URL:-http://localhost:8083}"
-      MAX_RETRIES=60
-      RETRY_INTERVAL=3
-
-      echo "Waiting for Kafka Connect to be ready..."
-      for i in $$(seq 1 $$MAX_RETRIES); do
-        if curl -sf "$$KAFKA_CONNECT/" > /dev/null 2>&1; then
-          echo "Kafka Connect is ready."
-          break
-        fi
-        echo "Attempt $$i/$$MAX_RETRIES: Kafka Connect not ready, waiting $${RETRY_INTERVAL}s..."
-        sleep $$RETRY_INTERVAL
-      done
-
-      if ! curl -sf "$$KAFKA_CONNECT/" > /dev/null 2>&1; then
-        echo "ERROR: Kafka Connect did not become ready after $$MAX_RETRIES attempts."
-        exit 1
-      fi
-
-      echo "Waiting 60s for Flyway to finish migrations..."
-      sleep 60
-
-      CONNECTORS_DIR="$${CONNECTORS_DIR:-/connectors}"
-
-      for connector_file in "$$CONNECTORS_DIR"/register-*-outbox-connector.json; do
-        if [ ! -f "$$connector_file" ]; then
-          echo "WARNING: No connector files found in $$CONNECTORS_DIR"
-          break
-        fi
-
-        connector_name=$$(basename "$$connector_file" .json | sed 's/^register-//')
-
-        echo "Deploying connector: $$connector_name"
-        HTTP_CODE=$$(curl -s -o /tmp/connector_response.txt -w "%{http_code}" \
-          -X PUT "$$KAFKA_CONNECT/connectors/$$connector_name/config" \
-          -H "Content-Type: application/json" \
-          -d "@$$connector_file")
-
-        if [ "$$HTTP_CODE" = "200" ] || [ "$$HTTP_CODE" = "201" ]; then
-          echo "  ✓ $$connector_name deployed successfully (HTTP $$HTTP_CODE)"
-        else
-          echo "  ✗ $$connector_name deployment failed (HTTP $$HTTP_CODE)"
-          cat /tmp/connector_response.txt
-          exit 1
-        fi
-      done
-
-      echo ""
-      echo "Connector status:"
-      for connector_name in user-outbox-connector debate-outbox-connector file-outbox-connector notification-outbox-connector; do
-        STATE=$$(curl -sf "$$KAFKA_CONNECT/connectors/$$connector_name/status" | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
-        echo "  $$connector_name: $${STATE:-UNKNOWN}"
-      done
-  user_connector_config:
-    content: |
-      {
-        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-        "database.hostname": "postgres-user",
-        "database.port": "5432",
-        "database.user": "debezium",
-        "database.password": "${DEBEZIUM_DB_PASSWORD}",
-        "database.dbname": "user_db",
-        "topic.prefix": "user_server",
-        "plugin.name": "pgoutput",
-        "slot.name": "debezium_user",
-        "publication.name": "dbz_user_outbox_pub",
-        "publication.autocreate.mode": "disabled",
-        "table.include.list": "public.outbox_events",
-        "snapshot.mode": "never",
-        "tasks.max": "1",
-        "tombstones.on.delete": "false",
-        "transforms": "outbox",
-        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-        "transforms.outbox.route.by.field": "aggregatetype",
-        "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-        "transforms.outbox.field.event.key": "aggregateid",
-        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-        "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-      }
-  debate_connector_config:
-    content: |
-      {
-        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-        "database.hostname": "postgres-debate",
-        "database.port": "5432",
-        "database.user": "debezium",
-        "database.password": "${DEBEZIUM_DB_PASSWORD}",
-        "database.dbname": "debate_db",
-        "topic.prefix": "debate_server",
-        "plugin.name": "pgoutput",
-        "slot.name": "debezium_debate",
-        "publication.name": "dbz_debate_outbox_pub",
-        "publication.autocreate.mode": "disabled",
-        "table.include.list": "public.outbox_events",
-        "snapshot.mode": "never",
-        "tasks.max": "1",
-        "tombstones.on.delete": "false",
-        "transforms": "outbox",
-        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-        "transforms.outbox.route.by.field": "aggregatetype",
-        "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-        "transforms.outbox.field.event.key": "aggregateid",
-        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-        "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-      }
-  file_connector_config:
-    content: |
-      {
-        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-        "database.hostname": "postgres-file",
-        "database.port": "5432",
-        "database.user": "debezium",
-        "database.password": "${DEBEZIUM_DB_PASSWORD}",
-        "database.dbname": "file_db",
-        "topic.prefix": "file_server",
-        "plugin.name": "pgoutput",
-        "slot.name": "debezium_file",
-        "publication.name": "dbz_file_outbox_pub",
-        "publication.autocreate.mode": "disabled",
-        "table.include.list": "public.outbox_events",
-        "snapshot.mode": "never",
-        "tasks.max": "1",
-        "tombstones.on.delete": "false",
-        "transforms": "outbox",
-        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-        "transforms.outbox.route.by.field": "aggregatetype",
-        "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-        "transforms.outbox.field.event.key": "aggregateid",
-        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-        "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-      }
-  notification_connector_config:
-    content: |
-      {
-        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-        "database.hostname": "postgres-notification",
-        "database.port": "5432",
-        "database.user": "debezium",
-        "database.password": "${DEBEZIUM_DB_PASSWORD}",
-        "database.dbname": "notification_db",
-        "topic.prefix": "notification_server",
-        "plugin.name": "pgoutput",
-        "slot.name": "debezium_notification",
-        "publication.name": "dbz_notification_outbox_pub",
-        "publication.autocreate.mode": "disabled",
-        "table.include.list": "public.outbox_events",
-        "snapshot.mode": "never",
-        "tasks.max": "1",
-        "tombstones.on.delete": "false",
-        "transforms": "outbox",
-        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-        "transforms.outbox.route.by.field": "aggregatetype",
-        "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-        "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-        "transforms.outbox.field.event.key": "aggregateid",
-        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-        "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-      }
-
+  alloy_data:

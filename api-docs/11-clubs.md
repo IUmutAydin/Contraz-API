@@ -102,7 +102,7 @@ Bağımsız `ClubUpdatedEvent` local PostgreSQL projection'ını günceller. Mev
 
 Club lifecycle event'leri club ve membership projection'larını senkronize eder. Debate lifecycle event'lerindeki recipient listesi, accepted debate participant'ları ile accepted club member'ların duplicate kaldırılmış birleşimidir. Teknik event kimliği payload'a eklenmez; Debezium `__EventId__` header'ı notification idempotency için kullanılır.
 
-Topic, aggregate type routing ve consumer group matrisi için [`debezium/DEBEZIUM.md`](../debezium/DEBEZIUM.md) esas alınmalıdır.
+Topic, aggregate type routing ve consumer group matrisi için [`debezium/DEBEZIUM.md`](../docs/operations/debezium/DEBEZIUM.md) esas alınmalıdır.
 
 ## Club banner
 

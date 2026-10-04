@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "club.events", groupId = "debate-club-sync", concurrency = "3")
+@KafkaListener(topics = "club.events", groupId = "debate-club-sync", concurrency = "1")
 public class ClubEventConsumer {
 
     private final ClubSyncService clubSyncService;

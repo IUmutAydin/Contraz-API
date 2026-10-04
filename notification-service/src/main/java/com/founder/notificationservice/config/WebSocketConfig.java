@@ -49,6 +49,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Value("${websocket.channel.queue-capacity:256}")
     private int channelQueueCapacity = 256;
 
+    @Value("${websocket.heartbeat.pool-size:1}")
+    private int heartbeatPoolSize = 1;
+
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
         config.setPreservePublishOrder(false);
@@ -96,7 +99,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Bean
     TaskScheduler heartbeatScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(1);
+        scheduler.setPoolSize(heartbeatPoolSize);
         scheduler.setThreadNamePrefix("ws-heartbeat-");
         return scheduler;
     }

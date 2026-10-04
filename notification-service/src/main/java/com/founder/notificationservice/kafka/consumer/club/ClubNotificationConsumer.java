@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "club.events", groupId = "notification-club-sync", concurrency = "3")
+@KafkaListener(topics = "club.events", groupId = "notification-club-sync", concurrency = "1")
 public class ClubNotificationConsumer {
 
     private final NotificationEventSyncService notificationEventSyncService;

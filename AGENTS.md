@@ -22,7 +22,7 @@
 | 10 | **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil |
 | 11 | **Kafka:** Outbox + Debezium CDC. user-service producer + consumer, debate-service hem producer hem consumer, file-service producer. JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
 | 12 | **Downstream auth:** X-Gateway-Secret doğrula, X-User-* header'larını oku, JWT yok |
-| 13 | Her servis kendi PostgreSQL instance'ına sahip |
+| 13 | Her servis kendi PostgreSQL veritabanı ve rolüne sahip. Production'da file ve notification ayrı DB'lerle aynı PostgreSQL instance'ını paylaşır; user ve debate ayrı instance'larda kalır |
 | 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
 | 15 | Controller asla repository'ye erişmez, asla entity expose etmez |
 | 16 | Entity: `BaseEntity` → `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY` |
@@ -62,7 +62,7 @@
 | Spring Boot | 4.0.5 | Framework |
 | Spring Cloud | 2025.1.1 | Gateway + Config + Eureka |
 | Java | 21 | Dil |
-| PostgreSQL | 17 | Primary DB (servis başına ayrı) |
+| PostgreSQL | 17 | Primary DB (servis başına ayrı veritabanı; production file + notification aynı instance'ı paylaşır) |
 | MongoDB | 7.0 | Read store (sadece debate-service) |
 | Redis | 7 | Cache + presence + reaction-first-write |
 | Kafka | 7.6.1 | Inter-service mesajlaşma |
@@ -121,9 +121,10 @@ scripts/dev.sh test-compile debate-service
 
 # Package (jar üret, skip tests)
 scripts/dev.sh package debate-service
+scripts/dev.sh package-verify debate-service
 
 # Docker (from monorepo root)
-docker compose up -d postgres-user postgres-debate postgres-file redis mongodb kafka zookeeper mail-dev minio
+docker compose up -d postgres-user postgres-debate postgres-shared redis mongodb kafka zookeeper
 docker compose up -d config-server eureka-server
 docker compose up -d api-gateway user-service debate-service file-service
 
@@ -131,7 +132,7 @@ docker compose up -d api-gateway user-service debate-service file-service
 cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
 ```
 
-Services: `debate-service`, `user-service`, `file-service`, `notification-service`, `api-gateway`, `all`
+Services: `debate-service`, `user-service`, `file-service`, `notification-service`, `api-gateway`, `config-server`, `eureka-server`, `all`
 
 ---
 

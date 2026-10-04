@@ -33,7 +33,7 @@ import org.springframework.web.socket.CloseStatus;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "debate.events", groupId = "debate-websocket-sync", concurrency = "3")
+@KafkaListener(topics = "debate.events", groupId = "debate-websocket-sync", concurrency = "1")
 public class DebateWebSocketConsumer {
 
     private final WsPublisher wsPublisher;

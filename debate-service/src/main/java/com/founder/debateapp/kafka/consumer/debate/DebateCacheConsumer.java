@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "debate.events", groupId = "debate-cache-sync", concurrency = "3")
+@KafkaListener(topics = "debate.events", groupId = "debate-cache-sync", concurrency = "1")
 public class DebateCacheConsumer {
 
     private final CacheMapper cacheMapper;

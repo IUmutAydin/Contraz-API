@@ -7,13 +7,13 @@ spring:
   application:
     name: file-service
   datasource:
-    url: jdbc:postgresql://postgres-file:5432/file_db
+    url: jdbc:postgresql://postgres-shared:5432/file_db
     username: ${POSTGRES_FILE_DB_USER}
     password: ${POSTGRES_FILE_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
-      minimum-idle: 3
+      minimum-idle: 1
   jpa:
     hibernate:
       ddl-auto: validate
@@ -57,7 +57,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 1
+        size: 2
       thread-name-prefix: file-cleanup-
 
 file:

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@KafkaListener(topics = "debate.events", groupId = "debate-livekit-sync", concurrency = "3")
+@KafkaListener(topics = "debate.events", groupId = "debate-livekit-sync", concurrency = "1")
 public class DebateVoiceConsumer {
 
     private final LiveKitRoomService roomService;

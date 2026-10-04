@@ -8,9 +8,11 @@ kafka:
 spring:
   threads:
     virtual:
-      enabled: true
+      enabled: false
   kafka:
     bootstrap-servers: kafka:9092
+    template:
+      observation-enabled: true
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
@@ -26,6 +28,7 @@ spring:
         spring.json.trusted.packages: "*"
     listener:
       ack-mode: record
+      observation-enabled: true
   data:
     mongodb:
       uri: mongodb://${MONGO_USER:admin}:${MONGO_PASSWORD:secret}@mongodb:27017/debate_db?authSource=admin
@@ -33,6 +36,13 @@ spring:
       host: app-redis
       username: default
       password: ${REDIS_PASSWORD}
+  task:
+    execution:
+      pool:
+        core-size: 2
+        max-size: 4
+        queue-capacity: 100
+      thread-name-prefix: task-
 
 eureka:
   client:
@@ -55,6 +65,8 @@ gateway:
   secret: ${GATEWAY_SECRET}
 
 websocket:
+  heartbeat:
+    pool-size: 1
   transport:
     message-size-limit-bytes: 65536
     send-time-limit-ms: 10000
@@ -78,7 +90,12 @@ management:
         include: health,info,prometheus,metrics
   endpoint:
     health:
-      show-details: always
+      show-details: never
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 0.05
   health:
     mail:
       enabled: false
@@ -91,5 +108,6 @@ management:
         enabled: true
 
 logging:
-  pattern:
-    console: '{"timestamp":"%d{yyyy-MM-dd''T''HH:mm:ss.SSS}","level":"%level","service":"${spring.application.name:-unknown}","thread":"%thread","logger":"%logger{36}","message":"%msg","exception":"%ex{full}"}%n'
+  structured:
+    format:
+      console: logstash

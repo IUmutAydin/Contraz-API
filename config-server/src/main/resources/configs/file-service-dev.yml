@@ -1,5 +1,0 @@
-file:
-  storage:
-    endpoint: ${STORAGE_ENDPOINT:http://minio:9000}
-    access-key: ${STORAGE_ACCESS_KEY:minioadmin}
-    secret-key: ${STORAGE_SECRET_KEY:minioadmin123}
