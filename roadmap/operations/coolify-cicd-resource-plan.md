@@ -18,7 +18,7 @@ Bu branch yalnız repo değişikliklerini içerir. Üretim Compose'u başlatılm
 ### Docker Compose, config ve sağlık kontrolleri
 
 - PostgreSQL init script'leri ve Alloy config'i inline Compose config'lerinden dizin bind mount'larına taşındı. Config Server YAML'ları Config Server JAR'ına paketlenir; runtime host mount'u kullanılmaz.
-- `debezium-connector-init`, önceki uygulamadaki `curlimages/curl:8.12.1` Compose servisi olarak geri eklendi. Connector JSON'ları ve `scripts/deploy-connectors.sh` repo dizinlerinden bind mount edilir; bunun için sunucuda ayrıca dosya kopyalama adımı yoktur. Connector init için CI/CD workflow'una yeni build adımı eklenmedi.
+- `debezium-connector-init`, `curlimages/curl:8.12.1` Compose servisi olarak tanımlıdır. Script ve connector tanımları `docker-compose.yaml` içindeki Compose config'lerinde taşınır; Coolify sunucusunda ek dosya veya bind mount gerekmez. Connector init için CI/CD workflow'una yeni build adımı eklenmedi.
 - Java servisleri için graceful stop süreleri, liveness healthcheck'leri ve Eureka/Kafka/DB bağımlılıklarında `service_healthy` başlangıç sırası ayarlandı. Redis healthcheck komutu düzeltildi.
 - Mongo healthcheck'i shell olmadan `mongosh` ile `ping` komutu çalıştıracak şekilde düzeltildi. Kafka broker healthcheck'i `kafka-broker-api-versions` komutunu doğrudan çalıştırır. Kafka UI healthcheck'i önceki kapsam kararı gereği değişmedi; Alloy healthcheck'inde `CMD-SHELL` yanıtın `isReady=true` alanını denetlemek için kullanılıyor.
 - `restart: unless-stopped` korundu. Compose `depends_on` yalnız başlangıç sırasını ve hazır olmayı yönetir; sonradan bozulan bağımlılıkta uygulamayı yeniden başlatmaz. Coolify sağlık alarmı ayrıca kurulmalı.

@@ -1,6 +1,6 @@
 # Debezium CDC operasyon notları
 
-Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını hazırlar; Debezium `pgoutput` WAL akışını Kafka'ya taşır. `debezium-connector-init` Compose servisi, Kafka Connect sağlıklı olduktan sonra repodaki connector tanımlarını ve `scripts/deploy-connectors.sh` script'ini bind mount üzerinden kullanarak connector kayıtlarını yapar.
+Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını hazırlar; Debezium `pgoutput` WAL akışını Kafka'ya taşır. `debezium-connector-init` Compose servisi, Kafka Connect sağlıklı olduktan sonra `docker-compose.yaml` içindeki Compose config'lerinden script ve connector tanımlarını alarak kayıt yapar. Coolify'ın Compose dizinlerine bind mount etmemesi nedeniyle connector init host path mount'larına bağlı değildir.
 
 ## Connector kaynakları
 
@@ -32,7 +32,7 @@ Bu akış yeni ve boş PostgreSQL/Kafka Connect volume'ları varsayar; mevcut pr
 1. PostgreSQL ve Kafka Connect container'larını başlatıp health durumlarını doğrula. PostgreSQL data directory boş olmalıdır; init script'leri yalnız ilk `initdb` sırasında çalışır.
 2. Config Server ve uygulama servislerini başlat. API gateway rotası deploy ile açılır. Flyway migration'ları outbox tablolarını oluşturur; bu sırada kullanıcı trafiği event üretebilir.
 3. Uygulama migration'ları outbox tablolarını oluşturduktan sonra host'tan bir kere `bash scripts/prepare-outbox-publications.sh` çalıştır. Bu adım PostgreSQL rollerine SELECT izni verir ve publication'ları hazırlar.
-4. Coolify deploy'unda Compose `debezium-connector-init` servisini Kafka Connect sağlıklı olduktan sonra çalıştırır ve connector tanımlarını kaydeder. Kafka Connect REST host'a publish edilmez.
+4. Coolify deploy'unda Compose `debezium-connector-init` servisini Kafka Connect sağlıklı olduktan sonra çalıştırır ve connector tanımlarını kaydeder. Script ve dört connector tanımı `docker-compose.yaml` içinde taşınır; hostta ek dosya gerekmez. Kafka Connect REST host'a publish edilmez.
 5. `connector-init` loglarını ve Kafka Connect status endpoint'inde dört connector/task'ın durumunu doğrula. Bundan sonra oluşan event'ler CDC ile aktarılır; connector'lar hazır olmadan oluşmuş event'ler kaçırılmış olabilir.
 
 Connector'larda `snapshot.mode=never` kullanılır. İlk kurulumda connector'lar başlamadan outbox event'i üretilmemeli; önceki kayıtların snapshot'ı alınmaz.
