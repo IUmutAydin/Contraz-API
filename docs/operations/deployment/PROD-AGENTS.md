@@ -25,7 +25,7 @@ Bu dosya Coolify/GitHub Actions production çalışma düzenini özetler. Ayrın
 
 - Kafka container memory limiti 2 GiB'dir; Compose JVM heap argümanı vermez. Broker restartında `kafka_data` volume'u korunur.
 - Notification connector ilk kurulumda `notification-outbox-connector`, `debezium_notification` slotu ve `dbz_notification_outbox_pub` publication'ı ile kaydedilir. Connector ve task'ları `RUNNING` olmadan event üreten ilk kullanıcı trafiği açılmaz.
-- Connector'lar `bash scripts/deploy-connectors.sh` ile host'tan Docker içindeki Kafka Connect REST API'sine gönderilir; production'da REST portu host'a publish edilmez. Şifre connector JSON'larına yazılmaz; script `DEBEZIUM_DB_PASSWORD` değerini POST sırasında ekler.
+- `debezium-connector-init` Compose servisi, Kafka Connect sağlıklı olduğunda repodan bind mount edilen connector JSON'ları ve `scripts/deploy-connectors.sh` ile kayıt yapar. Bu container GitHub Actions build pipeline'ına eklenmemiştir.
 - Kafka UI tanımı bu operasyon değişikliklerinin parçası değildir.
 
 ## Gözlemlenebilirlik

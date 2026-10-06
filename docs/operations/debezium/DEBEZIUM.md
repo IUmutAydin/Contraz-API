@@ -1,6 +1,6 @@
 # Debezium CDC operasyon notları
 
-Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını hazırlar; Debezium `pgoutput` WAL akışını Kafka'ya taşır. Connector kaydı container başlangıcında yapılmaz; host'tan `scripts/deploy-connectors.sh` çalıştırılır.
+Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını hazırlar; Debezium `pgoutput` WAL akışını Kafka'ya taşır. `debezium-connector-init` Compose servisi, Kafka Connect sağlıklı olduktan sonra repodaki connector tanımlarını ve `scripts/deploy-connectors.sh` script'ini bind mount üzerinden kullanarak connector kayıtlarını yapar.
 
 ## Connector kaynakları
 
@@ -11,7 +11,7 @@ Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını
 | `file-outbox-connector` | `postgres-shared` / `file_db` | `debezium_file` | `dbz_file_outbox_pub` | `file_server` |
 | `notification-outbox-connector` | `postgres-shared` / `notification_db` | `debezium_notification` | `dbz_notification_outbox_pub` | `notification_server` |
 
-Her connector `public.outbox_events` tablosunu okur, `aggregatetype` alanıyla topic'i seçer ve `aggregateid` değerini Kafka key'i yapar. Notification event'leri `notification.events` topic'ine gider. Connector konfigürasyonları `register-*-outbox-connector.json` dosyalarında tutulur. Database password dosyalarda placeholder'dır; deploy script'i secret'ı yalnızca Kafka Connect REST isteğine ekler.
+Her connector `public.outbox_events` tablosunu okur, `aggregatetype` alanıyla topic'i seçer ve `aggregateid` değerini Kafka key'i yapar. Notification event'leri `notification.events` topic'ine gider. Connector konfigürasyonları `register-*-outbox-connector.json` dosyalarında tutulur.
 
 ## PostgreSQL rolleri ve publication'lar
 
@@ -31,16 +31,9 @@ Bu akış yeni ve boş PostgreSQL/Kafka Connect volume'ları varsayar; mevcut pr
 
 1. PostgreSQL ve Kafka Connect container'larını başlatıp health durumlarını doğrula. PostgreSQL data directory boş olmalıdır; init script'leri yalnız ilk `initdb` sırasında çalışır.
 2. Config Server ve uygulama servislerini başlat. API gateway rotası deploy ile açılır. Flyway migration'ları outbox tablolarını oluşturur; bu sırada kullanıcı trafiği event üretebilir.
-3. Host'tan `bash scripts/prepare-outbox-publications.sh` çalıştır.
-4. `DEBEZIUM_DB_PASSWORD` değerini host environment'ına secret manager'dan yükleyip connector'ları kaydet:
-
-   ```bash
-   export DEBEZIUM_DB_PASSWORD='secret-manager-value'
-   bash scripts/deploy-connectors.sh
-   ```
-
-   Host'ta Docker CLI ve `python3` bulunmalıdır. Production Compose Kafka Connect REST portunu host'a publish etmez; script `docker exec` üzerinden container içindeki `curl` komutunu kullanır.
-5. Dört connector ve task'larının `RUNNING` olduğunu doğrula. Bundan sonra oluşan event'ler CDC ile aktarılır; connector'lar hazır olmadan oluşmuş event'ler kaçırılmış olabilir.
+3. Uygulama migration'ları outbox tablolarını oluşturduktan sonra host'tan bir kere `bash scripts/prepare-outbox-publications.sh` çalıştır. Bu adım PostgreSQL rollerine SELECT izni verir ve publication'ları hazırlar.
+4. Coolify deploy'unda Compose `debezium-connector-init` servisini Kafka Connect sağlıklı olduktan sonra çalıştırır ve connector tanımlarını kaydeder. Kafka Connect REST host'a publish edilmez.
+5. `connector-init` loglarını ve Kafka Connect status endpoint'inde dört connector/task'ın durumunu doğrula. Bundan sonra oluşan event'ler CDC ile aktarılır; connector'lar hazır olmadan oluşmuş event'ler kaçırılmış olabilir.
 
 Connector'larda `snapshot.mode=never` kullanılır. İlk kurulumda connector'lar başlamadan outbox event'i üretilmemeli; önceki kayıtların snapshot'ı alınmaz.
 
