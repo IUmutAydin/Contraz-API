@@ -5,7 +5,7 @@
     "database.hostname": "postgres-user",
     "database.port": "5432",
     "database.user": "debezium",
-    "database.password": "${DEBEZIUM_DB_PASSWORD}",
+    "database.password": "${env:DEBEZIUM_DB_PASSWORD}",
     "database.dbname": "user_db",
     "topic.prefix": "user_server",
     "plugin.name": "pgoutput",

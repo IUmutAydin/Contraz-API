@@ -32,12 +32,14 @@ for connector_file in "$CONNECTORS_DIR"/register-*-outbox-connector.json; do
 
   echo "Deploying connector: $connector_name"
   HTTP_CODE=$(curl -s -o /tmp/connector_response.txt -w "%{http_code}" \
-    -X PUT "$KAFKA_CONNECT/connectors/$connector_name/config" \
+    -X POST "$KAFKA_CONNECT/connectors" \
     -H "Content-Type: application/json" \
     -d "@$connector_file")
 
   if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "201" ]; then
     echo "  ✓ $connector_name deployed successfully (HTTP $HTTP_CODE)"
+  elif [ "$HTTP_CODE" = "409" ]; then
+    echo "  ✓ $connector_name already exists"
   else
     echo "  ✗ $connector_name deployment failed (HTTP $HTTP_CODE)"
     cat /tmp/connector_response.txt
@@ -47,7 +49,14 @@ done
 
 echo ""
 echo "Connector status:"
-for connector_name in user-outbox debate-outbox file-outbox; do
-  STATE=$(curl -sf "$KAFKA_CONNECT/connectors/$connector_name/status" | grep -o '"state":"[^"]*"' | head -1 | cut -d'"' -f4)
-  echo "  $connector_name: ${STATE:-UNKNOWN}"
+for connector_file in "$CONNECTORS_DIR"/register-*-outbox-connector.json; do
+  [ -f "$connector_file" ] || continue
+  connector_name=$(basename "$connector_file" .json | sed 's/^register-//')
+  STATUS=$(curl -sf "$KAFKA_CONNECT/connectors/$connector_name/status") || {
+    echo "  ✗ $connector_name: status unavailable"
+    exit 1
+  }
+  STATE=$(printf '%s' "$STATUS" | grep -o '"connector":{"state":"[^"]*"' | head -1 | cut -d'"' -f5)
+  TASK_STATE=$(printf '%s' "$STATUS" | grep -o '"state":"[^"]*"' | tail -1 | cut -d'"' -f4)
+  echo "  $connector_name: connector=${STATE:-UNKNOWN}, task=${TASK_STATE:-UNKNOWN}"
 done
