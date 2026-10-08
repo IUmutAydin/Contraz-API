@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       bootstrap_cdc:
-        description: One-time setup: deploy event-producing services, run CDC bootstrap, then deploy the gateway
+        description: "One-time setup: deploy event-producing services, run CDC bootstrap, then deploy the gateway"
         required: true
         default: false
         type: boolean
