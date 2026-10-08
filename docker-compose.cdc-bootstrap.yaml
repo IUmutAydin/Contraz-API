@@ -18,7 +18,6 @@ services:
     volumes:
       - cdc_bootstrap_state:/run/cdc-bootstrap
     restart: "no"
-    exclude_from_hc: true
 
   connector-init:
     image: ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:main
@@ -34,7 +33,6 @@ services:
       publication-init:
         condition: service_completed_successfully
     restart: "no"
-    exclude_from_hc: true
 
   cdc-ready:
     image: ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:main

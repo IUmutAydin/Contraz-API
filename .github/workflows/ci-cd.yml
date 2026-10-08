@@ -119,10 +119,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate CDC bootstrap Compose configuration
-        shell: bash
-        run: |
-          sed '/^[[:space:]]*exclude_from_hc:/d' docker-compose.cdc-bootstrap.yaml > "$RUNNER_TEMP/docker-compose.cdc-bootstrap.yaml"
-          docker compose --env-file .env.example -f "$RUNNER_TEMP/docker-compose.cdc-bootstrap.yaml" config --quiet
+        run: docker compose --env-file .env.example -f docker-compose.cdc-bootstrap.yaml config --quiet
 
   test:
     needs: changes
