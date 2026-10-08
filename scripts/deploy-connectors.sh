@@ -15,8 +15,8 @@ KAFKA_CONNECT_HOST="${KAFKA_CONNECT_HOST%%:*}"
 mkdir -p "$CDC_BOOTSTRAP_STATE_DIR"
 rm -f "$CDC_BOOTSTRAP_SUCCESS_FILE"
 
-if ! nslookup "$KAFKA_CONNECT_HOST" >/dev/null 2>&1; then
-    echo "Could not resolve Kafka Connect host ${KAFKA_CONNECT_HOST}. Connect both Coolify Compose resources to the same predefined network and verify the service alias." >&2
+if ! getent hosts "$KAFKA_CONNECT_HOST" >/dev/null 2>&1; then
+    echo "Could not resolve Kafka Connect host ${KAFKA_CONNECT_HOST}. Verify Coolify's shared network and host mapping." >&2
     exit 1
 fi
 

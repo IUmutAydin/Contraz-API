@@ -12,15 +12,15 @@ CDC_BOOTSTRAP_SUCCESS_FILE="${CDC_BOOTSTRAP_STATE_DIR}/succeeded"
 mkdir -p "$CDC_BOOTSTRAP_STATE_DIR"
 rm -f "$CDC_BOOTSTRAP_SUCCESS_FILE"
 
-check_postgres_dns_aliases() {
+check_postgres_host_mappings() {
     local host
 
     for host in \
         "${POSTGRES_USER_HOST:-postgres-user}" \
         "${POSTGRES_DEBATE_HOST:-postgres-debate}" \
         "${POSTGRES_SHARED_HOST:-postgres-shared}"; do
-        if ! nslookup "$host" >/dev/null 2>&1; then
-            echo "Could not resolve PostgreSQL host ${host}. Connect both Coolify Compose resources to the same predefined network and verify the service alias." >&2
+        if ! getent hosts "$host" >/dev/null 2>&1; then
+            echo "Could not resolve PostgreSQL host ${host}. Verify Coolify's shared network and host mapping." >&2
             return 1
         fi
     done
@@ -117,7 +117,7 @@ SQL
     echo "Prepared publication ${publication} for ${database} on ${host}."
 }
 
-check_postgres_dns_aliases
+check_postgres_host_mappings
 wait_for_outbox_tables
 
 prepare_publication \
