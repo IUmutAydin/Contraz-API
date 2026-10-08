@@ -43,6 +43,12 @@ prometheus.remote_write "grafana_cloud" {
       username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USERNAME")
       password = sys.env("GRAFANA_ALLOY_SERVER_TOKEN")
     }
+
+    queue_config {
+      capacity             = 1000
+      max_samples_per_send = 500
+      max_shards           = 4
+    }
   }
 }
 
@@ -105,6 +111,10 @@ loki.write "grafana_cloud" {
       username = sys.env("GRAFANA_CLOUD_LOKI_USERNAME")
       password = sys.env("GRAFANA_ALLOY_SERVER_TOKEN")
     }
+
+    queue_config {
+      capacity = "10MiB"
+    }
   }
 }
 
@@ -118,6 +128,16 @@ otelcol.receiver.otlp "application_traces" {
   }
 
   output {
+    traces = [otelcol.processor.memory_limiter.traces.input]
+  }
+}
+
+otelcol.processor.memory_limiter "traces" {
+  check_interval = "1s"
+  limit          = "384MiB"
+  spike_limit    = "80MiB"
+
+  output {
     traces = [otelcol.exporter.otlphttp.grafana_cloud.input]
   }
 }
@@ -126,6 +146,14 @@ otelcol.exporter.otlphttp "grafana_cloud" {
   client {
     endpoint = sys.env("GRAFANA_CLOUD_OTLP_ENDPOINT")
     auth     = otelcol.auth.basic.grafana_cloud.handler
+  }
+
+  sending_queue {
+    enabled           = true
+    num_consumers     = 2
+    queue_size        = 33554432
+    sizer             = "bytes"
+    block_on_overflow = true
   }
 }
 

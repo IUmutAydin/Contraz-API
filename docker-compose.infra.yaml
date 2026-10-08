@@ -166,6 +166,7 @@ services:
     image: confluentinc/cp-kafka:7.6.1
     container_name: contraz-kafka
     environment:
+      KAFKA_HEAP_OPTS: "-Xms512M -Xmx1G"
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:29092
@@ -203,6 +204,7 @@ services:
     container_name: contraz-kafka-connect
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
+      HEAP_OPTS: "-Xms256M -Xmx512M"
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       GROUP_ID: kafka-connect-cluster
       CONFIG_STORAGE_TOPIC: connect_configs
@@ -286,6 +288,7 @@ services:
       GRAFANA_CLOUD_OTLP_ENDPOINT: ${GRAFANA_CLOUD_OTLP_ENDPOINT:-}
       GRAFANA_CLOUD_OTLP_USERNAME: ${GRAFANA_CLOUD_OTLP_USERNAME:-}
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-production}
+      GOMEMLIMIT: 384MiB
     volumes:
       - ./monitoring/alloy:/etc/alloy:ro
       - alloy_data:/var/lib/alloy
