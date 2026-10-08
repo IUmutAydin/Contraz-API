@@ -1,0 +1,61 @@
+services:
+  publication-init:
+    image: ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:main
+    pull_policy: always
+    entrypoint: ["/opt/cdc-bootstrap/prepare-outbox-publications.sh"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_USER_DB: ${POSTGRES_USER_DB:-user_db}
+      POSTGRES_USER_DB_USER: ${POSTGRES_USER_DB_USER:-user_svc}
+      POSTGRES_DEBATE_DB: ${POSTGRES_DEBATE_DB:-debate_db}
+      POSTGRES_DEBATE_DB_USER: ${POSTGRES_DEBATE_DB_USER:-debate_svc}
+      POSTGRES_FILE_DB: ${POSTGRES_FILE_DB:-file_db}
+      POSTGRES_FILE_DB_USER: ${POSTGRES_FILE_DB_USER:-file_svc}
+      POSTGRES_NOTIFICATION_DB: ${POSTGRES_NOTIFICATION_DB:-notification_db}
+      POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER:-notification_svc}
+      CDC_BOOTSTRAP_STATE_DIR: /run/cdc-bootstrap
+    volumes:
+      - cdc_bootstrap_state:/run/cdc-bootstrap
+    restart: "no"
+    exclude_from_hc: true
+
+  connector-init:
+    image: ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:main
+    pull_policy: always
+    entrypoint: ["/opt/cdc-bootstrap/deploy-connectors.sh"]
+    environment:
+      KAFKA_CONNECT_URL: http://kafka-connect:8083
+      CONNECTORS_DIR: /opt/cdc-bootstrap/connectors
+      CDC_BOOTSTRAP_STATE_DIR: /run/cdc-bootstrap
+    volumes:
+      - cdc_bootstrap_state:/run/cdc-bootstrap
+    depends_on:
+      publication-init:
+        condition: service_completed_successfully
+    restart: "no"
+    exclude_from_hc: true
+
+  cdc-ready:
+    image: ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:main
+    pull_policy: always
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["tail -f /dev/null"]
+    environment:
+      KAFKA_CONNECT_URL: http://kafka-connect:8083
+      CONNECTORS_DIR: /opt/cdc-bootstrap/connectors
+    volumes:
+      - cdc_bootstrap_state:/run/cdc-bootstrap:ro
+    depends_on:
+      connector-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /run/cdc-bootstrap/succeeded && /opt/cdc-bootstrap/check-connectors-health.sh"]
+      interval: 30s
+      timeout: 25s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  cdc_bootstrap_state:

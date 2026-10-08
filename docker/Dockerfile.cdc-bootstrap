@@ -1,0 +1,21 @@
+FROM postgres:17-alpine
+
+ARG BUILD_REVISION=unknown
+
+LABEL org.opencontainers.image.revision=$BUILD_REVISION
+
+RUN apk add --no-cache bash curl jq
+
+WORKDIR /opt/cdc-bootstrap
+
+COPY scripts/prepare-outbox-publications.sh /opt/cdc-bootstrap/prepare-outbox-publications.sh
+COPY scripts/deploy-connectors.sh /opt/cdc-bootstrap/deploy-connectors.sh
+COPY scripts/check-connectors-health.sh /opt/cdc-bootstrap/check-connectors-health.sh
+COPY scripts/run-cdc-bootstrap.sh /opt/cdc-bootstrap/run.sh
+COPY debezium/ /opt/cdc-bootstrap/connectors/
+
+RUN chmod 0755 /opt/cdc-bootstrap/*.sh
+
+ENV CONNECTORS_DIR=/opt/cdc-bootstrap/connectors
+
+ENTRYPOINT ["/opt/cdc-bootstrap/run.sh"]

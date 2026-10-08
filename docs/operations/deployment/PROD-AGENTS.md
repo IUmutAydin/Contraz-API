@@ -4,11 +4,11 @@ Bu dosya Coolify/GitHub Actions production çalışma düzenini özetler. Sıfı
 
 ## Coolify ve CI/CD
 
-- Coolify Git tabanlı Docker Compose kaynağı yalnız `docker-compose.infra.yaml` ile PostgreSQL, MongoDB, Redis, Kafka, Kafka Connect, Debezium init, Kafka UI ve Alloy servislerini yönetir.
+- Coolify Git tabanlı Docker Compose kaynağı `docker-compose.infra.yaml` ile PostgreSQL, MongoDB, Redis, Kafka, Kafka Connect, Kafka UI ve Alloy servislerini yönetir. `docker-compose.cdc-bootstrap.yaml` ayrı bir Compose kaynağıdır ve uygulama migration'larından sonra CI tarafından deploy edilir.
 - `config-server`, `eureka-server`, `api-gateway`, `user-service`, `debate-service`, `file-service` ve `notification-service` ayrı Coolify Docker Image kaynaklarıdır. GitHub Actions uygulamaları test eder, `docker/Dockerfile.runtime` ile ARM64 GHCR imajlarını `:main` ve commit SHA etiketleriyle yayınlar.
 - Coolify Maven build yapmaz. Private GHCR paketlerinde Coolify sunucusuna yalnız `read:packages` yetkili registry credential tanımlanır.
 - `COOLIFY_DEPLOY_ENABLED` repository variable'ı kurulum tamamlanana kadar `false` kalır. Kurulumdan sonra `true` yapılınca `main` push'larında workflow deploy eder.
-- `docker-compose.infra.yaml`, `docker/init-scripts/`, `debezium/` ve `monitoring/alloy/` değişiklikleri infra Compose kaynağını tetikler. Uygulama kaynak değişikliği yalnız ilgili Docker Image kaynağını tetikler. Config Server ortak YAML değişikliği yedi uygulamayı yeniler; workflow önce Config Server'ı, gateway'i en son deploy eder.
+- `docker-compose.infra.yaml`, `docker/init-scripts/` ve `monitoring/alloy/` değişiklikleri infra Compose deploy'unu ve ardından CDC bootstrap'ı tetikler. PostgreSQL Compose veya init dosyaları değiştiğinde workflow ayrıca dört outbox producer servisini deploy ederek Flyway migration'larını çalıştırır; Alloy değişikliği uygulama servislerini yenilemez. `docker-compose.cdc-bootstrap.yaml`, `debezium/`, `docker/Dockerfile.cdc-bootstrap` ve bootstrap script değişiklikleri CDC Compose deploy'unu tetikler. Flyway migration'ları ve uygulama kod/config değişiklikleri tek başına CDC kaynağını tetiklemez. Bir migration CDC gereksinimini değiştiriyorsa aynı değişiklikte ilgili CDC config/helper dosyası da güncellenir. `workflow_dispatch` içindeki `bootstrap_cdc=true` ilk kurulum bootstrap'ını açıkça başlatır. Config Server ortak YAML değişikliği yedi uygulamayı yeniler; CDC veya infra yolu da değişmedikçe CDC Compose kaynağı deploy edilmez.
 - Coolify Git auto-deploy kapalıdır. Workflow deploy webhook'ları çağırır, deployment durumunu bekler ve hata olursa sıradaki kaynağa geçmez. Deploy-only ve read-only Coolify API token'ları ayrı tutulur.
 - Production secret'ları ve runtime environment değerleri Git'e yazılmaz. Coolify kaynaklarında gerçek production değerleri tutulur; GitHub Environment `production` yalnız Actions için gerekli webhook/token secret'larını tutar.
 
@@ -24,8 +24,9 @@ Bu dosya Coolify/GitHub Actions production çalışma düzenini özetler. Sıfı
 ## Kafka ve Debezium
 
 - Kafka container memory limiti 2 GiB'dir; broker restartında `kafka_data` volume'u korunur.
-- `debezium-connector-init` production Compose tanımındaki inline script ve connector config'lerini kullanır; host bind mount gerekmez.
-- İlk açılışta uygulama Flyway migration'ları `outbox_events` tablolarını oluşturduktan sonra `bash scripts/prepare-outbox-publications.sh` çalıştırılır. Dört connector ve task `RUNNING` olmadan event üreten public trafik açılmaz.
+- Production infra kaynağı connector kaydetmez. Infra ve CDC Compose kaynakları Coolify'da aynı predefined `contraz-prod` ağına bağlanır. Ayrı CDC Compose kaynağındaki `publication-init` önce PostgreSQL DNS alias'larını doğrular, eski başarı işaretini temizler, Flyway tarafından `outbox_events` tabloları oluşturulana kadar bekler ve publication/izinleri idempotent hazırlar. Ardından `connector-init` connector ayarlarını kaydeder/günceller, başarısız task'ları yeniden başlatır ve dört connector ile task'ların tümü `RUNNING` olmadan tamamlanmaz. Sürekli healthcheck connector/task durumlarını izler.
+- CDC bootstrap tetiklenen workflow'larda GitHub Actions Coolify API üzerinden kaynağın `running:healthy` durumunu doğrular; bu kontrol publication/connector kurulumunu ve periyodik connector/task healthcheck'ini temsil eder. Bu kontrol geçmeden `api-gateway` deploy edilmez. Sunucuya SSH gerekmez; `scripts/prepare-outbox-publications.sh` otomatik bootstrap container'ında çalışır.
+- PostgreSQL/MongoDB/Redis production Compose servislerinde host portu yayınlanmaz; uygulamalar ve bootstrap yardımcıları yalnız Coolify destination ağı üzerinden erişir.
 - Kafka UI production altyapı Compose kaynağının parçasıdır.
 
 ## Ağ, readiness ve gözlemlenebilirlik

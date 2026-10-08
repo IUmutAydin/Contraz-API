@@ -5,6 +5,13 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      bootstrap_cdc:
+        description: One-time setup: deploy event-producing services, run CDC bootstrap, then deploy the gateway
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -21,6 +28,7 @@ jobs:
       services: ${{ steps.changed.outputs.services }}
       deploy_required: ${{ steps.changed.outputs.deploy_required }}
       infra_changed: ${{ steps.changed.outputs.infra_changed }}
+      cdc_bootstrap_required: ${{ steps.changed.outputs.cdc_bootstrap_required }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,12 +39,35 @@ jobs:
           GH_API_URL: ${{ github.api_url }}
           GH_REPOSITORY: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+          BOOTSTRAP_CDC: ${{ inputs.bootstrap_cdc }}
         shell: bash
         run: |
           set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "The CDC bootstrap workflow must be dispatched from main." >&2
+              exit 1
+            fi
+
+            if [[ "$BOOTSTRAP_CDC" != "true" ]]; then
+              echo 'services=[]' >> "$GITHUB_OUTPUT"
+              echo 'deploy_required=false' >> "$GITHUB_OUTPUT"
+              echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
+              echo 'cdc_bootstrap_required=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            echo 'services=["config-server","eureka-server","api-gateway","user-service","debate-service","file-service","notification-service"]' >> "$GITHUB_OUTPUT"
+            echo 'deploy_required=true' >> "$GITHUB_OUTPUT"
+            echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
+            echo 'cdc_bootstrap_required=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             base="$PR_BASE_SHA"
@@ -51,6 +82,7 @@ jobs:
               echo 'services=[]' >> "$GITHUB_OUTPUT"
               echo 'deploy_required=false' >> "$GITHUB_OUTPUT"
               echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
+              echo 'cdc_bootstrap_required=false' >> "$GITHUB_OUTPUT"
               exit 0
             fi
 
@@ -69,6 +101,7 @@ jobs:
           echo "services=${result[0]}" >> "$GITHUB_OUTPUT"
           echo "deploy_required=${result[1]}" >> "$GITHUB_OUTPUT"
           echo "infra_changed=${result[2]}" >> "$GITHUB_OUTPUT"
+          echo "cdc_bootstrap_required=${result[3]}" >> "$GITHUB_OUTPUT"
 
   validate-infra-compose:
     needs: changes
@@ -78,6 +111,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate infrastructure Compose configuration
         run: docker compose --env-file .env.example -f docker-compose.infra.yaml config --quiet
+
+  validate-cdc-compose:
+    needs: changes
+    if: needs.changes.outputs.cdc_bootstrap_required == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate CDC bootstrap Compose configuration
+        shell: bash
+        run: |
+          sed '/^[[:space:]]*exclude_from_hc:/d' docker-compose.cdc-bootstrap.yaml > "$RUNNER_TEMP/docker-compose.cdc-bootstrap.yaml"
+          docker compose --env-file .env.example -f "$RUNNER_TEMP/docker-compose.cdc-bootstrap.yaml" config --quiet
 
   test:
     needs: changes
@@ -99,7 +144,9 @@ jobs:
 
   build-and-push:
     needs: changes
-    if: github.event_name == 'push' && needs.changes.outputs.services != '[]'
+    if: >-
+      needs.changes.outputs.services != '[]' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.bootstrap_cdc))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -147,25 +194,59 @@ jobs:
             ghcr.io/iumutaydin/contraz-app-${{ matrix.service }}:${{ github.sha }}
             ghcr.io/iumutaydin/contraz-app-${{ matrix.service }}:main
 
-  deploy:
-    needs: [changes, test, build-and-push, validate-infra-compose]
+  build-cdc-bootstrap:
+    needs: changes
     if: >-
-      always() && github.event_name == 'push' &&
+      needs.changes.outputs.cdc_bootstrap_required == 'true' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.bootstrap_cdc))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.cdc-bootstrap
+          platforms: linux/arm64
+          build-args: |
+            BUILD_REVISION=${{ github.sha }}
+          push: true
+          tags: |
+            ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:${{ github.sha }}
+            ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:main
+
+  deploy:
+    needs: [changes, test, build-and-push, build-cdc-bootstrap, validate-infra-compose, validate-cdc-compose]
+    if: >-
+      always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.bootstrap_cdc)) &&
       vars.COOLIFY_DEPLOY_ENABLED == 'true' &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.deploy_required == 'true' &&
       (needs.test.result == 'success' || needs.test.result == 'skipped') &&
       (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped') &&
-      (needs.validate-infra-compose.result == 'success' || needs.validate-infra-compose.result == 'skipped')
+      (needs.build-cdc-bootstrap.result == 'success' || needs.build-cdc-bootstrap.result == 'skipped') &&
+      (needs.validate-infra-compose.result == 'success' || needs.validate-infra-compose.result == 'skipped') &&
+      (needs.validate-cdc-compose.result == 'success' || needs.validate-cdc-compose.result == 'skipped')
     runs-on: ubuntu-latest
     environment: production
     steps:
       - name: Deploy infrastructure and changed applications sequentially
         env:
           COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+          COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID: ${{ vars.COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_ORIGIN_IP: ${{ secrets.COOLIFY_ORIGIN_IP }}
           COOLIFY_WEBHOOK_INFRA: ${{ secrets.COOLIFY_WEBHOOK_INFRA }}
+          COOLIFY_WEBHOOK_CDC_BOOTSTRAP: ${{ secrets.COOLIFY_WEBHOOK_CDC_BOOTSTRAP }}
           COOLIFY_WEBHOOK_CONFIG_SERVER: ${{ secrets.COOLIFY_WEBHOOK_CONFIG_SERVER }}
           COOLIFY_WEBHOOK_EUREKA_SERVER: ${{ secrets.COOLIFY_WEBHOOK_EUREKA_SERVER }}
           COOLIFY_WEBHOOK_API_GATEWAY: ${{ secrets.COOLIFY_WEBHOOK_API_GATEWAY }}
@@ -174,6 +255,7 @@ jobs:
           COOLIFY_WEBHOOK_FILE_SERVICE: ${{ secrets.COOLIFY_WEBHOOK_FILE_SERVICE }}
           COOLIFY_WEBHOOK_NOTIFICATION_SERVICE: ${{ secrets.COOLIFY_WEBHOOK_NOTIFICATION_SERVICE }}
           INFRA_CHANGED: ${{ needs.changes.outputs.infra_changed }}
+          CDC_BOOTSTRAP_REQUIRED: ${{ needs.changes.outputs.cdc_bootstrap_required }}
           CHANGED_SERVICES: ${{ needs.changes.outputs.services }}
         shell: bash
         run: |
@@ -181,6 +263,11 @@ jobs:
 
           : "${COOLIFY_URL:?Set the COOLIFY_URL repository variable}"
           : "${COOLIFY_TOKEN:?Set the COOLIFY_TOKEN environment secret}"
+
+          if [[ "$CDC_BOOTSTRAP_REQUIRED" == "true" ]]; then
+            : "${COOLIFY_WEBHOOK_CDC_BOOTSTRAP:?Set the COOLIFY_WEBHOOK_CDC_BOOTSTRAP environment secret}"
+            : "${COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID:?Set the COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID repository variable}"
+          fi
 
           curl_args=(--fail-with-body --silent --show-error --connect-timeout 10 --max-time 60)
           if [[ -n "$COOLIFY_ORIGIN_IP" ]]; then
@@ -227,11 +314,37 @@ jobs:
             return 1
           }
 
+          wait_for_cdc_bootstrap_health() {
+            local service_url service_json service_status attempt
+
+            : "${COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID:?Set the COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID repository variable}"
+            service_url="${COOLIFY_URL%/}/api/v1/services/${COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID}"
+
+            for attempt in $(seq 1 180); do
+              if service_json="$(curl "${curl_args[@]}" "$service_url" \
+                --header "Authorization: Bearer ${COOLIFY_TOKEN}")"; then
+                service_status="$(jq -r '.status // empty' <<< "$service_json")"
+                if [[ "$service_status" == "running:healthy" ]]; then
+                  echo "CDC bootstrap Compose service is healthy."
+                  return 0
+                fi
+                if [[ "$service_status" == "exited" || "$service_status" == exited:* ]]; then
+                  echo "CDC bootstrap Compose service ended with status ${service_status}." >&2
+                  return 1
+                fi
+              fi
+              sleep 10
+            done
+
+            echo "Timed out waiting for the CDC bootstrap Compose service to become healthy; last status: ${service_status:-unknown}." >&2
+            return 1
+          }
+
           if [[ "$INFRA_CHANGED" == "true" ]]; then
             deploy_resource infra "$COOLIFY_WEBHOOK_INFRA"
           fi
 
-          deploy_order=(config-server eureka-server user-service debate-service file-service notification-service api-gateway)
+          deploy_order=(config-server eureka-server file-service user-service debate-service notification-service)
           for service in "${deploy_order[@]}"; do
             if ! jq -e --arg service "$service" 'index($service) != null' <<< "$CHANGED_SERVICES" >/dev/null; then
               continue
@@ -250,3 +363,12 @@ jobs:
 
             deploy_resource "$service" "$webhook"
           done
+
+          if [[ "$CDC_BOOTSTRAP_REQUIRED" == "true" ]]; then
+            deploy_resource cdc-bootstrap "$COOLIFY_WEBHOOK_CDC_BOOTSTRAP"
+            wait_for_cdc_bootstrap_health
+          fi
+
+          if jq -e 'index("api-gateway") != null' <<< "$CHANGED_SERVICES" >/dev/null; then
+            deploy_resource api-gateway "$COOLIFY_WEBHOOK_API_GATEWAY"
+          fi

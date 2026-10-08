@@ -18,8 +18,6 @@ services:
     volumes:
       - postgres_user_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-user:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "127.0.0.1:${POSTGRES_USER_SSH_PORT:-15432}:5432"
     networks:
       - debate-network
     healthcheck:
@@ -56,8 +54,6 @@ services:
     volumes:
       - postgres_debate_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-debate:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "127.0.0.1:${POSTGRES_DEBATE_SSH_PORT:-15433}:5432"
     networks:
       - debate-network
     healthcheck:
@@ -98,8 +94,6 @@ services:
     volumes:
       - postgres_shared_data:/var/lib/postgresql/data
       - ./docker/init-scripts/postgres-shared:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "127.0.0.1:${POSTGRES_SHARED_SSH_PORT:-${POSTGRES_FILE_SSH_PORT:-15434}}:5432"
     networks:
       - debate-network
     healthcheck:
@@ -126,8 +120,6 @@ services:
     command: mongod --auth
     volumes:
       - mongo_data:/data/db
-    ports:
-      - "127.0.0.1:${MONGO_SSH_PORT:-17017}:27017"
     networks:
       - debate-network
     healthcheck:
@@ -153,8 +145,6 @@ services:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
-    ports:
-      - "127.0.0.1:${REDIS_SSH_PORT:-16379}:6379"
     networks:
       - debate-network
     healthcheck:
@@ -249,38 +239,6 @@ services:
     restart: unless-stopped
 
 
-  connector-init:
-    image: curlimages/curl:8.12.1
-    container_name: contraz-connector-init
-    depends_on:
-      kafka-connect:
-        condition: service_healthy
-    configs:
-      - source: deploy_connectors_script
-        target: /deploy-connectors.sh
-        mode: 0755
-      - source: user_outbox_connector
-        target: /connectors/register-user-outbox-connector.json
-      - source: debate_outbox_connector
-        target: /connectors/register-debate-outbox-connector.json
-      - source: file_outbox_connector
-        target: /connectors/register-file-outbox-connector.json
-      - source: notification_outbox_connector
-        target: /connectors/register-notification-outbox-connector.json
-    entrypoint: ["/bin/sh", "/deploy-connectors.sh"]
-    environment:
-      KAFKA_CONNECT_URL: http://kafka-connect:8083
-      CONNECTORS_DIR: /connectors
-    networks:
-      - debate-network
-    deploy:
-      resources:
-        limits:
-          memory: 128M
-    restart: "no"
-
-
-
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: contraz-kafka-ui
@@ -362,192 +320,3 @@ volumes:
   alloy_data:
 
 
-configs:
-  deploy_connectors_script:
-    content: |
-      #!/bin/sh
-      set -e
-
-      KAFKA_CONNECT="$${KAFKA_CONNECT_URL:-http://localhost:8083}"
-      MAX_RETRIES=30
-      RETRY_INTERVAL=3
-
-      echo "Waiting for Kafka Connect to be ready..."
-      for i in $$(seq 1 $$MAX_RETRIES); do
-        if curl -sf "$$KAFKA_CONNECT/" > /dev/null 2>&1; then
-          echo "Kafka Connect is ready."
-          break
-        fi
-        echo "Attempt $$i/$$MAX_RETRIES: Kafka Connect not ready, waiting $${RETRY_INTERVAL}s..."
-        sleep $$RETRY_INTERVAL
-      done
-
-      if ! curl -sf "$$KAFKA_CONNECT/" > /dev/null 2>&1; then
-        echo "ERROR: Kafka Connect did not become ready after $$MAX_RETRIES attempts."
-        exit 1
-      fi
-
-      CONNECTORS_DIR="$${CONNECTORS_DIR:-/connectors}"
-      FOUND_CONNECTOR=false
-
-      for connector_file in "$$CONNECTORS_DIR"/register-*-outbox-connector.json; do
-        if [ ! -f "$$connector_file" ]; then
-          continue
-        fi
-
-        FOUND_CONNECTOR=true
-        connector_name=$$(basename "$$connector_file" .json | sed 's/^register-//')
-        echo "Deploying connector: $$connector_name"
-        HTTP_CODE=$$(curl -s -o /tmp/connector_response.txt -w "%{http_code}" \
-          -X POST "$$KAFKA_CONNECT/connectors" \
-          -H "Content-Type: application/json" \
-          -d "@$$connector_file")
-
-        if [ "$$HTTP_CODE" = "200" ] || [ "$$HTTP_CODE" = "201" ]; then
-          echo "  $$connector_name deployed successfully (HTTP $$HTTP_CODE)"
-        elif [ "$$HTTP_CODE" = "409" ]; then
-          echo "  $$connector_name already exists"
-        else
-          echo "  $$connector_name deployment failed (HTTP $$HTTP_CODE)"
-          cat /tmp/connector_response.txt
-          exit 1
-        fi
-      done
-
-      if [ "$$FOUND_CONNECTOR" != "true" ]; then
-        echo "ERROR: No connector configuration files found in $$CONNECTORS_DIR."
-        exit 1
-      fi
-
-      echo "Connector status:"
-      for connector_file in "$$CONNECTORS_DIR"/register-*-outbox-connector.json; do
-        [ -f "$$connector_file" ] || continue
-        connector_name=$$(basename "$$connector_file" .json | sed 's/^register-//')
-        STATUS=$$(curl -sf "$$KAFKA_CONNECT/connectors/$$connector_name/status") || {
-          echo "  $$connector_name: status unavailable"
-          exit 1
-        }
-        STATE=$$(printf '%s' "$$STATUS" | grep -o '"connector":{"state":"[^"]*"' | head -1 | cut -d'"' -f5)
-        TASK_STATE=$$(printf '%s' "$$STATUS" | grep -o '"state":"[^"]*"' | tail -1 | cut -d'"' -f4)
-        echo "  $$connector_name: connector=$${STATE:-UNKNOWN}, task=$${TASK_STATE:-UNKNOWN}"
-      done
-  user_outbox_connector:
-    content: |
-      {
-        "name": "user-outbox-connector",
-        "config": {
-          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-          "database.hostname": "postgres-user",
-          "database.port": "5432",
-          "database.user": "debezium",
-          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
-          "database.dbname": "user_db",
-          "topic.prefix": "user_server",
-          "plugin.name": "pgoutput",
-          "slot.name": "debezium_user",
-          "publication.name": "dbz_user_outbox_pub",
-          "publication.autocreate.mode": "disabled",
-          "table.include.list": "public.outbox_events",
-          "snapshot.mode": "never",
-          "tasks.max": "1",
-          "tombstones.on.delete": "false",
-          "transforms": "outbox",
-          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-          "transforms.outbox.route.by.field": "aggregatetype",
-          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-          "transforms.outbox.field.event.key": "aggregateid",
-          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-        }
-      }
-  debate_outbox_connector:
-    content: |
-      {
-        "name": "debate-outbox-connector",
-        "config": {
-          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-          "database.hostname": "postgres-debate",
-          "database.port": "5432",
-          "database.user": "debezium",
-          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
-          "database.dbname": "debate_db",
-          "topic.prefix": "debate_server",
-          "plugin.name": "pgoutput",
-          "slot.name": "debezium_debate",
-          "publication.name": "dbz_debate_outbox_pub",
-          "publication.autocreate.mode": "disabled",
-          "table.include.list": "public.outbox_events",
-          "snapshot.mode": "never",
-          "tasks.max": "1",
-          "tombstones.on.delete": "false",
-          "transforms": "outbox",
-          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-          "transforms.outbox.route.by.field": "aggregatetype",
-          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-          "transforms.outbox.field.event.key": "aggregateid",
-          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-        }
-      }
-  file_outbox_connector:
-    content: |
-      {
-        "name": "file-outbox-connector",
-        "config": {
-          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-          "database.hostname": "postgres-shared",
-          "database.port": "5432",
-          "database.user": "debezium",
-          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
-          "database.dbname": "file_db",
-          "topic.prefix": "file_server",
-          "plugin.name": "pgoutput",
-          "slot.name": "debezium_file",
-          "publication.name": "dbz_file_outbox_pub",
-          "publication.autocreate.mode": "disabled",
-          "table.include.list": "public.outbox_events",
-          "snapshot.mode": "never",
-          "tasks.max": "1",
-          "tombstones.on.delete": "false",
-          "transforms": "outbox",
-          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-          "transforms.outbox.route.by.field": "aggregatetype",
-          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-          "transforms.outbox.field.event.key": "aggregateid",
-          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-        }
-      }
-  notification_outbox_connector:
-    content: |
-      {
-        "name": "notification-outbox-connector",
-        "config": {
-          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
-          "database.hostname": "postgres-shared",
-          "database.port": "5432",
-          "database.user": "debezium",
-          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
-          "database.dbname": "notification_db",
-          "topic.prefix": "notification_server",
-          "plugin.name": "pgoutput",
-          "slot.name": "debezium_notification",
-          "publication.name": "dbz_notification_outbox_pub",
-          "publication.autocreate.mode": "disabled",
-          "table.include.list": "public.outbox_events",
-          "snapshot.mode": "never",
-          "tasks.max": "1",
-          "tombstones.on.delete": "false",
-          "transforms": "outbox",
-          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
-          "transforms.outbox.route.by.field": "aggregatetype",
-          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
-          "transforms.outbox.field.event.key": "aggregateid",
-          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
-          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
-          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
-        }
-      }
