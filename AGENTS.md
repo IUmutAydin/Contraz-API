@@ -1,4 +1,4 @@
-# AGENTS.md — Debate App Microservices
+# AGENTS.md — Contraz-API Microservices
 
 > AI agent'ları için proje kılavuzu. Kararlar her zaman **gerçek kod** baz alınarak verilmeli.
 > **Dil: Türkçe** — agent'lar Türkçe yanıt vermeli.

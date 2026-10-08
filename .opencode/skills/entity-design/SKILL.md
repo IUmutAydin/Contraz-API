@@ -22,7 +22,7 @@ Never create an entity based solely on assumptions.
 - User has `@ManyToMany` with Role
 
 ### debate-service entities
-- Package: `com.founder.debateapp.entity.*`
+- Package: `com.founder.debateservice.entity.*`
 - **NO User entity** — debate-service uses `Integer userId` columns only
 - All user references are plain `Integer` (creatorId, userId, voterId) — **NEVER FK to a users table**
 - Debate, DebateParticipant, Vote, Tag, DebateOutcome

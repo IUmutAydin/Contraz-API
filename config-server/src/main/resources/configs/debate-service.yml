@@ -12,6 +12,8 @@ management:
 spring:
   application:
     name: debate-service
+  lifecycle:
+    timeout-per-shutdown-phase: 55s
   datasource:
     url: jdbc:postgresql://postgres-debate:5432/debate_db
     username: ${POSTGRES_DEBATE_DB_USER}
@@ -48,30 +50,30 @@ spring:
       enable-auto-commit: false
       properties:
         spring.json.type.mapping: >
-          com.founder.userservice.event.user.UserCreatedEvent:com.founder.debateapp.kafka.inbound.user.UserCreatedEvent,
-          com.founder.userservice.event.user.UserUpdatedEvent:com.founder.debateapp.kafka.inbound.user.UserUpdatedEvent,
-          com.founder.userservice.event.profile.ProfileUpdatedEvent:com.founder.debateapp.kafka.inbound.user.ProfileUpdatedEvent,
-          com.founder.userservice.event.user.UserDeactivatedEvent:com.founder.debateapp.kafka.inbound.user.UserDeactivatedEvent,
-          com.founder.userservice.event.user.UserReactivatedEvent:com.founder.debateapp.kafka.inbound.user.UserReactivatedEvent,
-          com.founder.userservice.event.user.UserDeletedEvent:com.founder.debateapp.kafka.inbound.user.UserDeletedEvent,
-          com.founder.userservice.event.social.UserFollowedEvent:com.founder.debateapp.kafka.inbound.social.UserFollowedEvent,
-          com.founder.userservice.event.social.UserUnfollowedEvent:com.founder.debateapp.kafka.inbound.social.UserUnfollowedEvent,
-          com.founder.userservice.event.social.UserBlockedEvent:com.founder.debateapp.kafka.inbound.social.UserBlockedEvent,
-          com.founder.userservice.event.social.UserUnblockedEvent:com.founder.debateapp.kafka.inbound.social.UserUnblockedEvent,
-          com.founder.userservice.event.club.ClubCreatedEvent:com.founder.debateapp.kafka.inbound.club.ClubCreatedEvent,
-          com.founder.userservice.event.club.ClubUpdatedEvent:com.founder.debateapp.kafka.inbound.club.ClubUpdatedEvent,
-          com.founder.userservice.event.club.ClubDeletedEvent:com.founder.debateapp.kafka.inbound.club.ClubDeletedEvent,
-          com.founder.userservice.event.club.ClubMemberJoinedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberInvitedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberAcceptedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberDeclinedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberLeftEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberKickedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberUnkickedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberJoinRequestedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberModeratorAssignedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.club.ClubMemberModeratorRemovedEvent:com.founder.debateapp.kafka.inbound.club.ClubMembershipEvent,
-          com.founder.userservice.event.moderation.DebateContentRemovalRequestedEvent:com.founder.debateapp.kafka.inbound.moderation.DebateContentRemovalRequestedEvent
+          com.founder.userservice.event.user.UserCreatedEvent:com.founder.debateservice.kafka.inbound.user.UserCreatedEvent,
+          com.founder.userservice.event.user.UserUpdatedEvent:com.founder.debateservice.kafka.inbound.user.UserUpdatedEvent,
+          com.founder.userservice.event.profile.ProfileUpdatedEvent:com.founder.debateservice.kafka.inbound.user.ProfileUpdatedEvent,
+          com.founder.userservice.event.user.UserDeactivatedEvent:com.founder.debateservice.kafka.inbound.user.UserDeactivatedEvent,
+          com.founder.userservice.event.user.UserReactivatedEvent:com.founder.debateservice.kafka.inbound.user.UserReactivatedEvent,
+          com.founder.userservice.event.user.UserDeletedEvent:com.founder.debateservice.kafka.inbound.user.UserDeletedEvent,
+          com.founder.userservice.event.social.UserFollowedEvent:com.founder.debateservice.kafka.inbound.social.UserFollowedEvent,
+          com.founder.userservice.event.social.UserUnfollowedEvent:com.founder.debateservice.kafka.inbound.social.UserUnfollowedEvent,
+          com.founder.userservice.event.social.UserBlockedEvent:com.founder.debateservice.kafka.inbound.social.UserBlockedEvent,
+          com.founder.userservice.event.social.UserUnblockedEvent:com.founder.debateservice.kafka.inbound.social.UserUnblockedEvent,
+          com.founder.userservice.event.club.ClubCreatedEvent:com.founder.debateservice.kafka.inbound.club.ClubCreatedEvent,
+          com.founder.userservice.event.club.ClubUpdatedEvent:com.founder.debateservice.kafka.inbound.club.ClubUpdatedEvent,
+          com.founder.userservice.event.club.ClubDeletedEvent:com.founder.debateservice.kafka.inbound.club.ClubDeletedEvent,
+          com.founder.userservice.event.club.ClubMemberJoinedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberInvitedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberAcceptedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberDeclinedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberLeftEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberKickedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberUnkickedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberJoinRequestedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberModeratorAssignedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.club.ClubMemberModeratorRemovedEvent:com.founder.debateservice.kafka.inbound.club.ClubMembershipEvent,
+          com.founder.userservice.event.moderation.DebateContentRemovalRequestedEvent:com.founder.debateservice.kafka.inbound.moderation.DebateContentRemovalRequestedEvent
     listener:
       ack-mode: record
   task:
@@ -92,7 +94,7 @@ debate:
 
 logging:
   level:
-    com.founder.debateapp: ${LOG_LEVEL:INFO}
+    com.founder.debateservice: ${LOG_LEVEL:INFO}
 
 springdoc:
   swagger-ui:

@@ -1,0 +1,553 @@
+services:
+  postgres-user:
+    image: postgres:17-alpine
+    container_name: contraz-user-pg
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_wal_senders=4
+      -c max_replication_slots=4
+      -c max_slot_wal_keep_size=2GB
+    environment:
+      POSTGRES_DB: ${POSTGRES_USER_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
+      POSTGRES_USER_DB_PASSWORD: ${POSTGRES_USER_DB_PASSWORD}
+      POSTGRES_USER_DB: ${POSTGRES_USER_DB}
+    volumes:
+      - postgres_user_data:/var/lib/postgresql/data
+      - ./docker/init-scripts/postgres-user:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_USER_SSH_PORT:-15432}:5432"
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_USER_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 384M
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+
+  postgres-debate:
+    image: postgres:17-alpine
+    container_name: contraz-debate-pg
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_wal_senders=4
+      -c max_replication_slots=4
+      -c max_slot_wal_keep_size=2GB
+    environment:
+      POSTGRES_DB: ${POSTGRES_DEBATE_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
+      POSTGRES_DEBATE_DB_PASSWORD: ${POSTGRES_DEBATE_DB_PASSWORD}
+      POSTGRES_DEBATE_DB: ${POSTGRES_DEBATE_DB}
+    volumes:
+      - postgres_debate_data:/var/lib/postgresql/data
+      - ./docker/init-scripts/postgres-debate:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_DEBATE_SSH_PORT:-15433}:5432"
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DEBATE_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+
+  postgres-shared:
+    image: postgres:17-alpine
+    container_name: contraz-postgres-shared
+    command: >
+      postgres
+      -c wal_level=logical
+      -c max_wal_senders=4
+      -c max_replication_slots=4
+      -c max_slot_wal_keep_size=2GB
+    environment:
+      POSTGRES_DB: ${POSTGRES_FILE_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
+      POSTGRES_FILE_DB_PASSWORD: ${POSTGRES_FILE_DB_PASSWORD}
+      POSTGRES_FILE_DB_USER: ${POSTGRES_FILE_DB_USER}
+      POSTGRES_FILE_DB: ${POSTGRES_FILE_DB}
+      POSTGRES_NOTIFICATION_DB: ${POSTGRES_NOTIFICATION_DB}
+      POSTGRES_NOTIFICATION_DB_USER: ${POSTGRES_NOTIFICATION_DB_USER}
+      POSTGRES_NOTIFICATION_DB_PASSWORD: ${POSTGRES_NOTIFICATION_DB_PASSWORD}
+    volumes:
+      - postgres_shared_data:/var/lib/postgresql/data
+      - ./docker/init-scripts/postgres-shared:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_SHARED_SSH_PORT:-${POSTGRES_FILE_SSH_PORT:-15434}}:5432"
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_FILE_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 256M
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+
+  mongodb:
+    image: mongo:7.0
+    container_name: contraz-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    command: mongod --auth
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "127.0.0.1:${MONGO_SSH_PORT:-17017}:27017"
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "if (db.adminCommand({ ping: 1 }).ok !== 1) quit(1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+
+  app-redis:
+    image: redis/redis-stack-server:7.4.0-v2
+    container_name: contraz-app-redis
+    command: redis-stack-server --requirepass "${REDIS_PASSWORD}" --notify-keyspace-events Ex
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:${REDIS_SSH_PORT:-16379}:6379"
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-e", "PING"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: contraz-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 512M
+    stop_grace_period: 120s
+    restart: unless-stopped
+
+
+  kafka-connect:
+    image: debezium/connect:2.7.3.Final
+    container_name: contraz-kafka-connect
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
+      GROUP_ID: kafka-connect-cluster
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: ^DEBEZIUM_DB_PASSWORD$
+    networks:
+      - debate-network
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8083/"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+        reservations:
+          memory: 384M
+    stop_grace_period: 90s
+    restart: unless-stopped
+
+
+  connector-init:
+    image: curlimages/curl:8.12.1
+    container_name: contraz-connector-init
+    depends_on:
+      kafka-connect:
+        condition: service_healthy
+    configs:
+      - source: deploy_connectors_script
+        target: /deploy-connectors.sh
+        mode: 0755
+      - source: user_outbox_connector
+        target: /connectors/register-user-outbox-connector.json
+      - source: debate_outbox_connector
+        target: /connectors/register-debate-outbox-connector.json
+      - source: file_outbox_connector
+        target: /connectors/register-file-outbox-connector.json
+      - source: notification_outbox_connector
+        target: /connectors/register-notification-outbox-connector.json
+    entrypoint: ["/bin/sh", "/deploy-connectors.sh"]
+    environment:
+      KAFKA_CONNECT_URL: http://kafka-connect:8083
+      CONNECTORS_DIR: /connectors
+    networks:
+      - debate-network
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    restart: "no"
+
+
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: contraz-kafka-ui
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=contraz
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092
+      - KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME=debezium-connect
+      - KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS=http://kafka-connect:8083
+      - AUTH_TYPE=LOGIN_FORM
+      - SPRING_SECURITY_USER_NAME=admin
+      - SPRING_SECURITY_USER_PASSWORD=${KAFKA_UI_PASSWORD}
+      - DYNAMIC_CONFIG_ENABLED=true
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-connect:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+        reservations:
+          memory: 192M
+    restart: unless-stopped
+
+
+  alloy:
+    image: grafana/alloy:v1.19.1
+    container_name: contraz-alloy
+    command: ["run", "--stability.level=experimental", "--server.http.enable-graphql", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy/data", "--disable-reporting", "/etc/alloy/config.alloy"]
+    environment:
+      GRAFANA_CLOUD_PROMETHEUS_URL: ${GRAFANA_CLOUD_PROMETHEUS_URL:-}
+      GRAFANA_CLOUD_PROMETHEUS_USERNAME: ${GRAFANA_CLOUD_PROMETHEUS_USERNAME:-}
+      GRAFANA_ALLOY_SERVER_TOKEN: ${GRAFANA_ALLOY_SERVER_TOKEN:-}
+      GRAFANA_CLOUD_LOKI_URL: ${GRAFANA_CLOUD_LOKI_URL:-}
+      GRAFANA_CLOUD_LOKI_USERNAME: ${GRAFANA_CLOUD_LOKI_USERNAME:-}
+      GRAFANA_CLOUD_OTLP_ENDPOINT: ${GRAFANA_CLOUD_OTLP_ENDPOINT:-}
+      GRAFANA_CLOUD_OTLP_USERNAME: ${GRAFANA_CLOUD_OTLP_USERNAME:-}
+      DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-production}
+    volumes:
+      - ./monitoring/alloy:/etc/alloy:ro
+      - alloy_data:/var/lib/alloy
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - debate-network
+    healthcheck:
+      test: ["CMD-SHELL", "alloy gql 'alloy { isReady }' | grep -Eq '\"isReady\"[[:space:]]*:[[:space:]]*true'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+    restart: unless-stopped
+
+
+networks:
+  debate-network:
+
+volumes:
+  postgres_user_data:
+  postgres_debate_data:
+  postgres_shared_data:
+  redis_data:
+  mongo_data:
+  kafka_data:
+  alloy_data:
+
+
+configs:
+  deploy_connectors_script:
+    content: |
+      #!/bin/sh
+      set -e
+
+      KAFKA_CONNECT="$${KAFKA_CONNECT_URL:-http://localhost:8083}"
+      MAX_RETRIES=30
+      RETRY_INTERVAL=3
+
+      echo "Waiting for Kafka Connect to be ready..."
+      for i in $$(seq 1 $$MAX_RETRIES); do
+        if curl -sf "$$KAFKA_CONNECT/" > /dev/null 2>&1; then
+          echo "Kafka Connect is ready."
+          break
+        fi
+        echo "Attempt $$i/$$MAX_RETRIES: Kafka Connect not ready, waiting $${RETRY_INTERVAL}s..."
+        sleep $$RETRY_INTERVAL
+      done
+
+      if ! curl -sf "$$KAFKA_CONNECT/" > /dev/null 2>&1; then
+        echo "ERROR: Kafka Connect did not become ready after $$MAX_RETRIES attempts."
+        exit 1
+      fi
+
+      CONNECTORS_DIR="$${CONNECTORS_DIR:-/connectors}"
+      FOUND_CONNECTOR=false
+
+      for connector_file in "$$CONNECTORS_DIR"/register-*-outbox-connector.json; do
+        if [ ! -f "$$connector_file" ]; then
+          continue
+        fi
+
+        FOUND_CONNECTOR=true
+        connector_name=$$(basename "$$connector_file" .json | sed 's/^register-//')
+        echo "Deploying connector: $$connector_name"
+        HTTP_CODE=$$(curl -s -o /tmp/connector_response.txt -w "%{http_code}" \
+          -X POST "$$KAFKA_CONNECT/connectors" \
+          -H "Content-Type: application/json" \
+          -d "@$$connector_file")
+
+        if [ "$$HTTP_CODE" = "200" ] || [ "$$HTTP_CODE" = "201" ]; then
+          echo "  $$connector_name deployed successfully (HTTP $$HTTP_CODE)"
+        elif [ "$$HTTP_CODE" = "409" ]; then
+          echo "  $$connector_name already exists"
+        else
+          echo "  $$connector_name deployment failed (HTTP $$HTTP_CODE)"
+          cat /tmp/connector_response.txt
+          exit 1
+        fi
+      done
+
+      if [ "$$FOUND_CONNECTOR" != "true" ]; then
+        echo "ERROR: No connector configuration files found in $$CONNECTORS_DIR."
+        exit 1
+      fi
+
+      echo "Connector status:"
+      for connector_file in "$$CONNECTORS_DIR"/register-*-outbox-connector.json; do
+        [ -f "$$connector_file" ] || continue
+        connector_name=$$(basename "$$connector_file" .json | sed 's/^register-//')
+        STATUS=$$(curl -sf "$$KAFKA_CONNECT/connectors/$$connector_name/status") || {
+          echo "  $$connector_name: status unavailable"
+          exit 1
+        }
+        STATE=$$(printf '%s' "$$STATUS" | grep -o '"connector":{"state":"[^"]*"' | head -1 | cut -d'"' -f5)
+        TASK_STATE=$$(printf '%s' "$$STATUS" | grep -o '"state":"[^"]*"' | tail -1 | cut -d'"' -f4)
+        echo "  $$connector_name: connector=$${STATE:-UNKNOWN}, task=$${TASK_STATE:-UNKNOWN}"
+      done
+  user_outbox_connector:
+    content: |
+      {
+        "name": "user-outbox-connector",
+        "config": {
+          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+          "database.hostname": "postgres-user",
+          "database.port": "5432",
+          "database.user": "debezium",
+          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
+          "database.dbname": "user_db",
+          "topic.prefix": "user_server",
+          "plugin.name": "pgoutput",
+          "slot.name": "debezium_user",
+          "publication.name": "dbz_user_outbox_pub",
+          "publication.autocreate.mode": "disabled",
+          "table.include.list": "public.outbox_events",
+          "snapshot.mode": "never",
+          "tasks.max": "1",
+          "tombstones.on.delete": "false",
+          "transforms": "outbox",
+          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+          "transforms.outbox.route.by.field": "aggregatetype",
+          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
+          "transforms.outbox.field.event.key": "aggregateid",
+          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
+          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+        }
+      }
+  debate_outbox_connector:
+    content: |
+      {
+        "name": "debate-outbox-connector",
+        "config": {
+          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+          "database.hostname": "postgres-debate",
+          "database.port": "5432",
+          "database.user": "debezium",
+          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
+          "database.dbname": "debate_db",
+          "topic.prefix": "debate_server",
+          "plugin.name": "pgoutput",
+          "slot.name": "debezium_debate",
+          "publication.name": "dbz_debate_outbox_pub",
+          "publication.autocreate.mode": "disabled",
+          "table.include.list": "public.outbox_events",
+          "snapshot.mode": "never",
+          "tasks.max": "1",
+          "tombstones.on.delete": "false",
+          "transforms": "outbox",
+          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+          "transforms.outbox.route.by.field": "aggregatetype",
+          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
+          "transforms.outbox.field.event.key": "aggregateid",
+          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
+          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+        }
+      }
+  file_outbox_connector:
+    content: |
+      {
+        "name": "file-outbox-connector",
+        "config": {
+          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+          "database.hostname": "postgres-shared",
+          "database.port": "5432",
+          "database.user": "debezium",
+          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
+          "database.dbname": "file_db",
+          "topic.prefix": "file_server",
+          "plugin.name": "pgoutput",
+          "slot.name": "debezium_file",
+          "publication.name": "dbz_file_outbox_pub",
+          "publication.autocreate.mode": "disabled",
+          "table.include.list": "public.outbox_events",
+          "snapshot.mode": "never",
+          "tasks.max": "1",
+          "tombstones.on.delete": "false",
+          "transforms": "outbox",
+          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+          "transforms.outbox.route.by.field": "aggregatetype",
+          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
+          "transforms.outbox.field.event.key": "aggregateid",
+          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
+          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+        }
+      }
+  notification_outbox_connector:
+    content: |
+      {
+        "name": "notification-outbox-connector",
+        "config": {
+          "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+          "database.hostname": "postgres-shared",
+          "database.port": "5432",
+          "database.user": "debezium",
+          "database.password": "$${env:DEBEZIUM_DB_PASSWORD}",
+          "database.dbname": "notification_db",
+          "topic.prefix": "notification_server",
+          "plugin.name": "pgoutput",
+          "slot.name": "debezium_notification",
+          "publication.name": "dbz_notification_outbox_pub",
+          "publication.autocreate.mode": "disabled",
+          "table.include.list": "public.outbox_events",
+          "snapshot.mode": "never",
+          "tasks.max": "1",
+          "tombstones.on.delete": "false",
+          "transforms": "outbox",
+          "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+          "transforms.outbox.route.by.field": "aggregatetype",
+          "transforms.outbox.route.topic.replacement": "$${routedByValue}.events",
+          "transforms.outbox.field.event.key": "aggregateid",
+          "transforms.outbox.table.fields.additional.placement": "payload_type:header:__TypeId__,id:header:__EventId__",
+          "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+          "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+        }
+      }

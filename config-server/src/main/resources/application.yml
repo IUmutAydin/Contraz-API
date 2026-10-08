@@ -1,6 +1,8 @@
 spring:
   application:
     name: config-server
+  lifecycle:
+    timeout-per-shutdown-phase: 40s
   profiles:
     active: native
   cloud:
@@ -11,6 +13,7 @@ spring:
           
 server:
   port: 8888
+  shutdown: graceful
   
 management:
   endpoints:

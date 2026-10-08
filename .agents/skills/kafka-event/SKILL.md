@@ -1,6 +1,6 @@
 ---
 name: kafka-event
-description: Implement or modify Debate App Kafka event records, transactional outbox producers, Debezium CDC routing, consumers, retries, DLT handling, and event enrichment. Use for user.events, debate.events, or profile-picture.events flows.
+description: Implement or modify Contraz-API Kafka event records, transactional outbox producers, Debezium CDC routing, consumers, retries, DLT handling, and event enrichment. Use for user.events, debate.events, or profile-picture.events flows.
 ---
 
 # Kafka Event

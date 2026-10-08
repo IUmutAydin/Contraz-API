@@ -19,7 +19,8 @@ com.founder.eureka/
 └── EurekaServerApplication.java      ← @EnableEurekaServer
 
 src/main/resources/
-└── application.yml                   ← spring.config.import → config-server
+├── application.yml                   ← spring.application.name
+└── application-prod.yml              ← required spring.config.import → config-server
 ```
 
 ---

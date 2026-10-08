@@ -20,7 +20,6 @@ import software.amazon.awssdk.services.s3.S3Client;
 @ActiveProfiles("test")
 @Import({TestKafkaConfig.class})
 @TestPropertySource(properties = {
-        "spring.config.import=optional:configserver:",
         "spring.kafka.listener.auto-startup=false",
         "spring.kafka.admin.auto-create=false"
 })

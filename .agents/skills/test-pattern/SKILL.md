@@ -1,6 +1,6 @@
 ---
 name: test-pattern
-description: Add or update Debate App unit, integration, Kafka, MongoDB, Redis, security, mapper, and controller tests. Use whenever production behavior changes, a regression is fixed, or test coverage is requested.
+description: Add or update Contraz-API unit, integration, Kafka, MongoDB, Redis, security, mapper, and controller tests. Use whenever production behavior changes, a regression is fixed, or test coverage is requested.
 ---
 
 # Test Pattern

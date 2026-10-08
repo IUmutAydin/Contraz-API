@@ -26,7 +26,6 @@ import java.util.UUID;
 @ActiveProfiles("test")
 @Import(TestKafkaConfig.class)
 @TestPropertySource(properties = {
-        "spring.config.import=optional:configserver:",
         "spring.kafka.listener.auto-startup=false",
         "spring.kafka.admin.auto-create=false"
 })

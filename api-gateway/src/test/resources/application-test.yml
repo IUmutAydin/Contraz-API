@@ -4,8 +4,6 @@ server:
 spring:
   main:
     allow-bean-definition-overriding: true
-  config:
-    import: "optional:configserver:"
   cloud:
     config:
       enabled: false

@@ -277,7 +277,7 @@ services:
   # ──────────────────── Platform Services ────────────────────
 
   config-server:
-    image: ghcr.io/iumutaydin/debate-app-config-server:main
+    image: ghcr.io/iumutaydin/contraz-app-config-server:main
     container_name: config-server
     environment:
       SPRING_PROFILES_ACTIVE: native
@@ -314,7 +314,7 @@ services:
     restart: unless-stopped
 
   eureka-server:
-    image: ghcr.io/iumutaydin/debate-app-eureka-server:main
+    image: ghcr.io/iumutaydin/contraz-app-eureka-server:main
     container_name: eureka-server
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
@@ -342,7 +342,7 @@ services:
   # ──────────────────── Application Services ────────────────────
 
   api-gateway:
-    image: ghcr.io/iumutaydin/debate-app-api-gateway:main
+    image: ghcr.io/iumutaydin/contraz-app-api-gateway:main
     container_name: api-gateway
     labels:
       - "traefik.enable=true"
@@ -388,7 +388,7 @@ services:
     restart: unless-stopped
 
   user-service:
-    image: ghcr.io/iumutaydin/debate-app-user-service:main
+    image: ghcr.io/iumutaydin/contraz-app-user-service:main
     container_name: user-service
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
@@ -431,7 +431,7 @@ services:
     restart: unless-stopped
 
   debate-service:
-    image: ghcr.io/iumutaydin/debate-app-debate-service:main
+    image: ghcr.io/iumutaydin/contraz-app-debate-service:main
     container_name: debate-service
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
@@ -483,7 +483,7 @@ services:
     restart: unless-stopped
 
   file-service:
-    image: ghcr.io/iumutaydin/debate-app-file-service:main
+    image: ghcr.io/iumutaydin/contraz-app-file-service:main
     container_name: file-service
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
@@ -528,7 +528,7 @@ services:
     restart: unless-stopped
 
   notification-service:
-    image: ghcr.io/iumutaydin/debate-app-notification-service:main
+    image: ghcr.io/iumutaydin/contraz-app-notification-service:main
     container_name: notification-service
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
@@ -590,9 +590,9 @@ services:
       start_period: 30s
     depends_on:
       kafka:
-        condition: service_started
+        condition: service_healthy
       kafka-connect:
-        condition: service_started
+        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -629,9 +629,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 192M
+          memory: 512M
         reservations:
-          memory: 96M
+          memory: 256M
     restart: unless-stopped
 
 networks:

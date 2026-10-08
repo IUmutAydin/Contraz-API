@@ -1,5 +1,5 @@
 name = "builder"
-description = "Implement approved Debate App production-code, configuration, migration, mapper, and infrastructure changes from an accepted plan."
+description = "Implement approved Contraz-API production-code, configuration, migration, mapper, and infrastructure changes from an accepted plan."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"

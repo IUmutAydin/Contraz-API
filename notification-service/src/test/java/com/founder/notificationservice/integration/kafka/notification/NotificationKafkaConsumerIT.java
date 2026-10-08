@@ -47,7 +47,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
         payload.set("tags", objectMapper.createArrayNode().add("kafka"));
         payload.set("recipientUserIds", objectMapper.createArrayNode().add(10).add(11));
 
-        publish(DEBATE_TOPIC, "42", "com.founder.debateapp.event.debate.DebateStartedEvent", eventId, payload);
+        publish(DEBATE_TOPIC, "42", "com.founder.debateservice.event.debate.DebateStartedEvent", eventId, payload);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var notifications = notificationRepository.findAll();
@@ -98,29 +98,29 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
 
     private static Stream<Arguments> typedDebateNotificationEvents() {
         return Stream.of(
-                Arguments.of("com.founder.debateapp.event.debate.DebateStartedEvent",
+                Arguments.of("com.founder.debateservice.event.debate.DebateStartedEvent",
                         NotificationType.DEBATE_STARTED, true),
-                Arguments.of("com.founder.debateapp.event.debate.DebateCompletedEvent",
+                Arguments.of("com.founder.debateservice.event.debate.DebateCompletedEvent",
                         NotificationType.DEBATE_COMPLETED, true),
-                Arguments.of("com.founder.debateapp.event.debate.DebateCancelledEvent",
+                Arguments.of("com.founder.debateservice.event.debate.DebateCancelledEvent",
                         NotificationType.DEBATE_CANCELLED, true),
-                Arguments.of("com.founder.debateapp.event.debate.DebateDepletedEvent",
+                Arguments.of("com.founder.debateservice.event.debate.DebateDepletedEvent",
                         NotificationType.DEBATE_DEPLETED, true),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantInvitedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantInvitedEvent",
                         NotificationType.PARTICIPANT_INVITED, false),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantAcceptedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantAcceptedEvent",
                         NotificationType.PARTICIPANT_ACCEPTED, false),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantKickedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantKickedEvent",
                         NotificationType.PARTICIPANT_KICKED, false),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantModeratorAssignedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantModeratorAssignedEvent",
                         NotificationType.PARTICIPANT_MODERATOR_ASSIGNED, false),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantModeratorRemovedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantModeratorRemovedEvent",
                         NotificationType.PARTICIPANT_MODERATOR_REMOVED, false),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantSideChangedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantSideChangedEvent",
                         NotificationType.PARTICIPANT_SIDE_CHANGED, false),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantJoinRequestedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantJoinRequestedEvent",
                         NotificationType.PARTICIPANT_JOIN_REQUESTED, true),
-                Arguments.of("com.founder.debateapp.event.participant.ParticipantDeclinedEvent",
+                Arguments.of("com.founder.debateservice.event.participant.ParticipantDeclinedEvent",
                         NotificationType.PARTICIPANT_DECLINED, true));
     }
 
@@ -134,7 +134,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("side", "FOR")
                 .put("debateTitle", "Side Debate");
 
-        publish(DEBATE_TOPIC, "50", "com.founder.debateapp.event.participant.ParticipantSideChangedEvent", eventId, payload);
+        publish(DEBATE_TOPIC, "50", "com.founder.debateservice.event.participant.ParticipantSideChangedEvent", eventId, payload);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var notification = notificationRepository.findAll().stream().findFirst().orElseThrow();
@@ -231,8 +231,8 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("side", "AGAINST")
                 .put("debateTitle", "Replay Debate");
 
-        publish(DEBATE_TOPIC, "80", "com.founder.debateapp.event.participant.ParticipantSideChangedEvent", eventId, payload);
-        publish(DEBATE_TOPIC, "80", "com.founder.debateapp.event.participant.ParticipantSideChangedEvent", eventId, payload);
+        publish(DEBATE_TOPIC, "80", "com.founder.debateservice.event.participant.ParticipantSideChangedEvent", eventId, payload);
+        publish(DEBATE_TOPIC, "80", "com.founder.debateservice.event.participant.ParticipantSideChangedEvent", eventId, payload);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             assertThat(notificationRepository.count()).isEqualTo(1);
@@ -247,7 +247,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("debateId", 90)
                 .put("status", "DRAFT");
 
-        publish(DEBATE_TOPIC, "90", "com.founder.debateapp.event.debate.DebateUpdatedEvent", UUID.randomUUID(), payload);
+        publish(DEBATE_TOPIC, "90", "com.founder.debateservice.event.debate.DebateUpdatedEvent", UUID.randomUUID(), payload);
 
         await().atMost(5, SECONDS).untilAsserted(() -> assertThat(notificationRepository.count()).isZero());
     }
@@ -319,7 +319,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("targetId", "42");
 
         publish(MODERATION_TOPIC, "42",
-                "com.founder.debateapp.event.moderation.ModerationReportCreatedEvent",
+                "com.founder.debateservice.event.moderation.ModerationReportCreatedEvent",
                 UUID.randomUUID(), payload);
 
         await().atMost(5, SECONDS).untilAsserted(() -> assertThat(notificationRepository.count()).isZero());

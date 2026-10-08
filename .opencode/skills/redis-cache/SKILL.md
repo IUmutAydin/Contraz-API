@@ -33,7 +33,7 @@ Service → RedisTemplate<String, Object> → Redis 7
 Cache DTOs use `@Builder` and provide `toMap()` / `fromMap()` for Redis hash conversion:
 
 ```java
-package com.founder.debateapp.service.redis.cache;
+package com.founder.debateservice.service.redis.cache;
 
 import lombok.*;
 import java.util.Map;

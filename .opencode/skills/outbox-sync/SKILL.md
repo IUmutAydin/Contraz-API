@@ -6,7 +6,7 @@ description: Transactional Outbox pattern for debate-service internal PG → Mon
 ## When to use
 When you need to implement data sync between PostgreSQL and MongoDB within debate-service, or add direct MongoDB read/write services.
 
-**Note:** This skill applies to **debate-service only** (`com.founder.debateapp`). user-service does NOT have MongoDB/Redis/outbox.
+**Note:** This skill applies to **debate-service only** (`com.founder.debateservice`). user-service does NOT have MongoDB/Redis/outbox.
 
 ## Prerequisites
 1. Read existing entity classes in `entity/debate/`

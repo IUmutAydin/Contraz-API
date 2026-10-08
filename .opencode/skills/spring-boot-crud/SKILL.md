@@ -23,7 +23,7 @@ Never create DTOs or endpoints based solely on assumptions.
 - Protected endpoints: `/user/me/**` (HeaderAuth required)
 - Kafka: Publish events via `UserEventProducer`
 
-### debate-service (com.founder.debateapp)
+### debate-service (com.founder.debateservice)
 - Controllers: `controller/debate/`, `controller/presence/`
 - Auth: `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
 - PG-First services: `service/core/` (writes to PG + outbox)

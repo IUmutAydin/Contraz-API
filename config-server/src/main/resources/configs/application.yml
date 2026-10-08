@@ -1,11 +1,14 @@
 server:
   forward-headers-strategy: framework
+  shutdown: graceful
 
 kafka:
   topic:
     replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 40s
   threads:
     virtual:
       enabled: false

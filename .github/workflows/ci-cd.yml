@@ -7,10 +7,11 @@ on:
     branches: [main]
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
-  group: debate-app-${{ github.ref }}
+  group: contraz-app-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -19,21 +20,64 @@ jobs:
     outputs:
       services: ${{ steps.changed.outputs.services }}
       deploy_required: ${{ steps.changed.outputs.deploy_required }}
+      infra_changed: ${{ steps.changed.outputs.infra_changed }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_API_URL: ${{ github.api_url }}
+          GH_REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
         shell: bash
         run: |
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            base="${{ github.event.pull_request.base.sha }}"
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
           else
-            base="${{ github.event.before }}"
+            latest_main_sha="$(git ls-remote origin refs/heads/main | awk 'NR == 1 { print $1 }')"
+            if [[ -z "$latest_main_sha" ]]; then
+              echo "Could not resolve the current main commit." >&2
+              exit 1
+            fi
+            if [[ "$HEAD_SHA" != "$latest_main_sha" ]]; then
+              echo "Skipping stale push run for ${HEAD_SHA}; main is now at ${latest_main_sha}."
+              echo 'services=[]' >> "$GITHUB_OUTPUT"
+              echo 'deploy_required=false' >> "$GITHUB_OUTPUT"
+              echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            runs_json="$(curl --fail-with-body --silent --show-error \
+              --header "Authorization: Bearer ${GH_TOKEN}" \
+              --header "Accept: application/vnd.github+json" \
+              --header "X-GitHub-Api-Version: 2022-11-28" \
+              "${GH_API_URL}/repos/${GH_REPOSITORY}/actions/workflows/ci-cd.yml/runs?branch=main&event=push&status=success&per_page=100")"
+            base="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "$runs_json")"
+            if [[ -z "$base" ]]; then
+              base="$PUSH_BEFORE_SHA"
+            fi
           fi
-          mapfile -t result < <(python3 scripts/detect-changed-services.py "$base" "${{ github.sha }}")
+          result_output="$(python3 scripts/detect-changed-services.py "$base" "$HEAD_SHA")"
+          mapfile -t result <<< "$result_output"
           echo "services=${result[0]}" >> "$GITHUB_OUTPUT"
           echo "deploy_required=${result[1]}" >> "$GITHUB_OUTPUT"
+          echo "infra_changed=${result[2]}" >> "$GITHUB_OUTPUT"
+
+  validate-infra-compose:
+    needs: changes
+    if: needs.changes.outputs.infra_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate infrastructure Compose configuration
+        run: docker compose --env-file .env.example -f docker-compose.infra.yaml config --quiet
 
   test:
     needs: changes
@@ -100,30 +144,109 @@ jobs:
             BUILD_REVISION=${{ github.sha }}
           push: true
           tags: |
-            ghcr.io/iumutaydin/debate-app-${{ matrix.service }}:${{ github.sha }}
-            ghcr.io/iumutaydin/debate-app-${{ matrix.service }}:main
+            ghcr.io/iumutaydin/contraz-app-${{ matrix.service }}:${{ github.sha }}
+            ghcr.io/iumutaydin/contraz-app-${{ matrix.service }}:main
 
   deploy:
-    needs: [changes, test, build-and-push]
+    needs: [changes, test, build-and-push, validate-infra-compose]
     if: >-
       always() && github.event_name == 'push' &&
+      vars.COOLIFY_DEPLOY_ENABLED == 'true' &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.deploy_required == 'true' &&
       (needs.test.result == 'success' || needs.test.result == 'skipped') &&
-      (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped')
+      (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped') &&
+      (needs.validate-infra-compose.result == 'success' || needs.validate-infra-compose.result == 'skipped')
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - name: Trigger Coolify deployment
+      - name: Deploy infrastructure and changed applications sequentially
         env:
-          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_URL: ${{ vars.COOLIFY_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_ORIGIN_IP: ${{ secrets.COOLIFY_ORIGIN_IP }}
+          COOLIFY_WEBHOOK_INFRA: ${{ secrets.COOLIFY_WEBHOOK_INFRA }}
+          COOLIFY_WEBHOOK_CONFIG_SERVER: ${{ secrets.COOLIFY_WEBHOOK_CONFIG_SERVER }}
+          COOLIFY_WEBHOOK_EUREKA_SERVER: ${{ secrets.COOLIFY_WEBHOOK_EUREKA_SERVER }}
+          COOLIFY_WEBHOOK_API_GATEWAY: ${{ secrets.COOLIFY_WEBHOOK_API_GATEWAY }}
+          COOLIFY_WEBHOOK_USER_SERVICE: ${{ secrets.COOLIFY_WEBHOOK_USER_SERVICE }}
+          COOLIFY_WEBHOOK_DEBATE_SERVICE: ${{ secrets.COOLIFY_WEBHOOK_DEBATE_SERVICE }}
+          COOLIFY_WEBHOOK_FILE_SERVICE: ${{ secrets.COOLIFY_WEBHOOK_FILE_SERVICE }}
+          COOLIFY_WEBHOOK_NOTIFICATION_SERVICE: ${{ secrets.COOLIFY_WEBHOOK_NOTIFICATION_SERVICE }}
+          INFRA_CHANGED: ${{ needs.changes.outputs.infra_changed }}
+          CHANGED_SERVICES: ${{ needs.changes.outputs.services }}
+        shell: bash
         run: |
-          test -n "$COOLIFY_WEBHOOK"
-          test -n "$COOLIFY_TOKEN"
-          test -n "$COOLIFY_ORIGIN_IP"
-          curl --fail-with-body --silent --show-error \
-            --resolve "coolify.contraz.app:443:$COOLIFY_ORIGIN_IP" \
-            --request POST "$COOLIFY_WEBHOOK" \
-            --header "Authorization: Bearer $COOLIFY_TOKEN"
+          set -euo pipefail
+
+          : "${COOLIFY_URL:?Set the COOLIFY_URL repository variable}"
+          : "${COOLIFY_TOKEN:?Set the COOLIFY_TOKEN environment secret}"
+
+          curl_args=(--fail-with-body --silent --show-error --connect-timeout 10 --max-time 60)
+          if [[ -n "$COOLIFY_ORIGIN_IP" ]]; then
+            coolify_host="${COOLIFY_URL#*://}"
+            coolify_host="${coolify_host%%/*}"
+            curl_args+=(--resolve "${coolify_host}:443:${COOLIFY_ORIGIN_IP}")
+          fi
+
+          deploy_resource() {
+            local resource="$1"
+            local webhook="$2"
+            local response deployment_uuid status_url status_json status
+
+            if [[ -z "$webhook" ]]; then
+              echo "Missing Coolify webhook secret for ${resource}." >&2
+              return 1
+            fi
+
+            echo "Requesting deployment for ${resource}."
+            response="$(curl "${curl_args[@]}" --request GET "$webhook" \
+              --header "Authorization: Bearer ${COOLIFY_TOKEN}")"
+            deployment_uuid="$(jq -er '.deployments[0].deployment_uuid // .deployment_uuid // empty' <<< "$response")"
+            status_url="${COOLIFY_URL%/}/api/v1/deployments/${deployment_uuid}"
+
+            for attempt in $(seq 1 180); do
+              if status_json="$(curl "${curl_args[@]}" "$status_url" \
+                --header "Authorization: Bearer ${COOLIFY_TOKEN}")"; then
+                status="$(jq -r '.status // empty' <<< "$status_json")"
+                case "$status" in
+                  finished)
+                    echo "Deployment completed for ${resource}."
+                    return 0
+                    ;;
+                  failed|cancelled)
+                    echo "Deployment ${resource} ended with status ${status}." >&2
+                    return 1
+                    ;;
+                esac
+              fi
+              sleep 10
+            done
+
+            echo "Timed out waiting for the ${resource} deployment." >&2
+            return 1
+          }
+
+          if [[ "$INFRA_CHANGED" == "true" ]]; then
+            deploy_resource infra "$COOLIFY_WEBHOOK_INFRA"
+          fi
+
+          deploy_order=(config-server eureka-server user-service debate-service file-service notification-service api-gateway)
+          for service in "${deploy_order[@]}"; do
+            if ! jq -e --arg service "$service" 'index($service) != null' <<< "$CHANGED_SERVICES" >/dev/null; then
+              continue
+            fi
+
+            case "$service" in
+              config-server) webhook="$COOLIFY_WEBHOOK_CONFIG_SERVER" ;;
+              eureka-server) webhook="$COOLIFY_WEBHOOK_EUREKA_SERVER" ;;
+              api-gateway) webhook="$COOLIFY_WEBHOOK_API_GATEWAY" ;;
+              user-service) webhook="$COOLIFY_WEBHOOK_USER_SERVICE" ;;
+              debate-service) webhook="$COOLIFY_WEBHOOK_DEBATE_SERVICE" ;;
+              file-service) webhook="$COOLIFY_WEBHOOK_FILE_SERVICE" ;;
+              notification-service) webhook="$COOLIFY_WEBHOOK_NOTIFICATION_SERVICE" ;;
+              *) echo "Unknown service ${service}." >&2; exit 1 ;;
+            esac
+
+            deploy_resource "$service" "$webhook"
+          done

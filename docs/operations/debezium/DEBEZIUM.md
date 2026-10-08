@@ -1,6 +1,6 @@
 # Debezium CDC operasyon notları
 
-Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını hazırlar; Debezium `pgoutput` WAL akışını Kafka'ya taşır. `debezium-connector-init` Compose servisi, Kafka Connect sağlıklı olduktan sonra `docker-compose.yaml` içindeki Compose config'lerinden script ve connector tanımlarını alarak kayıt yapar. Coolify'ın Compose dizinlerine bind mount etmemesi nedeniyle connector init host path mount'larına bağlı değildir.
+Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını hazırlar; Debezium `pgoutput` WAL akışını Kafka'ya taşır. Production Coolify `debezium-connector-init` servisi, Kafka Connect sağlıklı olduktan sonra `docker-compose.infra.yaml` içindeki inline Compose config'lerinden script ve connector tanımlarını alarak kayıt yapar. Yerel tam yığın `docker-compose.yaml` dosyası da bu tanımların kopyasını içerir. Coolify'ın Compose dizinlerine bind mount etmemesi nedeniyle connector init host path mount'larına bağlı değildir.
 
 ## Connector kaynakları
 
@@ -11,7 +11,7 @@ Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını
 | `file-outbox-connector` | `postgres-shared` / `file_db` | `debezium_file` | `dbz_file_outbox_pub` | `file_server` |
 | `notification-outbox-connector` | `postgres-shared` / `notification_db` | `debezium_notification` | `dbz_notification_outbox_pub` | `notification_server` |
 
-Her connector `public.outbox_events` tablosunu okur, `aggregatetype` alanıyla topic'i seçer ve `aggregateid` değerini Kafka key'i yapar. Notification event'leri `notification.events` topic'ine gider. Connector konfigürasyonları `register-*-outbox-connector.json` dosyalarında tutulur.
+Her connector `public.outbox_events` tablosunu okur, `aggregatetype` alanıyla topic'i seçer ve `aggregateid` değerini Kafka key'i yapar. Notification event'leri `notification.events` topic'ine gider. Connector konfigürasyonları Compose `configs` içinde inline tutulur.
 
 ## PostgreSQL rolleri ve publication'lar
 
@@ -29,15 +29,15 @@ Script user, debate, file ve notification veritabanlarında Debezium SELECT yetk
 
 Bu akış yeni ve boş PostgreSQL/Kafka Connect volume'ları varsayar; mevcut production database/volume taşımak için kullanılmaz.
 
-1. PostgreSQL ve Kafka Connect container'larını başlatıp health durumlarını doğrula. PostgreSQL data directory boş olmalıdır; init script'leri yalnız ilk `initdb` sırasında çalışır.
-2. Config Server ve uygulama servislerini başlat. API gateway rotası deploy ile açılır. Flyway migration'ları outbox tablolarını oluşturur; bu sırada kullanıcı trafiği event üretebilir.
-3. Uygulama migration'ları outbox tablolarını oluşturduktan sonra host'tan bir kere `bash scripts/prepare-outbox-publications.sh` çalıştır. Bu adım PostgreSQL rollerine SELECT izni verir ve publication'ları hazırlar.
-4. Coolify deploy'unda Compose `debezium-connector-init` servisini Kafka Connect sağlıklı olduktan sonra çalıştırır ve connector tanımlarını kaydeder. Script ve dört connector tanımı `docker-compose.yaml` içinde taşınır; hostta ek dosya gerekmez. Kafka Connect REST host'a publish edilmez.
-5. `connector-init` loglarını ve Kafka Connect status endpoint'inde dört connector/task'ın durumunu doğrula. Bundan sonra oluşan event'ler CDC ile aktarılır; connector'lar hazır olmadan oluşmuş event'ler kaçırılmış olabilir.
+1. Yeni ve boş volume'larla production infrastructure Compose kaynağını deploy et. PostgreSQL, Kafka ve Kafka Connect health durumlarını doğrula. PostgreSQL init script'leri yalnız ilk `initdb` sırasında çalışır.
+2. Config Server, Eureka ve uygulamaları başlat fakat `api-gateway`'i deploy etme. Flyway migration'ları dört `outbox_events` tablosunu oluşturur; bu sırada public trafik kapalı kalır.
+3. Migration'lar tamamlandıktan sonra Coolify host Docker daemon'ına erişen oturumdan `bash scripts/prepare-outbox-publications.sh` çalıştır. Bu adım PostgreSQL rollerine SELECT izni verir ve publication'ları hazırlar.
+4. `debezium-connector-init` ilk infra deploy'unda connector'ları kaydeder. Tablolar/publication'lar henüz yoksa connector task'ları `FAILED` olabilir. Publication hazırlığından sonra başarısız connector/task'ları Kafka Connect REST API veya Coolify terminali üzerinden restart et.
+5. Kafka Connect status endpoint'inde dört connector ve task'ın `RUNNING` olduğunu doğrula. Sonra `api-gateway`'i deploy et ve public trafiği aç. Kafka Connect REST host'a publish edilmez.
 
 Connector'larda `snapshot.mode=never` kullanılır. İlk kurulumda connector'lar başlamadan outbox event'i üretilmemeli; önceki kayıtların snapshot'ı alınmaz.
 
-Compose'da API gateway'in Traefik rotası ilk deploy'dan itibaren açıktır. Bu nedenle connector'lar `RUNNING` olmadan gelen kullanıcı istekleri outbox event'i üretebilir ve bu kayıtlar sonradan connector'a aktarılmaz. İlk kurulumda bu kısa CDC penceresi kabul edilir; migration'lar biter bitmez publication ve connector adımlarını geciktirmeden tamamla.
+Production Coolify kurulumunda API gateway Debezium connector'ları `RUNNING` olana kadar deploy edilmez; böylece ilk public istekler connector'lar hazır olmadan event üretmez. Yerel tam yığın Compose'ta gateway aynı compose yığınıyla birlikte açılabilir; bu yerel kullanım production ilk kurulum sırasının yerine geçmez.
 
 ## Kontrol komutları
 
@@ -71,4 +71,4 @@ Slot pasif veya `safe_wal_size` düşükse önce Kafka Connect connector/task du
 
 Bu sorgu runbook kontrolüdür, Grafana alert değildir. Mevcut Alloy config PostgreSQL slot metriklerini scrape etmez. Otomatik Cloud alarmı için Alloy'un gömülü PostgreSQL exporter'ı, yalnız izleme yetkili ayrı DB rolü ve slot durumunu dışa çıkaran özel query gerekir; bu kurulum tamamlanana kadar slotlar için otomatik alarm varmış gibi kabul edilmemelidir.
 
-Kafka UI yapılandırması değiştirilmedi. Coolify'daki healthcheck, restart ve recovery politikaları Compose başlangıç sırasının yerine geçmez; Kafka Connect, PostgreSQL health, lag ve slot WAL kullanımı ayrıca izlenmelidir.
+Kafka UI production altyapı Compose kaynağında çalışır. Coolify'daki healthcheck, restart ve recovery politikaları Compose başlangıç sırasının yerine geçmez; Kafka Connect, PostgreSQL health, lag ve slot WAL kullanımı ayrıca izlenmelidir.

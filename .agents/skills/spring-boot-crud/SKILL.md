@@ -1,6 +1,6 @@
 ---
 name: spring-boot-crud
-description: Implement or modify Spring Boot CRUD behavior across the Debate App services. Use for controllers, request and response DTOs, services, repositories, validation, transactions, and soft-delete workflows.
+description: Implement or modify Spring Boot CRUD behavior across the Contraz-API services. Use for controllers, request and response DTOs, services, repositories, validation, transactions, and soft-delete workflows.
 ---
 
 # Spring Boot CRUD

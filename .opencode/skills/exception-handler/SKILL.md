@@ -17,7 +17,7 @@ exception/
 └── handler/            # UserExceptionHandler (@Order(1)), GlobalExceptionHandler (@Order())
 ```
 
-### debate-service (com.founder.debateapp)
+### debate-service (com.founder.debateservice)
 ```
 exception/
 ├── error/              # Custom exceptions (DebateNotFoundException, etc.)

@@ -1,5 +1,5 @@
 name = "test-writer"
-description = "Write and run Debate App unit and integration tests for accepted behavior, fixes, reviewer findings, and regression risks."
+description = "Write and run Contraz-API unit and integration tests for accepted behavior, fixes, reviewer findings, and regression risks."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "none"
 sandbox_mode = "workspace-write"

@@ -1,0 +1,313 @@
+package com.founder.debateservice.service.core.participant;
+
+import com.founder.debateservice.dto.request.debate.ParticipantInviteRequest;
+import com.founder.debateservice.dto.response.debate.ParticipantContextResponse;
+import com.founder.debateservice.dto.response.debate.ParticipantResponse;
+import com.founder.debateservice.entity.debate.*;
+import com.founder.debateservice.entity.outbox.EventType;
+import com.founder.debateservice.exception.error.club.ClubException;
+import com.founder.debateservice.exception.error.participant.ParticipantException;
+import com.founder.debateservice.mapper.debate.DebateMapper;
+import com.founder.debateservice.mapper.event.EventMapper;
+import com.founder.debateservice.repository.debate.DebateParticipantRepository;
+import com.founder.debateservice.repository.debate.DebateRepository;
+import com.founder.debateservice.service.core.DebateServiceHelper;
+import com.founder.debateservice.service.access.DebateBlockAccessGuard;
+import com.founder.debateservice.kafka.outbox.OutboxHelper;
+import com.founder.debateservice.service.redis.UserProfileCacheService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+
+import static com.founder.debateservice.exception.handler.BusinessErrorCodes.*;
+
+@Service
+@RequiredArgsConstructor
+public class ParticipantService {
+
+    private final DebateParticipantRepository participantRepository;
+    private final DebateRepository debateRepository;
+    private final EventMapper eventMapper;
+    private final DebateMapper debateMapper;
+    private final OutboxHelper outboxHelper;
+    private final DebateServiceHelper helper;
+    private final UserProfileCacheService userProfileCacheService;
+    private final DebateBlockAccessGuard blockAccessGuard;
+
+    @Transactional(readOnly = true)
+    public Optional<ParticipantContextResponse> findCurrentParticipant(Integer debateId, Integer userId) {
+        helper.findActiveById(debateId);
+        return participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .map(debateMapper::toParticipantContextResponse);
+    }
+
+    @Transactional
+    public ParticipantResponse join(Integer debateId, Integer userId) {
+        var debate = helper.findActiveById(debateId);
+        blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
+        helper.checkJoinableStatus(debate);
+
+        var existing = participantRepository.findByDebateIdAndUserId(debateId, userId);
+        if (existing.isPresent()) {
+            var participant = existing.get();
+            if (participant.getStatus() == ParticipantStatus.KICKED) {
+                throw new ParticipantException(PARTICIPANT_KICKED);
+            }
+            if (isActiveStatus(participant.getStatus())) {
+                throw new ParticipantException(PARTICIPANT_CONFLICT);
+            }
+            var creator = debate.getCreatorId().equals(userId);
+            var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate, userId);
+            participant.setStatus(status);
+            participant.setSide(ParticipantSide.OBSERVER);
+            participant.setRole(creator ? ParticipantRole.CREATOR : ParticipantRole.PARTICIPANT);
+            return saveParticipant(participant, status);
+        }
+
+        var creator = debate.getCreatorId().equals(userId);
+        var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate, userId);
+        var participant = DebateParticipant.builder()
+                .debate(debate).userId(userId)
+                .side(ParticipantSide.OBSERVER)
+                .role(creator ? ParticipantRole.CREATOR : ParticipantRole.PARTICIPANT)
+                .status(status)
+                .build();
+        return saveParticipant(participant, status);
+    }
+
+    @Transactional
+    public ParticipantResponse invite(Integer debateId, Integer inviterId, ParticipantInviteRequest request) {
+        var debate = helper.findActiveById(debateId);
+        blockAccessGuard.ensureInviteAllowed(inviterId, debate.getCreatorId());
+        blockAccessGuard.ensureInviteAllowed(request.userId(), debate.getCreatorId());
+        blockAccessGuard.ensureInviteAllowed(request.userId(), inviterId);
+        helper.checkCreatorOrModerator(debate, inviterId);
+
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, request.userId())
+                .orElseGet(() -> DebateParticipant.builder()
+                        .debate(debate)
+                        .userId(request.userId())
+                        .build());
+        if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
+            throw new ParticipantException(PARTICIPANT_CONFLICT);
+        }
+        if (participant.getStatus() == ParticipantStatus.KICKED) {
+            throw new ParticipantException(PARTICIPANT_KICKED);
+        }
+        participant.setSide(ParticipantSide.OBSERVER);
+        participant.setRole(ParticipantRole.PARTICIPANT);
+        participant.setStatus(ParticipantStatus.INVITED);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.PARTICIPANT_INVITED,
+                eventMapper.toParticipantInvitedEvent(
+                        participant,
+                        userProfileCacheService.getOrLoad(participant.getUserId())));
+        return debateMapper.toParticipantResponse(participant);
+    }
+
+    @Transactional
+    public ParticipantResponse accept(Integer debateId, Integer userId) {
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getStatus() != ParticipantStatus.INVITED) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
+        var debate = helper.findActiveById(debateId);
+        blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
+        participant.setStatus(ParticipantStatus.ACCEPTED);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_ACCEPTED,
+                eventMapper.toParticipantAcceptedEvent(
+                        participant,
+                        userProfileCacheService.getOrLoad(participant.getUserId())));
+        return debateMapper.toParticipantResponse(participant);
+    }
+
+    @Transactional
+    public ParticipantResponse approve(Integer debateId, Integer userId, Integer approverId) {
+        var debate = helper.findActiveById(debateId);
+        blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
+        helper.checkCreatorOrModerator(debate, approverId);
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getStatus() != ParticipantStatus.JOIN_REQUESTED) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
+        participant.setStatus(ParticipantStatus.ACCEPTED);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_ACCEPTED,
+                eventMapper.toParticipantAcceptedEvent(
+                        participant,
+                        userProfileCacheService.getOrLoad(participant.getUserId())));
+        return debateMapper.toParticipantResponse(participant);
+    }
+
+    @Transactional
+    public void decline(Integer debateId, Integer userId) {
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        participant.setStatus(ParticipantStatus.DECLINED);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_DECLINED,
+                eventMapper.toParticipantDeclinedEvent(
+                        participant,
+                        userProfileCacheService.getOrLoad(userId),
+                        findCreatorAndModeratorIds(debateId)));
+    }
+
+    @Transactional
+    public void leave(Integer debateId, Integer userId) {
+        var debate = debateRepository.findByIdAndDeletedFalseForUpdate(debateId).orElse(null);
+        if (debate == null || (debate.getStatus() != DebateStatus.LIVE
+                && debate.getStatus() != DebateStatus.SCHEDULED)) {
+            return;
+        }
+
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getStatus() == ParticipantStatus.LEFT || participant.getStatus() == ParticipantStatus.KICKED) {
+            return;
+        }
+        participant.setStatus(ParticipantStatus.LEFT);
+        participant.setSide(ParticipantSide.OBSERVER);
+        if (participant.getRole() == ParticipantRole.MODERATOR) {
+            participant.setRole(ParticipantRole.PARTICIPANT);
+        }
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_LEFT,
+                eventMapper.toParticipantLeftEvent(participant));
+    }
+
+    @Transactional
+    public void kick(Integer debateId, Integer userId, Integer moderatorId) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkCreatorOrModerator(debate, moderatorId);
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getRole() == ParticipantRole.CREATOR) {
+            throw new ParticipantException(CREATOR_ROLE_PROTECTED);
+        }
+        participant.setStatus(ParticipantStatus.KICKED);
+        if (participant.getRole() == ParticipantRole.MODERATOR) {
+            participant.setRole(ParticipantRole.PARTICIPANT);
+        }
+        participant.setSide(ParticipantSide.OBSERVER);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_KICKED,
+                eventMapper.toParticipantKickedEvent(
+                        participant,
+                        userProfileCacheService.getOrLoad(participant.getUserId())));
+    }
+
+    @Transactional
+    public void unkickParticipant(Integer debateId, Integer userId, Integer moderatorId) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkCreatorOrModerator(debate, moderatorId);
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getStatus() != ParticipantStatus.KICKED) {
+            throw new ParticipantException(PARTICIPANT_NOT_KICKED);
+        }
+        participant.setStatus(ParticipantStatus.LEFT);
+        participant.setSide(ParticipantSide.OBSERVER);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_UNKICKED,
+                eventMapper.toParticipantUnkickedEvent(participant));
+    }
+
+    @Transactional
+    public ParticipantResponse assignModerator(Integer debateId, Integer userId, Integer assignerId) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkOwnership(debate, assignerId);
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
+        participant.setRole(ParticipantRole.MODERATOR);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_MODERATOR_ASSIGNED,
+                eventMapper.toParticipantModeratorAssignedEvent(
+                        participant,
+                        userProfileCacheService.getOrLoad(participant.getUserId())));
+        return debateMapper.toParticipantResponse(participant);
+    }
+
+    @Transactional
+    public ParticipantResponse removeModerator(Integer debateId, Integer userId, Integer removerId) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkOwnership(debate, removerId);
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getRole() != ParticipantRole.MODERATOR) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
+        participant.setRole(ParticipantRole.PARTICIPANT);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_MODERATOR_REMOVED,
+                eventMapper.toParticipantModeratorRemovedEvent(
+                        participant,
+                        userProfileCacheService.getOrLoad(participant.getUserId())));
+        return debateMapper.toParticipantResponse(participant);
+    }
+
+    @Transactional
+    public ParticipantResponse changeSide(Integer debateId, Integer userId, Integer changerId, ParticipantSide newSide) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkCreatorOrModerator(debate, changerId);
+        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
+        if (newSide != ParticipantSide.OBSERVER) {
+            helper.checkCapacity(debate);
+        }
+        participant.setSide(newSide);
+        participantRepository.save(participant);
+        outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_SIDE_CHANGED,
+                eventMapper.toParticipantSideChangedEvent(
+                        participant));
+        return debateMapper.toParticipantResponse(participant);
+    }
+
+    private ParticipantResponse saveParticipant(DebateParticipant participant, ParticipantStatus status) {
+        participantRepository.save(participant);
+        var eventType = status == ParticipantStatus.ACCEPTED
+                ? EventType.PARTICIPANT_JOINED : EventType.PARTICIPANT_JOIN_REQUESTED;
+        var profile = userProfileCacheService.getOrLoad(participant.getUserId());
+        var event = status == ParticipantStatus.ACCEPTED
+                ? eventMapper.toParticipantJoinedEvent(participant, profile)
+                : eventMapper.toParticipantJoinRequestedEvent(
+                        participant, profile, findCreatorAndModeratorIds(participant.getDebate().getId()));
+        outboxHelper.saveOutbox(String.valueOf(participant.getDebate().getId()), "debate", eventType, event);
+        return debateMapper.toParticipantResponse(participant);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Integer> findCreatorAndModeratorIds(Integer debateId) {
+        return participantRepository.findUserIdsByDebateIdAndRoleIn(
+                debateId, List.of(ParticipantRole.CREATOR, ParticipantRole.MODERATOR));
+    }
+
+    private ParticipantStatus resolveJoinStatus(Debate debate, Integer userId) {
+        if (debate.getVisibility() == DebateVisibility.CLUB) {
+            if (debate.getClub() == null) {
+                throw new ClubException(CLUB_SCOPE_INVALID);
+            }
+            return helper.findAcceptedClub(debate.getClub().getId(), userId).isPresent()
+                    ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
+        }
+        return debate.getVisibility() == DebateVisibility.PUBLIC
+                ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
+    }
+
+    private boolean isActiveStatus(ParticipantStatus status) {
+        return status == ParticipantStatus.INVITED
+                || status == ParticipantStatus.ACCEPTED
+                || status == ParticipantStatus.JOIN_REQUESTED;
+    }
+}

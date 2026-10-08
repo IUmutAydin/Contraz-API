@@ -1,5 +1,5 @@
 name = "debugger"
-description = "Diagnose a concrete Debate App failure or regression with a bounded, evidence-driven investigation. Do not use for routine exploration."
+description = "Diagnose a concrete Contraz-API failure or regression with a bounded, evidence-driven investigation. Do not use for routine exploration."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "low"
 sandbox_mode = "read-only"

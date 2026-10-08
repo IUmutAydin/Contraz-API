@@ -1,5 +1,5 @@
 name = "architect"
-description = "Debate App service boundaries, data flows, APIs, persistence, performance, and refactoring plans. Use before broad or risky implementation work."
+description = "Contraz-API service boundaries, data flows, APIs, persistence, performance, and refactoring plans. Use before broad or risky implementation work."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "read-only"

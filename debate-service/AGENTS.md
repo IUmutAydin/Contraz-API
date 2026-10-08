@@ -1,6 +1,6 @@
 # AGENTS.md — debate-service
 
-> Port: 8088 | Package: `com.founder.debateapp` | DB: PostgreSQL + MongoDB + Redis
+> Port: 8088 | Package: `com.founder.debateservice` | DB: PostgreSQL + MongoDB + Redis
 > Kafka: **Producer + Consumer** | **HeaderAuthFilter only** — JwtService yok
 
 ---
@@ -27,8 +27,8 @@
 ## 2. Servis Dizin Yapısı
 
 ```
-com.founder.debateapp/
-├── DebateAppApplication.java
+com.founder.debateservice/
+├── DebateServiceApplication.java
 ├── config/                         ← BeanConfig, DebateStartupRunner, KafkaConfig, LiveKitConfig, MongoConfig, RedisConfig, RedisProperties, LuaScriptConfig, TopicConfig, WebSocketConfig
 ├── controller/
 │   ├── debate/                     ← Debate, Participant, Vote, Action, Chat, Session, Voice controllers

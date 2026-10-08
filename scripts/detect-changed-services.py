@@ -13,17 +13,15 @@ SERVICES = (
     "notification-service",
 )
 
-DEPLOY_PATHS = (
-    "docker-compose.yaml",
+INFRA_PATHS = (
+    "docker-compose.infra.yaml",
     "docker/init-scripts/",
     "debezium/",
     "monitoring/alloy/",
 )
 
 ALL_SERVICES_PATHS = (
-    ".github/workflows/",
     "scripts/dev.sh",
-    "scripts/detect-changed-services.py",
     "docker/Dockerfile.runtime",
 )
 
@@ -42,14 +40,16 @@ def changed_paths(base, head):
 
 def detect(paths):
     if paths is None:
-        return list(SERVICES), True
+        return list(SERVICES), True, True
 
     selected = set()
     deploy = False
+    infra = False
     config_prefix = "config-server/src/main/resources/configs/"
 
     for path in paths:
-        if any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in DEPLOY_PATHS):
+        if any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in INFRA_PATHS):
+            infra = True
             deploy = True
 
         if any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in ALL_SERVICES_PATHS):
@@ -72,13 +72,14 @@ def detect(paths):
     if selected:
         deploy = True
 
-    return [service for service in SERVICES if service in selected], deploy
+    return [service for service in SERVICES if service in selected], deploy, infra
 
 
 if len(sys.argv) != 3:
     raise SystemExit("usage: detect-changed-services.py <base-sha> <head-sha>")
 
 paths = changed_paths(sys.argv[1], sys.argv[2])
-services, deploy_required = detect(paths)
+services, deploy_required, infra_changed = detect(paths)
 print(json.dumps(services))
 print("true" if deploy_required else "false")
+print("true" if infra_changed else "false")

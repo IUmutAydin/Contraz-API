@@ -1,5 +1,5 @@
 name = "reviewer"
-description = "Review high-risk Debate App plans or diffs for concrete correctness, security, data, concurrency, and compatibility regressions. Do not use for routine small changes."
+description = "Review high-risk Contraz-API plans or diffs for concrete correctness, security, data, concurrency, and compatibility regressions. Do not use for routine small changes."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "low"
 sandbox_mode = "read-only"

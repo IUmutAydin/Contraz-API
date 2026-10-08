@@ -2,9 +2,23 @@
 set -euo pipefail
 
 DB_ADMIN_USER="${POSTGRES_USER:-}"
-USER_CONTAINER="${POSTGRES_USER_CONTAINER:-user-pg}"
-DEBATE_CONTAINER="${POSTGRES_DEBATE_CONTAINER:-debate-pg}"
-SHARED_CONTAINER="${POSTGRES_SHARED_CONTAINER:-${POSTGRES_FILE_CONTAINER:-postgres-shared}}"
+
+resolve_container() {
+    local primary="$1"
+    local fallback="$2"
+
+    if docker inspect "$primary" >/dev/null 2>&1; then
+        printf '%s' "$primary"
+    elif docker inspect "$fallback" >/dev/null 2>&1; then
+        printf '%s' "$fallback"
+    else
+        printf '%s' "$primary"
+    fi
+}
+
+USER_CONTAINER="${POSTGRES_USER_CONTAINER:-$(resolve_container contraz-user-pg user-pg)}"
+DEBATE_CONTAINER="${POSTGRES_DEBATE_CONTAINER:-$(resolve_container contraz-debate-pg debate-pg)}"
+SHARED_CONTAINER="${POSTGRES_SHARED_CONTAINER:-${POSTGRES_FILE_CONTAINER:-$(resolve_container contraz-postgres-shared postgres-shared)}}"
 
 prepare_publication() {
     local container="$1"

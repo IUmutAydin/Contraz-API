@@ -83,7 +83,7 @@ src/main/java/com/founder/debateapp/document/
 
 #### Top-Level Document
 ```java
-package com.founder.debateapp.document.<feature>;
+package com.founder.debateservice.document.<feature>;
 
 import lombok.*;
 import org.springframework.data.annotation.*;
@@ -115,7 +115,7 @@ public class FeatureDocument {
 
 #### Embedded Document (User)
 ```java
-package com.founder.debateapp.document.<feature>.embed;
+package com.founder.debateservice.document.<feature>.embed;
 
 import lombok.*;
 
@@ -135,7 +135,7 @@ public class UserEmbed {
 
 #### Embedded Document (Session)
 ```java
-package com.founder.debateapp.document.debate.embed;
+package com.founder.debateservice.document.debate.embed;
 
 import lombok.*;
 
@@ -155,9 +155,9 @@ public class SessionEmbed {
 
 #### Document with Embedded Session + Array Items
 ```java
-package com.founder.debateapp.document.debate;
+package com.founder.debateservice.document.debate;
 
-import com.founder.debateapp.document.debate.embed.*;
+import com.founder.debateservice.document.debate.embed.*;
 import lombok.*;
 import org.springframework.data.annotation.*;
 import org.springframework.data.mongodb.core.mapping.Document;
