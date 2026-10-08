@@ -253,7 +253,6 @@ jobs:
       - name: Deploy infrastructure and changed applications sequentially
         env:
           COOLIFY_URL: ${{ vars.COOLIFY_URL }}
-          COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID: ${{ vars.COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_ORIGIN_IP: ${{ secrets.COOLIFY_ORIGIN_IP }}
           COOLIFY_WEBHOOK_INFRA: ${{ secrets.COOLIFY_WEBHOOK_INFRA }}
@@ -277,7 +276,6 @@ jobs:
 
           if [[ "$CDC_BOOTSTRAP_REQUIRED" == "true" ]]; then
             : "${COOLIFY_WEBHOOK_CDC_BOOTSTRAP:?Set the COOLIFY_WEBHOOK_CDC_BOOTSTRAP environment secret}"
-            : "${COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID:?Set the COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID repository variable}"
           fi
 
           curl_args=(--fail-with-body --silent --show-error --connect-timeout 10 --max-time 60)
@@ -326,32 +324,6 @@ jobs:
             return 1
           }
 
-          wait_for_cdc_bootstrap_health() {
-            local service_url service_json service_status attempt
-
-            : "${COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID:?Set the COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID repository variable}"
-            service_url="${COOLIFY_URL%/}/api/v1/services/${COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID}"
-
-            for attempt in $(seq 1 180); do
-              if service_json="$(curl "${curl_args[@]}" "$service_url" \
-                --header "Authorization: Bearer ${COOLIFY_TOKEN}")"; then
-                service_status="$(jq -r '.status // empty' <<< "$service_json")"
-                if [[ "$service_status" == "running:healthy" ]]; then
-                  echo "CDC bootstrap Compose service is healthy."
-                  return 0
-                fi
-                if [[ "$service_status" == "exited" || "$service_status" == exited:* ]]; then
-                  echo "CDC bootstrap Compose service ended with status ${service_status}." >&2
-                  return 1
-                fi
-              fi
-              sleep 10
-            done
-
-            echo "Timed out waiting for the CDC bootstrap Compose service to become healthy; last status: ${service_status:-unknown}." >&2
-            return 1
-          }
-
           if [[ "$INFRA_CHANGED" == "true" ]]; then
             deploy_resource infra "$COOLIFY_WEBHOOK_INFRA"
           fi
@@ -378,7 +350,6 @@ jobs:
 
           if [[ "$CDC_BOOTSTRAP_REQUIRED" == "true" ]]; then
             deploy_resource cdc-bootstrap "$COOLIFY_WEBHOOK_CDC_BOOTSTRAP"
-            wait_for_cdc_bootstrap_health
           fi
 
           if jq -e 'index("api-gateway") != null' <<< "$CHANGED_SERVICES" >/dev/null; then
