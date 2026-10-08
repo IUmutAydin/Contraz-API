@@ -307,12 +307,13 @@ jobs:
               if status_json="$(curl "${curl_args[@]}" "$status_url" \
                 --header "Authorization: Bearer ${COOLIFY_TOKEN}")"; then
                 status="$(jq -r '.status // empty' <<< "$status_json")"
+                status="${status,,}"
                 case "$status" in
-                  finished)
+                  finished|success|successful)
                     echo "Deployment completed for ${resource}."
                     return 0
                     ;;
-                  failed|cancelled)
+                  cancel*|failed|error)
                     echo "Deployment ${resource} ended with status ${status}." >&2
                     return 1
                     ;;
