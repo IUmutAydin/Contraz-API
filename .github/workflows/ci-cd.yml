@@ -100,12 +100,18 @@ jobs:
               exit 0
             fi
 
-            runs_json="$(curl --fail-with-body --silent --show-error \
-              --header "Authorization: Bearer ${GH_TOKEN}" \
-              --header "Accept: application/vnd.github+json" \
-              --header "X-GitHub-Api-Version: 2022-11-28" \
-              "${GH_API_URL}/repos/${GH_REPOSITORY}/actions/workflows/ci-cd.yml/runs?branch=main&event=push&status=success&per_page=100")"
-            base="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "$runs_json")"
+            current_push_result="$(python3 scripts/detect-changed-services.py "$PUSH_BEFORE_SHA" "$HEAD_SHA")"
+            current_push_deploy_required="$(sed -n '2p' <<< "$current_push_result")"
+            if [[ "$current_push_deploy_required" == "true" ]]; then
+              runs_json="$(curl --fail-with-body --silent --show-error \
+                --header "Authorization: Bearer ${GH_TOKEN}" \
+                --header "Accept: application/vnd.github+json" \
+                --header "X-GitHub-Api-Version: 2022-11-28" \
+                "${GH_API_URL}/repos/${GH_REPOSITORY}/actions/workflows/ci-cd.yml/runs?branch=main&event=push&status=success&per_page=100")"
+              base="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "$runs_json")"
+            else
+              base="$PUSH_BEFORE_SHA"
+            fi
             if [[ -z "$base" ]]; then
               base="$PUSH_BEFORE_SHA"
             fi
@@ -251,6 +257,7 @@ jobs:
     environment: production
     steps:
       - name: Deploy infrastructure and changed applications sequentially
+        if: ${{ !cancelled() }}
         env:
           COOLIFY_URL: ${{ vars.COOLIFY_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
@@ -285,6 +292,9 @@ jobs:
             curl_args+=(--resolve "${coolify_host}:443:${COOLIFY_ORIGIN_IP}")
           fi
 
+          deployment_uuid_file="${RUNNER_TEMP}/coolify-deployment-uuid"
+          : > "$deployment_uuid_file"
+
           deploy_resource() {
             local resource="$1"
             local webhook="$2"
@@ -299,6 +309,7 @@ jobs:
             response="$(curl "${curl_args[@]}" --request GET "$webhook" \
               --header "Authorization: Bearer ${COOLIFY_TOKEN}")"
             deployment_uuid="$(jq -er '.deployments[0].deployment_uuid // .deployment_uuid // empty' <<< "$response")"
+            printf '%s' "$deployment_uuid" > "$deployment_uuid_file"
             status_url="${COOLIFY_URL%/}/api/v1/deployments/${deployment_uuid}"
 
             for attempt in $(seq 1 180); do
@@ -309,10 +320,12 @@ jobs:
                 case "$status" in
                   finished|success|successful)
                     echo "Deployment completed for ${resource}."
+                    : > "$deployment_uuid_file"
                     return 0
                     ;;
                   cancel*|failed|error)
                     echo "Deployment ${resource} ended with status ${status}." >&2
+                    : > "$deployment_uuid_file"
                     return 1
                     ;;
                 esac
@@ -355,3 +368,33 @@ jobs:
           if jq -e 'index("api-gateway") != null' <<< "$CHANGED_SERVICES" >/dev/null; then
             deploy_resource api-gateway "$COOLIFY_WEBHOOK_API_GATEWAY"
           fi
+
+      - name: Cancel active Coolify deployment after workflow cancellation
+        if: ${{ cancelled() }}
+        env:
+          COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_ORIGIN_IP: ${{ secrets.COOLIFY_ORIGIN_IP }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          deployment_uuid_file="${RUNNER_TEMP}/coolify-deployment-uuid"
+          if [[ ! -s "$deployment_uuid_file" ]]; then
+            echo "No active Coolify deployment needs cancellation."
+            exit 0
+          fi
+
+          deployment_uuid="$(< "$deployment_uuid_file")"
+          cancel_url="${COOLIFY_URL%/}/api/v1/deployments/${deployment_uuid}/cancel"
+          curl_args=(--fail-with-body --silent --show-error --connect-timeout 5 --max-time 15)
+          if [[ -n "$COOLIFY_ORIGIN_IP" ]]; then
+            coolify_host="${COOLIFY_URL#*://}"
+            coolify_host="${coolify_host%%/*}"
+            curl_args+=(--resolve "${coolify_host}:443:${COOLIFY_ORIGIN_IP}")
+          fi
+
+          echo "Cancelling Coolify deployment ${deployment_uuid}."
+          response="$(curl "${curl_args[@]}" --request POST "$cancel_url" \
+            --header "Authorization: Bearer ${COOLIFY_TOKEN}")"
+          jq -r '.message // .status // "Coolify cancellation requested."' <<< "$response"
