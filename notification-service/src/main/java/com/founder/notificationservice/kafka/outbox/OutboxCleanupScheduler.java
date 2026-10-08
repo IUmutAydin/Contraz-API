@@ -26,7 +26,10 @@ public class OutboxCleanupScheduler {
     private final OutboxEventRepository outboxEventRepository;
     private final NotificationRepository notificationRepository;
 
-    @Scheduled(fixedDelayString = "${notification.scheduler.outbox-cleanup-interval-ms:3600000}")
+    @Scheduled(
+            fixedDelayString = "${notification.scheduler.outbox-cleanup-interval-ms:3600000}",
+            initialDelayString = "${notification.scheduler.outbox-cleanup-initial-delay-ms:0}"
+    )
     @Transactional
     public void cleanup() {
         var now = Instant.now();

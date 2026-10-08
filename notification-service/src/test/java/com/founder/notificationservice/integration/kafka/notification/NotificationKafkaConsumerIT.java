@@ -137,7 +137,9 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
         publish(DEBATE_TOPIC, "50", "com.founder.debateservice.event.participant.ParticipantSideChangedEvent", eventId, payload);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
-            var notification = notificationRepository.findAll().stream().findFirst().orElseThrow();
+            var notifications = notificationRepository.findAll();
+            assertThat(notifications).hasSize(1);
+            var notification = notifications.get(0);
             assertThat(notification.getRecipientUserId()).isEqualTo(21);
             assertThat(notification.getNotificationType()).isEqualTo(NotificationType.PARTICIPANT_SIDE_CHANGED);
             assertThat(notification.getActorUserId()).isNull();
@@ -159,7 +161,9 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
         publish(SOCIAL_TOPIC, "3:4", "com.founder.userservice.event.social.UserFollowedEvent", eventId, payload);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
-            var notification = notificationRepository.findAll().stream().findFirst().orElseThrow();
+            var notifications = notificationRepository.findAll();
+            assertThat(notifications).hasSize(1);
+            var notification = notifications.get(0);
             assertThat(notification.getCategory()).isEqualTo(NotificationCategory.SOCIAL);
             assertThat(notification.getNotificationType()).isEqualTo(NotificationType.USER_FOLLOWED);
             assertThat(notification.getRecipientUserId()).isEqualTo(4);
@@ -298,7 +302,9 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 eventId, payload);
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
-            var notification = notificationRepository.findAll().stream().findFirst().orElseThrow();
+            var notifications = notificationRepository.findAll();
+            assertThat(notifications).hasSize(1);
+            var notification = notifications.get(0);
             assertThat(notification.getCategory()).isEqualTo(NotificationCategory.SECURITY);
             assertThat(notification.getNotificationType()).isEqualTo(NotificationType.MODERATION_TEMP_BAN);
             assertThat(notification.getRecipientUserId()).isEqualTo(7);

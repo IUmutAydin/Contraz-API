@@ -88,3 +88,7 @@ gateway:
 eureka:
   client:
     enabled: false
+
+notification:
+  scheduler:
+    outbox-cleanup-initial-delay-ms: 86400000
