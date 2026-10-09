@@ -8,13 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       run_mode:
-        description: "Infra and Alloy use existing images; platform and full-stack modes build the CDC bootstrap image."
+        description: "Deploy existing main-tagged service images without building, or choose a build and deploy mode."
         required: true
         default: "Build only"
         type: choice
         options:
           - "Build only"
           - "Build + deploy Spring services"
+          - "Deploy existing main images (no build)"
           - "Platform: build CDC + deploy infra, CDC, Alloy"
           - "Full stack: build + deploy"
 
@@ -70,6 +71,13 @@ jobs:
                 echo 'alloy_changed=false' >> "$GITHUB_OUTPUT"
                 ;;
               "Build + deploy Spring services")
+                echo "services=${all_services}" >> "$GITHUB_OUTPUT"
+                echo 'deploy_required=true' >> "$GITHUB_OUTPUT"
+                echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
+                echo 'cdc_bootstrap_required=false' >> "$GITHUB_OUTPUT"
+                echo 'alloy_changed=false' >> "$GITHUB_OUTPUT"
+                ;;
+              "Deploy existing main images (no build)")
                 echo "services=${all_services}" >> "$GITHUB_OUTPUT"
                 echo 'deploy_required=true' >> "$GITHUB_OUTPUT"
                 echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
@@ -293,7 +301,7 @@ jobs:
     needs: [changes, test, build-and-push, build-cdc-bootstrap, validate-infra-compose, validate-cdc-compose, validate-alloy-compose]
     if: >-
       always() &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.run_mode == 'Build + deploy Spring services' || inputs.run_mode == 'Platform: build CDC + deploy infra, CDC, Alloy' || inputs.run_mode == 'Full stack: build + deploy'))) &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.run_mode == 'Build + deploy Spring services' || inputs.run_mode == 'Deploy existing main images (no build)' || inputs.run_mode == 'Platform: build CDC + deploy infra, CDC, Alloy' || inputs.run_mode == 'Full stack: build + deploy'))) &&
       (github.event_name != 'push' || vars.COOLIFY_DEPLOY_ENABLED == 'true') &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.deploy_required == 'true' &&
