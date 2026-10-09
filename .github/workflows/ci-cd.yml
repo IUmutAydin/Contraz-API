@@ -8,7 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       full_stack_deploy:
-        description: "Force-deploy infra, all services, CDC bootstrap, then API gateway; keeps persistent volumes"
+        description: "Force-deploy infra, Alloy, all services, CDC bootstrap, then API gateway; keeps persistent volumes"
+        required: true
+        default: false
+        type: boolean
+      alloy_only:
+        description: "Deploy only the Alloy resource"
         required: true
         default: false
         type: boolean
@@ -34,6 +39,7 @@ jobs:
       deploy_required: ${{ steps.changed.outputs.deploy_required }}
       infra_changed: ${{ steps.changed.outputs.infra_changed }}
       cdc_bootstrap_required: ${{ steps.changed.outputs.cdc_bootstrap_required }}
+      alloy_changed: ${{ steps.changed.outputs.alloy_changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,6 +56,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           BOOTSTRAP_CDC: ${{ inputs.bootstrap_cdc }}
           FULL_STACK_DEPLOY: ${{ inputs.full_stack_deploy }}
+          ALLOY_ONLY: ${{ inputs.alloy_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -65,6 +72,16 @@ jobs:
               echo 'deploy_required=true' >> "$GITHUB_OUTPUT"
               echo 'infra_changed=true' >> "$GITHUB_OUTPUT"
               echo 'cdc_bootstrap_required=true' >> "$GITHUB_OUTPUT"
+              echo 'alloy_changed=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            if [[ "$ALLOY_ONLY" == "true" ]]; then
+              echo 'services=[]' >> "$GITHUB_OUTPUT"
+              echo 'deploy_required=true' >> "$GITHUB_OUTPUT"
+              echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
+              echo 'cdc_bootstrap_required=false' >> "$GITHUB_OUTPUT"
+              echo 'alloy_changed=true' >> "$GITHUB_OUTPUT"
               exit 0
             fi
 
@@ -73,6 +90,7 @@ jobs:
               echo 'deploy_required=false' >> "$GITHUB_OUTPUT"
               echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
               echo 'cdc_bootstrap_required=false' >> "$GITHUB_OUTPUT"
+              echo 'alloy_changed=false' >> "$GITHUB_OUTPUT"
               exit 0
             fi
 
@@ -80,6 +98,7 @@ jobs:
             echo 'deploy_required=true' >> "$GITHUB_OUTPUT"
             echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
             echo 'cdc_bootstrap_required=true' >> "$GITHUB_OUTPUT"
+            echo 'alloy_changed=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -97,6 +116,7 @@ jobs:
               echo 'deploy_required=false' >> "$GITHUB_OUTPUT"
               echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
               echo 'cdc_bootstrap_required=false' >> "$GITHUB_OUTPUT"
+              echo 'alloy_changed=false' >> "$GITHUB_OUTPUT"
               exit 0
             fi
 
@@ -122,6 +142,7 @@ jobs:
           echo "deploy_required=${result[1]}" >> "$GITHUB_OUTPUT"
           echo "infra_changed=${result[2]}" >> "$GITHUB_OUTPUT"
           echo "cdc_bootstrap_required=${result[3]}" >> "$GITHUB_OUTPUT"
+          echo "alloy_changed=${result[4]}" >> "$GITHUB_OUTPUT"
 
   validate-infra-compose:
     needs: changes
@@ -140,6 +161,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate CDC bootstrap Compose configuration
         run: docker compose --env-file .env.example -f docker-compose.cdc-bootstrap.yaml config --quiet
+
+  validate-alloy-compose:
+    needs: changes
+    if: needs.changes.outputs.alloy_changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Alloy Compose configuration
+        run: |
+          test -f monitoring/alloy/config.alloy
+          docker compose --env-file .env.example -f docker-compose.alloy.yaml config --quiet
 
   test:
     needs: changes
@@ -242,9 +274,9 @@ jobs:
             ghcr.io/iumutaydin/contraz-app-cdc-bootstrap:main
 
   deploy:
-    needs: [changes, test, build-and-push, build-cdc-bootstrap, validate-infra-compose, validate-cdc-compose]
+    needs: [changes, test, build-and-push, build-cdc-bootstrap, validate-infra-compose, validate-cdc-compose, validate-alloy-compose]
     if: >-
-      always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.bootstrap_cdc || inputs.full_stack_deploy))) &&
+      always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.alloy_only || inputs.bootstrap_cdc || inputs.full_stack_deploy))) &&
       vars.COOLIFY_DEPLOY_ENABLED == 'true' &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.deploy_required == 'true' &&
@@ -252,7 +284,8 @@ jobs:
       (needs.build-and-push.result == 'success' || needs.build-and-push.result == 'skipped') &&
       (needs.build-cdc-bootstrap.result == 'success' || needs.build-cdc-bootstrap.result == 'skipped') &&
       (needs.validate-infra-compose.result == 'success' || needs.validate-infra-compose.result == 'skipped') &&
-      (needs.validate-cdc-compose.result == 'success' || needs.validate-cdc-compose.result == 'skipped')
+      (needs.validate-cdc-compose.result == 'success' || needs.validate-cdc-compose.result == 'skipped') &&
+      (needs.validate-alloy-compose.result == 'success' || needs.validate-alloy-compose.result == 'skipped')
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -263,6 +296,7 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_ORIGIN_IP: ${{ secrets.COOLIFY_ORIGIN_IP }}
           COOLIFY_WEBHOOK_INFRA: ${{ secrets.COOLIFY_WEBHOOK_INFRA }}
+          COOLIFY_WEBHOOK_ALLOY: ${{ secrets.COOLIFY_WEBHOOK_ALLOY }}
           COOLIFY_WEBHOOK_CDC_BOOTSTRAP: ${{ secrets.COOLIFY_WEBHOOK_CDC_BOOTSTRAP }}
           COOLIFY_WEBHOOK_CONFIG_SERVER: ${{ secrets.COOLIFY_WEBHOOK_CONFIG_SERVER }}
           COOLIFY_WEBHOOK_EUREKA_SERVER: ${{ secrets.COOLIFY_WEBHOOK_EUREKA_SERVER }}
@@ -273,6 +307,7 @@ jobs:
           COOLIFY_WEBHOOK_NOTIFICATION_SERVICE: ${{ secrets.COOLIFY_WEBHOOK_NOTIFICATION_SERVICE }}
           INFRA_CHANGED: ${{ needs.changes.outputs.infra_changed }}
           CDC_BOOTSTRAP_REQUIRED: ${{ needs.changes.outputs.cdc_bootstrap_required }}
+          ALLOY_CHANGED: ${{ needs.changes.outputs.alloy_changed }}
           CHANGED_SERVICES: ${{ needs.changes.outputs.services }}
         shell: bash
         run: |
@@ -283,6 +318,10 @@ jobs:
 
           if [[ "$CDC_BOOTSTRAP_REQUIRED" == "true" ]]; then
             : "${COOLIFY_WEBHOOK_CDC_BOOTSTRAP:?Set the COOLIFY_WEBHOOK_CDC_BOOTSTRAP environment secret}"
+          fi
+
+          if [[ "$ALLOY_CHANGED" == "true" ]]; then
+            : "${COOLIFY_WEBHOOK_ALLOY:?Set the COOLIFY_WEBHOOK_ALLOY environment secret}"
           fi
 
           curl_args=(--fail-with-body --silent --show-error --connect-timeout 10 --max-time 60)
@@ -339,6 +378,10 @@ jobs:
 
           if [[ "$INFRA_CHANGED" == "true" ]]; then
             deploy_resource infra "$COOLIFY_WEBHOOK_INFRA"
+          fi
+
+          if [[ "$ALLOY_CHANGED" == "true" ]]; then
+            deploy_resource alloy "$COOLIFY_WEBHOOK_ALLOY"
           fi
 
           deploy_order=(config-server eureka-server file-service user-service debate-service notification-service)

@@ -1,5 +1,5 @@
 ---
-model: ollama-cloud/glm-5.2
+model: opencode-go/glm-5.3-flash
 skill:
   - spring-boot-crud
   - redis-cache

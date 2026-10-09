@@ -16,6 +16,10 @@ SERVICES = (
 INFRA_PATHS = (
     "docker-compose.infra.yaml",
     "docker/init-scripts/",
+)
+
+ALLOY_PATHS = (
+    "docker-compose.alloy.yaml",
     "monitoring/alloy/",
 )
 
@@ -61,12 +65,13 @@ def changed_paths(base, head):
 
 def detect(paths):
     if paths is None:
-        return list(SERVICES), True, True, True
+        return list(SERVICES), True, True, True, True
 
     selected = set()
     deploy = False
     infra = False
     cdc_bootstrap = False
+    alloy = False
     database_infra_changed = False
     config_prefix = "config-server/src/main/resources/configs/"
 
@@ -77,6 +82,10 @@ def detect(paths):
             cdc_bootstrap = True
             if any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in DATABASE_INFRA_PATHS):
                 database_infra_changed = True
+
+        if any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in ALLOY_PATHS):
+            alloy = True
+            deploy = True
 
         if any(path == prefix.rstrip("/") or path.startswith(prefix) for prefix in CDC_PATHS):
             cdc_bootstrap = True
@@ -107,15 +116,16 @@ def detect(paths):
 
     ordered_services = [service for service in SERVICES if service in selected]
 
-    return ordered_services, deploy, infra, cdc_bootstrap
+    return ordered_services, deploy, infra, cdc_bootstrap, alloy
 
 
 if len(sys.argv) != 3:
     raise SystemExit("usage: detect-changed-services.py <base-sha> <head-sha>")
 
 paths = changed_paths(sys.argv[1], sys.argv[2])
-services, deploy_required, infra_changed, cdc_bootstrap_required = detect(paths)
+services, deploy_required, infra_changed, cdc_bootstrap_required, alloy_changed = detect(paths)
 print(json.dumps(services))
 print("true" if deploy_required else "false")
 print("true" if infra_changed else "false")
 print("true" if cdc_bootstrap_required else "false")
+print("true" if alloy_changed else "false")

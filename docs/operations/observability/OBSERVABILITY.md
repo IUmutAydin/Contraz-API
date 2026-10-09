@@ -1,6 +1,6 @@
 # Grafana Cloud gözlemlenebilirlik
 
-Üretimde Grafana arayüzü ve telemetry storage Grafana Cloud'da bulunur. Sunucuda yalnızca Alloy collector çalışır; Prometheus, Grafana, Loki ve Promtail Compose servisleri kaldırılmıştır. Kafka UI yapılandırması bu değişiklikten etkilenmez.
+Üretimde Grafana arayüzü ve telemetry storage Grafana Cloud'da bulunur. Sunucuda Alloy collector ayrı bir Coolify Compose resource'unda çalışır; Prometheus, Grafana, Loki ve Promtail Compose servisleri kaldırılmıştır. Alloy değişikliği infrastructure resource'unu deploy etmez. Kafka UI yapılandırması bundan etkilenmez.
 
 ## Veri akışı ve mevcut kapsam
 
@@ -49,9 +49,9 @@ Coolify'daki Compose uygulamasının Environment/Secrets bölümüne değerleri 
 | `GRAFANA_CLOUD_OTLP_ENDPOINT` | OpenTelemetry kartındaki OTLP endpoint'i, `/otlp` dahil |
 | `GRAFANA_CLOUD_OTLP_USERNAME` | OpenTelemetry kartındaki OTLP instance ID |
 
-Uygulama container'ları trace'leri Grafana Cloud'a doğrudan değil, Compose ağı içindeki `alloy:4318/v1/traces` adresine yollar. Bu endpoint Compose'ta Spring Boot 4.0.5'in desteklediği `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` ve `..._TRANSPORT` property'leriyle verilir; `.env`/Coolify'da ayrıca tanımlanmaz. Metrics, logs ve OTLP Cloud kimlik bilgileri yalnız Alloy'a verilir. `4317`, `4318` ve Alloy yönetim portu `12345` için public port/Traefik router açma; bu Compose kurulumunda Alloy portları host'a publish edilmez.
+Uygulama container'ları trace'leri Grafana Cloud'a doğrudan değil, predefined `contraz-prod` ağı içindeki `alloy:4318/v1/traces` adresine yollar. Alloy Compose bu network'e `alloy` alias'ıyla katılır; uygulama exporter endpoint'ini değiştirmek gerekmez. `MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT` ve `..._TRANSPORT` uygulama resource'larının runtime ayarıdır. Metrics, logs ve OTLP Cloud kimlik bilgileri yalnız Alloy'a verilir. `4317`, `4318` ve Alloy yönetim portu `12345` için public port/Traefik router açma; Compose'ta Alloy portları host'a publish edilmez.
 
-Alloy Compose servisinde profile koşulu olmadığı için normal deploy ile başlar. Grafana Cloud kimlik bilgileri `.env.example`'daki isimlerle Coolify'a girilmelidir. `DEPLOYMENT_ENVIRONMENT` yalnızca Loki container loglarına ortam etiketi ekler; varsayılanı `production` olduğu için Coolify'da tanımlamak gerekmez, staging gibi başka bir ortam etiketi istenirse override edilir. Grafana Cloud credentials eksikse Alloy Cloud'a veri gönderemez.
+Alloy ayrı Compose resource'unda resmi `grafana/alloy:v1.19.1` image'ıyla çalışır. Config, Compose top-level `configs` tanımıyla `./monitoring/alloy/config.alloy` repository dosyasından container'a aktarılır. Yeni Coolify Compose kaynağında `docker-compose.alloy.yaml` seçilmeli, repository checkout'unun config kaynağını içerdiği ve predefined `contraz-prod` ağına bağlandığı doğrulanmalı; Compose içindeki `alloy` alias'ı korunmalıdır. Grafana Cloud shared variable'ları yalnız bu kaynağa developer view shared-reference biçiminde bağlanır. `DEPLOYMENT_ENVIRONMENT` yalnız Loki container loglarına ortam etiketi ekler ve Compose'ta `production` varsayılanını kullanır. Grafana Cloud credentials eksikse Compose zorunlu env kontrolü deploy'u durdurur.
 
 ## Deploy sonrası doğrulama
 
@@ -73,4 +73,4 @@ Mevcut telemetry ile şu paneller kurulabilir:
 
 Şimdilik host/container RAM, Kafka restart/consumer lag ve PostgreSQL WAL/replication-slot alarmlarını kurma; bu metrikler toplanmıyor. Sunucu ve container belleği özellikle izlenecekse, ek collector/exporter ihtiyacını kaynak bütçesiyle birlikte ayrıca kararlaştırmak gerekir. Grafana Cloud dashboard ve alarm kuralları portalda kalır. Veri retention ve plan kotaları mevcut Grafana Cloud stack/plan ekranından kontrol edilmelidir.
 
-Alloy Docker socket'i `/var/run/docker.sock` üzerinden read-only mount ile okur ve log pozisyonlarını `alloy_data` volume'unda saklar. Docker socket hassas bir host arayüzüdür; erişimi yalnız bu Alloy servisiyle sınırlı tut.
+Alloy Docker socket'i `/var/run/docker.sock` üzerinden read-only mount ile okur ve log pozisyonlarını kendi Compose resource'una ait `alloy_data` volume'unda saklar. Infrastructure Compose Alloy socket erişimini veya volume'unu yönetmez. Docker socket hassas bir host arayüzüdür; erişimi yalnız bu Alloy servisiyle sınırlı tut.

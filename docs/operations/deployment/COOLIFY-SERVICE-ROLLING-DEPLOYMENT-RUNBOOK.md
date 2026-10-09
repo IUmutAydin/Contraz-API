@@ -2,13 +2,14 @@
 
 Bu runbook, repository'deki production Compose tanımlarını ve GitHub Actions dağıtım akışını anlatır. Coolify proje ayarları, kaynak değişkenleri, domain'ler, destination ve webhook URL'leri Git'te tutulmaz. Bu nedenle aşağıdaki adımlar repo davranışını tanımlar; canlı Coolify panelinin mevcut durumunu ayrıca doğrulayın.
 
-Kaynak dosyalar: [CI/CD workflow](../../../.github/workflows/ci-cd.yml), [değişiklik algılayıcı](../../../scripts/detect-changed-services.py), [infra Compose](../../../docker-compose.infra.yaml), [CDC Compose](../../../docker-compose.cdc-bootstrap.yaml), [Debezium operasyonu](../debezium/DEBEZIUM.md), [gözlemlenebilirlik](../observability/OBSERVABILITY.md).
+Kaynak dosyalar: [CI/CD workflow](../../../.github/workflows/ci-cd.yml), [değişiklik algılayıcı](../../../scripts/detect-changed-services.py), [infra Compose](../../../docker-compose.infra.yaml), [Alloy Compose](../../../docker-compose.alloy.yaml), [CDC Compose](../../../docker-compose.cdc-bootstrap.yaml), [Debezium operasyonu](../debezium/DEBEZIUM.md), [gözlemlenebilirlik](../observability/OBSERVABILITY.md).
 
 ## 1. Production mimarisi
 
 | Kaynak | Çalışan bileşenler | Kalıcı veri ve rol |
 |---|---|---|
-| Infrastructure Compose | PostgreSQL user, debate ve shared; MongoDB; Redis Stack; Kafka; Kafka Connect; Kafka UI; Alloy | PostgreSQL ve MongoDB ana verileri; Kafka event akışı; Alloy gönderim konumları |
+| Infrastructure Compose | PostgreSQL user, debate ve shared; MongoDB; Redis Stack; Kafka; Kafka Connect; Kafka UI | PostgreSQL ve MongoDB ana verileri; Kafka event akışı |
+| Alloy Compose | Grafana Alloy collector | Docker log pozisyonları; ayrı Alloy Compose volume'u |
 | CDC Bootstrap Compose | publication-init, connector-init, cdc-ready | Dört outbox publication'ını hazırlar, Debezium connector'larını kaydeder ve durumlarını izler |
 | Docker Image kaynakları | config-server, eureka-server, api-gateway, user-service, debate-service, file-service, notification-service | GHCR'daki uygulama imajları; Coolify her servis için ayrı deploy ve healthcheck yürütür |
 | S3 uyumlu nesne deposu | Profile picture ve Club banner nesneleri | Uygulama sunucusundan bağımsız nesne depolama |
@@ -22,15 +23,15 @@ Veritabanı sınırları:
 - Kafka tek broker olarak çalışır. Compose topic retention süresi 168 saattir ve internal topic replication factor değeri 1'dir. Bu yapı broker yüksek erişilebilirliği sağlamaz.
 - PostgreSQL init betikleri yalnızca boş data directory ilk kez hazırlanırken çalışır. Flyway şema migration'larını servis başlangıcında yürütür.
 
-Production uygulama imajları GitHub Actions tarafından linux/arm64 için üretilir. Hedef Coolify sunucusunun ARM64 uyumlu olması gerekir. Uygulama imajları hem main hem commit SHA etiketi alır; geri dönüşte commit SHA etiketi daha belirgin ve sabittir.
+Production uygulama imajları GitHub Actions tarafından linux/arm64 için üretilir. Alloy doğrudan `grafana/alloy:v1.19.1` resmi image'ını kullanır. Hedef Coolify sunucusunun ARM64 uyumlu olması gerekir. Uygulama imajları hem main hem commit SHA etiketi alır; geri dönüşte commit SHA etiketi daha belirgin ve sabittir.
 
 ## 2. Coolify kaynakları ve ağ
 
-Production'da bir Git tabanlı Compose kaynağı olarak [docker-compose.infra.yaml](../../../docker-compose.infra.yaml), ayrı bir Git tabanlı Compose kaynağı olarak [docker-compose.cdc-bootstrap.yaml](../../../docker-compose.cdc-bootstrap.yaml) çalıştırılır. Yedi Spring servisi ayrı Docker Image kaynaklarıdır. Coolify Git auto-deploy kapalı tutulur; deployment'ı GitHub Actions webhook'ları başlatır.
+Production'da üç ayrı Git tabanlı Compose kaynağı çalıştırılır: [docker-compose.infra.yaml](../../../docker-compose.infra.yaml), [docker-compose.alloy.yaml](../../../docker-compose.alloy.yaml) ve [docker-compose.cdc-bootstrap.yaml](../../../docker-compose.cdc-bootstrap.yaml). Alloy official image kullanır; config, Compose'taki top-level `configs` kaydıyla repository dosyasından container'a aktarılır. Yedi Spring servisi ayrı Docker Image kaynaklarıdır. Coolify Git auto-deploy kapalı tutulur; deployment'ı GitHub Actions webhook'ları başlatır.
 
-Kaydedilmiş hedef adlandırma Coolify project contraz-app, environment production, destination Contraz Production ve predefined network contraz-prod şeklindedir. Infra Compose kaynağı Contraz Infrastructure Production, CDC kaynağı Contraz CDC Bootstrap olarak adlandırılır. Bunlar Coolify control plane'de tutulduğu için işlem öncesi canlı panelde doğrulanmalıdır.
+Kaydedilmiş hedef adlandırma Coolify project contraz-app, environment production, destination Contraz Production ve predefined network contraz-prod şeklindedir. Infra Compose kaynağı Contraz Infrastructure Production, Alloy kaynağı Contraz Alloy Production, CDC kaynağı Contraz CDC Bootstrap olarak adlandırılır. Bunlar Coolify control plane'de tutulduğu için işlem öncesi canlı panelde doğrulanmalıdır.
 
-Infra Compose, CDC Compose ve Docker Image kaynaklarını aynı production destination ve predefined Docker ağına bağlayın. Coolify panelinde container alias'larının aşağıdaki servis adlarıyla çözüldüğünü doğrulayın:
+Infra, Alloy ve CDC Compose kaynaklarını ve Docker Image kaynaklarını aynı production destination ve predefined Docker ağına bağlayın. `docker-compose.alloy.yaml` bu ağı `contraz-prod` olarak external kullanır ve servise `alloy` alias'ı verir. Coolify panelinde container alias'larının aşağıdaki servis adlarıyla çözüldüğünü doğrulayın:
 
     postgres-user
     postgres-debate
@@ -86,10 +87,23 @@ Compose içinde tüketilen değişkenler:
 - MongoDB ve Redis: MONGO_USER, MONGO_PASSWORD, REDIS_PASSWORD.
 - Kafka UI: KAFKA_UI_PASSWORD.
 - Yönetim portları: POSTGRES_USER_SSH_PORT, POSTGRES_DEBATE_SSH_PORT, POSTGRES_SHARED_SSH_PORT, MONGO_SSH_PORT, REDIS_SSH_PORT.
-- Grafana Cloud Alloy: GRAFANA_CLOUD_PROMETHEUS_URL, GRAFANA_CLOUD_PROMETHEUS_USERNAME, GRAFANA_ALLOY_SERVER_TOKEN, GRAFANA_CLOUD_LOKI_URL, GRAFANA_CLOUD_LOKI_USERNAME, GRAFANA_CLOUD_OTLP_ENDPOINT, GRAFANA_CLOUD_OTLP_USERNAME.
-- DEPLOYMENT_ENVIRONMENT production varsayılanını kullanır; farklı ortam etiketi istenirse override edilir.
 
-Grafana Cloud adresleri ve kullanıcı kimlikleri stack'in kendi Details ekranından alınır. GRAFANA_ALLOY_SERVER_TOKEN bir secret olarak saklanır ve metrics, logs, traces yazma izinleriyle sınırlı olur. Secret boşsa Alloy container'ı başlayabilir ancak telemetry gönderimi çalışmaz.
+Grafana Cloud adresleri ve kullanıcı kimlikleri stack'in kendi Details ekranından alınır. GRAFANA_ALLOY_SERVER_TOKEN bir secret olarak saklanır ve metrics, logs, traces yazma izinleriyle sınırlı olur. Gerekli Cloud değişkenlerinden biri eksikse Compose deploy'u değişken doğrulamasında durur; değer yanlış veya yetkisizse Alloy healthcheck'i geçse bile Cloud'a telemetry gönderilemeyebilir.
+
+### Alloy Compose kaynağı
+
+Coolify Developer view'a aşağıdaki satırları ekleyin. Bunlar yeni Alloy resource'unun kullandığı Cloud gönderim kimlik bilgilerini shared variables'tan alır:
+
+    GRAFANA_CLOUD_PROMETHEUS_URL={{environment.GRAFANA_CLOUD_PROMETHEUS_URL}}
+    GRAFANA_CLOUD_PROMETHEUS_USERNAME={{environment.GRAFANA_CLOUD_PROMETHEUS_USERNAME}}
+    GRAFANA_ALLOY_SERVER_TOKEN={{environment.GRAFANA_ALLOY_SERVER_TOKEN}}
+    GRAFANA_CLOUD_LOKI_URL={{environment.GRAFANA_CLOUD_LOKI_URL}}
+    GRAFANA_CLOUD_LOKI_USERNAME={{environment.GRAFANA_CLOUD_LOKI_USERNAME}}
+    GRAFANA_CLOUD_OTLP_ENDPOINT={{environment.GRAFANA_CLOUD_OTLP_ENDPOINT}}
+    GRAFANA_CLOUD_OTLP_USERNAME={{environment.GRAFANA_CLOUD_OTLP_USERNAME}}
+    DEPLOYMENT_ENVIRONMENT={{environment.DEPLOYMENT_ENVIRONMENT}}
+
+`GRAFANA_ALLOY_SERVER_TOKEN` secret olarak işaretlenmelidir. `GRAFANA_CLOUD_LOKI_URL` tam push URL'si olmalı ve `/loki/api/v1/push` ile bitmelidir. `DEPLOYMENT_ENVIRONMENT` Compose'ta `production` varsayılanını kullanır; shared variable mevcutsa üstteki referansla bağlayın. `GOMEMLIMIT` Compose içinde `384MiB` olarak sabittir.
 
 POSTGRES_USER_DB_USER ve POSTGRES_DEBATE_DB_USER uygulama ve CDC kaynaklarında kullanılır. Init SQL dosyaları ilk oluşturma sırasında bu iki rol için sırasıyla user_svc ve debate_svc adlarını kullanır; farklı rol adı seçilecekse init betikleri ve uygulama yapılandırması birlikte değiştirilmelidir.
 
@@ -143,6 +157,7 @@ GitHub production Environment Secrets:
 
 - COOLIFY_TOKEN: deployment webhook ve deployment durumu/iptal API çağrıları için deploy ve read yetkili token.
 - COOLIFY_WEBHOOK_INFRA.
+- COOLIFY_WEBHOOK_ALLOY.
 - COOLIFY_WEBHOOK_CDC_BOOTSTRAP.
 - COOLIFY_WEBHOOK_CONFIG_SERVER.
 - COOLIFY_WEBHOOK_EUREKA_SERVER.
@@ -164,7 +179,7 @@ Workflow yalnız main push'larında deployment yapar; pull request'lerde ilgili 
 | Bir servis dizini | Yalnız o servis |
 | config-server/src/main/resources/configs/ | Yedi uygulama servisi |
 | docker-compose.infra.yaml veya docker/init-scripts/ | Infra, dört outbox producer servisi ve CDC |
-| monitoring/alloy/ | Infra ve CDC; uygulama servisleri değil |
+| `docker-compose.alloy.yaml` veya `monitoring/alloy/` | Yalnız Alloy |
 | docker-compose.cdc-bootstrap.yaml, debezium/, CDC Dockerfile veya CDC script'leri | CDC |
 | docker/Dockerfile.runtime veya scripts/dev.sh | Yedi uygulama servisi |
 | Yalnız docs | Deployment hedefi yok |
@@ -178,11 +193,16 @@ Actions deployment webhook'unu çağırır, yanıtındaki UUID ile Coolify API'd
 Sıralama:
 
 1. Değişiklik varsa infrastructure Compose.
-2. config-server, eureka-server ve değişen uygulama servisleri.
-3. CDC bootstrap gerekiyorsa CDC Compose.
-4. api-gateway değiştiyse gateway en son.
+2. Alloy değiştiyse Alloy Compose.
+3. config-server, eureka-server ve değişen uygulama servisleri.
+4. CDC bootstrap gerekiyorsa CDC Compose.
+5. api-gateway değiştiyse gateway en son.
 
-İlk kurulum için workflow_dispatch ekranında full_stack_deploy=true seçmek infra, bütün uygulamalar, CDC ve gateway sırasını zorlar. bootstrap_cdc=true, infra'yı deploy etmeden bütün uygulamaları, CDC'yi ve gateway'i deploy eder; altyapı zaten hazır olan kurulum için kullanılır. İkisi de volume silmez veya database'i sıfırlamaz. Workflow'da fresh_install isimli otomatik algılama yoktur; ilk kurulumun durumu named volume'ların gerçekten boş olup olmadığına bağlıdır. workflow_dispatch yalnız main dalından çalıştırılmalıdır.
+İlk kurulum için workflow_dispatch ekranında full_stack_deploy=true seçmek infra, Alloy, bütün uygulamalar, CDC ve gateway sırasını zorlar. alloy_only=true yalnız Alloy Compose kaynağını deploy eder; mevcut infra kaynağından Alloy ayrıştırması tamamlandıktan sonra kullanın. bootstrap_cdc=true, infra ve Alloy'u deploy etmeden bütün uygulamaları, CDC'yi ve gateway'i deploy eder; altyapı zaten hazır olan kurulum için kullanılır. Bu seçenekler volume silmez veya database'i sıfırlamaz. Workflow'da fresh_install isimli otomatik algılama yoktur; ilk kurulumun durumu named volume'ların gerçekten boş olup olmadığına bağlıdır. workflow_dispatch yalnız main dalından çalıştırılmalıdır.
+
+### Mevcut Alloy kaynağından geçiş
+
+İlk ayrıştırma commit'inde hem `docker-compose.infra.yaml` içinden eski Alloy servisi kaldırılır hem yeni Alloy Compose kaynağı eklenir. Değişiklik algılayıcı aynı push'ta infra'yı ve Alloy'u hedefler; workflow önce infra'yı, hemen ardından Alloy'u deploy eder. Önce `alloy_only` çalıştırmayın: eski ve yeni Alloy aynı anda log ve metric scrape edebilir. Infra deploy'u Coolify Compose kaynağını yeniden yarattığından, bu tek seferlik geçişte mevcut infra bileşenleri de yeniden başlayabilir; deploy için bakım aralığı ayırın. Sonraki Alloy config değişiklikleri otomatik değişiklik algılama üzerinden yalnız Alloy kaynağını deploy eder.
 
 Mevcut deploy script'i Coolify deployment API durumunu kontrol eder, ancak ayrı bir adımda her uygulamanın HTTP health endpoint'ini veya Debezium connector/task durumunu sorgulamaz. Compose healthcheck'leri ve cdc-ready servisi kendi durumlarını raporlar; özellikle ilk kurulumda Coolify panelinde cdc-ready healthy ve dört connector/task RUNNING olmadan public gateway trafiğini açmayın. Bu kontrolü workflow düzeyinde zorunlu hale getirmek ayrıca kod değişikliği gerektirir.
 
@@ -192,11 +212,11 @@ Mevcut deploy script'i Coolify deployment API durumunu kontrol eder, ancak ayrı
 
 ### İlk kurulum
 
-1. Coolify'da contraz-app project'inde production environment, ARM64 uyumlu server ve Contraz Production destination'ı doğrulayın. Infra ve CDC Compose kaynaklarını repository main dalına ve repository root içindeki doğru Compose dosyalarına bağlayın; predefined network adı contraz-prod olmalıdır.
-2. Her iki Compose kaynağını aynı predefined Docker ağına bağlayın; servis alias'larının DNS çözümlemesini doğrulayın. Yedi uygulama için ayrı GHCR Docker Image kaynakları oluşturun ve GHCR private ise Coolify'a yalnız read:packages yetkili registry credential verin.
+1. Coolify'da contraz-app project'inde production environment, ARM64 uyumlu server ve Contraz Production destination'ı doğrulayın. Infra, Alloy ve CDC Compose kaynaklarını repository main dalına ve repository root içindeki sırasıyla `docker-compose.infra.yaml`, `docker-compose.alloy.yaml` ve `docker-compose.cdc-bootstrap.yaml` dosyalarına bağlayın; predefined network adı contraz-prod olmalıdır.
+2. Üç Compose kaynağını aynı predefined Docker ağına bağlayın; servis alias'larının DNS çözümlemesini doğrulayın. Alloy resource adını Contraz Alloy Production, webhook secret'ını `COOLIFY_WEBHOOK_ALLOY` yapın. Yedi uygulama için ayrı GHCR Docker Image kaynakları oluşturun ve GHCR private ise Coolify'a yalnız read:packages yetkili registry credential verin.
 3. Shared variables oluşturup yalnız tüketen kaynaklarda bağlayın. Uygulama kaynaklarında Ports Exposes, RAM limiti, healthcheck ve network alias değerlerini doğrulayın. Public domain'i yalnız gateway'e verin ve /actuator yollarının public olmadığını kontrol edin.
-4. Infra Compose'un bind mount'ları repository checkout'una bağlıdır: docker/init-scripts/postgres-user, docker/init-scripts/postgres-debate, docker/init-scripts/postgres-shared ve monitoring/alloy. Coolify'ın Compose çalışma dizininin repository root olduğundan ve container içindeki mount'larda gerçek dosyaların göründüğünden emin olun.
-5. Coolify'da infra Compose Git auto-deploy kapalıyken ilk deployment'ı başlatın. Yeni named volume'larda init script'leri çalışmalı; PostgreSQL, MongoDB, Redis, Kafka, Kafka Connect ve Alloy healthcheck'lerini gözden geçirin.
+4. Infra Compose'un repository-relative bind mount'ları yalnız `docker/init-scripts/postgres-user`, `docker/init-scripts/postgres-debate` ve `docker/init-scripts/postgres-shared` içindir. Alloy config'i `docker-compose.alloy.yaml` içindeki top-level `configs` bölümünde `./monitoring/alloy/config.alloy` kaynağıyla tanımlıdır; image build gerekmez.
+5. Üç Compose kaynağında da Git auto-deploy kapalıyken önce infra'yı, sonra Alloy'u deploy edin. Yeni named volume'larda PostgreSQL init script'leri çalışmalı; Alloy healthcheck'i dahil her kaynağın durumunu Coolify'da gözden geçirin.
 6. PostgreSQL, MongoDB ve S3-compatible medya verisi için sunucu dışında şifreli yedek hedefi/takvimi ve geri yükleme prosedürü hazırlayın. Production trafiğinden önce geri yükleme provası yapın.
 7. GitHub production environment secret'larını ve repository variables'ı tamamlayın. Önce COOLIFY_DEPLOY_ENABLED=false iken PR/Compose doğrulamasını ve image yayınını kontrol edin. Deployment açılacağı zaman variable'ı true yapın ve workflow_dispatch ile full_stack_deploy=true başlatın.
 8. Workflow servisleri başlatıp Flyway migration'larını çalıştırır; publication-init dört public.outbox_events tablosunu bekler, publication/izinleri hazırlar; connector-init dört connector'ı kaydeder ve RUNNING durumunu bekler. Gateway deployment'ı CDC healthcheck'inden bağımsız olarak tamamlanabilir; domain/router'ı cdc-ready healthy ve uygulama smoke kontrolleri bitene kadar etkinleştirmeyin.
@@ -204,9 +224,9 @@ Mevcut deploy script'i Coolify deployment API durumunu kontrol eder, ancak ayrı
 
 ### Bind mount ve host taşıma
 
-Infra Compose repository-relative bind mount kullanır. Host'a SSH ile elle kopyalanan dosyalar Git tarafından takip edilmez; yeni sunucuda, Coolify kaynağı yeniden oluşturulurken veya checkout dizini değişince kaybolabilir. Bu dosyaları production kaynağı olarak kabul etmeyin.
+Infra Compose PostgreSQL init script'leri için repository-relative bind mount kullanır. Alloy config'i `docker-compose.alloy.yaml` içindeki top-level `configs` tanımıyla `./monitoring/alloy/config.alloy` dosyasından sağlanır. Host'a elle kopyalanan dosyalar Git tarafından takip edilmez; yeni sunucuda veya Coolify kaynağı yeniden oluşturulurken kaybolabilir. Alloy config'i Coolify repository checkout'unda tutulmalı, host'a SSH ile kopyalanmamalıdır.
 
-Coolify mount'ı boşsa deployment'ı başarılı varsaymayın. Compose dosyasının base directory/source path değerini ve Coolify'ın oluşturduğu çalışma dizinini doğrulayın. Kalıcı çözüm olarak init script'lerini ve Alloy config'ini versioned custom image içine kopyalamayı veya kurulu Coolify sürümünün desteklediği Compose config içerik mekanizmasını kullanmayı değerlendirin. Seçilen çözüm Git'e alınmalı ve CI'da doğrulanmalıdır. CDC script'leri ve connector JSON'ları ise docker/Dockerfile.cdc-bootstrap build'i sırasında imaj içine kopyalanır.
+Coolify deployment'ı başarılı görünse bile Alloy config dosyasının Compose `configs` girdisiyle container'a ulaştığını ve Alloy'un `healthy` olduğunu doğrulayın. CI ayrıca `monitoring/alloy/config.alloy` dosyasının repository'de bulunduğunu kontrol eder. CDC script'leri ve connector JSON'ları `docker/Dockerfile.cdc-bootstrap` build'i sırasında image içine kopyalanır.
 
 ### Normal deployment sonrası kontrol
 

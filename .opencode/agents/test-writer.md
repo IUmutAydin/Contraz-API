@@ -1,5 +1,5 @@
 ---
-model: opencode-go/deepseek-v4-flash
+model: opencode-go/qwen3.8-flash
 skill:
   - test-pattern
 ---
