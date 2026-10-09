@@ -1,6 +1,10 @@
 server:
   forward-headers-strategy: framework
   shutdown: graceful
+  tomcat:
+    threads:
+      max: 128
+      max-queue-capacity: 128
 
 kafka:
   topic:

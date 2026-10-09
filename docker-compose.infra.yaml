@@ -214,7 +214,7 @@ services:
     container_name: contraz-kafka-connect
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
-      HEAP_OPTS: "-Xms256M -Xmx512M"
+      HEAP_OPTS: "-Xms128M -Xmx512M"
       DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD}
       GROUP_ID: kafka-connect-cluster
       CONFIG_STORAGE_TOPIC: connect_configs
@@ -244,7 +244,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 768M
+          memory: 1G
         reservations:
           memory: 384M
     stop_grace_period: 90s

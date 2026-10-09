@@ -12,4 +12,4 @@ RUN addgroup -S config && adduser -S config -G config
 COPY --from=build /app/target/*.jar app.jar
 USER config
 EXPOSE 8888
-ENTRYPOINT ["java", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=25.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

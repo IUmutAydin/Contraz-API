@@ -124,7 +124,27 @@ jobs:
                 --header "Accept: application/vnd.github+json" \
                 --header "X-GitHub-Api-Version: 2022-11-28" \
                 "${GH_API_URL}/repos/${GH_REPOSITORY}/actions/workflows/ci-cd.yml/runs?branch=main&event=push&status=success&per_page=100")"
-              base="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "$runs_json")"
+              base=""
+              while IFS=$'\t' read -r run_id run_sha; do
+                [[ -n "$run_id" && -n "$run_sha" ]] || continue
+
+                jobs_json="$(curl --fail-with-body --silent --show-error \
+                  --header "Authorization: Bearer ${GH_TOKEN}" \
+                  --header "Accept: application/vnd.github+json" \
+                  --header "X-GitHub-Api-Version: 2022-11-28" \
+                  "${GH_API_URL}/repos/${GH_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100")"
+                deploy_result="$(jq -r '[.jobs[] | select(.name == "deploy")][0].conclusion // empty' <<< "$jobs_json")"
+
+                if [[ "$deploy_result" == "success" ]]; then
+                  base="$run_sha"
+                  break
+                fi
+              done < <(jq -r '.workflow_runs[] | [.id, .head_sha] | @tsv' <<< "$runs_json")"
+
+              if [[ -z "$base" ]]; then
+                echo "No successful main push deployment was found; using the previous main commit as the comparison base."
+                base="$PUSH_BEFORE_SHA"
+              fi
             else
               base="$PUSH_BEFORE_SHA"
             fi

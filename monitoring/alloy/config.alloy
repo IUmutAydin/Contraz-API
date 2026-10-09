@@ -66,6 +66,13 @@ discovery.relabel "docker_logs" {
   }
 
   rule {
+    source_labels = ["service", "__meta_docker_container_label_coolify_serviceName"]
+    regex         = "^[a-z0-9]{24}-([0-9]{12}|[0-9]{8}T[0-9]{6});(.+)$"
+    replacement   = "$2"
+    target_label  = "service"
+  }
+
+  rule {
     source_labels = ["__meta_docker_container_name"]
     regex         = "/(.*)"
     target_label  = "container"

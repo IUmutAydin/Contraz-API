@@ -39,6 +39,7 @@ Infra Compose PostgreSQL init script'leri için repository-relative bind mount k
 - GitHub Actions main push'larında değişen servisleri derler/test eder, GHCR'a linux/arm64 image'larını hem main hem commit SHA tag'iyle yayımlar.
 - Coolify Git auto-deploy kapalıdır. Main push'larında deploy'u repository variable COOLIFY_DEPLOY_ENABLED=true açar; false iken image build/push sürer, Coolify deploy edilmez.
 - Elle başlatılan workflow_dispatch deploy seçeneği açıkça seçildiğinde COOLIFY_DEPLOY_ENABLED değerinden bağımsız deploy eder. Varsayılan `Build only` seçeneği deploy yapmaz.
+- Push değişiklik karşılaştırması, en son başarılı main push workflow'undaki `deploy` job'unun da başarılı olmasını gerektirir. Deploy'u atlanan başarılı build run'ları karşılaştırma tabanını ilerletmez; sonraki deploy edilebilir push, son başarılı otomatik deploy'dan beri biriken değişiklikleri kapsar.
 - docker-compose.infra.yaml veya docker/init-scripts değişikliği infra'yı, dört outbox producer servisini ve CDC bootstrap'ı hedefler. `docker-compose.alloy.yaml` veya `monitoring/alloy/` değişikliği yalnız Alloy resource'unu hedefler.
 - Her docker-compose.infra.yaml değişikliği port veya limit ayarı olsa bile producer servislerini yeniden deploy eder. Infra değişiklikleri DB ve CDC etkisiyle planlanmalıdır.
 - Webhook yanıtından deployment UUID'si alınır ve Coolify deployment API durumu izlenir. Hata/timeout sırayı durdurur. Workflow iptali aktif Coolify deployment'ını API üzerinden iptal etmeyi dener; Coolify'da sonucu doğrulayın.

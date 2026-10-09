@@ -12,4 +12,4 @@ RUN addgroup -S gateway && adduser -S gateway -G gateway
 COPY --from=build /app/target/*.jar app.jar
 USER gateway
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=25.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]
