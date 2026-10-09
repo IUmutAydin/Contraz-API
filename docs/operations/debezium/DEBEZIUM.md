@@ -1,74 +1,100 @@
-# Debezium CDC operasyon notları
+# Debezium CDC production operasyonu
 
-Servisler PostgreSQL transactional outbox kullanır. Flyway outbox tablolarını hazırlar; Debezium `pgoutput` WAL akışını Kafka'ya taşır. Production Coolify `debezium-connector-init` servisi, Kafka Connect sağlıklı olduktan sonra `docker-compose.infra.yaml` içindeki inline Compose config'lerinden script ve connector tanımlarını alarak kayıt yapar. Yerel tam yığın `docker-compose.yaml` dosyası da bu tanımların kopyasını içerir. Coolify'ın Compose dizinlerine bind mount etmemesi nedeniyle connector init host path mount'larına bağlı değildir.
+Servisler PostgreSQL transactional outbox kullanır. Flyway, her producer veritabanında public.outbox_events tablosunu oluşturur; Debezium PostgreSQL pgoutput WAL akışını Kafka'ya taşır. Publication autocreate kapalıdır, bu nedenle publication'lar tablolar migration ile oluştuktan sonra hazırlanmalıdır.
 
-## Connector kaynakları
+Production'da CDC kurulumu ayrı Coolify Compose kaynağı olan [docker-compose.cdc-bootstrap.yaml](../../../docker-compose.cdc-bootstrap.yaml) ile otomatik yürür. Connector script'leri ve JSON dosyaları [docker/Dockerfile.cdc-bootstrap](../../../docker/Dockerfile.cdc-bootstrap) tarafından image içine kopyalanır. Bu kaynak bind mount veya sunucuya SSH ile dosya kopyalama gerektirmez. Yerel full-stack Compose tanımı [docker-compose.yaml](../../../docker-compose.yaml) içindedir.
 
-| Connector | PostgreSQL host / database | Slot | Publication | Topic prefix |
-|-----------|-----------------------------|------|-------------|--------------|
-| `user-outbox-connector` | `postgres-user` / `user_db` | `debezium_user` | `dbz_user_outbox_pub` | `user_server` |
-| `debate-outbox-connector` | `postgres-debate` / `debate_db` | `debezium_debate` | `dbz_debate_outbox_pub` | `debate_server` |
-| `file-outbox-connector` | `postgres-shared` / `file_db` | `debezium_file` | `dbz_file_outbox_pub` | `file_server` |
-| `notification-outbox-connector` | `postgres-shared` / `notification_db` | `debezium_notification` | `dbz_notification_outbox_pub` | `notification_server` |
+## Connector envanteri
 
-Her connector `public.outbox_events` tablosunu okur, `aggregatetype` alanıyla topic'i seçer ve `aggregateid` değerini Kafka key'i yapar. Notification event'leri `notification.events` topic'ine gider. Connector konfigürasyonları Compose `configs` içinde inline tutulur.
+| Connector | PostgreSQL alias / database | Slot | Publication | Topic prefix |
+|---|---|---|---|---|
+| user-outbox-connector | postgres-user / user_db | debezium_user | dbz_user_outbox_pub | user_server |
+| debate-outbox-connector | postgres-debate / debate_db | debezium_debate | dbz_debate_outbox_pub | debate_server |
+| file-outbox-connector | postgres-shared / file_db | debezium_file | dbz_file_outbox_pub | file_server |
+| notification-outbox-connector | postgres-shared / notification_db | debezium_notification | dbz_notification_outbox_pub | notification_server |
 
-## PostgreSQL rolleri ve publication'lar
+Dört connector da public.outbox_events okur; pgoutput, snapshot.mode=never ve publication.autocreate.mode=disabled kullanır. EventRouter topic'i aggregatetype alanından üretir, Kafka key olarak aggregateid değerini kullanır. Notification event'leri notification.events topic'ine gider. Konfigürasyonlar debezium/ altındaki JSON dosyalarından gelir.
 
-İlk kurulumda, boş PostgreSQL volume'larında init script'leri uygulama rollerini ve `debezium` replication rolünü oluşturur. Shared PostgreSQL init script'i `file_db` ve `notification_db` veritabanlarını ayrı uygulama rolleriyle hazırlar. Bu roller, Flyway şemaları, outbox tabloları ve publication'lar ayrı kalır.
+## PostgreSQL hazırlığı
 
-`wal_level=logical`, `max_wal_senders=4`, `max_replication_slots=4` ve `max_slot_wal_keep_size=2GB` Compose ayarlarıdır. Publication'lar outbox Flyway tablosu oluştuktan sonra hazırlanır:
+Infra Compose her PostgreSQL instance'ında aşağıdaki mantıksal replikasyon ayarlarını kullanır:
 
-```bash
-bash scripts/prepare-outbox-publications.sh
-```
+- wal_level=logical
+- max_wal_senders=4
+- max_replication_slots=4
+- max_slot_wal_keep_size=2GB
 
-Script user, debate, file ve notification veritabanlarında Debezium SELECT yetkilerini ve publication'ları idempotent biçimde oluşturur. PostgreSQL yönetici rolünü sunucuda `POSTGRES_USER` olarak dışarı aktarırsan onu kullanır; aksi halde ilgili container'ın `POSTGRES_USER` değerini okur. Connector'da `publication.autocreate.mode=disabled` olduğundan publication önceden bulunmalıdır.
+Boş data directory ilk kez başlatılırken docker/init-scripts/ ilgili uygulama rollerini ve debezium replication rolünü oluşturur. Shared instance file_db ve notification_db'yi ayrı owner rolleriyle oluşturur. Bu init dosyaları mevcut volume yeniden deploy edildiğinde çalışmaz; var olan DB rol/parola değişiklikleri ayrıca uygulanmalıdır.
 
-## Sıfırdan ilk kurulum sırası
+Workflow, docker-compose.infra.yaml veya docker/init-scripts/ değişikliğinde önce infra kaynağını deploy eder, ardından user, debate, file ve notification producer servislerini deploy ederek Flyway migration'larını çalıştırır. CDC bootstrap bundan sonra publication-init adımını çalıştırır:
 
-Bu akış yeni ve boş PostgreSQL/Kafka Connect volume'ları varsayar; mevcut production database/volume taşımak için kullanılmaz.
+1. PostgreSQL alias'larının ortak Coolify ağı üzerinden çözüldüğünü doğrular.
+2. Dört database'de public.outbox_events tablosu oluşana kadar varsayılan 15 dakika bekler.
+3. Debezium'a CONNECT, schema USAGE ve outbox SELECT izinlerini verir.
+4. Her database için publication'ı idempotent hazırlar.
 
-1. Yeni ve boş volume'larla production infrastructure Compose kaynağını deploy et. PostgreSQL, Kafka ve Kafka Connect health durumlarını doğrula. PostgreSQL init script'leri yalnız ilk `initdb` sırasında çalışır.
-2. Config Server, Eureka ve uygulamaları başlat fakat `api-gateway`'i deploy etme. Flyway migration'ları dört `outbox_events` tablosunu oluşturur; bu sırada public trafik kapalı kalır.
-3. Migration'lar tamamlandıktan sonra Coolify host Docker daemon'ına erişen oturumdan `bash scripts/prepare-outbox-publications.sh` çalıştır. Bu adım PostgreSQL rollerine SELECT izni verir ve publication'ları hazırlar.
-4. `debezium-connector-init` ilk infra deploy'unda connector'ları kaydeder. Tablolar/publication'lar henüz yoksa connector task'ları `FAILED` olabilir. Publication hazırlığından sonra başarısız connector/task'ları Kafka Connect REST API veya Coolify terminali üzerinden restart et.
-5. Kafka Connect status endpoint'inde dört connector ve task'ın `RUNNING` olduğunu doğrula. Sonra `api-gateway`'i deploy et ve public trafiği aç. Kafka Connect REST host'a publish edilmez.
+connector-init publication-init başarıyla bittikten sonra Kafka Connect REST API'den konfigürasyonu okur. Connector yoksa kaydeder, değişmişse günceller, FAILED connector/task varsa bir kez restart ister ve connector ile tüm task'ların RUNNING olmasını bekler. Başarı işareti yalnız bu adımlar tamamlanınca yazılır. cdc-ready bu işareti ve tüm connector/task durumlarını her 30 saniyede bir kontrol eder.
 
-Connector'larda `snapshot.mode=never` kullanılır. İlk kurulumda connector'lar başlamadan outbox event'i üretilmemeli; önceki kayıtların snapshot'ı alınmaz.
+Publication hazırlığı connector kaydetmez; connector init de Flyway migration'ı çalıştırmaz. Bu sıralama production deployment için zorunludur. Outbox tabloları bekleme süresi dolarsa servis migration loglarını, DB adlarını ve shared network alias'larını kontrol edin.
 
-Production Coolify kurulumunda API gateway Debezium connector'ları `RUNNING` olana kadar deploy edilmez; böylece ilk public istekler connector'lar hazır olmadan event üretmez. Yerel tam yığın Compose'ta gateway aynı compose yığınıyla birlikte açılabilir; bu yerel kullanım production ilk kurulum sırasının yerine geçmez.
+## Deployment ve Coolify ayarları
 
-## Kontrol komutları
+- Infra ve CDC Compose kaynakları aynı predefined production Docker ağına bağlanır. Bu ağda postgres-user, postgres-debate, postgres-shared ve kafka-connect alias'larının gerçekten çözüldüğünü doğrulayın.
+- CDC resource environment'ında aynı PostgreSQL admin kullanıcı/parolası ile DB adı ve owner rolü shared değerlerinden bağlanır. DB adı/owner farkı publication izinlerini yanlış role verir.
+- DEBEZIUM_DB_PASSWORD Kafka Connect worker'ına ve PostgreSQL init betiklerine verilir; CDC Bootstrap resource'a verilmesi gerekmez.
+- Kafka Connect REST portu 8083 host'a publish edilmez. Kontrolü Coolify terminali veya aynı internal network'teki yetkili bir container'dan yapın.
+- GitHub Actions CDC image değişikliklerini main ve commit SHA etiketiyle yayınlar, sonra CDC Compose webhook'unu çağırır. Workflow Coolify deployment API status'unu bekler; kendi içinde cdc-ready health veya connector durumunu ayrıca sorgulamaz. Bu yüzden deployment tamamlandı mesajı connector'ların sağlıklı olduğunun tek başına kanıtı değildir. Coolify'da cdc-ready healthy ve her connector/task RUNNING durumunu kontrol edin.
+- İlk kurulumda public gateway trafiğini ancak migration, connector health ve uygulama smoke kontrolleri tamamlandıktan sonra açın.
 
-```bash
-docker exec kafka-connect curl -fsS http://localhost:8083/connectors
-docker exec kafka-connect curl -fsS http://localhost:8083/connectors/notification-outbox-connector/status
-docker exec postgres-shared sh -lc 'psql -X -U "$POSTGRES_USER" -d postgres' <<'SQL'
-SELECT
-    slot_name,
-    database,
-    active,
-    wal_status,
-    pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)::bigint) AS retained_wal,
-    safe_wal_size AS safe_wal_remaining_bytes,
-    CASE
-        WHEN wal_status = 'lost' THEN 'CRITICAL: LOST'
-        WHEN wal_status = 'unreserved' THEN 'CRITICAL: UNRESERVED'
-        WHEN safe_wal_size <= 268435456 THEN 'CRITICAL'
-        WHEN safe_wal_size <= 536870912 THEN 'WARNING'
-        ELSE 'OK'
-    END AS status
-FROM pg_replication_slots
-WHERE slot_type = 'logical'
-ORDER BY safe_wal_size NULLS FIRST;
-SQL
-```
+İlk kurulumda workflow_dispatch ile full_stack_deploy=true infra, uygulamalar, CDC ve gateway'i sırayla deploy eder. Altyapısı önceden hazır bir kurulumda bootstrap_cdc=true uygulama servislerini, CDC kaynağını ve gateway'i deploy eder; volume temizlemez veya veritabanı boşluğunu kendisi tespit etmez. COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID adında değişken gerekmez. Coolify Git auto-deploy kapalı, workflow tarafından webhook ile başlatma etkin olmalıdır.
 
-Slot sorgusunu `user-pg`, `debate-pg` ve `postgres-shared` üzerinde ayrı ayrı çalıştır. `safe_wal_size` PostgreSQL'in slot WAL sınırına ulaşmadan önce kalan kapasitesidir. 512 MiB altı uyarı, 256 MiB altı kritik kabul edilir. `wal_status=unreserved` ise gerekli WAL dosyaları bir sonraki checkpoint'te temizlenebilir; `lost` ise slot artık kullanılamaz. Eşikler 2 GiB slot başı `max_slot_wal_keep_size` ayarına göre belirlenmiştir.
+Production'da scripts/prepare-outbox-publications.sh dosyasını sunucuda elle çalıştırmak veya connector'ları elle kaydetmek normal kurulum yöntemi değildir. Scriptler bootstrap image'ında çalışır. Arıza halinde önce Coolify deployment logları, publication-init, connector-init ve cdc-ready servis logları incelenir. Yeniden deneme için Actions akışını kullanın; connector veya replication slot'ı silmek event kaybına yol açabilir.
 
-Slot pasif veya `safe_wal_size` düşükse önce Kafka Connect connector/task durumunu ve Connect loglarını kontrol et; Connect arızasını ve ağ/DB erişimini giderip slotu WAL sınırına gelmeden ilerlet. Slotu elle silme veya connector'ı yeniden yaratma. `wal_status=lost` olduğunda `snapshot.mode=never` geçmiş outbox kayıtlarını otomatik yüklemez. Connector'ı yeniden kaydetmek kayıp event'leri geri getirmez; tekrar kaydı öncesi outbox replay planı gerekir. Config Server'da outbox retention user, debate ve notification için 1 saat, file için 7 saattir; cleanup zamanlaması fiziksel silmeyi geciktirebilir ama bu süreler replay garantisi değildir. Olay gecikmeden ele alınmalıdır.
+Dedicated CDC-only workflow_dispatch seçeneği yoktur. bootstrap_cdc=true ile tekrar çalıştırma infra'yı deploy etmez, ancak yedi uygulama kaynağını yeniden deploy eder; ardından CDC ve gateway'i çalıştırır. Mevcut bir CDC-only workflow run'ını yeniden çalıştırmak gerekiyorsa etkilenen production servislerini yeniden başlatma etkisini önceden değerlendirin.
 
-Bu sorgu runbook kontrolüdür, Grafana alert değildir. Mevcut Alloy config PostgreSQL slot metriklerini scrape etmez. Otomatik Cloud alarmı için Alloy'un gömülü PostgreSQL exporter'ı, yalnız izleme yetkili ayrı DB rolü ve slot durumunu dışa çıkaran özel query gerekir; bu kurulum tamamlanana kadar slotlar için otomatik alarm varmış gibi kabul edilmemelidir.
+## Sağlık kontrolü
 
-Kafka UI production altyapı Compose kaynağında çalışır. Coolify'daki healthcheck, restart ve recovery politikaları Compose başlangıç sırasının yerine geçmez; Kafka Connect, PostgreSQL health, lag ve slot WAL kullanımı ayrıca izlenmelidir.
+Coolify terminali/internal network erişiminden Kafka Connect durumları sorgulanabilir:
+
+    curl -fsS http://kafka-connect:8083/connectors
+    curl -fsS http://kafka-connect:8083/connectors/user-outbox-connector/status
+    curl -fsS http://kafka-connect:8083/connectors/debate-outbox-connector/status
+    curl -fsS http://kafka-connect:8083/connectors/file-outbox-connector/status
+    curl -fsS http://kafka-connect:8083/connectors/notification-outbox-connector/status
+
+Her cevapta connector.state RUNNING, tasks en az bir adet ve her task state RUNNING olmalıdır. Durum JSON'unda FAILED veya RUNNING dışı bir task varsa Kafka Connect logları, DB bağlantısı, publication ve replication slot kontrol edilmelidir.
+
+Publication doğrulaması için ilgili database üzerinde:
+
+    SELECT pubname, schemaname, tablename
+    FROM pg_publication_tables
+    WHERE tablename = 'outbox_events'
+    ORDER BY pubname;
+
+Beklenen publication adları üstteki envanter tablosundadır. Sorguyu user_db, debate_db, file_db ve notification_db üzerinde ayrı ayrı çalıştırın.
+
+## Replication slot WAL riski
+
+Connect kesintisi sürerken logical replication slot, PostgreSQL WAL dosyalarının temizlenmesini engelleyebilir. Her üç PostgreSQL instance'ındaki slotları izleyin. PostgreSQL 17'de aşağıdaki sorgu slot durumunu ve sınıra kalan WAL kapasitesini gösterir:
+
+    SELECT
+        slot_name,
+        database,
+        active,
+        wal_status,
+        pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)::bigint) AS retained_wal,
+        safe_wal_size AS safe_wal_remaining_bytes,
+        CASE
+            WHEN wal_status = 'lost' THEN 'CRITICAL: LOST'
+            WHEN wal_status = 'unreserved' THEN 'CRITICAL: UNRESERVED'
+            WHEN safe_wal_size <= 268435456 THEN 'CRITICAL'
+            WHEN safe_wal_size <= 536870912 THEN 'WARNING'
+            ELSE 'OK'
+        END AS status
+    FROM pg_replication_slots
+    WHERE slot_type = 'logical'
+    ORDER BY safe_wal_size NULLS FIRST;
+
+safe_wal_size 512 MiB altında uyarı, 256 MiB altında kritik kabul edilir. wal_status=unreserved ise WAL temizlenebilir; lost ise slot kullanılamaz. Bu sorgu elle işletilecek runbook kontrolüdür; Alloy PostgreSQL slot metriklerini scrape etmez ve bu alan için otomatik Grafana alert yoktur.
+
+Slot kaybı olduğunda connector'ı yeniden oluşturmak geçmiş event'leri geri getirmez. snapshot.mode=never olduğu için PostgreSQL snapshot alınmaz. Outbox cleanup user, debate ve notification servislerinde 1 saat; file-service'te 7 saattir. Bu süreler replay garantisi değildir. Önce outbox kayıtlarının hâlâ durup durmadığını doğrulayın ve kayıp event'ler için ayrı replay planı hazırlayın. Slot veya connector silme/yeniden oluşturma kararı almadan önce veri etkisini değerlendirin.

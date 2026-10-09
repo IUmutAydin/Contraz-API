@@ -16,8 +16,6 @@ Ortak Config Server trace örneklemesini `%5` yapar. Micrometer Tracing, örnekl
 
 İş event'leri transactional outbox'tan Debezium ile yayımlandığı için uygulama isteğinin trace bağlamı mevcut outbox kaydına ve Kafka header'ına taşınmıyor. Consumer span'leri ayrı ayrı oluşabilir, ancak şu an HTTP isteğinden Debezium consumer'ına kesintisiz tek trace kurulmaz. Bunun için `traceparent` bilgisinin outbox/connector akışına ayrıca eklenmesi gerekir.
 
-Debezium outbox akışında uygulama isteğinin `traceparent` bağlamı outbox kaydına ve Kafka mesajı header'ına taşınmıyor. Bu nedenle consumer tarafı span'leri oluşsa da mevcut kurulum HTTP isteğinden consumer'a tek bir uçtan uca trace zinciri kurmaz. Bunun için event/outbox ve connector header akışında ayrıca trace bağlamı taşınmalıdır.
-
 **Şu an toplanmayanlar:** host RAM/CPU, container cgroup RAM/CPU, Kafka broker restart/consumer lag ve PostgreSQL WAL/replication-slot metrikleri. Bu veriler için Grafana Cloud'da panel veya alarm tanımlamak tek başına yeterli olmaz; ayrıca metrik kaynağı ve Alloy scrape/exporter yapılandırması gerekir. Mevcut uygulama scrape'i Kafka'nın ya da Docker host'un kaynak tüketimini göstermez.
 
 ## Grafana Cloud portalında yapılacaklar
