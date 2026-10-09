@@ -10,7 +10,6 @@ services:
       POSTGRES_DEBATE_HOST: postgres-debate
       POSTGRES_SHARED_HOST: postgres-shared
       POSTGRES_USER_DB: ${POSTGRES_USER_DB:-user_db}
-      POSTGRES_USER_DB_USER: ${POSTGRES_USER_DB_USER:-user_svc}
       POSTGRES_DEBATE_DB: ${POSTGRES_DEBATE_DB:-debate_db}
       POSTGRES_DEBATE_DB_USER: ${POSTGRES_DEBATE_DB_USER:-debate_svc}
       POSTGRES_FILE_DB: ${POSTGRES_FILE_DB:-file_db}
