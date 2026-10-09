@@ -50,17 +50,18 @@ public class JwtAuthenticationFilter implements WebFilter {
                     GatewayErrorCodes.INVALID_TOKEN);
         }
 
-        String email = jwtService.extractUsername(token);
-        Integer userId = jwtService.extractClaim(token, claims -> claims.get("userId", Integer.class));
+        Integer userId = jwtService.extractUserId(token);
         List<String> authorities = jwtService.extractClaim(token, claims -> claims.get("authorities", List.class));
         String roles = String.join(",", authorities);
 
         ServerWebExchange mutated = exchange.mutate()
                 .request(builder -> builder
-                        .header("X-User-Id", userId != null ? userId.toString() : null)
-                        .header("X-User-Email", email)
-                        .header("X-User-Roles", roles)
-                        .header("X-Gateway-Secret", gatewaySecret)
+                        .headers(headers -> {
+                            headers.remove("X-User-Email");
+                            headers.set("X-User-Id", userId.toString());
+                            headers.set("X-User-Roles", roles);
+                            headers.set("X-Gateway-Secret", gatewaySecret);
+                        })
                 )
                 .build();
 

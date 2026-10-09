@@ -1,0 +1,140 @@
+# Club ve Club-Scope Debate
+
+Club özelliği tek bir servis yerine user-service merkezli ve event-driven olarak çalışır. Club erişimi, üyelik lifecycle'ı, debate entegrasyonu, banner dosyaları ve notification akışları bu dokümanda birlikte tanımlanır.
+
+## Kapsam ve servis sınırları
+
+| Servis | Sorumluluk |
+|--------|------------|
+| user-service | Canonical Club ve ClubMembership kayıtları, üyelik lifecycle'ı ve club event üretimi |
+| debate-service | Club ve ClubMembership'in local projection'ı, debate üzerindeki nullable local `club_id`, CLUB scope ve lifecycle recipient merge'i |
+| file-service | Club banner metadata'sı, presigned upload/confirm/delete, S3 cleanup ve banner event üretimi |
+| notification-service | Seçili club event'lerini kişisel notification inbox'ına yazma ve WebSocket delivery |
+
+Servisler arasında senkron REST çağrısı yoktur. User ve club kimlikleri servisler arasında plain `Integer` olarak taşınır. Debate-service içindeki `debates.club_id`, yalnızca aynı servisteki local `clubs` tablosuna FK'dir.
+
+## Club görünürlüğü ve üyelik
+
+Club `PUBLIC` veya `PRIVATE` olabilir. Her iki görünürlükte de club listesi ve club profili tüm kullanıcılar tarafından okunabilir; `PRIVATE` yalnızca katılım davranışını değiştirir.
+
+| Durum | `POST /clubs/{clubId}/join` sonucu |
+|-------|------------------------------------|
+| PUBLIC | `ACCEPTED` membership |
+| PRIVATE | `JOIN_REQUESTED` membership |
+
+Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status` üzerinden yönetilir. Kullanılan status değerleri `INVITED`, `JOIN_REQUESTED`, `ACCEPTED`, `DECLINED`, `KICKED` ve `LEFT` değerleridir.
+
+- Creator membership'i `CREATOR` ve `ACCEPTED` olarak başlar.
+- Creator ve kabul edilmiş moderator club yönetebilir.
+- Creator club'dan ayrılamaz ve yalnızca creator club'ı soft-delete edebilir.
+- `KICKED -> LEFT` unkick işlemi kullanıcıyı otomatik olarak tekrar active member yapmaz.
+- Club'tan kicklenen kullanıcı club profilini ve genel debate listelerini okuyabilir; üyeliği `ACCEPTED` olmadığı için CLUB debate detayını yalnız accepted debate participant olarak okuyabilir. Debate join request gönderebilir veya debate'e davet edilebilir.
+
+## User-service Club API
+
+| Method | Endpoint | Açıklama |
+|--------|----------|----------|
+| POST | `/clubs` | Club oluşturur; creator membership'i oluşturulur |
+| GET | `/clubs` | Soft-delete edilmemiş tüm club'ları sayfalar |
+| GET | `/clubs/search?query={query}` | Başlıkta eşleşen aktif club'ları sayfalar |
+| GET | `/clubs/participated?userId={userId}` | Kullanıcının aktif `ACCEPTED` üyeliği bulunan club'ları sayfalar |
+| GET | `/clubs/{clubId}` | Club profilini döner; membership gerekmez |
+| PATCH | `/clubs/{clubId}` | Creator tarafından club profilini günceller |
+| DELETE | `/clubs/{clubId}` | Creator tarafından soft-delete eder |
+| POST | `/clubs/{clubId}/join` | Public join veya private join request |
+| POST | `/clubs/{clubId}/members/invite` | Creator/moderator invite'i; yeni membership `MEMBER` + `INVITED` olur |
+| POST | `/clubs/{clubId}/members/accept` | Authenticated kullanıcının kendi `INVITED` membership'ini kabul etmesi |
+| POST | `/clubs/{clubId}/members/approve/{userId}` | Creator/moderator tarafından `JOIN_REQUESTED` membership onayı |
+| POST | `/clubs/{clubId}/members/decline` | Authenticated kullanıcının kendi `INVITED` membership'ini reddetmesi |
+| DELETE | `/clubs/{clubId}/members/me` | Creator dışındaki accepted üye club'tan ayrılır |
+| POST | `/clubs/{clubId}/members/{userId}/kick` | Accepted üyeyi kickler |
+| POST | `/clubs/{clubId}/members/{userId}/unkick` | Kicked üyeyi `LEFT` durumuna alır |
+| POST | `/clubs/{clubId}/members/{userId}/moderator` | Accepted üyeye moderator rolü verir |
+| DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Moderator rolünü kaldırır |
+| GET | `/clubs/{clubId}/members` | Tüm authenticated kullanıcılar için opsiyonel status ve role filtreli üyelik listesi; silinmiş kullanıcılar hariç |
+
+`/clubs/search` için `query` 2–50 karakter olmalıdır ve yalnızca `title` alanında case-insensitive içerik eşleşmesi aranır. Her iki liste endpoint'i Spring Pageable'ın `page`, `size` ve `sort` parametrelerini kabul eder; varsayılan sayfa boyutu 20'dir ve servis üst sınırı 50'dir. `/clubs/participated` yalnız `ACCEPTED` ve silinmemiş membership kayıtlarını, ayrıca silinmemiş club'ları döndürür; `INVITED`, `JOIN_REQUESTED`, `DECLINED`, `KICKED` ve `LEFT` kayıtları dahil edilmez.
+
+`/clubs/{clubId}/members` endpoint'i `status` (`INVITED`, `JOIN_REQUESTED`, `ACCEPTED`, `DECLINED`, `KICKED`, `LEFT`) ve `role` (`CREATOR`, `MODERATOR`, `MEMBER`) query parametrelerini bağımsız ve opsiyonel olarak kabul eder. Invite request yalnızca `userId` taşır; yeni veya yeniden davet edilen üyelikler `MEMBER` rolüyle açılır. Creator yalnız club oluşturulurken `CREATOR` olur; moderator rolü ayrı moderator atama endpoint'iyle verilir. Lifecycle `PRIVATE join → JOIN_REQUESTED → approve` ve `invite → INVITED → accept/decline` şeklindedir; `accept` ve `decline` yalnız authenticated kullanıcının kendi davetinde kullanılabilir.
+
+Membership response'ları `membershipId`, `clubId`, `userId`, `userName`, `firstName`, `lastName` ve `profilePictureId` alanlarını taşır. Kullanıcı ve profil ilişkileri `LAZY` yüklenir; liste sorgusu silinmiş kullanıcıları dışlar.
+
+`user-service` içindeki `ClubMembership.club` ve `ClubMembership.user` ilişkileri `LAZY`'dir. Bu servisteki iki FK de `ON DELETE CASCADE` kullanır. Kullanıcı hesabı fiziksel olarak silinse bile `Club` kaydı silinmez; ilgili membership satırları cascade ile silinir ve club açık kalır. Club creator kimliği cross-service olmayan plain bir alandır.
+
+## Debate entegrasyonu
+
+Debate oluşturma ayarlarında nullable `clubId` bulunur. Creator'ın ilgili club'ta `ACCEPTED` üyeliği olması gerekir. `DebateVisibility.CLUB` kullanılıyorsa debate'in club referansı bulunmalıdır. Club ile debate arasındaki `clubId` ilişkilendirildikten sonra PUT/PATCH ile eklenemez, kaldırılamaz veya başka bir club'a taşınamaz.
+
+Club-scope debate katılımı:
+
+| Kullanıcı durumu | Debate join sonucu |
+|------------------|--------------------|
+| Accepted club member | `ACCEPTED` participant |
+| Accepted olmayan kullanıcı | `JOIN_REQUESTED` participant |
+| Club'tan kicked kullanıcı | Doğrudan accepted olmaz; request/invite akışı kullanılabilir |
+
+Club membership request'i ile debate participant request'i farklı lifecycle'lardır. Debate join request'ini yalnız debate creator'ı veya debate moderator'ı yönetir; club moderator'ı bu kararı veremez.
+
+Club bilgisi okuma erişimini kısıtlamaz. Kick, accepted club üyeliğini düşürür ve doğrudan katılımı engeller. `GET /debates/{debateId}` CLUB detayında accepted club member veya accepted debate participant şartı vardır; sosyal block kuralları ayrıca uygulanır.
+
+`GET /debates` ve `GET /debates/live` herkese açık genel listeleme akışlarıdır. Bu listelerde club scope'a özel erişim filtresi, `clubId` zorunluluğu veya ek bir club limitation uygulanmaz.
+
+## Read model ve cache sözleşmesi
+
+Debate-service PostgreSQL write modelinde `Club` ve `ClubMembership` local projection olarak bulunur. MongoDB ve Redis'e yalnızca gerekli club özeti taşınır:
+
+| Read model | Club alanları |
+|------------|---------------|
+| `DebateSessionDocument.club` / `ClubEmbed` | `clubId`, `title`, `bannerRef` |
+| `LiveDebateDocument` | `clubId`, `clubTitle`, `clubBannerRef` |
+
+Live debate listesi Redis cache üzerinden okunur. Cache içindeki club alanları yalnızca id, title ve banner bilgisidir; description, rules, visibility veya deleted alanları cache'e yazılmaz. MongoDB session document'ı da aynı minimal `ClubEmbed` snapshot'ını kullanır.
+
+Bağımsız `ClubUpdatedEvent` local PostgreSQL projection'ını günceller. Mevcut MongoDB embed'leri veya Redis LIVE cache kayıtlarını topluca güncelleyen club propagation akışı yoktur. Debate oluşturma/güncelleme event'i kendi taşıdığı id/title/banner snapshot'ını ilgili read modeline yazar.
+
+## Event akışları
+
+| Aggregate/Event kaynağı | Topic | Tüketim |
+|-------------------------|-------|---------|
+| user-service `aggregateType=club` | `club.events` | debate local sync, file access sync, notification sync |
+| file-service `aggregateType=club-banner` | `club-banner.events` | user-service banner ref sync |
+| debate lifecycle event'leri | `debate.events` | Mongo, Redis, WebSocket ve notification consumer'ları |
+
+Club lifecycle event'leri club ve membership projection'larını senkronize eder. Debate lifecycle event'lerindeki recipient listesi, accepted debate participant'ları ile accepted club member'ların duplicate kaldırılmış birleşimidir. Teknik event kimliği payload'a eklenmez; Debezium `__EventId__` header'ı notification idempotency için kullanılır.
+
+Topic, aggregate type routing ve consumer group matrisi için [`debezium/DEBEZIUM.md`](../operations/debezium/DEBEZIUM.md) esas alınmalıdır.
+
+## Club banner
+
+Banner akışı profile picture akışına paraleldir:
+
+| Method | Endpoint | Açıklama |
+|--------|----------|----------|
+| POST | `/files/clubs/{clubId}/banner` | Club creator veya accepted moderator için presigned upload URL oluşturur |
+| POST | `/files/clubs/{clubId}/banner/{fileId}/confirm` | Banner nesnesini doğrular ve `bannerUrl` döner |
+| DELETE | `/files/clubs/{clubId}/banner` | Banner'ı siler ve `bannerRef` alanını temizler |
+
+```text
+presigned upload URL
+    -> client doğrudan S3'e yükler
+    -> confirm sırasında S3 HEAD doğrulaması
+    -> ClubBannerMetadata COMPLETED + outbox
+    -> club-banner.events
+    -> user-service Club.bannerRef güncellemesi
+```
+
+Banner metadata'sı file-service'teki `club_banner_metadata` tablosunda tutulur. `clubId` için cross-service FK yoktur. Yeni banner kayıtlarının object key'i `clubs/{clubId}/banner` şeklindedir; legacy UUID key'leri korunur. Banner değiştirildiğinde aynı metadata satırı ve object key kullanılır.
+
+Confirm response içindeki `bannerUrl`, public CDN URL'idir ve `?v={updatedAt}` query parametresini taşır. `Cache-Control: public, max-age=31536000, immutable` değeri upload response'undaki `cacheControl` alanından alınarak doğrudan S3 PUT isteğinde gönderilmelidir. Client her istekte yeni timestamp üretmemelidir; yeni `v` yalnız confirm sonrası oluşan güncel URL ile gelir.
+
+Silme endpoint'i `204 No Content` döner, metadata'yı soft-delete eder ve `ClubBannerDeletedEvent` ile user-service'teki `Club.bannerRef` alanının `null` yapılmasını sağlar. Profile picture endpoint'leri, cache header'ı ve event payload'ları için [`06-file-upload.md`](06-file-upload.md) esas alınmalıdır.
+
+Detay: [`06-file-upload.md`](06-file-upload.md)
+
+## İlgili hata kodları
+
+- user-service: `312–315` Club ve membership hataları
+- debate-service: `423–427` Club erişimi, scope, immutable club id ve synchronization hataları
+- file-service: `500–508`; ortak file hataları profile picture ve club banner için aynıdır, `504` club manager erişimidir
+
+Tam tablo: [`08-error-codes.md`](08-error-codes.md)

@@ -13,7 +13,7 @@ class UserPrincipalTest {
 
     @Test
     void getName_numericUserId_shouldReturnNumericIdForAuthenticationToken() {
-        UserPrincipal principal = UserPrincipal.of(42, "user@example.com", List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        UserPrincipal principal = UserPrincipal.of(42, List.of(new SimpleGrantedAuthority("ROLE_USER")));
         var authentication = new UsernamePasswordAuthenticationToken(principal, null, principal.authorities());
 
         assertThat(principal.getName()).isEqualTo("42");

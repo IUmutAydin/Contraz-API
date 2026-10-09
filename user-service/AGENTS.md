@@ -8,7 +8,7 @@
 ## 1. Kurallar
 
 - **HeaderAuthFilter** downstream auth — X-Gateway-Secret doğrular, X-User-* header'larını okur
-- **UserPrincipal** — `record(Integer id, String email, Collection authorities)`
+- **UserPrincipal** — `record(Integer id, Collection authorities)`; e-posta auth header'ı taşınmaz
 - **JwtService** — sadece token generate (register/authenticate endpoint'leri)
 - `/auth/**` endpoint'ler public (gateway JWT kontrolü yapmaz)
 - **Refresh Token**: Opaque UUID, DB-stored (`refresh_tokens`), 7 gün expiry, token rotation
@@ -78,7 +78,7 @@ com.founder.userservice/
 ├── repository/{authentication,club,outbox,profile,role,social,user}/
 ├── security/
 │   ├── HeaderAuthFilter.java              ← X-Gateway-Secret doğrula
-│   ├── UserPrincipal.java                 ← record(id, email, authorities)
+│   ├── UserPrincipal.java                 ← record(id, authorities)
 │   ├── JwtService.java                    ← generateToken() only
 │   ├── SecurityConfig.java                ← HeaderAuthFilter + public /auth/**
 │   └── UserDetailsServiceImpl.java        ← Email ile User yükle

@@ -1,5 +1,6 @@
 package com.founder.userservice.security;
 
+import com.founder.userservice.entity.user.User;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Map;
 
 @Service
@@ -26,11 +28,16 @@ public class JwtService {
                 .stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
+        var tokenClaims = new HashMap<>(claims);
+        tokenClaims.remove("userId");
+        var subject = userDetails instanceof User user
+                ? String.valueOf(user.getId())
+                : userDetails.getUsername();
 
         return Jwts
                 .builder()
-                .claims(claims)
-                .subject(userDetails.getUsername())
+                .claims(tokenClaims)
+                .subject(subject)
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis() + jwtExpiration))
                 .claim("authorities", authorities)

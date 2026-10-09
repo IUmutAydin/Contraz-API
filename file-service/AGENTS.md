@@ -8,7 +8,7 @@
 ## 1. Kurallar
 
 - **HeaderAuthFilter** downstream auth — X-Gateway-Secret doğrular, X-User-* header'larını okur
-- **UserPrincipal** — `record(Integer id, String email, Collection authorities)`
+- **UserPrincipal** — `record(Integer id, Collection authorities)`; e-posta auth header'ı taşınmaz
 - **Cross-service FK YASAK** — userId sadece plain `Integer`, user verisine erişmez
 - **MapStruct** — DTO ↔ Entity dönüşümleri sadece mapper üzerinden
 - **BaseEntity** — `createdAt`, `updatedAt`, `deleted`. ID: `Integer` + `IDENTITY`
@@ -88,7 +88,7 @@ com.founder.fileservice/
 ├── security/
 │   ├── HeaderAuthFilter.java              ← X-Gateway-Secret doğrula
 │   ├── SecurityConfig.java                ← HeaderAuthFilter + Swagger public
-│   └── UserPrincipal.java                 ← record(id, email, authorities)
+│   └── UserPrincipal.java                 ← record(id, authorities)
 └── service/
     ├── club/{ClubAccessService,ClubBannerService}.java
     ├── profile/ProfilePictureService.java ← FilePersistenceHelper kullanır, confirm sonrası eski resimleri temizler, outbox publish

@@ -26,20 +26,30 @@ public class JwtService {
         return extractClaim(token, Claims::getSubject);
     }
 
+    public Integer extractUserId(String token) {
+        return Integer.valueOf(extractClaim(token, Claims::getSubject));
+    }
+
     public boolean isTokenValid(String token) {
         try {
-            return !extractClaim(token, Claims::getExpiration).before(new Date());
+            Claims claims = parseToken(token);
+            Date expiration = claims.getExpiration();
+            Integer userId = Integer.valueOf(claims.getSubject());
+            return expiration != null && expiration.after(new Date()) && userId > 0;
         } catch (Exception e) {
             return false;
         }
     }
 
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        Claims claims = Jwts.parser()
+        return claimsResolver.apply(parseToken(token));
+    }
+
+    private Claims parseToken(String token) {
+        return Jwts.parser()
                 .verifyWith(key)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return claimsResolver.apply(claims);
     }
 }

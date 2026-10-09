@@ -76,7 +76,7 @@
 ### Authentication Flow
 
 ```
-Client → JWT → Gateway validate → header ekle (X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret)
+Client → JWT (sub=userId) → Gateway validate → header ekle (X-User-Id, X-User-Roles, X-Gateway-Secret)
     → Downstream HeaderAuthFilter X-Gateway-Secret doğrula → X-User-* oku → UserPrincipal → SecurityContext
     → Controller: @AuthenticationPrincipal UserPrincipal currentUser
 ```

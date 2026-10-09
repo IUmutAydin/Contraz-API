@@ -8,7 +8,7 @@
 ## 1. Kurallar
 
 - **HeaderAuthFilter only** — X-Gateway-Secret doğrula, X-User-* oku
-- `UserPrincipal` — `record(Integer id, String email, Collection authorities)` + `Principal`
+- `UserPrincipal` — `record(Integer id, Collection authorities)` + `Principal`; `getName()` user ID döner
 - **Cross-service FK YASAK** — tüm user referansları plain `Integer`
 - **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline
 - **MongoDB stream/filter YASAK** — `exists()`, aggregation veya `elemMatch` kullan

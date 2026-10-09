@@ -34,15 +34,14 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
         }
 
         Integer userId = (Integer) attributes.get("userId");
-        String email = (String) attributes.get("email");
         @SuppressWarnings("unchecked")
         var authorities = (List<SimpleGrantedAuthority>) attributes.get("authorities");
-        if (userId == null || email == null) {
+        if (userId == null) {
             log.warn("STOMP CONNECT rejected: missing user identity");
             return null;
         }
 
-        var principal = new UserPrincipal(userId, email,
+        var principal = new UserPrincipal(userId,
                 authorities != null ? authorities : List.of());
         var authentication = new UsernamePasswordAuthenticationToken(
                 principal, null, principal.authorities());

@@ -11,7 +11,7 @@
 
 ## Kurallar
 
-- Downstream auth: `X-Gateway-Secret` ve `X-User-*` header'ları; JWT parse edilmez.
+- Downstream auth: `X-Gateway-Secret`, `X-User-Id` ve `X-User-Roles`; JWT/email header'ı parse edilmez.
 - Controller repository'ye erişmez ve entity expose etmez.
 - Request/response DTO'ları record, entity dönüşümleri MapStruct ile yapılır.
 - PostgreSQL şeması Flyway ile yönetilir; `ddl-auto=validate` kullanılır.

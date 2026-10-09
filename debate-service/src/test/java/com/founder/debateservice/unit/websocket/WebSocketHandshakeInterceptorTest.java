@@ -53,7 +53,7 @@ class WebSocketHandshakeInterceptorTest {
 
         assertThat(result).isTrue();
         assertThat(attributes).containsEntry("userId", 42);
-        assertThat(attributes).containsEntry("email", VALID_EMAIL);
+        assertThat(attributes).doesNotContainKey("email");
         assertThat(attributes.get("authorities")).isInstanceOf(List.class);
     }
 
@@ -92,14 +92,16 @@ class WebSocketHandshakeInterceptorTest {
     }
 
     @Test
-    void beforeHandshake_missingEmail_shouldReject() {
+    void beforeHandshake_missingEmail_shouldAccept() {
         var servletRequest = createRequest(VALID_SECRET, VALID_USER_ID, null, VALID_ROLES);
         var request = new ServletServerHttpRequest(servletRequest);
         Map<String, Object> attributes = new HashMap<>();
 
         boolean result = interceptor.beforeHandshake(request, null, null, attributes);
 
-        assertThat(result).isFalse();
+        assertThat(result).isTrue();
+        assertThat(attributes).containsEntry("userId", 42);
+        assertThat(attributes).doesNotContainKey("email");
     }
 
     @Test
@@ -200,7 +202,7 @@ class WebSocketHandshakeInterceptorTest {
     }
 
     @Test
-    void beforeHandshake_blankEmail_noNullCheck_shouldAccept() {
+    void beforeHandshake_blankEmail_shouldAccept() {
         var servletRequest = createRequest(VALID_SECRET, VALID_USER_ID, "   ", VALID_ROLES);
         var request = new ServletServerHttpRequest(servletRequest);
         Map<String, Object> attributes = new HashMap<>();
@@ -208,6 +210,7 @@ class WebSocketHandshakeInterceptorTest {
         boolean result = interceptor.beforeHandshake(request, null, null, attributes);
 
         assertThat(result).isTrue();
+        assertThat(attributes).doesNotContainKey("email");
     }
 
     @Test
@@ -220,7 +223,7 @@ class WebSocketHandshakeInterceptorTest {
 
         assertThat(result).isTrue();
         assertThat(attributes).containsEntry("userId", 42);
-        assertThat(attributes).containsEntry("email", VALID_EMAIL);
+        assertThat(attributes).doesNotContainKey("email");
         @SuppressWarnings("unchecked")
         List<SimpleGrantedAuthority> authorities = (List<SimpleGrantedAuthority>) attributes.get("authorities");
         assertThat(authorities).isEmpty();

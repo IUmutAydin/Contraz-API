@@ -4,6 +4,7 @@ import com.founder.userservice.dto.request.user.*;
 import com.founder.userservice.dto.response.user.UserResponse;
 import com.founder.userservice.security.UserPrincipal;
 import com.founder.userservice.service.user.UserService;
+import com.founder.userservice.service.oauth.OAuthAccountDeletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+    private final OAuthAccountDeletionService oauthAccountDeletionService;
 
     @Operation(summary = "Get current user details")
     @GetMapping("/user/me")
@@ -51,7 +53,7 @@ public class UserController {
     @DeleteMapping("/user/me")
     public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal UserPrincipal currentUser,
                                                @Valid @RequestBody DeleteAccountRequest request) {
-        userService.deletePermanently(currentUser.id(), request.password());
+        oauthAccountDeletionService.deletePermanently(currentUser.id(), request);
         return ResponseEntity.noContent().build();
     }
 

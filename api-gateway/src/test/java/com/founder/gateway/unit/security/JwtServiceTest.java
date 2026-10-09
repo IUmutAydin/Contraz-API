@@ -34,7 +34,7 @@ class JwtServiceTest {
     void extractUsername_validSignedToken_returnsSubject() {
         String token = createToken(SIGNING_KEY, Instant.now().plusSeconds(60));
 
-        assertThat(jwtService.extractUsername(token)).isEqualTo("user@example.com");
+        assertThat(jwtService.extractUsername(token)).isEqualTo("42");
     }
 
     @Test
@@ -65,7 +65,7 @@ class JwtServiceTest {
 
     private String createToken(SecretKey signingKey, Instant expiration) {
         return Jwts.builder()
-                .subject("user@example.com")
+                .subject("42")
                 .issuedAt(new Date())
                 .expiration(Date.from(expiration))
                 .signWith(signingKey)

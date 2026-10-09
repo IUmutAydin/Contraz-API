@@ -1,10 +1,21 @@
 package com.founder.userservice.dto.request.user;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 public record DeleteAccountRequest(
-        @NotBlank(message = "Password is required")
         @Size(max = 16, message = "Password must be at most 16 characters")
-        String password
-) {}
+        String password,
+        @Valid
+        OAuthDeletionProof oauthProof
+) {
+    public DeleteAccountRequest(String password) {
+        this(password, null);
+    }
+
+    @Override
+    public String toString() {
+        return "DeleteAccountRequest[passwordPresent=" + (password != null && !password.isBlank())
+                + ", oauthProofPresent=" + (oauthProof != null) + "]";
+    }
+}

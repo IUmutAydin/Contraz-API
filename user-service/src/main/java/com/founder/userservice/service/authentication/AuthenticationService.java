@@ -24,6 +24,7 @@ import com.founder.userservice.security.JwtService;
 import com.founder.userservice.service.email.EmailService;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -40,6 +41,7 @@ import static com.founder.userservice.exception.handler.BusinessErrorCodes.*;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthenticationService {
 
     private final PasswordEncoder passwordEncoder;
@@ -68,7 +70,10 @@ public class AuthenticationService {
         }
 
         var userRole = roleRepository.findByName("USER")
-                .orElseThrow(() -> new IllegalStateException("User role not found"));
+                .orElseThrow(() -> {
+                    log.error("Required USER role is not configured");
+                    return new UserException(USER_ROLE_NOT_CONFIGURED);
+                });
 
         User user = userMapper.toUser(request);
         user.setPassword(passwordEncoder.encode(request.password()));
@@ -86,6 +91,11 @@ public class AuthenticationService {
 
     @Transactional
     public AuthenticationResponse authenticate(AuthenticationRequest request) {
+        var existingUser = userRepository.findByEmail(request.email()).orElse(null);
+        if (existingUser != null && existingUser.getAccountStatus() == AccountStatus.PENDING_ACTIVATION) {
+            throw new AuthenticationException(ACCOUNT_PENDING_ACTIVATION);
+        }
+
         var auth = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.email(),
@@ -93,16 +103,39 @@ public class AuthenticationService {
                 )
         );
 
-        var claims = new HashMap<String, Object>();
         var user = (User) auth.getPrincipal();
+        return createSession(user);
+    }
+
+    @Transactional
+    public AuthenticationResponse authenticateOAuth(User user) {
+        if (user.getAccountStatus() == AccountStatus.PENDING_ACTIVATION) {
+            throw new AuthenticationException(ACCOUNT_PENDING_ACTIVATION);
+        }
+        if (user.getAccountLockedUntil() != null && user.isAccountNonLocked()) {
+            user.setAccountLocked(false);
+            user.setAccountLockedUntil(null);
+            userRepository.save(user);
+        }
+        if (!user.isAccountNonLocked()) {
+            throw new AuthenticationException(ACCOUNT_LOCKED);
+        }
+        if (user.getAccountStatus() != AccountStatus.DEACTIVATED && !user.isEnabled()) {
+            throw new AuthenticationException(ACCOUNT_DISABLED);
+        }
+        return createSession(user);
+    }
+
+    private AuthenticationResponse createSession(User user) {
         if (user.getAccountStatus() == AccountStatus.DEACTIVATED) {
             user.setAccountStatus(AccountStatus.ACTIVE);
             user.setEnabled(true);
             userRepository.save(user);
             outboxHelper.saveOutbox(String.valueOf(user.getId()), "user", EventType.USER_REACTIVATED,
-                    eventMapper.toUserReactivatedEvent(user));
+                eventMapper.toUserReactivatedEvent(user));
         }
-        claims.put("userId", user.getId());
+
+        var claims = new HashMap<String, Object>();
         claims.put("fullname", user.fullName());
 
         var jwtToken = jwtService.generateToken(claims, user);
@@ -116,7 +149,6 @@ public class AuthenticationService {
         var user = refreshToken.getUser();
 
         var claims = new HashMap<String, Object>();
-        claims.put("userId", user.getId());
         claims.put("fullname", user.fullName());
 
         var jwtToken = jwtService.generateToken(claims, user);
@@ -204,7 +236,8 @@ public class AuthenticationService {
                 return code.toString();
             }
         }
-        throw new IllegalStateException("Failed to generate unique token after 10 attempts");
+        log.error("Failed to generate a unique verification token after 10 attempts");
+        throw new AuthenticationException(SERVER_ERROR);
     }
 
     @Transactional
@@ -215,6 +248,9 @@ public class AuthenticationService {
         }
 
         var user = userOpt.get();
+        if (user.getPassword() == null) {
+            return;
+        }
         tokenRepository.findByUserIdAndTypeAndStatus(user.getId(), TokenType.PASSWORD_RESET, TokenStatus.PENDING)
                 .forEach(t -> {
                     t.setStatus(TokenStatus.REVOKED);
@@ -246,6 +282,9 @@ public class AuthenticationService {
         }
 
         var user = token.getUser();
+        if (user.getPassword() == null) {
+            throw new AuthenticationException(PASSWORD_AUTHENTICATION_REQUIRED);
+        }
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
 

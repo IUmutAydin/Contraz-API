@@ -8,4 +8,8 @@ public class AuthenticationException extends BaseException {
     public AuthenticationException(BusinessErrorCodes errorCode) {
         super(errorCode);
     }
+
+    public AuthenticationException(BusinessErrorCodes errorCode, Throwable cause) {
+        super(errorCode, cause);
+    }
 }

@@ -40,15 +40,13 @@ public class WebSocketHandshakeInterceptor implements HandshakeInterceptor {
         }
 
         var userId = parseInteger(httpRequest.getHeader("X-User-Id"));
-        var email = httpRequest.getHeader("X-User-Email");
         var roles = httpRequest.getHeader("X-User-Roles");
-        if (userId == null || email == null) {
+        if (userId == null) {
             log.warn("WebSocket handshake rejected: missing user headers");
             return false;
         }
 
         attributes.put("userId", userId);
-        attributes.put("email", email);
         attributes.put("authorities", parseRoles(roles));
         log.debug("WebSocket handshake accepted for userId={}", userId);
         return true;
@@ -64,7 +62,8 @@ public class WebSocketHandshakeInterceptor implements HandshakeInterceptor {
     private Integer parseInteger(String value) {
         if (value == null || value.isBlank()) return null;
         try {
-            return Integer.parseInt(value);
+            var userId = Integer.parseInt(value);
+            return userId > 0 ? userId : null;
         } catch (NumberFormatException exception) {
             return null;
         }

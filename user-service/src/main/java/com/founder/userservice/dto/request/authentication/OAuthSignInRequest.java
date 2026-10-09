@@ -1,0 +1,23 @@
+package com.founder.userservice.dto.request.authentication;
+
+import com.founder.userservice.entity.oauth.OAuthProvider;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+public record OAuthSignInRequest(
+        @Schema(description = "Identity provider", example = "GOOGLE")
+        @NotNull OAuthProvider provider,
+        @Schema(description = "Provider identity token; never store or log this value", maxLength = 16384)
+        @NotBlank @Size(max = 16384) String identityToken,
+        @Schema(description = "Raw nonce used for the provider authorization request", maxLength = 256)
+        @NotBlank @Size(min = 16, max = 256) String rawNonce,
+        @Schema(description = "Apple authorization code used by the Apple token exchange")
+        @Size(max = 8192) String authorizationCode
+) {
+    @Override
+    public String toString() {
+        return "OAuthSignInRequest[provider=" + provider + "]";
+    }
+}

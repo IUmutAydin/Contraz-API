@@ -53,6 +53,33 @@ app:
   mail:
     from: ${MAIL_FROM}
 
+  oauth:
+    jwks:
+      connect-timeout: 2s
+      read-timeout: 3s
+    provider:
+      connect-timeout: 2s
+      read-timeout: 3s
+    providers:
+      google:
+        client-id: ${GOOGLE_OAUTH_SERVER_CLIENT_ID:}
+        client-secret: ${GOOGLE_OAUTH_SERVER_CLIENT_SECRET:}
+        audiences:
+          - ${GOOGLE_OAUTH_SERVER_CLIENT_ID:}
+      apple:
+        client-id: ${APPLE_IOS_BUNDLE_ID:}
+        team-id: ${APPLE_OAUTH_TEAM_ID:}
+        key-id: ${APPLE_OAUTH_KEY_ID:}
+        private-key: ${APPLE_OAUTH_PRIVATE_KEY:}
+        audiences:
+          - ${APPLE_IOS_BUNDLE_ID:}
+    revocation:
+      encryption-key: ${OAUTH_REVOCATION_ENCRYPTION_KEY:}
+      retry-interval-ms: 60000
+      batch-size: 20
+      lease-seconds: 30
+      max-attempts: 5
+
 user:
   scheduler:
     token-cleanup-interval-ms: 3600000

@@ -34,14 +34,13 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
         }
 
         var userId = parseInteger(request.getHeader("X-User-Id"));
-        var email = request.getHeader("X-User-Email");
-        if (userId == null || email == null || email.isBlank()) {
+        if (userId == null) {
             filterChain.doFilter(request, response);
             return;
         }
 
         var authorities = parseRoles(request.getHeader("X-User-Roles"));
-        var principal = UserPrincipal.of(userId, email, authorities);
+        var principal = UserPrincipal.of(userId, authorities);
         var authentication = new UsernamePasswordAuthenticationToken(principal, null, authorities);
         SecurityContextHolder.getContext().setAuthentication(authentication);
         filterChain.doFilter(request, response);
@@ -50,7 +49,8 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
     private Integer parseInteger(String value) {
         if (value == null || value.isBlank()) return null;
         try {
-            return Integer.parseInt(value);
+            var userId = Integer.parseInt(value);
+            return userId > 0 ? userId : null;
         } catch (NumberFormatException exception) {
             return null;
         }

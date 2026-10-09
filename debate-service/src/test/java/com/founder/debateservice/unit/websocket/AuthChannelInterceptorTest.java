@@ -47,7 +47,6 @@ class AuthChannelInterceptorTest {
     void preSend_connectWithValidAttrs_shouldReturnNewAuthenticatedMessage() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("userId", 1);
-        attrs.put("email", "test@test.com");
         attrs.put("authorities", List.of(new SimpleGrantedAuthority("ROLE_USER")));
         var message = createConnectMessage(attrs);
 
@@ -67,7 +66,6 @@ class AuthChannelInterceptorTest {
     void preSend_connectWithValidAttrs_shouldPropagateAuthenticationToReturnedMessage() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("userId", 42);
-        attrs.put("email", "user@example.com");
         attrs.put("authorities", List.of(new SimpleGrantedAuthority("ROLE_USER")));
         Message<?> message = createConnectMessage(attrs);
 
@@ -102,7 +100,7 @@ class AuthChannelInterceptorTest {
     }
 
     @Test
-    void preSend_connectMissingEmail_shouldReturnNull() {
+    void preSend_connectWithoutEmail_shouldReturnAuthenticatedMessage() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("userId", 1);
         attrs.put("authorities", List.of(new SimpleGrantedAuthority("ROLE_USER")));
@@ -110,7 +108,11 @@ class AuthChannelInterceptorTest {
 
         var result = interceptor.preSend(message, null);
 
-        assertThat(result).isNull();
+        assertThat(result).isNotNull();
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(result, StompHeaderAccessor.class);
+        assertThat(accessor).isNotNull();
+        assertThat(accessor.getUser()).isNotNull();
+        assertThat(accessor.getUser().getName()).isEqualTo("1");
     }
 
     @Test
@@ -126,7 +128,6 @@ class AuthChannelInterceptorTest {
     void preSend_connectNullAuthorities_shouldReturnNewMessageWithEmptyAuthorities() {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("userId", 1);
-        attrs.put("email", "test@test.com");
         attrs.put("authorities", null);
         var message = createConnectMessage(attrs);
 

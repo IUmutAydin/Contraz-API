@@ -9,6 +9,7 @@ import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.oauth.OAuthRevocationJob;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
@@ -19,12 +20,14 @@ import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.authentication.TokenRepository;
 import com.founder.userservice.repository.profile.UserProfileRepository;
+import com.founder.userservice.repository.oauth.OAuthRevocationJobRepository;
 import com.founder.userservice.service.authentication.RefreshTokenService;
 import com.founder.userservice.service.email.EmailService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +37,7 @@ import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class UserService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -48,6 +52,7 @@ public class UserService {
     private final EventMapper eventMapper;
     private final EmailService emailService;
     private final RefreshTokenService refreshTokenService;
+    private final OAuthRevocationJobRepository oauthRevocationJobRepository;
 
     public UserResponse getUserInfo(Integer userId) {
         User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
@@ -201,13 +206,21 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
+        requirePasswordAuthentication(user);
         if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new AuthenticationException(BusinessErrorCodes.INCORRECT_PASSWORD);
         }
 
-        userRepository.delete(user);
-        outboxHelper.saveOutbox(String.valueOf(userId), "user", EventType.USER_DELETED,
-                eventMapper.toUserDeletedEvent(userId));
+        deleteUserAndPublish(user);
+    }
+
+    @Transactional
+    public void deletePermanentlyWithOAuth(Integer userId, OAuthRevocationJob revocationJob) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+
+        oauthRevocationJobRepository.save(revocationJob);
+        deleteUserAndPublish(user);
     }
 
     @Transactional
@@ -215,6 +228,7 @@ public class UserService {
         User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
+        requirePasswordAuthentication(user);
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new AuthenticationException(BusinessErrorCodes.INCORRECT_PASSWORD);
         }
@@ -276,6 +290,7 @@ public class UserService {
         User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
+        requirePasswordAuthentication(user);
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
             throw new AuthenticationException(BusinessErrorCodes.INCORRECT_PASSWORD);
         }
@@ -339,6 +354,21 @@ public class UserService {
                 return code.toString();
             }
         }
-        throw new IllegalStateException("Failed to generate unique token after 10 attempts");
+        log.error("Failed to generate a unique verification token after 10 attempts");
+        throw new UserException(BusinessErrorCodes.SERVER_ERROR);
+    }
+
+    private void requirePasswordAuthentication(User user) {
+        if (user.getPassword() == null) {
+            throw new AuthenticationException(BusinessErrorCodes.PASSWORD_AUTHENTICATION_REQUIRED);
+        }
+    }
+
+    private void deleteUserAndPublish(User user) {
+        Integer userId = user.getId();
+        refreshTokenService.revokeAll(userId);
+        userRepository.delete(user);
+        outboxHelper.saveOutbox(String.valueOf(userId), "user", EventType.USER_DELETED,
+                eventMapper.toUserDeletedEvent(userId));
     }
 }

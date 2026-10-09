@@ -67,8 +67,8 @@ class JwtAuthenticationFilterTest {
     void filter_validBearerOnWebSocketPath_shouldAuthenticateAndOverwriteTrustedHeaders(String path) {
         String token = "valid-token";
         when(jwtService.isTokenValid(token)).thenReturn(true);
-        when(jwtService.extractUsername(token)).thenReturn("user@example.com");
-        when(jwtService.extractClaim(eq(token), any())).thenReturn(42, List.of("ROLE_USER", "ROLE_ADMIN"));
+        when(jwtService.extractUserId(token)).thenReturn(42);
+        when(jwtService.extractClaim(eq(token), any())).thenReturn(List.of("ROLE_USER", "ROLE_ADMIN"));
         when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -84,7 +84,7 @@ class JwtAuthenticationFilterTest {
         verify(chain).filter(captor.capture());
         HttpHeaders headers = captor.getValue().getRequest().getHeaders();
         assertThat(headers.getFirst("X-User-Id")).isEqualTo("42");
-        assertThat(headers.getFirst("X-User-Email")).isEqualTo("user@example.com");
+        assertThat(headers.getFirst("X-User-Email")).isNull();
         assertThat(headers.getFirst("X-User-Roles")).isEqualTo("ROLE_USER,ROLE_ADMIN");
         assertThat(headers.getFirst("X-Gateway-Secret")).isEqualTo("trusted-secret");
     }

@@ -1,0 +1,149 @@
+# OAuth Mobil İstemci Entegrasyonu
+
+Bu doküman Android Google ve iOS Google/Apple girişlerinin mobil istemcide uygulanmasını anlatır. Web OAuth bu sürümün kapsamında değildir.
+
+## İstemci kaydı ve uygulama ayarları
+
+### Google Android
+
+1. Google Cloud projesinde Android türünde OAuth istemcisi oluşturun. Android application ID/package name ve imza sertifikasının SHA-1 değerleri Google kaydıyla eşleşmelidir. Debug, release ve Google Play App Signing sertifikaları için gereken Android OAuth client kayıtlarını oluşturun; her kayıt uygulamanın gerçek package name ve imza SHA-1 değerine uymalıdır.
+2. Aynı projede Web application türünde bir OAuth istemcisi backend/server client olarak oluşturulur. Bu istemcinin **client ID** değerini Android Google SDK'nın `serverClientId` ayarına verin. Android istemcisinin kendi client ID'sini backend audience değeri olarak kullanmayın.
+3. Giriş için `openid`, `email` ve `profile` kapsamlarını isteyin. Kullanıcının e-posta claim'i doğrulanmış olmalıdır.
+
+### Google iOS
+
+1. Google Cloud projesinde iOS türünde OAuth istemcisi oluşturun; iOS Bundle ID ve uygulamadaki reversed-client-ID URL scheme eşleşmelidir.
+2. Backend/server Web client ID değerini iOS Google Sign-In SDK'nın server client ID ayarına da verin. iOS istemcisinin kendi client ID'si backend audience değeri değildir.
+3. Giriş için `openid`, `email` ve `profile` kapsamlarını isteyin.
+
+Google Android/iOS native istemcileri ID token üretir. User-service imza, issuer, süre, nonce ve audience kontrollerini yapar; uygulama ID token claim'lerine bakarak kullanıcıyı kendisi doğrulanmış saymamalıdır.
+
+### Apple iOS
+
+1. Apple Developer hesabında uygulamanın açık Bundle ID'sine sahip App ID'sinde **Sign in with Apple** capability'sini açın.
+2. Xcode uygulama target'ında aynı capability/entitlement'ı etkinleştirin.
+3. Native Sign in with Apple isteğinde nonce kullanın ve sonucundaki identity token ile authorization code'u alın. `APPLE_IOS_BUNDLE_ID`, token audience'ıyla eşleşmelidir.
+4. Ad ve soyadı Apple'ın döndürdüğü ilk yetkilendirme bilgisinden ön doldurabilirsiniz; onboarding formu eksik profil alanlarını kullanıcıdan alabilmelidir.
+
+Apple Team ID, Key ID ve `.p8` private key sunucu yapılandırmasıdır; mobil binary'ye koymayın.
+
+## Nonce ve token işleme
+
+Her provider giriş denemesi için kriptografik olarak rastgele, yeni bir nonce üretin. `rawNonce` 16-256 karakter olmalıdır. Provider SDK'sına nonce değerini SDK'nın istediği biçimde verin; uygulama özgün, hash edilmemiş nonce değerini `rawNonce` olarak aynı isteğin parçası halinde backend'e gönderir. Bu nonce'ı başka giriş denemesinde tekrar kullanmayın.
+
+Provider'ın identity token'ını uygulama backend'e HTTPS üzerinden iletir. Provider token'larını, authorization code'larını ve nonce'ları loglamayın veya kalıcı uygulama deposuna yazmayın. User-service provider token'ını doğrular ve uygulamanın kendi access/refresh token çiftini döndürür. Uygulama token çifti mevcut parola girişi akışındaki güvenli saklama yöntemiyle (iOS Keychain / Android güvenli credential saklama) saklanmalıdır.
+
+## Giriş akışı
+
+### Mevcut hesabın girişi
+
+`POST /api/v1/auth/oauth/sign-in`
+
+```json
+{
+  "provider": "GOOGLE",
+  "identityToken": "<Google ID token>",
+  "rawNonce": "<bu deneme için oluşturulan özgün nonce>"
+}
+```
+
+`provider` değeri `GOOGLE` veya `APPLE` olur. Başarılı cevap, mevcut parola girişiyle aynı `AuthenticationResponse` biçimindedir:
+
+```json
+{
+  "token": "<uygulama access JWT>",
+  "refreshToken": "<uygulama refresh token>",
+  "roles": ["USER"]
+}
+```
+
+OAuth sign-in request'indeki `authorizationCode` alanı opsiyoneldir. Hesap silme kanıtı için aşağıdaki gibi yeni bir authorization code gerekir.
+
+### Yeni hesap onboarding'i
+
+Kullanıcıya ait `(provider, subject)` henüz kayıtlı değilse sign-in isteği `ACCOUNT_PENDING_ONBOARDING` (`businessErrorCode: 308`) ile sonuçlanır. Bu cevap kalıcı pending kullanıcı veya onboarding session oluşturmaz. İstemci onboarding ekranını açar ve henüz geçerli olan kimlik kanıtıyla şu endpoint'i çağırır:
+
+`POST /api/v1/auth/oauth/onboarding`
+
+```json
+{
+  "provider": "APPLE",
+  "identityToken": "<Apple identity token>",
+  "rawNonce": "<aynı authorization denemesinin özgün nonce değeri>",
+  "firstName": "Ada",
+  "lastName": "Yılmaz",
+  "userName": "ada_yilmaz",
+  "birthDate": "2000-05-20"
+}
+```
+
+Onboarding alanları:
+
+- `firstName`: 2-50 karakter.
+- `lastName`: 2-50 karakter.
+- `userName`: 3-30 karakter; yalnızca ASCII harf, rakam ve `_` kullanılır.
+- `birthDate`: geçmiş bir tarih, `YYYY-MM-DD` biçiminde.
+- `authorizationCode`: opsiyoneldir ve giriş/onboarding sırasında backend tarafından kullanılmaz.
+
+Başarılı onboarding kullanıcıyı doğrudan aktive eder ve access/refresh token çifti döndürür. Kullanıcı adı başkası tarafından alınmışsa uygun hata kodunu gösterin ve yeni kullanıcı adı aldırın.
+
+### Giriş hatalarının istemcide ele alınması
+
+API hata zarfındaki `businessErrorCode` alanına göre yönlendirme yapın; `message` alanını programatik karar için kullanmayın.
+
+| `businessErrorCode` | Anlamı | İstemci davranışı |
+|---:|---|---|
+| 308 | `ACCOUNT_PENDING_ONBOARDING` | Profil onboarding ekranını açın. |
+| 312 | `AUTH_METHOD_CONFLICT` | Bu e-posta başka giriş yöntemiyle kayıtlı olabilir. Hesapları otomatik bağlamayın; kullanıcıya mevcut giriş yöntemini kullanmasını anlatın. |
+| 313 | `PROVIDER_EMAIL_UNVERIFIED` | Doğrulanmış e-posta sağlayan bir hesapla tekrar giriş isteyin. |
+| 314 | `PROVIDER_EMAIL_REQUIRED` | E-posta claim'i alınabilen bir provider hesabıyla tekrar giriş isteyin. |
+| 315 | `PROVIDER_TOKEN_INVALID` | Provider girişini yeniden başlatıp yeni token ve nonce alın. |
+| 318 | `OAUTH_PROVIDER_CONFIGURATION_INVALID` | Sunucu yapılandırma hatasıdır; kullanıcıya genel hata gösterin. |
+| 319, 357 | Provider anahtarlarına erişilemiyor veya provider geçici olarak kullanılamıyor | Kullanıcıya geçici hata gösterin; eski authorization code'u tekrar kullanmayın. |
+
+E-posta eşleşmesi hesap bağlama izni değildir. İlk sürümde otomatik veya kullanıcı tarafından başlatılan hesap bağlama/birleştirme yoktur.
+
+## OAuth hesabını kalıcı silme
+
+OAuth ile açılmış hesapların silinmesi için kullanıcının uygulamada oturumu açık olmalıdır. Mevcut uygulama access token'ını `Authorization: Bearer <token>` başlığına koyun. Kullanıcıdan provider ile yeniden doğrulama isteyin ve **yeni** identity token, nonce ve tek kullanımlık authorization code alın. Sign-in/onboarding sırasında alınmış veya daha önce kullanılmış authorization code'u göndermeyin.
+
+`DELETE /api/v1/user/me`
+
+```json
+{
+  "password": null,
+  "oauthProof": {
+    "provider": "GOOGLE",
+    "identityToken": "<yeniden doğrulama sırasında alınan ID token>",
+    "rawNonce": "<yeniden doğrulama için yeni nonce>",
+    "authorizationCode": "<tek kullanımlık yeni Google server auth code>"
+  }
+}
+```
+
+Google için `authorizationCode` alanına yeniden doğrulama sırasında native SDK'dan alınan server authorization code; Apple için yeni Apple authorization code konur. Silme isteği provider token exchange yaptığı için kodların taze ve kullanılmamış olması gerekir. Backend token exchange sonucundaki provider subject'in mevcut hesaba bağlı subject ile aynı olduğunu doğrular. Kanıt eksikse veya başka hesaba aitse hesap silinmez.
+
+`204 No Content` cevabı yerel hesap silme işleminin tamamlandığını gösterir. Provider token revoke işlemi sunucu tarafında kuyruklanıp yeniden denenir; istemci provider token'ını kendisi saklamaz veya revoke job'ını yönetmez. Başarıdan sonra istemcideki uygulama access/refresh token'larını ve kullanıcı oturumunu temizleyin.
+
+Silme hataları:
+
+| `businessErrorCode` | İstemci davranışı |
+|---:|---|
+| 355 `OAUTH_DELETION_PROOF_REQUIRED` | Provider ile yeniden doğrulatıp yeni nonce ve authorization code alın. |
+| 356 `OAUTH_DELETION_IDENTITY_MISMATCH` | Silme işlemini durdurun; doğru mevcut hesapla yeniden doğrulama isteyin. |
+| 357 `OAUTH_PROVIDER_UNAVAILABLE` | Kullanıcıya geçici hata gösterin; eski tek kullanımlık kodu tekrar göndermek yerine gerektiğinde yeniden doğrulatın. |
+
+## Gizli değerler ve istemci sınırı
+
+Mobil uygulamaya Google client secret, Apple `.p8` private key veya OAuth revocation encryption key eklemeyin. Google server client ID mobil SDK'da kullanılsa da secret değildir; client secret yalnız user-service/Coolify ortamında bulunur. Uygulama yalnız provider'ın mobil istemci kimliklerini ve backend/server client ID'sini kendi platform yapılandırmasında kullanır.
+
+Bu belge Android Google ve iOS Google/Apple akışları içindir. Browser origin, web callback/redirect URI, Apple Services ID veya web token/cookie akışı tanımlamaz.
+
+## Resmi provider rehberleri
+
+- [Google Android backend authentication](https://developers.google.com/identity/sign-in/android/backend-auth)
+- [Google Android istemci imzası ve SHA-1](https://developers.google.com/android/guides/client-auth)
+- [Google iOS server client ID kurulumu](https://developers.google.com/identity/sign-in/ios/start-integrating)
+- [Google iOS server authorization code](https://developers.google.com/identity/sign-in/ios/offline-access)
+- [Apple Sign in with Apple capability kurulumu](https://developer.apple.com/documentation/xcode/configuring-sign-in-with-apple)
+- [Apple App ID capability yönetimi](https://developer.apple.com/help/account/identifiers/enable-app-capabilities)

@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 public record AuthenticationResponse(
-        @Schema(description = "JWT access token used for authenticated API requests", example = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJqb2huLmRvZUBleGFtcGxlLmNvbSIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjoxNzAwMDAwMDYwfQ.abc123")
+        @Schema(description = "JWT access token used for authenticated API requests", example = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMiLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMDA2MH0.abc123")
         String token,
         @Schema(description = "Opaque refresh token (UUID) used to obtain a new access token", example = "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
         String refreshToken,

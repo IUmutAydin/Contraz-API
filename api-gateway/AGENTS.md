@@ -9,7 +9,7 @@
 
 - JWT validation burada yapılır, downstream servislerde yapılmaz
 - `/auth/**` route'larına JWT kontrolü uygulanmaz — direkt user-service'e iletilir
-- Header enrichment: `X-User-Id`, `X-User-Email`, `X-User-Roles`, `X-Gateway-Secret`
+- Header enrichment: JWT `sub` değerinden `X-User-Id`; ayrıca `X-User-Roles`, `X-Gateway-Secret`
 - Downstream servisler sadece X-Gateway-Secret'ı doğrular
 
 ---
@@ -88,8 +88,8 @@ API Gateway; JWT validation, header enrichment, rate limiting, Swagger aggregati
 Request → JwtAuthenticationFilter (@Order(1)):
     1. Authorization: Bearer <token> kontrolü
     2. /auth/**, /swagger-ui/**, /v3/api-docs/** → JWT skip, direkt ilet
-    3. JwtService.parseToken() → email, userId, authorities çıkar
-    4. Request mutate: X-User-Id, X-User-Email, X-User-Roles, X-Gateway-Secret ekle
+    3. JwtService.parseToken() → sub içindeki pozitif Integer userId ve authorities çıkar
+    4. Request mutate: X-User-Id, X-User-Roles, X-Gateway-Secret ekle; istemciden gelen email header'ını kaldır
     5. Downstream servis'e ilet
 
 Request → RateLimiterFilter (@Order(2)):

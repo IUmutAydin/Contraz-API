@@ -348,7 +348,7 @@ class AuthenticationServiceTest {
 
     @Test
     void forgotPassword_success() throws Exception {
-        var user = User.builder().id(1).email("john@example.com").build();
+        var user = User.builder().id(1).email("john@example.com").password("existing-hash").build();
 
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
         when(tokenRepository.findByUserIdAndTypeAndStatus(eq(1), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))
@@ -365,7 +365,7 @@ class AuthenticationServiceTest {
 
     @Test
     void forgotPassword_revokesExistingToken() throws Exception {
-        var user = User.builder().id(1).email("john@example.com").build();
+        var user = User.builder().id(1).email("john@example.com").password("existing-hash").build();
         var existingToken = Token.builder()
                 .id(99)
                 .token("111111")
@@ -402,7 +402,7 @@ class AuthenticationServiceTest {
 
     @Test
     void forgotPassword_sendsUniqueCode() throws Exception {
-        var user = User.builder().id(1).email("john@example.com").build();
+        var user = User.builder().id(1).email("john@example.com").password("existing-hash").build();
 
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
         when(tokenRepository.findByUserIdAndTypeAndStatus(eq(1), eq(TokenType.PASSWORD_RESET), eq(TokenStatus.PENDING)))

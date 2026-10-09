@@ -43,10 +43,10 @@ public class User extends BaseEntity implements UserDetails {
     @Column
     private LocalDate birthDate;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String email;
 
-    @Column(nullable = false)
+    @Column
     private String password;
 
     @ManyToMany(fetch = FetchType.LAZY)

@@ -14,7 +14,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Integer> {
-    Optional<User> findByEmail(String email);
+    @Query("SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email)")
+    Optional<User> findByEmail(@Param("email") String email);
     Optional<User> findByIdAndAccountStatusAndEnabledTrue(Integer id, AccountStatus accountStatus);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -22,7 +23,8 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByIdAndAccountStatusAndEnabledTrueForUpdate(@Param("id") Integer id,
                                                                     @Param("accountStatus") AccountStatus accountStatus);
 
-    boolean existsByEmail(String email);
+    @Query("SELECT CASE WHEN COUNT(u) > 0 THEN true ELSE false END FROM User u WHERE LOWER(u.email) = LOWER(:email)")
+    boolean existsByEmail(@Param("email") String email);
     boolean existsByUserName(String userName);
 
     @EntityGraph(attributePaths = "profile")

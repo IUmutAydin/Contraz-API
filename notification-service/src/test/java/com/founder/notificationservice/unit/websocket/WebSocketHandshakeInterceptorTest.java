@@ -35,7 +35,7 @@ class WebSocketHandshakeInterceptorTest {
 
         assertThat(result).isTrue();
         assertThat(attributes).containsEntry("userId", 42)
-                .containsEntry("email", "user@example.com");
+                .doesNotContainKey("email");
         assertThat(attributes.get("authorities")).isNotNull();
     }
 
@@ -51,12 +51,17 @@ class WebSocketHandshakeInterceptorTest {
     }
 
     @Test
-    void beforeHandshake_missingIdentityHeader_shouldReject() {
+    void beforeHandshake_missingEmailHeader_shouldAccept() {
         var request = new MockHttpServletRequest();
         request.addHeader("X-Gateway-Secret", "test-secret");
         request.addHeader("X-User-Id", "42");
+        var attributes = new HashMap<String, Object>();
 
-        assertThat(interceptor.beforeHandshake(
-                new ServletServerHttpRequest(request), null, null, new HashMap<>())).isFalse();
+        var result = interceptor.beforeHandshake(
+                new ServletServerHttpRequest(request), null, null, attributes);
+
+        assertThat(result).isTrue();
+        assertThat(attributes).containsEntry("userId", 42)
+                .doesNotContainKey("email");
     }
 }
