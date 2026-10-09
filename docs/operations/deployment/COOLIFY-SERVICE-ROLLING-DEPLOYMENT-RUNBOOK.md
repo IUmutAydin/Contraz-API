@@ -151,7 +151,7 @@ Config Server production ayarında CORS_ALLOWED_ORIGINS varsayılanı * şeklind
 Repository Variables:
 
 - COOLIFY_URL: Coolify base URL.
-- COOLIFY_DEPLOY_ENABLED: otomatik deployment için true; kurulum veya bakım sırasında false.
+- COOLIFY_DEPLOY_ENABLED: main push'larında otomatik deployment için true; false iken image build/push sürer fakat otomatik deploy yapılmaz. Elle seçilen workflow_dispatch deploy modları bu anahtardan bağımsızdır.
 
 GitHub production Environment Secrets:
 
@@ -186,27 +186,27 @@ Workflow yalnız main push'larında deployment yapar; pull request'lerde ilgili 
 
 Her docker-compose.infra.yaml değişikliği, yalnız port veya memory ayarı değişmiş olsa da, değişiklik algılayıcı tarafından veritabanı altyapı değişikliği kabul edilir. Workflow önce infra kaynağını deploy eder, sonra file, user, debate ve notification servislerini yeniden başlatarak Flyway migration'larını çalıştırır; en son CDC kaynağını deploy eder. Bu nedenle infra Compose değişiklikleri bakım penceresi ve DB/CDC doğrulamasıyla yayımlanmalıdır.
 
-Deploy job yalnız COOLIFY_DEPLOY_ENABLED=true olduğunda çalışır. Bu değer false iken main push'ı test/package ve GHCR image yayınını yine yapabilir; Coolify deployment'ı yapılmaz. Coolify Git auto-deploy ayrıca kapalı olmalıdır, aksi halde webhook akışıyla çift deploy tetiklenebilir.
+Main push'ında deploy job yalnız COOLIFY_DEPLOY_ENABLED=true olduğunda Coolify'ı çağırır. Değer false iken test/package ve GHCR image yayını sürebilir. workflow_dispatch'ta deploy içeren bir modun açıkça seçilmesi manuel deploy talebidir ve bu değişkenden bağımsız çalışır; `Build only` deploy etmez. Coolify Git auto-deploy ayrıca kapalı olmalıdır, aksi halde webhook akışıyla çift deploy tetiklenebilir.
 
 Actions deployment webhook'unu çağırır, yanıtındaki UUID ile Coolify API'den deployment durumunu 10 saniyede bir, en fazla yaklaşık 30 dakika sorgular. Deployment failed, error, cancel veya timeout olduğunda sıra durur. Workflow iptali aktif Coolify deployment'ını API üzerinden iptal etmeyi dener; işlemin tamamlandığını Coolify deployment görünümünden doğrulayın.
 
 Sıralama:
 
 1. Değişiklik varsa infrastructure Compose.
-2. Alloy değiştiyse Alloy Compose.
+2. Alloy değiştiyse Alloy Compose. Alloy servislerin trace göndereceği `alloy:4318` alıcısını önceden hazırlar.
 3. config-server, eureka-server ve değişen uygulama servisleri.
-4. CDC bootstrap gerekiyorsa CDC Compose.
+4. CDC bootstrap gerekiyorsa CDC Compose; servis migration'larından sonra çalışır.
 5. api-gateway değiştiyse gateway en son.
 
-İlk kurulum için workflow_dispatch ekranında full_stack_deploy=true seçmek infra, Alloy, bütün uygulamalar, CDC ve gateway sırasını zorlar. alloy_only=true yalnız Alloy Compose kaynağını deploy eder; mevcut infra kaynağından Alloy ayrıştırması tamamlandıktan sonra kullanın. bootstrap_cdc=true, infra ve Alloy'u deploy etmeden bütün uygulamaları, CDC'yi ve gateway'i deploy eder; altyapı zaten hazır olan kurulum için kullanılır. Bu seçenekler volume silmez veya database'i sıfırlamaz. Workflow'da fresh_install isimli otomatik algılama yoktur; ilk kurulumun durumu named volume'ların gerçekten boş olup olmadığına bağlıdır. workflow_dispatch yalnız main dalından çalıştırılmalıdır.
+`workflow_dispatch` yalnız main dalından çalıştırılmalıdır. `Build only` Spring servisleri ve CDC bootstrap imajlarını GHCR'a yayımlar, deploy etmez. `Build + deploy Spring services` yalnız Spring servislerini build edip deploy eder; gateway en son deploy edilir. `Platform: build CDC + deploy infra, CDC, Alloy` CDC bootstrap imajını üretip bu üç platform kaynağını deploy eder; servis migration'ları önceden tamamlanmış olmalıdır. `Full stack: build + deploy` infra, Alloy, tüm Spring servisleri, CDC ve en son gateway'i deploy eder. Infra ve Alloy hazır image kullanır. Bu seçenekler volume silmez veya database'i sıfırlamaz. Workflow'da fresh_install otomatik algılaması yoktur.
 
 ### Mevcut Alloy kaynağından geçiş
 
-İlk ayrıştırma commit'inde hem `docker-compose.infra.yaml` içinden eski Alloy servisi kaldırılır hem yeni Alloy Compose kaynağı eklenir. Değişiklik algılayıcı aynı push'ta infra'yı ve Alloy'u hedefler; workflow önce infra'yı, hemen ardından Alloy'u deploy eder. Önce `alloy_only` çalıştırmayın: eski ve yeni Alloy aynı anda log ve metric scrape edebilir. Infra deploy'u Coolify Compose kaynağını yeniden yarattığından, bu tek seferlik geçişte mevcut infra bileşenleri de yeniden başlayabilir; deploy için bakım aralığı ayırın. Sonraki Alloy config değişiklikleri otomatik değişiklik algılama üzerinden yalnız Alloy kaynağını deploy eder.
+İlk ayrıştırma commit'inde hem `docker-compose.infra.yaml` içinden eski Alloy servisi kaldırılır hem yeni Alloy Compose kaynağı eklenir. Değişiklik algılayıcı aynı push'ta infra'yı ve Alloy'u hedefler; workflow önce infra'yı, hemen ardından Alloy'u deploy eder. Bu sırada eski ve yeni Alloy'un aynı anda log ve metric scrape etmemesi için tek seferlik geçişi planlı yapın. Infra deploy'u Coolify Compose kaynağını yeniden yarattığından mevcut infra bileşenleri de yeniden başlayabilir; deploy için bakım aralığı ayırın. Sonraki Alloy config değişiklikleri otomatik değişiklik algılama üzerinden yalnız Alloy kaynağını deploy eder.
 
 Mevcut deploy script'i Coolify deployment API durumunu kontrol eder, ancak ayrı bir adımda her uygulamanın HTTP health endpoint'ini veya Debezium connector/task durumunu sorgulamaz. Compose healthcheck'leri ve cdc-ready servisi kendi durumlarını raporlar; özellikle ilk kurulumda Coolify panelinde cdc-ready healthy ve dört connector/task RUNNING olmadan public gateway trafiğini açmayın. Bu kontrolü workflow düzeyinde zorunlu hale getirmek ayrıca kod değişikliği gerektirir.
 
-İlk kurulumda gateway domain/router'ını CDC ve smoke kontrolleri bitene kadar etkinleştirmeyin. Mevcut workflow sıralaması CDC deployment API durumunu bekler; cdc-ready health durumunu doğrudan poll etmez. Dedicated CDC-only workflow_dispatch seçeneği yoktur. bootstrap_cdc=true ile tekrar çalıştırma, infra'yı atlar ancak yedi uygulama kaynağını yeniden deploy edip ardından CDC ve gateway'e geçer.
+İlk kurulumda gateway domain/router'ını CDC ve smoke kontrolleri bitene kadar etkinleştirmeyin. Mevcut workflow sıralaması CDC deployment API durumunu bekler; cdc-ready health durumunu doğrudan poll etmez. Dedicated CDC-only workflow_dispatch seçeneği yoktur. CDC'yi tekrar çalıştırmak için `Platform: build CDC + deploy infra, CDC, Alloy` infra ve Alloy'u da redeploy eder; production etkisini önceden değerlendirin.
 
 ## 5. İlk kurulum ve günlük yayın
 
@@ -218,7 +218,7 @@ Mevcut deploy script'i Coolify deployment API durumunu kontrol eder, ancak ayrı
 4. Infra Compose'un repository-relative bind mount'ları yalnız `docker/init-scripts/postgres-user`, `docker/init-scripts/postgres-debate` ve `docker/init-scripts/postgres-shared` içindir. Alloy config'i `docker-compose.alloy.yaml` içindeki top-level `configs` bölümünde `./monitoring/alloy/config.alloy` kaynağıyla tanımlıdır; image build gerekmez.
 5. Üç Compose kaynağında da Git auto-deploy kapalıyken önce infra'yı, sonra Alloy'u deploy edin. Yeni named volume'larda PostgreSQL init script'leri çalışmalı; Alloy healthcheck'i dahil her kaynağın durumunu Coolify'da gözden geçirin.
 6. PostgreSQL, MongoDB ve S3-compatible medya verisi için sunucu dışında şifreli yedek hedefi/takvimi ve geri yükleme prosedürü hazırlayın. Production trafiğinden önce geri yükleme provası yapın.
-7. GitHub production environment secret'larını ve repository variables'ı tamamlayın. Önce COOLIFY_DEPLOY_ENABLED=false iken PR/Compose doğrulamasını ve image yayınını kontrol edin. Deployment açılacağı zaman variable'ı true yapın ve workflow_dispatch ile full_stack_deploy=true başlatın.
+7. GitHub production environment secret'larını ve repository variables'ı tamamlayın. Main push'larında otomatik deploy'u kapalı tutarken PR/Compose doğrulamasını ve image yayınını kontrol etmek için COOLIFY_DEPLOY_ENABLED=false kullanın. İlk kurulumu workflow_dispatch'ta `Full stack: build + deploy` seçerek başlatın; bu açık manuel talep için variable'ı true yapmanız gerekmez. Sonraki push'larda otomatik deploy istendiğinde variable'ı true yapın.
 8. Workflow servisleri başlatıp Flyway migration'larını çalıştırır; publication-init dört public.outbox_events tablosunu bekler, publication/izinleri hazırlar; connector-init dört connector'ı kaydeder ve RUNNING durumunu bekler. Gateway deployment'ı CDC healthcheck'inden bağımsız olarak tamamlanabilir; domain/router'ı cdc-ready healthy ve uygulama smoke kontrolleri bitene kadar etkinleştirmeyin.
 9. Gateway health, TLS, oturum açma, ana API akışları, debate WebSocket/STOMP, dosya yükleme ve public image URL'leri, notification akışı ve Grafana Cloud telemetrisini uçtan uca doğrulayın. Eureka'da dört uygulama servisi UP olmalı.
 
@@ -270,7 +270,7 @@ Production'da docker compose down -v, docker volume prune veya Flyway clean çal
 |---|---|
 | Uygulama yeni sürümde healthcheck'i geçmiyor | Coolify deployment logunu inceleyin; uyumluysa önceki başarılı commit SHA imajına dönüp redeploy edin |
 | Migration sonrası uygulama başlamıyor | DB backup ve migration loglarını kontrol edin; volume silmeyin. Eski uygulama sürümünün yeni şemayla uyumlu olup olmadığını doğrulamadan rollback yapmayın |
-| CDC connector FAILED veya task RUNNING değil | [Debezium runbook](../debezium/DEBEZIUM.md) adımlarını izleyin; connector/slot silmeyin. CDC-only dispatch yoktur; bootstrap_cdc=true ile retry uygulama kaynaklarını da yeniden deploy eder |
+| CDC connector FAILED veya task RUNNING değil | [Debezium runbook](../debezium/DEBEZIUM.md) adımlarını izleyin; connector/slot silmeyin. CDC-only dispatch yoktur; `Platform: build CDC + deploy infra, CDC, Alloy` retry sırasında infra ve Alloy'u da yeniden deploy eder |
 | SSH tunnel connection refused | Sunucu loopback port mapping'ini, Compose deployment durumunu, IntelliJ remote portunu ve SSH kullanıcısının host erişimini doğrulayın; portu public interface'e açmayın |
 | Alloy healthy ama Cloud'da veri yok | Grafana Cloud token scope, URL/kullanıcı eşleşmesi ve Alloy loglarını kontrol edin; healthcheck yalnız Alloy sürecinin hazır olduğunu kanıtlar |
 | Compose infra deploy hatası | Compose değişikliği tüm stateful kaynakları etkileyebilir; Coolify loglarını ve volume bağlarını inceleyin, planlı bakım/redeploy kullanın |

@@ -37,12 +37,13 @@ Infra Compose PostgreSQL init script'leri için repository-relative bind mount k
 ## Otomatik dağıtım
 
 - GitHub Actions main push'larında değişen servisleri derler/test eder, GHCR'a linux/arm64 image'larını hem main hem commit SHA tag'iyle yayımlar.
-- Coolify Git auto-deploy kapalıdır. Deployment'ı GitHub Actions webhook'ları başlatır; deploy job yalnız repository variable COOLIFY_DEPLOY_ENABLED=true olduğunda çalışır.
-- COOLIFY_DEPLOY_ENABLED=false iken image build/push yine gerçekleşebilir, Coolify deploy edilmez.
+- Coolify Git auto-deploy kapalıdır. Main push'larında deploy'u repository variable COOLIFY_DEPLOY_ENABLED=true açar; false iken image build/push sürer, Coolify deploy edilmez.
+- Elle başlatılan workflow_dispatch deploy seçeneği açıkça seçildiğinde COOLIFY_DEPLOY_ENABLED değerinden bağımsız deploy eder. Varsayılan `Build only` seçeneği deploy yapmaz.
 - docker-compose.infra.yaml veya docker/init-scripts değişikliği infra'yı, dört outbox producer servisini ve CDC bootstrap'ı hedefler. `docker-compose.alloy.yaml` veya `monitoring/alloy/` değişikliği yalnız Alloy resource'unu hedefler.
 - Her docker-compose.infra.yaml değişikliği port veya limit ayarı olsa bile producer servislerini yeniden deploy eder. Infra değişiklikleri DB ve CDC etkisiyle planlanmalıdır.
 - Webhook yanıtından deployment UUID'si alınır ve Coolify deployment API durumu izlenir. Hata/timeout sırayı durdurur. Workflow iptali aktif Coolify deployment'ını API üzerinden iptal etmeyi dener; Coolify'da sonucu doğrulayın.
-- Workflow'da COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID veya fresh_install değişkeni yoktur. workflow_dispatch ile full_stack_deploy=true infra dahil bütün kaynakları; alloy_only=true yalnız Alloy'u; bootstrap_cdc=true infra olmadan uygulamaları, CDC'yi ve gateway'i zorlar. Hiçbiri volume silmez. Alloy ayrıştırmasının ilk deploy'unda infra önce yeniden yaratılır, ardından Alloy başlar; bu geçişte mevcut infra kesintisi beklenmelidir. `alloy_only` yalnız ayrıştırma tamamlandıktan sonra kullanılmalıdır.
+- Workflow'da COOLIFY_CDC_BOOTSTRAP_RESOURCE_UUID veya fresh_install değişkeni yoktur. `workflow_dispatch` seçenekleri: `Build only` bütün Spring servis ve CDC bootstrap imajlarını yayımlar; `Build + deploy Spring services` yalnız uygulamaları deploy eder; `Platform: build CDC + deploy infra, CDC, Alloy` platform kaynaklarını deploy eder; `Full stack: build + deploy` tüm kaynakları deploy eder. Platform seçeneği mevcut DB migration'larının tamamlanmış olmasını gerektirir; boş kurulumda full stack kullanılmalıdır. Hiçbir seçenek volume silmez. Full stack sırası infra, Alloy, Spring servisleri, CDC ve API Gateway şeklindedir.
+- Alloy uygulama servislerinden önce başlatılır; servisler OTLP trace'lerini `http://alloy:4318/v1/traces` adresine gönderir. Alloy'u önce hazır etmek başlangıç telemetrisinin alıcıya ulaşmasını sağlar.
 - Actions'ın deployment API kontrolü tek başına servis health veya connector/task durum kontrolü değildir. Coolify healthcheck ve özellikle cdc-ready durumu ayrıca doğrulanmalıdır.
 
 Gerekli GitHub repository variables: COOLIFY_URL ve COOLIFY_DEPLOY_ENABLED.
