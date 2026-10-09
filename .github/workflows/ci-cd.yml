@@ -139,7 +139,7 @@ jobs:
                   base="$run_sha"
                   break
                 fi
-              done < <(jq -r '.workflow_runs[] | [.id, .head_sha] | @tsv' <<< "$runs_json")"
+              done < <(jq -r '.workflow_runs[] | [.id, .head_sha] | @tsv' <<< "$runs_json")
 
               if [[ -z "$base" ]]; then
                 echo "No successful main push deployment was found; using the previous main commit as the comparison base."
