@@ -25,11 +25,13 @@
         "repo_overview": "allow",
         "external_directory": "allow"
       },
-      "model": "opencode-go/gpt-6-luna"
+      "model": "opencode-go/gpt-6-luna",
+      "variant": "max"
     },
     "architect": {
       "mode": "subagent",
       "model": "opencode-go/glm-5.3-flash",
+      "variant": "max",
       "description": "Architecture analysis - data flow, service boundaries, refactoring plans, design decisions. Invoke with @architect.",
       "prompt": "{file:.opencode/agents/architect.md}",
       "permission": {
@@ -53,18 +55,21 @@
     "builder": {
       "mode": "subagent",
       "model": "opencode-go/glm-5.3-flash",
+      "variant": "max",
       "description": "Production code writing - CRUD, services, controllers, entities, config. All skills available. Invoke with @builder.",
       "prompt": "{file:.opencode/agents/builder.md}"
     },
     "test-writer": {
       "mode": "subagent",
       "model": "opencode-go/qwen3.8-flash",
+      "variant": "xhigh",
       "description": "Test writing and execution - unit tests, integration tests, Kafka tests. Invoke with @test-writer.",
       "prompt": "{file:.opencode/agents/test-writer.md}"
     },
     "debugger": {
       "mode": "subagent",
       "model": "opencode-go/deepseek-v4.1-flash",
+      "variant": "high",
       "description": "Bug fixing and debugging - stack trace analysis, race condition detection, root cause analysis. Invoke with @debugger.",
       "prompt": "{file:.opencode/agents/debugger.md}",
       "permission": {
@@ -92,7 +97,8 @@
     },
     "reviewer": {
       "mode": "subagent",
-      "model": "opencode-go/deepseek-v4-flash",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "variant": "high",
       "description": "Code review and convention compliance - AGENTS.md rule checking, security audit, code smells. Invoke with @reviewer.",
       "prompt": "{file:.opencode/agents/reviewer.md}",
       "permission": {

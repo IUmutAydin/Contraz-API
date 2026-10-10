@@ -1,5 +1,6 @@
 ---
 model: opencode-go/qwen3.8-flash
+variant: xhigh
 skill:
   - test-pattern
 ---

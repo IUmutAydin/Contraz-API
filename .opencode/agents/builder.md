@@ -1,5 +1,6 @@
 ---
 model: opencode-go/glm-5.3-flash
+variant: max
 skill:
   - spring-boot-crud
   - redis-cache
