@@ -56,7 +56,18 @@ public abstract class BaseIT {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE club_memberships, clubs, outbox_events, refresh_tokens, tokens, user_profiles, user_role, users RESTART IDENTITY CASCADE");
+        jdbcTemplate.execute("""
+                TRUNCATE TABLE oauth_revocation_jobs,
+                               club_memberships,
+                               clubs,
+                               outbox_events,
+                               refresh_tokens,
+                               tokens,
+                               user_profiles,
+                               user_role,
+                               users
+                RESTART IDENTITY CASCADE
+                """);
         if (roleRepository.findByName("USER").isEmpty()) {
             roleRepository.save(Role.builder().name("USER").build());
         }
