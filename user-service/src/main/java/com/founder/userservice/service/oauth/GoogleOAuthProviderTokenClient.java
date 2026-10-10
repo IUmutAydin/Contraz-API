@@ -3,7 +3,6 @@ package com.founder.userservice.service.oauth;
 import com.founder.userservice.config.OAuthProviderProperties;
 import com.founder.userservice.entity.oauth.OAuthProvider;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -16,15 +15,20 @@ import static com.founder.userservice.exception.handler.BusinessErrorCodes.OAUTH
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.PROVIDER_TOKEN_INVALID;
 
 @Component
-@RequiredArgsConstructor
 public class GoogleOAuthProviderTokenClient implements OAuthProviderTokenClient {
 
     private static final String TOKEN_URI = "https://oauth2.googleapis.com/token";
     private static final String REVOKE_URI = "https://oauth2.googleapis.com/revoke";
 
-    @Qualifier("oauthProviderRestClient")
     private final RestClient restClient;
     private final OAuthProviderProperties properties;
+
+    public GoogleOAuthProviderTokenClient(
+            @Qualifier("oauthProviderRestClient") RestClient restClient,
+            OAuthProviderProperties properties) {
+        this.restClient = restClient;
+        this.properties = properties;
+    }
 
     @Override
     public OAuthProvider provider() {
