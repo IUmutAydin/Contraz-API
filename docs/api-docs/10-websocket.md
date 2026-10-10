@@ -1,6 +1,6 @@
 # WebSocket (STOMP)
 
-Bu dosya debate-service'in oda WebSocket'ini anlatır. Kişisel notification bağlantısı ve event sözleşmeleri için `11-client-social-and-notifications.md` esas alınmalıdır.
+Bu dosya debate-service'in oda WebSocket'ini anlatır. Kişisel notification bağlantısı ve event sözleşmeleri için `12-client-social-and-notifications.md` esas alınmalıdır.
 
 ## Bağlantı
 
@@ -43,6 +43,8 @@ Client ──HTTP Authorization Bearer──▶ Gateway ──/api/v1/ws/debate�
 ⚠️ Gateway secret eksikse veya user header'ları yoksa handshake **reddedilir**.
 
 Native browser WebSocket ve SockJS API'leri handshake sırasında arbitrary `Authorization` header'ı göndermeyi desteklemez. Query token fallback'i de olmadığı için mevcut Bearer handshake kontratı mobil/native HTTP stack'leri içindir; browser SockJS desteği ayrı bir auth taşıma kararı gerektirir.
+
+Handshake HTTP `401` dönerse response içindeki Gateway `AUTHENTICATION_REQUIRED` (`700`) veya `INVALID_TOKEN` (`701`) kodunu kullanın. Geçerli refresh token varsa access token'ı yenileyip bağlantıyı bir kez kurmayı deneyin; query parameter veya STOMP `CONNECT` token fallback'i eklemeyin. Reconnect sonrası oda state'ini ilgili REST detail/participant endpoint'leriyle reconcile edin. Ortak hata response biçimi için [01-error-codes.md](01-error-codes.md) dosyasına bakın.
 
 ---
 
@@ -130,16 +132,16 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ın�
 
 | Event | Kanal | data Tipi | Detay |
 |-------|-------|-----------|-------|
-| DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} | WsSessionPayload | 03-debate-lifecycle.md |
-| DEBATE_UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 03-debate-lifecycle.md |
-| PARTICIPANT_JOINED/JOIN_REQUESTED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | 04-participant-flow.md |
+| DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} | WsSessionPayload | 06-debate-lifecycle.md |
+| DEBATE_UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 06-debate-lifecycle.md |
+| PARTICIPANT_JOINED/JOIN_REQUESTED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | 07-participant-flow.md |
 | PARTICIPANT_ACCEPTED/KICKED/MODERATOR_ASSIGNED/MODERATOR_REMOVED/SIDE_CHANGED | /topic/debate/{id} | ParticipantResponse | Ayrıca hedef kullanıcıya personal notification gönderilebilir |
-| PARTICIPANT_INVITED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | 11-client-social-and-notifications.md |
-| CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 05-interactions.md |
-| ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 05-interactions.md |
-| REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 05-interactions.md |
-| VOTE_OPENED/CAST/CLOSED | /topic/debate/{id} | Map / VoteCountResponse | 05-interactions.md |
-| MVP_VOTE_CAST/MVP_VOTE_CLOSED | /topic/debate/{id} | List<MvpVoteResult> | 05-interactions.md |
+| PARTICIPANT_INVITED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | 12-client-social-and-notifications.md |
+| CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 08-interactions.md |
+| ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 08-interactions.md |
+| REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 08-interactions.md |
+| VOTE_OPENED/CAST/CLOSED | /topic/debate/{id} | Map / VoteCountResponse | 08-interactions.md |
+| MVP_VOTE_CAST/MVP_VOTE_CLOSED | /topic/debate/{id} | List<MvpVoteResult> | 08-interactions.md |
 
 `PARTICIPANT_JOIN_REQUESTED` debate topic'inin broadcast event'idir. Client bu event'i yalnız creator veya moderator rolündeki katılımcılara göstermeli; diğer katılımcılar event'i yok saymalıdır. Notification event'inde kullanılan `recipientUserIds` debate WS payload'ına taşınmaz.
 
@@ -180,4 +182,4 @@ Chat ve argument oluşturma/düzenleme event'leri REST response ile aynı payloa
 
 ## Presence
 
-Presence, `/topic/debate/{debateId}` SUBSCRIBE ve gerçek WS disconnect olaylarıyla tetiklenir. `UNSUBSCRIBE` tek başına offline anlamına gelmez; bağlantı kapandığında session ID doğrulanarak kullanıcı offline yapılır. Detay: `10-presence.md`.
+Presence, `/topic/debate/{debateId}` SUBSCRIBE ve gerçek WS disconnect olaylarıyla tetiklenir. `UNSUBSCRIBE` tek başına offline anlamına gelmez; bağlantı kapandığında session ID doğrulanarak kullanıcı offline yapılır. Detay: `11-presence.md`.

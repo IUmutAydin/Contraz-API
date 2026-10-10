@@ -6,6 +6,7 @@
 - Hata mesajları yalnızca ilgili servis `BusinessErrorCodes` enum'undan gelir.
 - Client'a parametre birleştirilmiş veya exception içinden taşınmış dinamik mesaj gönderilmez.
 - `businessErrorCode` servis bazlı numeric kod, `code` ise localization için stabil symbolic anahtardır.
+- Numeric aralıkların güncel gruplandırma matrisi ve tam API kataloğu [01-error-codes.md](../../api-docs/01-error-codes.md) içindedir; enum'lar source of truth'tur.
 
 ## Response contract
 
@@ -28,10 +29,13 @@
 
 ## Domain exception hiyerarşisi
 
+Tüm domain exception'ları servis içindeki `BaseException` sınıfının doğrudan alt sınıfıdır; aşağıdaki domain sınıfları birbirlerinin alt sınıfı değildir.
+
 ### debate-service
 
 ```text
-DebateException
+BaseException
+├── DebateException
 ├── ParticipantException
 ├── ClubException
 ├── ArgumentException
@@ -39,33 +43,39 @@ DebateException
 ├── ReactionException
 ├── TagException
 ├── VoteException
-└── VoiceException
+├── VoiceException
+└── ModerationException
 ```
 
 ### user-service
 
 ```text
-UserException
+BaseException
+├── UserException
 ├── AuthenticationException
 ├── SocialException
 ├── ClubException
-└── EmailException
+├── EmailException
+├── ModerationException
+└── LegalException
 ```
 
 ### file-service
 
 ```text
-FileException
+BaseException
+├── FileException
 └── ClubException
 ```
 
 ### notification-service
 
 ```text
-NotificationException
+BaseException
+└── NotificationException
 ```
 
-Her servis domain handler'ı `@Order(1)`, global validation/persistence/catch-all handler'ı `@Order` ile çalışır. Leaf exception sınıfları kaldırılmıştır.
+Her servis domain handler'ı `@Order(1)`, global validation/persistence/catch-all handler'ı `@Order` ile çalışır. Her hata kodu için ayrı exception sınıfı yerine domain exception'ları ve servis error enum'ları kullanılır.
 
 ## debate-service
 
@@ -129,8 +139,18 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | `AuthenticationException` | `REFRESH_TOKEN_INVALID` 305 | 401 | Refresh token is invalid or expired |
 | `AuthenticationException` | `ACCOUNT_DISABLED` 306 | 403 | Account is disabled |
 | `AuthenticationException` | `ACCOUNT_LOCKED` 307 | 403 | Account is locked |
+| `AuthenticationException` | `ACCOUNT_PENDING_ONBOARDING` 308 | 409 | OAuth onboarding is required |
+| `AuthenticationException` | `ACCOUNT_PENDING_ACTIVATION` 309 | 403 | Account activation is required |
 | `UserException` | `USER_NOT_FOUND` 310 | 404 | User not found |
 | `UserException` | `USER_ALREADY_EXISTS` 311 | 409 | User already exists |
+| `AuthenticationException` | `AUTH_METHOD_CONFLICT` 312 | 409 | An account already exists with another authentication method |
+| `AuthenticationException` | `PROVIDER_EMAIL_UNVERIFIED` 313 | 401 | Provider email is not verified |
+| `AuthenticationException` | `PROVIDER_EMAIL_REQUIRED` 314 | 400 | Provider email is required |
+| `AuthenticationException` | `PROVIDER_TOKEN_INVALID` 315 | 401 | Provider identity token is invalid |
+| `AuthenticationException` | `PASSWORD_AUTHENTICATION_REQUIRED` 316 | 403 | Password authentication is not configured for this account |
+| `UserException` | `USER_ROLE_NOT_CONFIGURED` 317 | 500 | User role is not configured |
+| `AuthenticationException` | `OAUTH_PROVIDER_CONFIGURATION_INVALID` 318 | 500 | OAuth provider configuration is invalid |
+| `AuthenticationException` | `OAUTH_PROVIDER_KEYS_UNAVAILABLE` 319 | 502 | OAuth provider signing keys are unavailable |
 | `SocialException` | `SOCIAL_SELF_INTERACTION` 320 | 400 | A user cannot follow or block themselves |
 | `SocialException` | `SOCIAL_INTERACTION_BLOCKED` 321 | 403 | This social interaction is blocked |
 | `ClubException` | `CLUB_NOT_FOUND` 330 | 404 | Club not found |
@@ -138,11 +158,19 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | `ClubException` | `MEMBERSHIP_NOT_FOUND` 332 | 404 | Club membership not found |
 | `ClubException` | `MEMBERSHIP_CONFLICT` 333 | 409 | Club membership operation is not allowed |
 | `EmailException` | `EMAIL_SEND_FAILED` 340 | 500 | Failed to send email |
+| `UserException` | `OUTBOX_PAYLOAD_SERIALIZATION_FAILED` 341 | 500 | Failed to create event payload |
 | `ModerationException` | `MODERATION_REPORT_NOT_FOUND` 350 | 404 | Moderation report not found |
 | `ModerationException` | `MODERATION_ACTION_INVALID` 351 | 400 | Moderation action is invalid |
 | `ModerationException` | `MODERATION_REPORT_STATE_INVALID` 352 | 400 | Moderation report state is invalid |
 | `ModerationException` | `MODERATION_EVIDENCE_FAILED` 353 | 500 | Failed to create moderation evidence |
 | `ModerationException` | `MODERATION_TARGET_INVALID` 354 | 400 | Moderation target is invalid |
+| `AuthenticationException` | `OAUTH_DELETION_PROOF_REQUIRED` 355 | 400 | Fresh OAuth deletion proof is required |
+| `AuthenticationException` | `OAUTH_DELETION_IDENTITY_MISMATCH` 356 | 403 | OAuth deletion proof does not belong to the current account |
+| `AuthenticationException` | `OAUTH_PROVIDER_UNAVAILABLE` 357 | 502 | OAuth provider is temporarily unavailable |
+| `LegalException` | `AGE_REQUIREMENT_NOT_MET` 360 | 403 | Account does not meet the minimum age requirement |
+| `LegalException` | `LEGAL_DOCUMENTS_UNAVAILABLE` 361 | 503 | Current legal documents are not configured |
+| `LegalException` | `LEGAL_DOCUMENT_VERSION_MISMATCH` 362 | 409 | Legal document version or locale is out of date |
+| `LegalException` | `LEGAL_ACCEPTANCE_REQUIRED` 363 | 428 | Required legal documents have not been accepted |
 | Common | `VALIDATION_ERROR` 390 | 400 | Validation failed |
 | Common | `RESOURCE_CONFLICT` 391 | 409 | Resource conflict |
 | Common | `SERVER_ERROR` 392 | 500 | Unexpected server error |
@@ -151,7 +179,7 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | Common | `AUTHENTICATION_REQUIRED` 395 | 401 | Authentication is required |
 | Common | `ACCESS_DENIED` 396 | 403 | Access to this resource is denied |
 
-Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `350–359` Moderation, `390–399` Common. `ACTIVATION_TOKEN_INVALID` yerine ortak `VERIFICATION_TOKEN_INVALID` kullanılır.
+Kod blokları: `300–309` Authentication/account state, `310–319` User ve OAuth identity, `320–329` Social, `330–339` Club/membership, `340–349` Email/outbox, `350–354` Moderation, `355–359` OAuth deletion/provider, `360–369` yaş/legal acceptance, `390–399` Common. `ACTIVATION_TOKEN_INVALID` yerine ortak `VERIFICATION_TOKEN_INVALID` kullanılır. `358–359` şu an ayrılmıştır.
 
 ## file-service
 

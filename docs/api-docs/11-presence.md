@@ -10,9 +10,11 @@ Online/offline takibi tamamen **WS-driven**'dır. Kullanıcı tek bir debate iç
 
 Response her kullanıcı için: `userId`, `firstName`, `lastName`, `userName`, `profilePictureId`, `debateId`, `debateTitle`.
 
+Bu endpoint için presence'e özgü business error code yoktur. HTTP/auth veya parametre hatalarında ortak API hata sözleşmesini kullanın: [01-error-codes.md](01-error-codes.md).
+
 ## Mekanizma (WS)
 
-Presence, STOMP SUBSCRIBE ve gerçek WS disconnect olaylarıyla tetiklenir (Detay: 09-websocket.md).
+Presence, STOMP SUBSCRIBE ve gerçek WS disconnect olaylarıyla tetiklenir (Detay: 10-websocket.md).
 
 | Aksiyon | Sonuç | Yakalayan |
 |---------|-------|-----------|
@@ -37,6 +39,6 @@ Bir debate'de **creator ve tüm moderatorlar offline** olduğunda 300 sn'lik deb
 - Kullanıcı grace timer'ı expire olduğunda yalnızca aynı debate'te online ise `LEFT` işlemi atlanır; kullanıcı başka debate'e geçmişse eski debate'teki participant kaydı ayrılır.
 - Kullanıcı grace timer'ı dolunca kullanıcı hâlâ offline ise `ParticipantService.leave` çağrılır; PG participant güncellemesi ve `PARTICIPANT_LEFT` outbox kaydı aynı transaction içinde oluşturulur.
 - `PARTICIPANT_LEFT` ve `PARTICIPANT_KICKED` event'leri işlendiğinde, session registry güncel session'ın event'teki debate'e bağlı olduğunu doğrularsa server-side WebSocket session'ı kapatılır; bağlantı kapanışı yeni bir participant/outbox işlemi üretmez. Kullanıcı başka debate'e geçtiyse eski event yeni session'ı kapatmaz. Creator ayrıldığında PG ve Mongo participant rolü `CREATOR` olarak korunur.
-- DEPLETED durumu yaşam döngüsünü etkiler → Detay: 03-debate-lifecycle.md
+- DEPLETED durumu yaşam döngüsünü etkiler → Detay: 06-debate-lifecycle.md
 
 Detay: Swagger → Presence

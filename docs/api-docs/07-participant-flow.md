@@ -26,7 +26,7 @@ CLUB visibility'li debate'lerde club üyeliği ile debate participant lifecycle'
 
 ## WS Event'leri
 
-Participant değişiklikleri debate broadcast kanalında yayınlanır. Kişisel bildirimler notification-service WebSocket'inden gelir. Detay: 09-websocket.md ve 11-client-social-and-notifications.md
+Participant değişiklikleri debate broadcast kanalında yayınlanır. Kişisel bildirimler notification-service WebSocket'inden gelir. Detay: 10-websocket.md ve 12-client-social-and-notifications.md
 
 ### Broadcast (`/topic/debate/{id}`)
 
@@ -76,21 +76,24 @@ Aktif room shell pending participant listesini canlı notification WebSocket eve
 
 ## Error Codes
 
-Açıklamalar → Detay: 08-error-codes.md
+Tablo endpoint'e özgü domain hatalarını listeler. Invalid body/query/path için debate-service `490 VALIDATION_ERROR` veya `493 INVALID_PARAMETER`; Gateway auth için `700 AUTHENTICATION_REQUIRED`/`701 INVALID_TOKEN` gelebilir. Client kararını `code` alanıyla vermelidir. Tam katalog: [01-error-codes.md](01-error-codes.md).
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /debates/{id}/join | 400 (DEBATE_NOT_FOUND), 411 (PARTICIPANT_CONFLICT), 404 (DEBATE_CAPACITY_REACHED) |
-| POST /debates/{id}/invite | 400, 406 (MANAGEMENT_PERMISSION_REQUIRED) |
-| POST /debates/{id}/accept | 400 |
-| POST /debates/{id}/approve/{userId} | 400, 409 |
-| POST /debates/{id}/decline | 400 |
-| POST /debates/{id}/leave | 400 |
-| DELETE /debates/{id}/kick/{userId} | 400, 406, 416 (CREATOR_ROLE_PROTECTED) |
-| POST /debates/{id}/moderator/{userId} | 400, 416, 405 (CREATOR_PERMISSION_REQUIRED) |
-| DELETE /debates/{id}/moderator/{userId} | 400, 410, 412 |
-| PATCH /debates/{id}/side/{userId} | 400, 409 |
+| GET `/debates/{id}/participants` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
+| GET `/debates/{id}/participants/me` | `400 DEBATE_NOT_FOUND`; participant kaydı yoksa hata değil `204 No Content` |
+| POST `/debates/{id}/join` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `403 DEBATE_STATE_INVALID`, `404 DEBATE_CAPACITY_REACHED`, `411 PARTICIPANT_CONFLICT`, `412 PARTICIPANT_KICKED`, `422 CLUB_SCOPE_INVALID` |
+| POST `/debates/{id}/invite` | `400 DEBATE_NOT_FOUND`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `411 PARTICIPANT_CONFLICT`, `412 PARTICIPANT_KICKED`, `417 INVITATION_NOT_ALLOWED` |
+| POST `/debates/{id}/accept` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `410 PARTICIPATION_REQUIRED`, `414 PARTICIPANT_STATE_INVALID` |
+| POST `/debates/{id}/approve/{userId}` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `414 PARTICIPANT_STATE_INVALID` |
+| POST `/debates/{id}/decline` | `410 PARTICIPATION_REQUIRED` |
+| POST `/debates/{id}/leave` | `410 PARTICIPATION_REQUIRED` yalnız LIVE/SCHEDULED debate içindeki participant kontrolünde; diğer durumda işlem no-op ve `200` döner |
+| DELETE `/debates/{id}/kick/{userId}` | `400 DEBATE_NOT_FOUND`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `416 CREATOR_ROLE_PROTECTED` |
+| POST `/debates/{id}/unkick/{userId}` | `400 DEBATE_NOT_FOUND`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `413 PARTICIPANT_NOT_KICKED` |
+| POST `/debates/{id}/moderator/{userId}` | `400 DEBATE_NOT_FOUND`, `405 CREATOR_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `414 PARTICIPANT_STATE_INVALID` |
+| DELETE `/debates/{id}/moderator/{userId}` | `400 DEBATE_NOT_FOUND`, `405 CREATOR_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `414 PARTICIPANT_STATE_INVALID` |
+| PATCH `/debates/{id}/side/{userId}` | `400 DEBATE_NOT_FOUND`, `404 DEBATE_CAPACITY_REACHED`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `414 PARTICIPANT_STATE_INVALID` |
 
-CLUB visibility ve club membership hataları için `12-clubs.md` ve `08-error-codes.md` içindeki `423–427` aralığına bakın.
+CLUB visibility ve club membership hataları için `05-clubs.md` ile `01-error-codes.md` içindeki user-service `330–333` ve debate-service `420–423` kodlarına bakın.
 
 Detay: Swagger → Debate Participant

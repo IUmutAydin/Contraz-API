@@ -61,7 +61,7 @@ OAuth sign-in request'indeki `authorizationCode` alanı opsiyoneldir. Hesap silm
 
 ### Yeni hesap onboarding'i
 
-Kullanıcıya ait `(provider, subject)` henüz kayıtlı değilse sign-in isteği `ACCOUNT_PENDING_ONBOARDING` (`businessErrorCode: 308`) ile sonuçlanır. Bu cevap kalıcı pending kullanıcı veya onboarding session oluşturmaz. İstemci onboarding ekranını açar ve henüz geçerli olan kimlik kanıtıyla şu endpoint'i çağırır:
+Kullanıcıya ait `(provider, subject)` henüz kayıtlı değilse sign-in isteği `ACCOUNT_PENDING_ONBOARDING` (`code`, `businessErrorCode: 308`, HTTP 409) ile sonuçlanır. Bu cevap kalıcı pending kullanıcı veya onboarding session oluşturmaz. İstemci onboarding ekranını açar ve henüz geçerli olan kimlik kanıtıyla şu endpoint'i çağırır:
 
 `POST /api/v1/auth/oauth/onboarding`
 
@@ -105,21 +105,21 @@ Başarılı onboarding kullanıcıyı doğrudan aktive eder ve access/refresh to
 
 ### Giriş hatalarının istemcide ele alınması
 
-API hata zarfındaki `businessErrorCode` alanına göre yönlendirme yapın; `message` alanını programatik karar için kullanmayın.
+API hata zarfındaki stabil `code` alanına göre yönlendirme yapın; numeric `businessErrorCode` servis kataloğunda ek referanstır. `message` alanını programatik karar veya yerelleştirilmiş kullanıcı metni olarak kullanmayın.
 
-| `businessErrorCode` | Anlamı | İstemci davranışı |
-|---:|---|---|
-| 308 | `ACCOUNT_PENDING_ONBOARDING` | Profil onboarding ekranını açın. |
-| 312 | `AUTH_METHOD_CONFLICT` | Bu e-posta başka giriş yöntemiyle kayıtlı olabilir. Hesapları otomatik bağlamayın; kullanıcıya mevcut giriş yöntemini kullanmasını anlatın. |
-| 313 | `PROVIDER_EMAIL_UNVERIFIED` | Doğrulanmış e-posta sağlayan bir hesapla tekrar giriş isteyin. |
-| 314 | `PROVIDER_EMAIL_REQUIRED` | E-posta claim'i alınabilen bir provider hesabıyla tekrar giriş isteyin. |
-| 315 | `PROVIDER_TOKEN_INVALID` | Provider girişini yeniden başlatıp yeni token ve nonce alın. |
-| 318 | `OAUTH_PROVIDER_CONFIGURATION_INVALID` | Sunucu yapılandırma hatasıdır; kullanıcıya genel hata gösterin. |
-| 319, 357 | Provider anahtarlarına erişilemiyor veya provider geçici olarak kullanılamıyor | Kullanıcıya geçici hata gösterin; eski authorization code'u tekrar kullanmayın. |
-| 360 | AGE_REQUIREMENT_NOT_MET | Bu hesap için onboarding/giriş yapılamaz; destek veya hesap silme yolunu gösterin. |
-| 361 | LEGAL_DOCUMENTS_UNAVAILABLE | Sunucu belge yapılandırmasını tamamlamalıdır; yeniden deneme önerebilirsiniz. |
-| 362 | LEGAL_DOCUMENT_VERSION_MISMATCH | Güncel belge metaverisini yeniden alın ve yeni sürümleri gösterin. |
-| 363 | LEGAL_ACCEPTANCE_REQUIRED | Her iki belge için açık kabul isteyin. |
+| `code` (`businessErrorCode`) | Anlamı | İstemci davranışı |
+|---|---|---|
+| `ACCOUNT_PENDING_ONBOARDING` (`308`) | Yeni provider identity | Profil, yaş ve legal kabul bilgilerini alıp onboarding endpoint'ini çağırın. |
+| `AUTH_METHOD_CONFLICT` (`312`) | Aynı email başka auth yöntemiyle kayıtlı | Hesapları otomatik bağlamayın; kullanıcıya kayıtlı giriş yöntemini kullanmasını anlatın. |
+| `PROVIDER_EMAIL_UNVERIFIED` (`313`) | Provider email doğrulanmamış | Doğrulanmış email sağlayan provider hesabıyla yeniden giriş isteyin. |
+| `PROVIDER_EMAIL_REQUIRED` (`314`) | Provider email claim'i yok | Email claim'i olan provider hesabı seçmesini isteyin. |
+| `PROVIDER_TOKEN_INVALID` (`315`) | Kimlik kanıtı geçersiz veya süresi dolmuş | Provider girişini yeniden başlatıp yeni token ve nonce alın. |
+| `OAUTH_PROVIDER_CONFIGURATION_INVALID` (`318`) | Sunucu yapılandırma hatası | Genel hata gösterin; otomatik tekrarlamayın. |
+| `OAUTH_PROVIDER_KEYS_UNAVAILABLE` (`319`), `OAUTH_PROVIDER_UNAVAILABLE` (`357`) | Provider anahtarları veya provider geçici olarak kullanılamıyor | Geçici hata gösterin; eski authorization code'u tekrar kullanmayın. |
+| `AGE_REQUIREMENT_NOT_MET` (`360`) | Hesap 18+ şartını karşılamıyor | Onboarding'i durdurun; doğum tarihini değiştirmeye yönlendirmeyin. |
+| `LEGAL_DOCUMENTS_UNAVAILABLE` (`361`) | Güncel belge metadata'sı sunucuda hazır değil | Yeni hesap onboarding'ini durdurun; hardcoded/önbellekteki eski belgeyle tekrar denemeyin. |
+| `LEGAL_DOCUMENT_VERSION_MISMATCH` (`362`) | Formdaki sürüm/locale artık güncel değil | Güncel metadata'yı yeniden alın ve kullanıcıdan iki belgeyi yeniden kabul etmesini isteyin. |
+| `LEGAL_ACCEPTANCE_REQUIRED` (`363`) | Zorunlu kabul eksik | Eksik belgeyi açık onaylatın ve isteği yeniden gönderin. |
 
 E-posta eşleşmesi hesap bağlama izni değildir. İlk sürümde otomatik veya kullanıcı tarafından başlatılan hesap bağlama/birleştirme yoktur.
 
@@ -145,13 +145,13 @@ Google için `authorizationCode` alanına yeniden doğrulama sırasında native 
 
 `204 No Content` cevabı yerel hesap silme işleminin tamamlandığını gösterir. Provider token revoke işlemi sunucu tarafında kuyruklanıp yeniden denenir; istemci provider token'ını kendisi saklamaz veya revoke job'ını yönetmez. Başarıdan sonra istemcideki uygulama access/refresh token'larını ve kullanıcı oturumunu temizleyin.
 
-Silme hataları:
+Silme hatalarında `code` ile yönlendirme yapın; numeric `businessErrorCode` servis kataloğu referansıdır.
 
-| `businessErrorCode` | İstemci davranışı |
-|---:|---|
-| 355 `OAUTH_DELETION_PROOF_REQUIRED` | Provider ile yeniden doğrulatıp yeni nonce ve authorization code alın. |
-| 356 `OAUTH_DELETION_IDENTITY_MISMATCH` | Silme işlemini durdurun; doğru mevcut hesapla yeniden doğrulama isteyin. |
-| 357 `OAUTH_PROVIDER_UNAVAILABLE` | Kullanıcıya geçici hata gösterin; eski tek kullanımlık kodu tekrar göndermek yerine gerektiğinde yeniden doğrulatın. |
+| `code` (`businessErrorCode`) | İstemci davranışı |
+|---|---|
+| `OAUTH_DELETION_PROOF_REQUIRED` (`355`) | Provider ile yeniden doğrulatıp yeni nonce ve authorization code alın. |
+| `OAUTH_DELETION_IDENTITY_MISMATCH` (`356`) | Silme işlemini durdurun; doğru mevcut hesapla yeniden doğrulama isteyin. |
+| `OAUTH_PROVIDER_UNAVAILABLE` (`357`) | Kullanıcıya geçici hata gösterin; eski tek kullanımlık kodu tekrar göndermek yerine gerektiğinde yeniden doğrulatın. |
 
 ## Gizli değerler ve istemci sınırı
 

@@ -127,14 +127,14 @@ Banner metadata'sı file-service'teki `club_banner_metadata` tablosunda tutulur.
 
 Confirm response içindeki `bannerUrl`, public CDN URL'idir ve `?v={updatedAt}` query parametresini taşır. `Cache-Control: public, max-age=31536000, immutable` değeri upload response'undaki `cacheControl` alanından alınarak doğrudan S3 PUT isteğinde gönderilmelidir. Client her istekte yeni timestamp üretmemelidir; yeni `v` yalnız confirm sonrası oluşan güncel URL ile gelir.
 
-Silme endpoint'i `204 No Content` döner, metadata'yı soft-delete eder ve `ClubBannerDeletedEvent` ile user-service'teki `Club.bannerRef` alanının `null` yapılmasını sağlar. Profile picture endpoint'leri, cache header'ı ve event payload'ları için [`06-file-upload.md`](06-file-upload.md) esas alınmalıdır.
+Silme endpoint'i `204 No Content` döner, metadata'yı soft-delete eder ve `ClubBannerDeletedEvent` ile user-service'teki `Club.bannerRef` alanının `null` yapılmasını sağlar. Profile picture endpoint'leri, cache header'ı ve event payload'ları için [`09-file-upload.md`](09-file-upload.md) esas alınmalıdır.
 
-Detay: [`06-file-upload.md`](06-file-upload.md)
+Detay: [`09-file-upload.md`](09-file-upload.md)
 
 ## İlgili hata kodları
 
-- user-service: `312–315` Club ve membership hataları
-- debate-service: `423–427` Club erişimi, scope, immutable club id ve synchronization hataları
-- file-service: `500–508`; ortak file hataları profile picture ve club banner için aynıdır, `504` club manager erişimidir
+- user-service: `330–333` (`CLUB_NOT_FOUND`, `CLUB_ACCESS_FORBIDDEN`, `MEMBERSHIP_NOT_FOUND`, `MEMBERSHIP_CONFLICT`)
+- debate-service: `420–423` (`CLUB_NOT_FOUND`, `CLUB_ACCESS_FORBIDDEN`, `CLUB_SCOPE_INVALID`, `CLUB_ID_IMMUTABLE`)
+- file-service: `500–504` dosya hataları; Club banner yetkisi için `510 CLUB_ACCESS_FORBIDDEN`
 
-Tam tablo: [`08-error-codes.md`](08-error-codes.md)
+Tam tablo: [`01-error-codes.md`](01-error-codes.md)

@@ -6,7 +6,7 @@
 
 Client STOMP üzerinden sunucuya hiçbir mesaj göndermez — **server-push-only** mimarisi. Bir REST isteği başarılı olunca sunucu `/topic/debate/{id}` kanalına event yazar, tüm aboneler güncellenir.
 
-WS protokol detayı (CONNECT, SUBSCRIBE, envelope): `09-websocket.md`
+WS protokol detayı (CONNECT, SUBSCRIBE, envelope): `10-websocket.md`
 
 ## Yetki Matrisleri
 
@@ -258,28 +258,25 @@ GET .../reactions → MongoDB'den kesin sonuç
 
 ## Error Code Numaraları
 
-Açıklamalar: `08-error-codes.md`. Burada sadece numaralar + isim:
+Tablo endpoint'e özgü domain hatalarını listeler. Geçersiz request/body alanları için debate-service `490 VALIDATION_ERROR`, geçersiz parametre için `493 INVALID_PARAMETER`; Gateway auth için `700 AUTHENTICATION_REQUIRED`/`701 INVALID_TOKEN` gelebilir. Client dallanmalarını `code` ile yapın. Tam katalog ve kullanıcı davranışı: [01-error-codes.md](01-error-codes.md).
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /debates/{id}/chat | 400 DEBATE_NOT_FOUND, 410 PARTICIPATION_REQUIRED |
-| PUT /debates/{id}/chat/{msgId} | 400, 430 CONTENT_OWNER_REQUIRED, 432 MESSAGE_NOT_FOUND |
-| DELETE /debates/{id}/chat/{msgId} | 400, 430 CONTENT_OWNER_REQUIRED, 432 MESSAGE_NOT_FOUND |
-| POST /debates/{id}/argument | 400, 410 PARTICIPATION_REQUIRED, 415 OBSERVER_ACTION_FORBIDDEN |
-| PUT /debates/{id}/argument/{argId} | 400, 430 CONTENT_OWNER_REQUIRED, 431 ARGUMENT_NOT_FOUND |
-| DELETE /debates/{id}/argument/{argId} | 400, 430 CONTENT_OWNER_REQUIRED, 431 ARGUMENT_NOT_FOUND |
-| POST /debates/{id}/argument/{argId}/react | 400 validation, 433 REACTION_ALREADY_EXISTS |
-| PUT /debates/{id}/argument/{argId}/react | 400 validation, 434 REACTION_NOT_FOUND |
-| DELETE /debates/{id}/argument/{argId}/react | 434 REACTION_NOT_FOUND |
-| POST /debates/{id}/vote | 400, 440 OBSERVER_SIDE_REQUIRED, 441 VOTING_NOT_OPEN |
-| POST /debates/{id}/mvp-vote | 400 validation, 444 MVP_CANDIDATE_INELIGIBLE, 443 SELF_VOTE_FORBIDDEN, 401 DEBATE_NOT_LIVE, 410 PARTICIPATION_REQUIRED, 441 VOTING_NOT_OPEN |
-| POST /debates/{id}/vote/open | 400, 406 MANAGEMENT_PERMISSION_REQUIRED |
-| POST /debates/{id}/vote/close | 400, 406 MANAGEMENT_PERMISSION_REQUIRED |
-| GET /debates/{id}/votes | 401, 404 DEBATE_NOT_FOUND |
-| GET /debates/{id}/mvp-votes | 401, 404 DEBATE_NOT_FOUND |
-| POST /debates/{id}/end | 400, 406, 403 DEBATE_STATE_INVALID (`voteStatus=OPEN` dahil) |
-| POST /debates/{id}/cancel | 400, 406, 403 DEBATE_STATE_INVALID (yalnız SCHEDULED) |
+| GET `/debates/{id}/chat` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `432 MESSAGE_NOT_FOUND` (cursor bulunamazsa) |
+| POST `/debates/{id}/chat` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `432 MESSAGE_NOT_FOUND` (reply hedefi bulunamazsa) |
+| PUT/DELETE `/debates/{id}/chat/{msgId}` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `430 CONTENT_OWNER_REQUIRED`, `432 MESSAGE_NOT_FOUND` |
+| GET `/debates/{id}/arguments` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `431 ARGUMENT_NOT_FOUND` (cursor bulunamazsa) |
+| POST `/debates/{id}/argument` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `415 OBSERVER_ACTION_FORBIDDEN`, `431 ARGUMENT_NOT_FOUND` (reply hedefi bulunamazsa) |
+| PUT/DELETE `/debates/{id}/argument/{argId}` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `415 OBSERVER_ACTION_FORBIDDEN`, `430 CONTENT_OWNER_REQUIRED`, `431 ARGUMENT_NOT_FOUND` |
+| GET `/debates/{id}/argument/{argId}/reactions` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
+| POST `/debates/{id}/argument/{argId}/react` | `433 REACTION_ALREADY_EXISTS` |
+| PUT/DELETE `/debates/{id}/argument/{argId}/react` | `434 REACTION_NOT_FOUND` |
+| POST `/debates/{id}/vote` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `440 OBSERVER_SIDE_REQUIRED`, `441 VOTING_NOT_OPEN` |
+| POST `/debates/{id}/mvp-vote` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `441 VOTING_NOT_OPEN`, `443 SELF_VOTE_FORBIDDEN`, `444 MVP_CANDIDATE_INELIGIBLE` |
+| POST `/debates/{id}/vote/open`, `/vote/close` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `442 VOTING_STATE_INVALID` |
+| GET `/debates/{id}/votes`, `/mvp-votes` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
+| POST `/debates/{id}/end`, `/cancel` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `406 MANAGEMENT_PERMISSION_REQUIRED` |
 
 Detay: Swagger → Debate Chat, Debate Action, Debate Vote
 
-Club-scope debate'de chat, argument, reaction ve vote yetkileri participant status/side kurallarıyla aynıdır; club membership yalnız debate'e ilk katılım durumunu etkiler. Club kuralları için `12-clubs.md`.
+Club-scope debate'de chat, argument, reaction ve vote yetkileri participant status/side kurallarıyla aynıdır; club membership yalnız debate'e ilk katılım durumunu etkiler. Club kuralları için `05-clubs.md`.

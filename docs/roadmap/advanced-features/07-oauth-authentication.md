@@ -51,9 +51,9 @@
 
 ## İlgili belgeler ve kod
 
-- [OAuth mobil istemci sözleşmesi](../../api-docs/02-oauth-mobile-client-integration.md)
-- [Authentication API](../../api-docs/01-authentication.md)
-- [API hata kodları](../../api-docs/08-error-codes.md)
+- [OAuth mobil istemci sözleşmesi](../../api-docs/03-oauth-mobile-client-integration.md)
+- [Authentication API](../../api-docs/02-authentication.md)
+- [API hata kodları](../../api-docs/01-error-codes.md)
 - [18+ ve UGC öncesi yasal kabul planı](08-age-gate-and-legal-acceptance.md)
 - [OAuth controller](../../../user-service/src/main/java/com/founder/userservice/controller/oauth/OAuthAuthenticationController.java)
 - [OAuth config-server ayarları](../../../config-server/src/main/resources/configs/user-service.yml)

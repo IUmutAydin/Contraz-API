@@ -1,79 +1,83 @@
-# Contraz-API API
+# Contraz-API İstemci API Rehberi
 
-## Domain
-| Domain | Kullanım |
-|--------|----------|
-| api.contraz.app | REST API + WebSocket |
-| media.contraz.app | Dosya |
+Bu klasör mobil/web istemcilerin Gateway üzerinden çağırdığı API sözleşmelerini ve ürün akışlarını açıklar. Endpoint davranışları gerçek servis koduna göre belgelenmiştir; iş kurallarında servis kodu ve OpenAPI kataloğu source of truth'tur.
 
-## Swagger
-api.contraz.app/swagger-ui.html (dev)
+## Başlamadan önce
 
-## Servisler
-| Servis | Sorumluluk |
-|--------|------------|
-| user-service | Auth, kullanıcı/profil, social graph, Club/membership, email |
-| debate-service | Debate, Club scope, katılımcı, oy, chat, argüman, reaction, presence, voice |
-| file-service | Profil resmi ve Club banner (presigned S3) |
-| notification-service | Kalıcı notification inbox ve notification WebSocket |
+- Her ortam için uygulamanın Gateway base URL'sini kullanın. Aşağıdaki path'ler `/api/v1` altındaki Gateway path'leridir; servis portlarına doğrudan bağlanmayın.
+- Oturum gerektiren çağrılara `Authorization: Bearer <accessToken>` ekleyin. Refresh token yalnızca refresh/logout sözleşmelerinde gönderilir; access token yerine kullanılmaz.
+- Kayıt, OAuth, belge kabulü, istek/yanıt gövdeleri ve başarı durumları ilgili konu dosyalarında tanımlıdır. `204 No Content` yanıtlarında body beklemeyin; `202 Accepted` bir isteğin kabul edildiğini belirtir, daha sonra tamamlanabilecek e-posta/report işleminin anında tamamlandığını değil.
+- Client dallanmalarını hata `code` alanına göre yapın. Servise özel `businessErrorCode` destek ve log korelasyonu için yararlıdır; ortak hata biçimi ve client davranışı [01-error-codes.md](01-error-codes.md) içindedir.
+- Mobil OAuth bu sürümde Android Google ve iOS Google/Apple içindir. Web OAuth desteklenmez.
 
-## Endpoint Kategorileri
-| Kategori | Swagger Tag | Prefix | Servis | api-docs |
-|----------|-------------|--------|--------|----------|
-| Auth | Authentication | /auth/* | user-service | 01-authentication.md |
-| Mobil OAuth | OAuth Authentication | /auth/oauth/* | user-service | 02-oauth-mobile-client-integration.md |
-| Kullanıcı | User | /user/me/* | user-service | 01-authentication.md |
-| Kullanıcı Arama / Public Profil | User Profile | /users/search, /users/{id}/profile | user-service | 01-authentication.md |
-| Profil | Profile | /user/me/profile | user-service | 01-authentication.md |
-| Legal documents | Legal Documents | /auth/legal-documents/current, /user/me/legal-acceptances | user-service | 14-legal-acceptance.md |
-| Social Graph | Social Graph | /users/*, /user/me/* | user-service | 11-client-social-and-notifications.md |
-| Club | Club | /clubs/* | user-service | 12-clubs.md |
-| Debate | Debate | /debates/* (CRUD, list) | debate-service | 03-debate-lifecycle.md |
-| Debate Session | Debate Session | /debates/{id}/start\|end\|cancel | debate-service | 03-debate-lifecycle.md |
-| Katılımcı | Debate Participant | /debates/{id}/join\|invite\|... | debate-service | 04-participant-flow.md |
-| Chat | Debate Chat | /debates/{id}/chat* | debate-service | 05-interactions.md |
-| Argüman & Reaction | Debate Action | /debates/{id}/argument* | debate-service | 05-interactions.md |
-| Oylama | Debate Vote | /debates/{id}/vote* | debate-service | 05-interactions.md |
-| Voice | Voice Chat | /debates/{id}/voice/*, /debates/{id}/mic/* | debate-service | 03-debate-lifecycle.md |
-| Presence | Presence | /presence/* | debate-service | 10-presence.md |
-| Profil Resmi ve Club Banner | Profile Pictures, Club Banner | /files/profile-pictures/*, /files/clubs/* | file-service | 06-file-upload.md, 12-clubs.md |
-| Notifications | Notifications | /notifications/* | notification-service | 11-client-social-and-notifications.md |
-| Moderation | Moderation | /admin/moderation/*, /users/{id}/*/reports, /clubs/{id}/reports, /debates/{id}/*/reports | user-service, debate-service | 13-moderation-and-reporting.md |
-| WebSocket | — (Swagger'da yok) | /ws/debate, /ws/notifications | debate-service, notification-service | 09-websocket.md, 11-client-social-and-notifications.md |
+## İstemci için temel akışlar
 
-## Auth
-Parola veya mobil OAuth → uygulama access/refresh token'ları → JWT Bearer → Gateway → Header enrichment → Downstream
-Mobil OAuth: Android Google; iOS Google/Apple. Web OAuth bu sürümde desteklenmez. Giriş ve yeni hesap onboarding ayrıntıları: 02-oauth-mobile-client-integration.md.
-WebSocket: Mobil/native istemci HTTP handshake ve SockJS transport isteklerinde `Authorization: Bearer <token>` gönderir; query JWT ve STOMP CONNECT token'ı kullanılmaz.
-Detay: 09-websocket.md — Server-push-only mimarisi, client STOMP üzerinden mesaj göndermez.
+### Yeni parola hesabı
 
-## Hangi Dosyayı Ne Zaman Okumalı?
-| Senaryo | Okunacak Dosyalar |
-|---------|-------------------|
-| Parola ile auth/login | 01-authentication.md, 14-legal-acceptance.md |
-| Mobil OAuth giriş, onboarding ve hesap silme | 01-authentication.md, 02-oauth-mobile-client-integration.md, 14-legal-acceptance.md |
-| Debate oluşturma/listeleme | 03-debate-lifecycle.md |
-| Debate canlı oturum | 03 + 04 + 05 + 09 (bir kez) |
-| Katılımcı yönetimi | 04-participant-flow.md |
-| Chat/argüman/reaction | 05-interactions.md |
-| Oylama akışı | 05-interactions.md |
-| Profil resmi yükleme | 06-file-upload.md |
-| Club oluşturma/üyelik/banner | 12-clubs.md, 06-file-upload.md |
-| Voice chat | 03-debate-lifecycle.md |
-| Online/offline göstergesi | 10-presence.md |
-| WS bağlantı kurma | 09-websocket.md (bir kez) |
-| Social Graph ve profil ilişkileri | 11-client-social-and-notifications.md |
-| Notification inbox ve notification WS | 11-client-social-and-notifications.md |
-| Report oluşturma ve moderation admin akışı | 13-moderation-and-reporting.md |
-| Error handling | 08-error-codes.md (lookup) |
-| Genel kural kontrolü | 07-business-rules.md (checklist) |
+```text
+GET /auth/legal-documents/current (oturumsuz)
+  → belgeleri göster ve kullanıcıdan açık kabul al
+POST /auth/register (profil + doğum tarihi + parola + kabul bilgileri)
+  → 202 Accepted
+e-postadaki bağlantı ile hesabı etkinleştir
+POST /auth/authenticate
+  → access token + refresh token
+```
 
-## Ek Dokümanlar
-- 02-oauth-mobile-client-integration.md — Android Google ve iOS Google/Apple istemci akışları
-- 08-error-codes.md — Tüm business error code'lar + ExceptionResponse formatı
-- 09-websocket.md — WS bağlantı protokolü, server-push-only mimarisi
-- 10-presence.md — Presence (online/offline) + depletion timer
-- 11-client-social-and-notifications.md — Social Graph ve notification client sync akışları
-- 12-clubs.md — Club, club membership, club-scope debate ve banner kapsamı
-- 13-moderation-and-reporting.md — Report, evidence, admin action ve moderation notification sözleşmesi
-- 14-legal-acceptance.md — 18+ yaş kontrolü, güncel legal documents ve kullanıcı kabul API'si
+Yeni hesap için önceden kullanıcı veya oturum gerekmez. Belge metadata'sı yoksa kayıt tamamlanamaz. Ayrıntılar [04-legal-acceptance.md](04-legal-acceptance.md) ve [02-authentication.md](02-authentication.md) içindedir.
+
+### Mobil OAuth hesabı
+
+```text
+Native provider sign-in
+POST /auth/oauth/sign-in
+  ├─ 200: mevcut hesap, uygulama token'larını sakla
+  └─ 409 / ACCOUNT_PENDING_ONBOARDING: belge + profil ekranını aç
+       POST /auth/oauth/onboarding
+         → 200: yeni hesap ve uygulama token'ları
+```
+
+OAuth SDK ayarları, nonce, hata yönlendirmesi ve silme kanıtı için [03-oauth-mobile-client-integration.md](03-oauth-mobile-client-integration.md) dosyasını izleyin. Onboarding sırasında legal kabul de aynı istekte gönderilir.
+
+### Oturumlu çağrılar ve gerçek zamanlı güncellemeler
+
+Authenticated REST çağrılarında access JWT kullanılır. Debate WebSocket'inde client yalnızca subscribe eder; yazma işlemlerini REST ile yapar. Notification WebSocket'i kişisel bildirimleri iletir; REST inbox bağlantı olmasa da kullanılabilir. Bağlantı, event ve reconnect sözleşmeleri [10-websocket.md](10-websocket.md), [11-presence.md](11-presence.md) ve [12-client-social-and-notifications.md](12-client-social-and-notifications.md) içindedir.
+
+## Servis ve konu haritası
+
+| Konu | Gateway path örneği | Servis | Rehber |
+|---|---|---|---|
+| Ortak hata sözleşmesi | Tüm API'ler | Tümü | [01-error-codes.md](01-error-codes.md) |
+| Auth ve hesap/profil | `/auth/*`, `/user/me/*`, `/users/*` | user-service | [02-authentication.md](02-authentication.md) |
+| Mobil OAuth | `/auth/oauth/*` | user-service | [03-oauth-mobile-client-integration.md](03-oauth-mobile-client-integration.md) |
+| Yaş ve yasal kabul | `/auth/legal-documents/current`, `/user/me/legal-acceptances` | user-service | [04-legal-acceptance.md](04-legal-acceptance.md) |
+| Club ve membership | `/clubs/*` | user-service | [05-clubs.md](05-clubs.md) |
+| Debate CRUD, session ve voice | `/debates/*` | debate-service | [06-debate-lifecycle.md](06-debate-lifecycle.md) |
+| Debate katılımcıları | `/debates/{id}/participants*` | debate-service | [07-participant-flow.md](07-participant-flow.md) |
+| Chat, argument, reaction ve vote | `/debates/{id}/chat*`, `/argument*`, `/vote*` | debate-service | [08-interactions.md](08-interactions.md) |
+| Profil resmi ve Club banner | `/files/*` | file-service | [09-file-upload.md](09-file-upload.md) |
+| Debate ve notification WebSocket | `/ws/debate`, `/ws/notifications` | debate-service, notification-service | [10-websocket.md](10-websocket.md), [12-client-social-and-notifications.md](12-client-social-and-notifications.md) |
+| Online/offline presence | `/presence/*` | debate-service | [11-presence.md](11-presence.md) |
+| Social graph ve notification inbox | `/users/*`, `/user/me/*`, `/notifications/*` | user-service, notification-service | [12-client-social-and-notifications.md](12-client-social-and-notifications.md) |
+| Report ve admin moderation | `/admin/moderation/*`, `*/reports` | user-service, debate-service | [13-moderation-and-reporting.md](13-moderation-and-reporting.md) |
+| İş kuralları hızlı kontrolü | — | Birden çok servis | [14-business-rules.md](14-business-rules.md) |
+
+## Özelliğe göre okuma sırası
+
+| Client işi | Önce okunacak rehberler |
+|---|---|
+| Hata yakalama ve kullanıcıya gösterme | 01 Hata sözleşmesi, ardından ilgili feature rehberi |
+| Parola ile kayıt/giriş, token ve profil | 02 Auth → 04 Yasal kabul |
+| Google/Apple login ve yeni OAuth hesabı | 02 Auth → 03 Mobil OAuth → 04 Yasal kabul |
+| Club oluşturma/üyelik ve Club debate | 05 Club → 06 Debate → 07 Katılımcı |
+| Debate ekranı ve canlı oturum | 06 Debate → 07 Katılımcı → 08 Etkileşim → 10 WebSocket |
+| Mesaj, argument, reaction ve oy | 08 Etkileşim → 10 WebSocket |
+| Profil resmi veya banner | 09 Dosya yükleme; Club banner için 05 Club |
+| Social ilişkiler ve bildirimler | 12 Social/notifications → 10 WebSocket |
+| Moderation ekranı veya report gönderme | 13 Moderation → 01 Hata sözleşmesi |
+
+## Servis sınırları
+
+Client bütün senkron istekleri Gateway'e gönderir. Kafka, outbox, projection ve servisler arası event akışları backend uygulama ayrıntılarıdır; client bunları başlatmaz ve senkron tamamlanma sinyali olarak kullanmaz. İlgili endpoint'in döndürdüğü HTTP status/response client sözleşmesidir.
+
+Servis bazlı güncel endpoint/model kataloğu için projenin OpenAPI/Swagger çıktısı, bu rehberdeki iş akışları için ilgili konu dosyası kullanılmalıdır. Rehberdeki örnekler şema örneğidir; kişisel veri, token veya provider kanıtlarını loglamayın.

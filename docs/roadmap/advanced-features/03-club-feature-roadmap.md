@@ -449,4 +449,4 @@ Build ve test doğrulaması proje kuralına uygun olarak yalnızca `scripts/dev.
 4. Club soft delete mevcut Club ve debate satırlarını fiziksel olarak silmez. User-service aktif Club işlemlerinde silinmiş Club'ı dışarıda bırakır; kullanıcı hesabı silinince Club kaydı açık kalır.
 5. Ayrı Mongo `ClubDocument` yoktur. `ClubEmbed` ve Redis LIVE Club alanları yalnız id, title ve banner snapshot'ı taşır; bağımsız Club update propagation yapılmaz.
 
-Bu kararlar ve fazlar uygulanmıştır. Ayrıntılı endpoint, event, error code ve cache sözleşmeleri için `docs/api-docs/12-clubs.md` ve servis kılavuzları esas alınır.
+Bu kararlar ve fazlar uygulanmıştır. Ayrıntılı endpoint, event, error code ve cache sözleşmeleri için `docs/api-docs/05-clubs.md` ve servis kılavuzları esas alınır.

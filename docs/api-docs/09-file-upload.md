@@ -130,7 +130,7 @@ Club banner ve profile picture cleanup işlemleri tek `FileCleanupScheduler` tar
 
 ## Error code'lar
 
-Detay: [`08-error-codes.md`](08-error-codes.md)
+Detay: [`01-error-codes.md`](01-error-codes.md)
 
 | Endpoint | Error Codes |
 |----------|-------------|

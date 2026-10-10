@@ -89,6 +89,19 @@ Club management event'leri `club.events` topic'inden notification-service'e geli
 | `CLUB_MEMBER_MODERATOR_ASSIGNED` | Moderator yapılan kullanıcı |
 | `CLUB_MEMBER_MODERATOR_REMOVED` | Moderator rolü kaldırılan kullanıcı |
 
-`CLUB_MEMBER_UNKICKED`, `CLUB_MEMBER_JOINED` ve club profile create/update/delete event'leri notification consumer'ında notification oluşturmaz. Club profilinin okunması membership'den bağımsızdır; private club yalnız katılım akışını sınırlar. Club endpoint'leri ve debate CLUB scope kuralları için `12-clubs.md` esas alınmalıdır.
+`CLUB_MEMBER_UNKICKED`, `CLUB_MEMBER_JOINED` ve club profile create/update/delete event'leri notification consumer'ında notification oluşturmaz. Club profilinin okunması membership'den bağımsızdır; private club yalnız katılım akışını sınırlar. Club endpoint'leri ve debate CLUB scope kuralları için `05-clubs.md` esas alınmalıdır.
 
 Club notification data'sı event'ten gelen club id/title, membership id, user snapshot, role/status ve event'e göre actor alanlarını taşır. `recipientUserIds` client payload'ına yazılmaz.
+
+## 4. Client hata davranışı
+
+Hata dallanmalarında symbolic `code` kullanın; sayısal `businessErrorCode` servis bağlamındaki ek referanstır. Geçersiz pagination/query için user-service `393 INVALID_PARAMETER` veya `394 INVALID_REQUEST`, notification-service `693 INVALID_PARAMETER`, `690 VALIDATION_ERROR` veya `694 INVALID_REQUEST` dönebilir. Ortak response ve auth/retry yaklaşımı [01-error-codes.md](01-error-codes.md) içindedir.
+
+| İşlem | Domain hatası | Client davranışı |
+|---|---|---|
+| `POST /users/{id}/follow` | `USER_NOT_FOUND` (310), `SOCIAL_SELF_INTERACTION` (320), `SOCIAL_INTERACTION_BLOCKED` (321) | Hedef bulunmuyorsa profili yenileyin; self/blocked durumunda işlemi durdurup ilişki state'ini senkronlayın. |
+| `DELETE /users/{id}/follow`, `DELETE /users/{id}/followers`, block/unblock | `SOCIAL_SELF_INTERACTION` (320); block için ayrıca `USER_NOT_FOUND` (310) | Self interaction'ı kullanıcı eylemine çevirmeyin; başarılı `204` sonrası profil ve liste state'ini yenileyin. |
+| `PATCH /notifications/{id}/read`, `DELETE /notifications/{id}` | `NOTIFICATION_NOT_FOUND` (600) | Kayıt yoksa veya başka kullanıcının inbox'ına aitse local item'ı kaldırıp sync yapın. |
+| `GET /notifications/sync` | `INVALID_REQUEST` (694) veya `VALIDATION_ERROR` (690) | `after < before` sırasını ve `limit` değerinin 1–50 olmasını sağlayıp sync'i düzeltin. |
+
+Authenticated çağrılarda Gateway `700 AUTHENTICATION_REQUIRED`/`701 INVALID_TOKEN` veya notification-service `695 AUTHENTICATION_REQUIRED`/`696 ACCESS_DENIED` dönebilir. Token yenileme ve oturum kapatma kararı için ortak hata rehberini kullanın.

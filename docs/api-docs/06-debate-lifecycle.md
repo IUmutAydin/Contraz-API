@@ -16,7 +16,7 @@ LIVE ──(son creator/mod, 300sn)──▶ DEPLETED
 | start/end/cancel | CREATOR, MODERATOR |
 | DEPLETED | Otomatik (300sn grace period) |
 
-DEPLETED mekanizması için → Detay: 10-presence.md
+DEPLETED mekanizması için → Detay: 11-presence.md
 
 ### End ve cancel koşulları
 
@@ -33,7 +33,7 @@ format, visibility, maxParticipants (max 20, observer hariç), tags (sadece mevc
 
 ## WS Event'leri
 
-Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayınlanır. Kişisel lifecycle bildirimleri notification-service tarafından ayrı notification WebSocket'inde gönderilir. Detay: 09-websocket.md ve 11-client-social-and-notifications.md
+Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayınlanır. Kişisel lifecycle bildirimleri notification-service tarafından ayrı notification WebSocket'inde gönderilir. Detay: 10-websocket.md ve 12-client-social-and-notifications.md
 
 | Event | Tetikleyici REST |
 |-------|-----------------|
@@ -74,19 +74,19 @@ Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayı
 
 ## Error Codes
 
-Açıklamalar → Detay: 08-error-codes.md
+Tablo endpoint'e özgü domain hatalarını listeler. Body/query validation için `490 VALIDATION_ERROR` veya `493 INVALID_PARAMETER`; Gateway auth için `700 AUTHENTICATION_REQUIRED`/`701 INVALID_TOKEN` da dönebilir. Client işlem kararını `code` alanıyla vermelidir. Tam katalog: [01-error-codes.md](01-error-codes.md).
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /debates | 414 (TAG_NOT_FOUND) |
-| PUT/PATCH/DELETE /debates/{id} | 400 (DEBATE_NOT_FOUND), 405 (CREATOR_PERMISSION_REQUIRED) |
-| POST /debates/{id}/start | 400, 406 (MANAGEMENT_PERMISSION_REQUIRED), 403 (DEBATE_STATE_INVALID) |
-| POST /debates/{id}/end | 400, 409, 411 |
-| POST /debates/{id}/cancel | 400, 409, 411 |
+| POST `/debates` | `421 CLUB_ACCESS_FORBIDDEN`, `422 CLUB_SCOPE_INVALID`, `435 TAG_NOT_FOUND` |
+| PUT/PATCH `/debates/{id}` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `405 CREATOR_PERMISSION_REQUIRED`, `422 CLUB_SCOPE_INVALID`, `423 CLUB_ID_IMMUTABLE`, `435 TAG_NOT_FOUND` |
+| DELETE `/debates/{id}` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `405 CREATOR_PERMISSION_REQUIRED` |
+| GET `/debates/{id}` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
+| POST `/debates/{id}/start`, `/end`, `/cancel` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `406 MANAGEMENT_PERMISSION_REQUIRED` |
 
 Detay: Swagger → Debate, Debate Session
 
-Club modelinin, membership lifecycle'ının ve CLUB scope katılımının ayrıntıları için `12-clubs.md` dosyasına bakın.
+Club modelinin, membership lifecycle'ının ve CLUB scope katılımının ayrıntıları için `05-clubs.md` dosyasına bakın.
 
 ---
 
@@ -110,5 +110,7 @@ Debate canlı oturumunda sesli iletişim LiveKit SFU üzerinden gerçekleşir. T
 | POST /debates/{id}/mic/team | CREATOR, MODERATOR | Tüm FOR/AGAINST tarafına mic ver (OBSERVER dahil diğer taraf mute) |
 | POST /debates/{id}/mic/mute-all | CREATOR, MODERATOR | Moderator dışındakilerin hepsini sustur |
 | POST /debates/{id}/mic/grant-all | CREATOR, MODERATOR | Tüm katılımcılara mic ver (moderator dışı) |
+
+Voice endpoint'lerinde `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `450 VOICE_PROVIDER_UNAVAILABLE` ve `451 VOICE_ACTION_FORBIDDEN` domain hataları uygulanabilir. Token endpoint'i erişimi ve participant durumunu doğrular; mic yönetim uçları creator/moderator yetkisi ister. Request validation ve auth hataları için yukarıdaki ortak client kuralı geçerlidir.
 
 Detay: Swagger → Voice Chat

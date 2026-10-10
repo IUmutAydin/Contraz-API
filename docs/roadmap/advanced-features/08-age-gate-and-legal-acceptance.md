@@ -2,6 +2,7 @@
 
 - **Karar:** Asgari yaş 18; ürün kararı kesindir.
 - **Durum:** User-service backend işleri `main` branch'ine alındı; mobil istemci kapısı ve gerçek cihaz doğrulaması bekliyor.
+- **Legal belge yayın durumu:** Terms of Service ve Community Guidelines henüz yayımlanmadı. Config Server YAML'daki altı legal metadata değişkeninin fallback değeri boştur. Gerçek belgeler ve metadata hazırlanana kadar yeni parola kaydı ve yeni OAuth onboarding 361 `LEGAL_DOCUMENTS_UNAVAILABLE` ile tamamlanamaz; mevcut kullanıcı sign-in/refresh akışı legal kabul nedeniyle bloklanmaz. Deploy ortamındaki çözülmüş Config Server değerleri ayrıca doğrulanmalıdır.
 - **Etkilenen girişler:** E-posta/parola ve Android Google, iOS Google/Apple. Web OAuth bu belgenin kapsamına girmez.
 - **OAuth bağlantısı:** Sağlayıcı işleri [07-oauth-authentication.md](07-oauth-authentication.md) içinde izlenir.
 
@@ -15,7 +16,7 @@ Bu sınırın sonucu açık olmalı: mobil uygulama UGC yazımını kabul verile
 
 ### Belgeleri ve ürün davranışını hazırla
 
-- [ ] Kullanım Koşulları ve Topluluk Kuralları metinlerini yayımla; her belge için sabit sürüm, kalıcı URL, locale ve yürürlük tarihi belirle.
+- [ ] Kullanım Koşulları ve Topluluk Kuralları metinlerini yayımla; her belge için sabit sürüm, kalıcı HTTPS URL, locale ve yürürlük tarihi belirle. Ardından altı `LEGAL_*` Config Server değerini gerçek belgelerle eşleştir. Bu hazırlık yeni hesap kayıtlarını açmanın ön koşuludur.
 - [x] Kabul kayıtları hesap hard-delete sırasında user ile birlikte silinir; migration FK'si ON DELETE CASCADE davranışını izler.
 - [x] 29 Şubat doğumlu kullanıcılar için sistem kuralı, artık olmayan yıllarda 28 Şubat'ta 18 yaşın dolmasıdır; kontrol UTC takvim tarihine göre yapılır.
 

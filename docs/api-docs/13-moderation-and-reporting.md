@@ -383,7 +383,7 @@ POST /admin/moderation/users/{userId}/unban
 
 `durationMs` verilmezse doğrudan ban endpoint'i permanent ban uygular. Unban `accountLocked=false` ve `accountLockedUntil=null` yapar. Public profile ve search response'larında `accountLocked` veya `accountLockedUntil` alanı beklenmez; aktif locked kullanıcı public profilde `USER_NOT_FOUND` gibi görünür.
 
-### 5.1 Global admin ve moderator rolleri
+### 5.3 Global admin ve moderator rolleri
 
 User-service global rollerinde `ADMIN` birincil ve kalıcı yönetici rolüdür. `MODERATOR` yalnızca moderation işlemleri için kullanılan, geri alınabilir ikincil roldür. Club veya debate içindeki üyelik `MODERATOR` rolleri bundan bağımsızdır.
 
@@ -401,7 +401,7 @@ DELETE /admin/users/{userId}/roles/moderator
 
 İlk sürümde yalnız user action notification üretir. Content removal için reporter'a, club/debate sahibine veya chat/argument yazarına notification gönderilmez. Notification yalnız yaptırım uygulanan `targetUserId` hesabının inbox'ına yazılır. Mevcut backend davranışında `WARNING`, `TEMP_BAN` ve `PERMANENT_BAN` için notification üretilir.
 
-Notification transport, inbox REST ve WebSocket kuralları için [11-client-social-and-notifications.md](11-client-social-and-notifications.md) kullanılmalıdır. Moderation'a özel data modeli şöyledir:
+Notification transport, inbox REST ve WebSocket kuralları için [12-client-social-and-notifications.md](12-client-social-and-notifications.md) kullanılmalıdır. Moderation'a özel data modeli şöyledir:
 
 Envelope:
 

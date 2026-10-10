@@ -1,6 +1,6 @@
 # İş Kuralları (Quick Checklist)
 
-Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error code tabloları ilgili dosyalardadır (01-05, 07, 08).
+Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; client akışları, request/response sözleşmeleri ve hata davranışları konu dosyalarında açıklanır.
 
 ## Oy
 - Team vote (`POST /debates/{id}/vote`) için yalnız side=OBSERVER ve status=ACCEPTED katılımcı oy verebilir
@@ -101,11 +101,16 @@ Bu dosya saf kural listesidir. Akış detayları, WS event listeleri ve error co
 | mic request | ACCEPTED |
 
 ## Referanslar
-- Auth/kullanıcı: 01-authentication.md
-- Debate lifecycle: 03-debate-lifecycle.md
-- Katılımcı akışı: 04-participant-flow.md
-- Chat/argüman/reaction/oy: 05-interactions.md
-- Dosya: 06-file-upload.md
-- Error code'lar: 08-error-codes.md
-- WebSocket: 09-websocket.md
-- Presence: 10-presence.md
+- Ortak hata sözleşmesi: 01-error-codes.md
+- Auth, hesap ve profil: 02-authentication.md
+- Mobil OAuth: 03-oauth-mobile-client-integration.md
+- Yaş ve legal acceptance: 04-legal-acceptance.md
+- Club ve membership: 05-clubs.md
+- Debate lifecycle: 06-debate-lifecycle.md
+- Katılımcı akışı: 07-participant-flow.md
+- Chat/argüman/reaction/oy: 08-interactions.md
+- Dosya: 09-file-upload.md
+- WebSocket: 10-websocket.md
+- Presence: 11-presence.md
+- Social Graph ve notifications: 12-client-social-and-notifications.md
+- Moderation/report: 13-moderation-and-reporting.md

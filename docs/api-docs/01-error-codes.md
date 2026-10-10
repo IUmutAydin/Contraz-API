@@ -2,7 +2,7 @@
 
 ## Ortak response sözleşmesi
 
-Tüm HTTP servisleri ve API gateway, kendi numeric code aralığıyla aynı response şeklini kullanır. `code` localization için stabil symbolic anahtar, `businessErrorCode` ise servis bazlı numeric koddur.
+`user-service`, `debate-service`, `file-service`, `notification-service` ve API gateway kendi numeric code aralıklarıyla aynı response şeklini kullanır. `code` localization için stabil symbolic anahtar, `businessErrorCode` ise servis bazlı numeric koddur. `config-server` ve `eureka-server` şu an bu business error catalog'una dahil değildir.
 
 ```json
 {
@@ -26,6 +26,17 @@ Tüm HTTP servisleri ve API gateway, kendi numeric code aralığıyla aynı resp
 | `validationErrors` | Map<String,List<String>> | Yalnız validation response'larında alan bazlı hatalar |
 
 `title` ve `parameters` alanları yoktur. Domain exception mesajı response'a doğrudan aktarılmaz; factory her zaman error code catalog'undaki statik mesajı kullanır. Teknik ayrıntılar yalnızca loglanır.
+
+## Client hata işleme sırası
+
+1. HTTP status'u ve JSON response body'yi birlikte okuyun. Başarısız HTTP çağrılarında `code` ile feature'a özgü client davranışını seçin; `message` sabit İngilizce metindir ve lokalize kullanıcı metni olarak kullanılmamalıdır.
+2. `code` symbolic adı servisler arasında aynı hata anlamını taşır. `businessErrorCode` yalnızca ilgili servis kataloğunda benzersizdir; tek başına global anahtar olarak saklamayın. Log veya destek ekranında servis adı, `code`, numeric değer, HTTP status ve `path` birlikte yararlıdır.
+3. `validationErrors` varsa alan anahtarlarını form alanlarına eşleyin; kullanıcıya `message` metnini ham olarak göstermek yerine uygulamanın yerelleştirilmiş mesajını üretin.
+4. Kimlik doğrulama hatasında yalnızca access token'ın geçersiz/sona ermiş olması olasıysa bir kez refresh deneyin. Refresh başarısızsa yerel oturumu temizleyip login isteyin. `BAD_CREDENTIALS`, provider token hatası veya yetki reddi için refresh döngüsü başlatmayın.
+5. `409` conflict veya `428` precondition hatasında güncel kaynağı/koşulu yeniden okuyup kullanıcıdan gereken eylemi alın. Örneğin legal `362` yeni belge listesini alıp yeniden açık kabul ister; `363` eksik kabulü ister.
+6. `403` yetki/hesap/yaş kararını bildirir; aynı isteği otomatik tekrarlamayın. `429` geldiğinde isteği durdurup client'ın kontrollü bekleme/yeniden deneme davranışını uygulayın. `5xx` için genel hizmet hatası gösterin; güvenli olduğu açık olmayan yazma isteklerini otomatik tekrarlamayın.
+
+Hata gövdesi olmayan bağlantı kesintisi veya Gateway dışı proxy hataları bu katalogda olmayabilir. Client bu durumda HTTP/network katmanına göre genel hata ele almalıdır; hata mesajının her zaman `ExceptionResponse` JSON'u olacağını varsaymamalıdır.
 
 ## Swagger/OpenAPI yayını
 
@@ -54,9 +65,34 @@ Numeric değerler servisler arasında farklı olabilir; ortak symbolic code mesa
 | `AUTHENTICATION_REQUIRED` | Authentication is required |
 | `ACCESS_DENIED` | Access to this resource is denied |
 
+## Gruplandırma matrisi
+
+Numeric kod aralıkları servis ve domain bazında ayrılır. Atanmış numeric değerler client sözleşmesidir; yeni kod eklerken mevcut değerler yeniden numaralandırılmaz.
+
+| Grup | user-service | debate-service | file-service | notification-service | api-gateway |
+|---|---:|---:|---:|---:|---:|
+| Authentication, account ve OAuth identity | `300–319` | — | — | — | `700–709` |
+| Social | `320–329` | — | — | — | — |
+| Club ve membership | `330–339` | `420–429` | `510–519` | — | — |
+| Email ve outbox | `340–349` | — | — | — | — |
+| Moderation | `350–354` | `470–479` | `570–579` ayrılmış | `670–679` ayrılmış | — |
+| OAuth deletion/provider | `355–359` | — | — | — | — |
+| Yaş ve legal acceptance | `360–369` | — | — | — | — |
+| Debate | — | `400–409` | — | — | — |
+| Participant | — | `410–419` | — | — | — |
+| Content, chat ve reaction | — | `430–439` | — | — | — |
+| Vote | — | `440–449` | — | — | — |
+| Voice | — | `450–459` | — | — | — |
+| File | — | — | `500–509` | — | — |
+| Notification | — | — | — | `600–609` | — |
+| Rate limit | — | — | — | — | `710–719` |
+| Common response errors | `390–399` | `490–499` | `590–599` | `690–699` | Ayrı common bloğu yok |
+
+`570–579` ve `670–679` aralıklarında şu an enum kodu tanımlı değildir. `config-server` ve `eureka-server` için de uygulama business error catalog'u bulunmaz; bu servisler bu API kataloğunun dışında tutulur.
+
 ## user-service
 
-Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `350–359` Moderation ve OAuth silme, `360–369` Yaş ve yasal kabul, `390–399` Common.
+Kod blokları: `300–309` Authentication/account state, `310–319` User ve OAuth identity, `320–329` Social, `330–339` Club/membership, `340–349` Email/outbox, `350–354` Moderation, `355–359` OAuth deletion/provider, `360–369` Yaş ve legal acceptance, `390–399` Common.
 
 | Code | HTTP | Enum adı | Mesaj |
 |---:|---:|---|---|
@@ -68,8 +104,18 @@ Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social,
 | 305 | 401 | `REFRESH_TOKEN_INVALID` | Refresh token is invalid or expired |
 | 306 | 403 | `ACCOUNT_DISABLED` | Account is disabled |
 | 307 | 403 | `ACCOUNT_LOCKED` | Account is locked |
+| 308 | 409 | `ACCOUNT_PENDING_ONBOARDING` | OAuth onboarding is required |
+| 309 | 403 | `ACCOUNT_PENDING_ACTIVATION` | Account activation is required |
 | 310 | 404 | `USER_NOT_FOUND` | User not found |
 | 311 | 409 | `USER_ALREADY_EXISTS` | User already exists |
+| 312 | 409 | `AUTH_METHOD_CONFLICT` | An account already exists with another authentication method |
+| 313 | 401 | `PROVIDER_EMAIL_UNVERIFIED` | Provider email is not verified |
+| 314 | 400 | `PROVIDER_EMAIL_REQUIRED` | Provider email is required |
+| 315 | 401 | `PROVIDER_TOKEN_INVALID` | Provider identity token is invalid |
+| 316 | 403 | `PASSWORD_AUTHENTICATION_REQUIRED` | Password authentication is not configured for this account |
+| 317 | 500 | `USER_ROLE_NOT_CONFIGURED` | User role is not configured |
+| 318 | 500 | `OAUTH_PROVIDER_CONFIGURATION_INVALID` | OAuth provider configuration is invalid |
+| 319 | 502 | `OAUTH_PROVIDER_KEYS_UNAVAILABLE` | OAuth provider signing keys are unavailable |
 | 320 | 400 | `SOCIAL_SELF_INTERACTION` | A user cannot follow or block themselves |
 | 321 | 403 | `SOCIAL_INTERACTION_BLOCKED` | This social interaction is blocked |
 | 330 | 404 | `CLUB_NOT_FOUND` | Club not found |
@@ -77,6 +123,7 @@ Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social,
 | 332 | 404 | `MEMBERSHIP_NOT_FOUND` | Club membership not found |
 | 333 | 409 | `MEMBERSHIP_CONFLICT` | Club membership operation is not allowed |
 | 340 | 500 | `EMAIL_SEND_FAILED` | Failed to send email |
+| 341 | 500 | `OUTBOX_PAYLOAD_SERIALIZATION_FAILED` | Failed to create event payload |
 | 350 | 404 | `MODERATION_REPORT_NOT_FOUND` | Moderation report not found |
 | 351 | 400 | `MODERATION_ACTION_INVALID` | Moderation action is invalid |
 | 352 | 400 | `MODERATION_REPORT_STATE_INVALID` | Moderation report state is invalid |
@@ -147,7 +194,7 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 
 ## file-service
 
-Kod blokları: `500–509` File, `510–519` Club, `590–599` Common. File-service moderation cleanup için client'a özel moderation business code yoktur; cleanup event'i idempotent çalışır.
+Kod blokları: `500–509` File, `510–519` Club, `570–579` Moderation (ayrılmış), `590–599` Common. File-service moderation cleanup için client'a özel moderation business code yoktur; cleanup event'i idempotent çalışır.
 
 | Code | HTTP | Base class | Enum adı | Mesaj |
 |---:|---:|---|---|---|
@@ -167,7 +214,7 @@ Kod blokları: `500–509` File, `510–519` Club, `590–599` Common. File-serv
 
 ## notification-service
 
-Kod blokları: `600–609` Notification, `690–699` Common. Notification moderation consumer'ı client'a moderation business code üretmez; bilinmeyen veya eksik kararları yok sayar.
+Kod blokları: `600–609` Notification, `670–679` Moderation (ayrılmış), `690–699` Common. Notification moderation consumer'ı client'a moderation business code üretmez; bilinmeyen veya eksik kararları yok sayar.
 
 | Code | HTTP | Base class | Enum adı | Mesaj |
 |---:|---:|---|---|---|
