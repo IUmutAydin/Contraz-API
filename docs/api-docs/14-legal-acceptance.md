@@ -58,11 +58,38 @@ Kayıt ve OAuth onboarding doğum tarihini de 18+ kontrolünden geçirir. 18 ya�
 
 `GET /user/me/legal-acceptances` authenticated endpoint'i her iki güncel belge için `accepted`, `acceptedAt` ve güncel belge metaverisini döndürür. Kullanıcı sürümü daha önce kabul etmediyse `accepted: false`, `acceptedAt: null` gelir.
 
+Örnek yanıt:
+
+```json
+[
+  {
+    "documentKey": "TERMS_OF_SERVICE",
+    "version": "2026-10-10",
+    "url": "https://example.com/terms",
+    "locale": "tr-TR",
+    "effectiveAt": "2026-10-10",
+    "accepted": false,
+    "acceptedAt": null
+  },
+  {
+    "documentKey": "COMMUNITY_GUIDELINES",
+    "version": "2026-10-10",
+    "url": "https://example.com/community-guidelines",
+    "locale": "tr-TR",
+    "effectiveAt": "2026-10-10",
+    "accepted": true,
+    "acceptedAt": "2026-10-10T08:30:00Z"
+  }
+]
+```
+
 `POST /user/me/legal-acceptances` authenticated endpoint'i aynı `legalAcceptance` gövdesini alır ve `204 No Content` döndürür. Aynı belge sürümü ve locale tekrar gönderilirse işlem idempotenttir; yeni bir sürüm için yeni kabul satırı eklenir.
 
 ## Oturum yaşı kontrolü
 
 Parola/OAuth login ve refresh, kayıtlı doğum tarihinin 18+ şartını karşılamasını kontrol eder. Şart karşılanmazsa `AGE_REQUIREMENT_NOT_MET` (360, 403) döner ve yeni token üretilmez. Yeni uygulama yayını öncesinde eski kullanıcı oturumlarını boşaltma adımı yoktur.
+
+Yaş eşiği UTC takvim tarihine göre hesaplanır; 29 Şubat doğumlu kullanıcı artık yıllarda 28 Şubat'ta 18 yaşını doldurmuş sayılır. `PUT /user/me` doğum tarihinin 18+ şartını karşılamasını ister. `PATCH /user/me` içinde `birthDate` gönderilmişse aynı kontrol yapılır; reddedilen güncelleme kaydedilmez. Bu kontroller mevcut hesapları otomatik silmez.
 
 ## İstemci UGC akışı ve sınır
 

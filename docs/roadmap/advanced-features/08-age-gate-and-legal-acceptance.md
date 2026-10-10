@@ -1,13 +1,13 @@
 # 08 — 18+ Yaş Kapısı ve UGC Öncesi Yasal Kabul
 
 - **Karar:** Asgari yaş 18; ürün kararı kesindir.
-- **Durum:** User-service backend işleri bu feature branch'te uygulandı; mobil istemci kapısı ayrı client çalışması olarak bekliyor.
+- **Durum:** User-service backend işleri `main` branch'ine alındı; mobil istemci kapısı ve gerçek cihaz doğrulaması bekliyor.
 - **Etkilenen girişler:** E-posta/parola ve Android Google, iOS Google/Apple. Web OAuth bu belgenin kapsamına girmez.
 - **OAuth bağlantısı:** Sağlayıcı işleri [07-oauth-authentication.md](07-oauth-authentication.md) içinde izlenir.
 
 ## Uygulama yaklaşımı
 
-Kapsamı mevcut user-service kayıt ve OAuth akışlarına kabul/yaş doğrulaması eklemek ve mobil istemcide UGC öncesi zorunlu ekranı uygulamakla sınırlı tut. Backend bu branch'te JWT claim'leri, Gateway header/filter sözleşmesi ve debate/file servislerinin yetkilendirmesi değiştirilmeden uygulanmıştır.
+Kapsamı mevcut user-service kayıt ve OAuth akışlarına kabul/yaş doğrulaması eklemek ve mobil istemcide UGC öncesi zorunlu ekranı uygulamakla sınırlı tut. Backend işi JWT claim'leri, Gateway header/filter sözleşmesi ve debate/file servislerinin yetkilendirmesi değiştirilmeden tamamlandı.
 
 Bu sınırın sonucu açık olmalı: mobil uygulama UGC yazımını kabul verilene kadar engeller; debate-service ve file-service doğrudan API çağrısında kabul durumunu doğrulayamaz. İstemci kontrolü değiştirilebilir/bypass edilebilir. Daha sonra tüm API istemcilerine karşı kesin sunucu enforcement istenirse, bunu ayrı kapsam olarak ele alıp event projeksiyonu veya auth-context değişikliği değerlendirilmelidir.
 
@@ -42,11 +42,11 @@ Bu sınırın sonucu açık olmalı: mobil uygulama UGC yazımını kabul verile
 ### Açılış ve doğrulama
 
 - [ ] Yeni kullanıcı, mevcut password kullanıcısı, Google/Apple OAuth kullanıcısı ve belge sürümü değişmiş kullanıcı akışlarını test/staging ortamında doğrula.
-- [ ] Yaş sınırını 18. doğum gününden bir gün önce, doğum gününde, gelecek tarihte ve 29 Şubat politikasında doğrula.
-- [ ] Yaş reddinde hiçbir kullanıcı/identity/token/outbox/mail yan etkisi kalmadığını; eski veya değiştirilmiş belge sürümünün kaydedilmediğini doğrula.
+- [x] Unit testlerde 18. doğum gününden bir gün önce, doğum gününde, gelecek tarih ve 29 Şubat sınırı doğrulandı.
+- [x] Unit/integration testlerde yaş reddinde hesap, identity, token ve outbox yazımları; eski belge sürümünde kabul kaydı engellendi.
 - [ ] Mobil uygulamada kabul edilmeden UGC API çağrısı gönderilmediğini ve kabulden sonra ekranın/işlemin açıldığını doğrula.
 - [x] Uygulama henüz yayında olmadığından eski refresh oturumlarını iptal etme veya mevcut access token ömrünü bekleme adımı uygulanmayacak; V8 ve istemci kapısı ilk kullanıcılar alınmadan önce birlikte yayımlanmalı. Küçük yaşta hesap otomatik silinmez; destek ve hesap silme yolu korunur.
-- [x] user-service unit ve integration paketleri scripts/dev.sh üzerinden çalıştırıldı: 268 unit ve 87 integration testi geçti.
+- [x] `scripts/dev.sh test user-service` ve `scripts/dev.sh test-it user-service` geçti: 268 unit ve 87 integration testi.
 - [ ] Gerçek Android/iOS cihazlarında kayıt, yeniden kabul ve UGC kapısı akışlarını doğrula.
 
 ## Bu kapsamın dışında
