@@ -65,6 +65,8 @@ Kullanıcıya ait `(provider, subject)` henüz kayıtlı değilse sign-in isteğ
 
 `POST /api/v1/auth/oauth/onboarding`
 
+Onboarding'den önce GET /api/v1/auth/legal-documents/current ile güncel belge bağlantılarını ve sürümlerini alın. Kullanıcı Terms of Service ve Community Guidelines belgelerini ayrı ayrı görüp açıkça kabul ettikten sonra bu değerleri onboarding isteğine ekleyin. OAuth onboarding de 18+ yaş şartını uygular.
+
 ```json
 {
   "provider": "APPLE",
@@ -73,7 +75,21 @@ Kullanıcıya ait `(provider, subject)` henüz kayıtlı değilse sign-in isteğ
   "firstName": "Ada",
   "lastName": "Yılmaz",
   "userName": "ada_yilmaz",
-  "birthDate": "2000-05-20"
+  "birthDate": "2000-05-20",
+  "legalAcceptance": {
+    "documents": [
+      {
+        "documentKey": "TERMS_OF_SERVICE",
+        "version": "2026-10-10",
+        "locale": "tr-TR"
+      },
+      {
+        "documentKey": "COMMUNITY_GUIDELINES",
+        "version": "2026-10-10",
+        "locale": "tr-TR"
+      }
+    ]
+  }
 }
 ```
 
@@ -82,7 +98,7 @@ Onboarding alanları:
 - `firstName`: 2-50 karakter.
 - `lastName`: 2-50 karakter.
 - `userName`: 3-30 karakter; yalnızca ASCII harf, rakam ve `_` kullanılır.
-- `birthDate`: geçmiş bir tarih, `YYYY-MM-DD` biçiminde.
+- `birthDate`: geçmiş bir tarih ve kullanıcının en az 18 yaşında olması gerekir (`YYYY-MM-DD`).
 - `authorizationCode`: opsiyoneldir ve giriş/onboarding sırasında backend tarafından kullanılmaz.
 
 Başarılı onboarding kullanıcıyı doğrudan aktive eder ve access/refresh token çifti döndürür. Kullanıcı adı başkası tarafından alınmışsa uygun hata kodunu gösterin ve yeni kullanıcı adı aldırın.
@@ -100,6 +116,10 @@ API hata zarfındaki `businessErrorCode` alanına göre yönlendirme yapın; `me
 | 315 | `PROVIDER_TOKEN_INVALID` | Provider girişini yeniden başlatıp yeni token ve nonce alın. |
 | 318 | `OAUTH_PROVIDER_CONFIGURATION_INVALID` | Sunucu yapılandırma hatasıdır; kullanıcıya genel hata gösterin. |
 | 319, 357 | Provider anahtarlarına erişilemiyor veya provider geçici olarak kullanılamıyor | Kullanıcıya geçici hata gösterin; eski authorization code'u tekrar kullanmayın. |
+| 360 | AGE_REQUIREMENT_NOT_MET | Bu hesap için onboarding/giriş yapılamaz; destek veya hesap silme yolunu gösterin. |
+| 361 | LEGAL_DOCUMENTS_UNAVAILABLE | Sunucu belge yapılandırmasını tamamlamalıdır; yeniden deneme önerebilirsiniz. |
+| 362 | LEGAL_DOCUMENT_VERSION_MISMATCH | Güncel belge metaverisini yeniden alın ve yeni sürümleri gösterin. |
+| 363 | LEGAL_ACCEPTANCE_REQUIRED | Her iki belge için açık kabul isteyin. |
 
 E-posta eşleşmesi hesap bağlama izni değildir. İlk sürümde otomatik veya kullanıcı tarafından başlatılan hesap bağlama/birleştirme yoktur.
 

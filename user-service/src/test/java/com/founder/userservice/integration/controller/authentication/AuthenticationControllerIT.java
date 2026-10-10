@@ -12,6 +12,7 @@ import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
 import com.founder.userservice.repository.authentication.TokenRepository;
+import com.founder.userservice.repository.legal.LegalAcceptanceRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -30,10 +31,13 @@ class AuthenticationControllerIT extends BaseIT {
     TokenRepository tokenRepository;
     @Autowired
     RefreshTokenRepository refreshTokenRepository;
+    @Autowired
+    LegalAcceptanceRepository legalAcceptanceRepository;
 
     @Test
     void register_validRequest_returns202() throws Exception {
-        var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
+        var request = registrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15),
+                "john@example.com", "Password123!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -50,12 +54,15 @@ class AuthenticationControllerIT extends BaseIT {
         var token = tokenRepository.findByUserIdAndTypeAndStatus(
                 user.get().getId(), TokenType.ACTIVATION, TokenStatus.PENDING);
         assertThat(token).isNotEmpty();
+        assertThat(legalAcceptanceRepository.findAllByUser_IdOrderByAcceptedAtDesc(user.get().getId()))
+                .hasSize(2);
     }
 
     @Test
     void register_duplicateEmail_returns409() throws Exception {
         saveUser("john@example.com", "John", "Doe");
-        var request = new RegistrationRequest("Jane", "Doe", "janedoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password456!");
+        var request = registrationRequest("Jane", "Doe", "janedoe", LocalDate.of(1995, 5, 15),
+                "john@example.com", "Password456!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -67,12 +74,47 @@ class AuthenticationControllerIT extends BaseIT {
 
     @Test
     void register_invalidEmail_returns400() throws Exception {
-        var request = new RegistrationRequest("John", "Doe", "johndoe2", LocalDate.of(1995, 5, 15), "not-an-email", "Password123!");
+        var request = registrationRequest("John", "Doe", "johndoe2", LocalDate.of(1995, 5, 15),
+                "not-an-email", "Password123!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void register_underageUser_returns403WithoutCreatingAccount() throws Exception {
+        var request = registrationRequest("Young", "User", "young_user",
+                LocalDate.now().minusYears(18).plusDays(1), "young@example.com", "Password123!");
+
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AGE_REQUIREMENT_NOT_MET"));
+
+        assertThat(userRepository.findByEmail("young@example.com")).isEmpty();
+        assertThat(tokenRepository.findAll()).isEmpty();
+        assertThat(legalAcceptanceRepository.findAll()).isEmpty();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM outbox_events", Integer.class)).isZero();
+    }
+
+    @Test
+    void register_withoutLegalAcceptance_returns428WithoutCreatingAccount() throws Exception {
+        var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15),
+                "john@example.com", "Password123!");
+
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.code").value("LEGAL_ACCEPTANCE_REQUIRED"));
+
+        assertThat(userRepository.findByEmail("john@example.com")).isEmpty();
+        assertThat(tokenRepository.findAll()).isEmpty();
+        assertThat(legalAcceptanceRepository.findAll()).isEmpty();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM outbox_events", Integer.class)).isZero();
     }
 
     @Test
@@ -105,6 +147,21 @@ class AuthenticationControllerIT extends BaseIT {
     }
 
     @Test
+    void authenticate_underageUser_returns403WithoutCreatingRefreshToken() throws Exception {
+        var user = saveUser("underage-login@example.com", "Underage", "User");
+        user.setBirthDate(LocalDate.now().minusYears(18).plusDays(1));
+        userRepository.save(user);
+
+        mockMvc.perform(post("/auth/authenticate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new AuthenticationRequest("underage-login@example.com", "Password123!"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AGE_REQUIREMENT_NOT_MET"));
+
+        assertThat(refreshTokenRepository.findAll()).isEmpty();
+    }
+
+    @Test
     void authenticate_nonexistentEmail_returns401() throws Exception {
         var request = new AuthenticationRequest("nobody@example.com", "Password123!");
 
@@ -130,6 +187,25 @@ class AuthenticationControllerIT extends BaseIT {
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
         String newRefreshToken = body.get("refreshToken").asText();
         assertThat(newRefreshToken).isNotEqualTo(rt);
+    }
+
+    @Test
+    void refreshToken_underageUser_returns403AndKeepsOriginalTokenPending() throws Exception {
+        var refreshToken = authenticateAndGetRefreshToken("underage-refresh@example.com", "Underage", "Refresh");
+        var user = userRepository.findByEmail("underage-refresh@example.com").orElseThrow();
+        user.setBirthDate(LocalDate.now().minusYears(18).plusDays(1));
+        userRepository.save(user);
+
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new RefreshTokenRequest(refreshToken))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AGE_REQUIREMENT_NOT_MET"));
+
+        var storedToken = refreshTokenRepository
+                .findByTokenAndStatus(refreshToken, TokenStatus.PENDING).orElseThrow();
+        assertThat(storedToken.getStatus()).isEqualTo(TokenStatus.PENDING);
+        assertThat(refreshTokenRepository.findAll()).hasSize(1);
     }
 
     @Test
@@ -209,7 +285,8 @@ class AuthenticationControllerIT extends BaseIT {
 
     @Test
     void activateAccount_validToken_returns200() throws Exception {
-        var request = new RegistrationRequest("John", "Doe", "johndoe3", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
+        var request = registrationRequest("John", "Doe", "johndoe3", LocalDate.of(1995, 5, 15),
+                "john@example.com", "Password123!");
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -337,5 +414,16 @@ class AuthenticationControllerIT extends BaseIT {
 
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
         return body.get("refreshToken").asText();
+    }
+
+    private RegistrationRequest registrationRequest(
+            String firstName,
+            String lastName,
+            String userName,
+            LocalDate birthDate,
+            String email,
+            String password) {
+        return new RegistrationRequest(firstName, lastName, userName, birthDate, email, password,
+                currentLegalAcceptanceRequest());
     }
 }

@@ -22,6 +22,8 @@ import com.founder.userservice.repository.profile.UserProfileRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.security.JwtService;
 import com.founder.userservice.service.email.EmailService;
+import com.founder.userservice.service.legal.LegalAcceptanceService;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,11 +58,16 @@ public class AuthenticationService {
     private final RefreshTokenService refreshTokenService;
     private final OutboxHelper outboxHelper;
     private final EventMapper eventMapper;
+    private final MinimumAgePolicy minimumAgePolicy;
+    private final LegalAcceptanceService legalAcceptanceService;
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @Transactional
     public void register(RegistrationRequest request) {
+        minimumAgePolicy.requireAdult(request.birthDate());
+        var acceptedDocuments = legalAcceptanceService.validateCurrentAcceptance(request.legalAcceptance());
+
         if (userRepository.existsByEmail(request.email())) {
             throw new UserException(USER_ALREADY_EXISTS);
         }
@@ -84,6 +91,7 @@ public class AuthenticationService {
 
         userRepository.save(user);
         userProfileRepository.save(UserProfile.builder().user(user).build());
+        legalAcceptanceService.recordAcceptedDocuments(user, acceptedDocuments);
         generateAndSendToken(user, ACTIVATION);
         outboxHelper.saveOutbox(String.valueOf(user.getId()), "user", EventType.USER_CREATED,
                 eventMapper.toUserCreatedEvent(user));
@@ -104,11 +112,13 @@ public class AuthenticationService {
         );
 
         var user = (User) auth.getPrincipal();
+        minimumAgePolicy.requireAdult(user.getBirthDate());
         return createSession(user);
     }
 
     @Transactional
     public AuthenticationResponse authenticateOAuth(User user) {
+        minimumAgePolicy.requireAdult(user.getBirthDate());
         if (user.getAccountStatus() == AccountStatus.PENDING_ACTIVATION) {
             throw new AuthenticationException(ACCOUNT_PENDING_ACTIVATION);
         }

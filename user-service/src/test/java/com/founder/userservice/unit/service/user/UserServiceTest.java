@@ -10,6 +10,8 @@ import com.founder.userservice.entity.role.Role;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.legal.LegalException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.event.user.UserDeletedEvent;
 import com.founder.userservice.event.user.UserDeactivatedEvent;
@@ -28,6 +30,7 @@ import com.founder.userservice.repository.profile.UserProfileRepository;
 import com.founder.userservice.service.authentication.RefreshTokenService;
 import com.founder.userservice.service.email.EmailService;
 import com.founder.userservice.service.user.UserService;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -78,6 +81,8 @@ class UserServiceTest {
     private EmailService emailService;
     @Mock
     private RefreshTokenService refreshTokenService;
+    @Mock
+    private MinimumAgePolicy minimumAgePolicy;
 
     @InjectMocks
     private UserService userService;
@@ -209,6 +214,26 @@ class UserServiceTest {
     }
 
     @Test
+    void updateUser_underageBirthDateIsRejectedBeforeUpdatingUser() {
+        var user = buildUser();
+        var birthDate = LocalDate.of(2008, 10, 11);
+        var request = new UserUpdateRequest("New", "Name", "newname", birthDate, "new@example.com");
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE))
+                .thenReturn(Optional.of(user));
+        doThrow(new LegalException(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET))
+                .when(minimumAgePolicy).requireAdult(birthDate);
+
+        assertThatThrownBy(() -> userService.updateUser(1, request))
+                .isInstanceOf(LegalException.class)
+                .extracting("errorCode")
+                .isEqualTo(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET);
+
+        verify(userRepository, never()).save(any());
+        verify(userMapper, never()).updateFromRequest(any(), any());
+        verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
+    }
+
+    @Test
     void updateUser_emailConflict() {
         var user = buildUser();
         var request = new UserUpdateRequest(null, null, null, null, "other@example.com");
@@ -272,6 +297,26 @@ class UserServiceTest {
         verify(userMapper).patchFromRequest(request, user);
         verify(outboxHelper).saveOutbox(eq("1"), eq("user"),
                 eq(com.founder.userservice.entity.outbox.EventType.USER_UPDATED), any());
+    }
+
+    @Test
+    void patchUser_underageBirthDateIsRejectedBeforeUpdatingUser() {
+        var user = buildUser();
+        var birthDate = LocalDate.of(2008, 10, 11);
+        var request = new UserPatchRequest(null, null, null, birthDate);
+        when(userRepository.findByIdAndAccountStatusAndEnabledTrue(1, AccountStatus.ACTIVE))
+                .thenReturn(Optional.of(user));
+        doThrow(new LegalException(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET))
+                .when(minimumAgePolicy).requireAdult(birthDate);
+
+        assertThatThrownBy(() -> userService.patchUser(1, request))
+                .isInstanceOf(LegalException.class)
+                .extracting("errorCode")
+                .isEqualTo(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET);
+
+        verify(userRepository, never()).save(any());
+        verify(userMapper, never()).patchFromRequest(any(), any());
+        verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
     }
 
     @Test

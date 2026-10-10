@@ -51,3 +51,14 @@ app:
     read-timeout: 10s
   mail:
     from: noreply@mail.contraz.app
+  legal-documents:
+    terms-of-service:
+      version: terms-test-v1
+      url: https://docs.example.test/terms
+      locale: tr-TR
+      effective-at: 2026-01-01
+    community-guidelines:
+      version: guidelines-test-v1
+      url: https://docs.example.test/community-guidelines
+      locale: tr-TR
+      effective-at: 2026-01-01

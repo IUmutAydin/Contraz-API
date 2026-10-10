@@ -6,6 +6,7 @@ import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,7 @@ import static com.founder.userservice.exception.handler.BusinessErrorCodes.REFRE
 public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final MinimumAgePolicy minimumAgePolicy;
 
     @Value("${jwt.refresh-expiration}")
     private long refreshExpiration;
@@ -57,6 +59,7 @@ public class RefreshTokenService {
         }
 
         var user = token.getUser();
+        minimumAgePolicy.requireAdult(user.getBirthDate());
         if (user.getAccountStatus() == AccountStatus.DEACTIVATED || !user.isEnabled()) {
             token.setStatus(REVOKED);
             refreshTokenRepository.save(token);

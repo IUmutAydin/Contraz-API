@@ -10,6 +10,7 @@ import com.founder.userservice.entity.role.Role;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.legal.LegalException;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
@@ -23,6 +24,8 @@ import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.authentication.AuthenticationService;
 import com.founder.userservice.service.oauth.OAuthAccountService;
 import com.founder.userservice.service.oauth.VerifiedOAuthIdentity;
+import com.founder.userservice.service.legal.LegalAcceptanceService;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,6 +70,10 @@ class OAuthAccountServiceTest {
     private OutboxHelper outboxHelper;
     @Mock
     private EventMapper eventMapper;
+    @Mock
+    private MinimumAgePolicy minimumAgePolicy;
+    @Mock
+    private LegalAcceptanceService legalAcceptanceService;
 
     @InjectMocks
     private OAuthAccountService accountService;
@@ -243,6 +251,26 @@ class OAuthAccountServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(BusinessErrorCodes.USER_ROLE_NOT_CONFIGURED);
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void completeOnboarding_underageUserIsRejectedBeforeAccountWrites() {
+        var request = new OAuthOnboardingRequest(
+                OAuthProvider.GOOGLE, "identity-token", "nonce-at-least-16-chars", null,
+                "Person", "Example", "person_44", LocalDate.of(2008, 10, 11));
+        doThrow(new LegalException(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET))
+                .when(minimumAgePolicy).requireAdult(request.birthDate());
+
+        assertThatThrownBy(() -> accountService.completeOnboarding(GOOGLE_IDENTITY, request))
+                .isInstanceOf(LegalException.class)
+                .extracting("errorCode")
+                .isEqualTo(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET);
+
+        verify(userRepository, never()).save(any());
+        verify(userProfileRepository, never()).save(any());
+        verify(oauthIdentityRepository, never()).save(any());
+        verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
+        verify(authenticationService, never()).authenticateOAuth(any());
     }
 
     private OAuthOnboardingRequest onboardingRequest() {

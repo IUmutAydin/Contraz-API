@@ -16,6 +16,8 @@ import com.founder.userservice.repository.profile.UserProfileRepository;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.authentication.AuthenticationService;
+import com.founder.userservice.service.legal.LegalAcceptanceService;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,6 +41,8 @@ public class OAuthAccountService {
     private final AuthenticationService authenticationService;
     private final OutboxHelper outboxHelper;
     private final EventMapper eventMapper;
+    private final MinimumAgePolicy minimumAgePolicy;
+    private final LegalAcceptanceService legalAcceptanceService;
 
     @Transactional
     public AuthenticationResponse authenticate(VerifiedOAuthIdentity identity) {
@@ -59,13 +63,17 @@ public class OAuthAccountService {
     @Transactional
     public AuthenticationResponse completeOnboarding(VerifiedOAuthIdentity identity,
                                                        OAuthOnboardingRequest request) {
+        var acceptedDocuments = legalAcceptanceService.validateCurrentAcceptance(request.legalAcceptance());
         validateEmailClaim(identity, true);
         var existingIdentity = oauthIdentityRepository.findByProviderAndSubject(identity.provider(), identity.subject())
                 .orElse(null);
         if (existingIdentity != null) {
-            return authenticationService.authenticateOAuth(existingIdentity.getUser());
+            var response = authenticationService.authenticateOAuth(existingIdentity.getUser());
+            legalAcceptanceService.recordAcceptedDocuments(existingIdentity.getUser(), acceptedDocuments);
+            return response;
         }
 
+        minimumAgePolicy.requireAdult(request.birthDate());
         if (userRepository.existsByEmail(identity.email())) {
             throw new AuthenticationException(AUTH_METHOD_CONFLICT);
         }
@@ -85,6 +93,7 @@ public class OAuthAccountService {
         var profile = userProfileRepository.save(UserProfile.builder().user(user).build());
         user.setProfile(profile);
         oauthIdentityRepository.save(identityMapper.toIdentity(identity, user));
+        legalAcceptanceService.recordAcceptedDocuments(user, acceptedDocuments);
         outboxHelper.saveOutbox(String.valueOf(user.getId()), "user", EventType.USER_CREATED,
                 eventMapper.toUserCreatedEvent(user));
 

@@ -11,6 +11,7 @@ import com.founder.userservice.entity.oauth.OAuthRevocationJob;
 import com.founder.userservice.entity.oauth.OAuthRevocationTokenType;
 import com.founder.userservice.repository.oauth.OAuthIdentityRepository;
 import com.founder.userservice.repository.oauth.OAuthRevocationJobRepository;
+import com.founder.userservice.repository.legal.LegalAcceptanceRepository;
 import com.founder.userservice.service.oauth.AppleOAuthProviderTokenClient;
 import com.founder.userservice.service.oauth.GoogleOAuthProviderTokenClient;
 import com.founder.userservice.service.oauth.JwksTokenVerifier;
@@ -54,6 +55,8 @@ class OAuthAuthenticationControllerIT extends BaseIT {
     private OAuthIdentityRepository oauthIdentityRepository;
     @Autowired
     private OAuthRevocationJobRepository revocationJobRepository;
+    @Autowired
+    private LegalAcceptanceRepository legalAcceptanceRepository;
     @Autowired
     private OAuthRevocationCipher revocationCipher;
 
@@ -117,6 +120,8 @@ class OAuthAuthenticationControllerIT extends BaseIT {
         assertThat(user.getAccountStatus().name()).isEqualTo("ACTIVE");
         assertThat(user.getProfile()).isNotNull();
         assertThat(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, SUBJECT)).isPresent();
+        assertThat(legalAcceptanceRepository.findAllByUser_IdOrderByAcceptedAtDesc(user.getId()))
+                .hasSize(2);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = ?", Integer.class, user.getId().toString()))
                 .isEqualTo(1);
@@ -159,6 +164,45 @@ class OAuthAuthenticationControllerIT extends BaseIT {
 
         assertThat(userRepository.findByEmail("unverified@example.com")).isEmpty();
         assertThat(oauthIdentityRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void onboarding_underageUserReturns403WithoutCreatingAccountOrIdentity() throws Exception {
+        stubProviderIdentity(SUBJECT, "underage-oauth@example.com", true);
+        var request = new OAuthOnboardingRequest(OAuthProvider.GOOGLE, IDENTITY_TOKEN, NONCE, null,
+                "Underage", "OAuth", "underage_oauth", LocalDate.now().minusYears(18).plusDays(1),
+                currentLegalAcceptanceRequest());
+
+        mockMvc.perform(post("/auth/oauth/onboarding")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AGE_REQUIREMENT_NOT_MET"));
+
+        assertThat(userRepository.findByEmail("underage-oauth@example.com")).isEmpty();
+        assertThat(oauthIdentityRepository.findAll()).isEmpty();
+        assertThat(legalAcceptanceRepository.findAll()).isEmpty();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM outbox_events", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refresh_tokens", Integer.class)).isZero();
+    }
+
+    @Test
+    void onboarding_withoutLegalAcceptanceReturns428WithoutCreatingAccount() throws Exception {
+        stubProviderIdentity(SUBJECT, "missing-consent@example.com", true);
+        var request = new OAuthOnboardingRequest(OAuthProvider.GOOGLE, IDENTITY_TOKEN, NONCE, null,
+                "No", "Consent", "no_consent", LocalDate.of(1995, 5, 15));
+
+        mockMvc.perform(post("/auth/oauth/onboarding")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.code").value("LEGAL_ACCEPTANCE_REQUIRED"));
+
+        assertThat(userRepository.findByEmail("missing-consent@example.com")).isEmpty();
+        assertThat(oauthIdentityRepository.findAll()).isEmpty();
+        assertThat(legalAcceptanceRepository.findAll()).isEmpty();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM outbox_events", Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM refresh_tokens", Integer.class)).isZero();
     }
 
     @Test
@@ -227,7 +271,8 @@ class OAuthAuthenticationControllerIT extends BaseIT {
 
     private OAuthOnboardingRequest onboardingRequest() {
         return new OAuthOnboardingRequest(OAuthProvider.GOOGLE, IDENTITY_TOKEN, NONCE, null,
-                "New", "OAuth", "new_oauth_user", LocalDate.of(1995, 5, 15));
+                "New", "OAuth", "new_oauth_user", LocalDate.of(1995, 5, 15),
+                currentLegalAcceptanceRequest());
     }
 
     private OAuthRevocationJob saveRevocationJob(Instant nextAttemptAt, Instant expiresAt, Instant leaseUntil) {

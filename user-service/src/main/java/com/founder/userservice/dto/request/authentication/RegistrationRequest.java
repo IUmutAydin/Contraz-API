@@ -1,6 +1,8 @@
 package com.founder.userservice.dto.request.authentication;
 
+import com.founder.userservice.dto.request.legal.LegalAcceptanceRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -38,5 +40,17 @@ public record RegistrationRequest(
         @Size(min = 8, max = 16, message = "Password must be between 8 and 16 characters")
         @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?]).+$",
                 message = "Password must contain at least one uppercase letter, one lowercase letter, one digit and one special character")
-        String password
-) {}
+        String password,
+        @Schema(description = "Current Terms of Service and Community Guidelines accepted by the user")
+        @Valid LegalAcceptanceRequest legalAcceptance
+) {
+    public RegistrationRequest(
+            String firstName,
+            String lastName,
+            String userName,
+            LocalDate birthDate,
+            String email,
+            String password) {
+        this(firstName, lastName, userName, birthDate, email, password, null);
+    }
+}

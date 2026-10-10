@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.userservice.entity.role.Role;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.dto.request.legal.LegalAcceptanceRequest;
+import com.founder.userservice.dto.request.legal.LegalDocumentAcceptanceRequest;
+import com.founder.userservice.entity.legal.LegalDocumentKey;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.authentication.TokenRepository;
 import com.founder.userservice.repository.user.UserRepository;
@@ -21,6 +24,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.time.LocalDate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -84,12 +88,22 @@ public abstract class BaseIT {
                 .lastName(lastName)
                 .userName(email.split("@")[0])
                 .email(email)
+                .birthDate(LocalDate.of(1990, 1, 1))
                 .password(passwordEncoder.encode("Password123!"))
                 .accountLocked(false)
                 .enabled(true)
                 .accountStatus(AccountStatus.ACTIVE)
                 .roles(List.of(role))
                 .build());
+    }
+
+    protected LegalAcceptanceRequest currentLegalAcceptanceRequest() {
+        return new LegalAcceptanceRequest(List.of(
+                new LegalDocumentAcceptanceRequest(
+                        LegalDocumentKey.TERMS_OF_SERVICE, "terms-test-v1", "tr-TR"),
+                new LegalDocumentAcceptanceRequest(
+                        LegalDocumentKey.COMMUNITY_GUIDELINES, "guidelines-test-v1", "tr-TR")
+        ));
     }
 
     protected String toJson(Object obj) throws JsonProcessingException {

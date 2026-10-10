@@ -52,6 +52,17 @@ app:
     read-timeout: 10s
   mail:
     from: ${MAIL_FROM}
+  legal-documents:
+    terms-of-service:
+      version: ${LEGAL_TERMS_VERSION:}
+      url: ${LEGAL_TERMS_URL:}
+      locale: ${LEGAL_DOCUMENTS_LOCALE:tr-TR}
+      effective-at: ${LEGAL_TERMS_EFFECTIVE_AT:}
+    community-guidelines:
+      version: ${LEGAL_GUIDELINES_VERSION:}
+      url: ${LEGAL_GUIDELINES_URL:}
+      locale: ${LEGAL_DOCUMENTS_LOCALE:tr-TR}
+      effective-at: ${LEGAL_GUIDELINES_EFFECTIVE_AT:}
 
   oauth:
     jwks:

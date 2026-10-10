@@ -9,7 +9,7 @@
 - [x] user-service migration'larında OAuth identity V6, provider revoke işleri V7 olarak yer alıyor.
 - [x] OAuth unit ve integration test kaynakları mevcut. Bu doküman güncel test çalıştırmasının başarılı olduğunu iddia etmez.
 - [ ] Google/Apple portal ayarları, Coolify secret aktarımı, mobil istemci entegrasyonu ve gerçek cihaz E2E bu kod görünümünden doğrulanmış değildir.
-- [ ] OAuth kayıt/girişini user-service'teki ortak 18+ ve kabul akışına bağla; UGC ekran kapısı ve kapsam sınırı [08-age-gate-and-legal-acceptance.md](08-age-gate-and-legal-acceptance.md) içindedir. JWT/Gateway değişikliği bu planın parçası değildir.
+- [x] OAuth onboarding ve sign-in mevcut user-service 18+ kontrolüne bağlandı; onboarding güncel belge kabulünü aynı transaction içinde kaydediyor. UGC ekran kapısı ve kapsam sınırı [08-age-gate-and-legal-acceptance.md](08-age-gate-and-legal-acceptance.md) içindedir. JWT/Gateway değişikliği bu planın parçası değildir.
 
 ## Yapılacaklar
 
@@ -36,7 +36,7 @@
 
 - [ ] Android Google, iOS Google ve iOS Apple giriş/onboarding ekranlarını mevcut API sözleşmeleriyle eşleştir; provider ID token'ını uygulama token'ı gibi saklama veya gönderme.
 - [ ] OAuth onboarding'de gösterilen yasal belge sürümlerinin API'ye gönderilen sürümlerle aynı olduğunu ve eski istemci hata akışının reaccept ekranına gittiğini doğrula.
-- [ ] İlgili değişikliklerde repo talimatlarına uygun scripts/dev.sh build/test komutlarını çalıştır; ardından gerçek Android/iOS cihazlarda yeni kullanıcı, mevcut kullanıcı ve hesap silme akışlarını doğrula.
+- [x] user-service unit ve integration paketleri scripts/dev.sh üzerinden çalıştırıldı: 268 unit ve 87 integration testi geçti. Gerçek Android/iOS cihazlarında yeni kullanıcı, mevcut kullanıcı ve hesap silme akışları ayrıca doğrulanmalıdır.
 - [ ] Production release öncesi provider secret'larının user-service'e ulaştığını, mobil sürüm ve user-service config'inin uyumlu olduğunu doğrula.
 
 ## Korunacak kararlar

@@ -56,7 +56,7 @@ Numeric değerler servisler arasında farklı olabilir; ortak symbolic code mesa
 
 ## user-service
 
-Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `350–359` Moderation, `390–399` Common.
+Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social, `330–339` Club, `340–349` Email, `350–359` Moderation ve OAuth silme, `360–369` Yaş ve yasal kabul, `390–399` Common.
 
 | Code | HTTP | Enum adı | Mesaj |
 |---:|---:|---|---|
@@ -82,6 +82,13 @@ Kod blokları: `300–309` Authentication, `310–319` User, `320–329` Social,
 | 352 | 400 | `MODERATION_REPORT_STATE_INVALID` | Moderation report state is invalid |
 | 353 | 500 | `MODERATION_EVIDENCE_FAILED` | Failed to create moderation evidence |
 | 354 | 400 | `MODERATION_TARGET_INVALID` | Moderation target is invalid |
+| 355 | 400 | `OAUTH_DELETION_PROOF_REQUIRED` | Fresh OAuth deletion proof is required |
+| 356 | 403 | `OAUTH_DELETION_IDENTITY_MISMATCH` | OAuth deletion proof does not belong to the current account |
+| 357 | 502 | `OAUTH_PROVIDER_UNAVAILABLE` | OAuth provider is temporarily unavailable |
+| 360 | 403 | `AGE_REQUIREMENT_NOT_MET` | Account does not meet the minimum age requirement |
+| 361 | 503 | `LEGAL_DOCUMENTS_UNAVAILABLE` | Current legal documents are not configured |
+| 362 | 409 | `LEGAL_DOCUMENT_VERSION_MISMATCH` | Legal document version or locale is out of date |
+| 363 | 428 | `LEGAL_ACCEPTANCE_REQUIRED` | Required legal documents have not been accepted |
 | 390 | 400 | `VALIDATION_ERROR` | Validation failed |
 | 391 | 409 | `RESOURCE_CONFLICT` | Resource conflict |
 | 392 | 500 | `SERVER_ERROR` | Unexpected server error |

@@ -1,13 +1,13 @@
 # 08 — 18+ Yaş Kapısı ve UGC Öncesi Yasal Kabul
 
 - **Karar:** Asgari yaş 18; ürün kararı kesindir.
-- **Durum:** Uygulama yapılmadı; aşağıdaki işler yapılacaklar listesidir.
+- **Durum:** User-service backend işleri bu feature branch'te uygulandı; mobil istemci kapısı ayrı client çalışması olarak bekliyor.
 - **Etkilenen girişler:** E-posta/parola ve Android Google, iOS Google/Apple. Web OAuth bu belgenin kapsamına girmez.
 - **OAuth bağlantısı:** Sağlayıcı işleri [07-oauth-authentication.md](07-oauth-authentication.md) içinde izlenir.
 
 ## Uygulama yaklaşımı
 
-Kapsamı mevcut user-service kayıt ve OAuth akışlarına kabul/yaş doğrulaması eklemek ve mobil istemcide UGC öncesi zorunlu ekranı uygulamakla sınırlı tut. JWT claim'leri, Gateway header/filter sözleşmesi ve debate/file servislerinin yetkilendirmesi bu değişikliğe dahil değildir.
+Kapsamı mevcut user-service kayıt ve OAuth akışlarına kabul/yaş doğrulaması eklemek ve mobil istemcide UGC öncesi zorunlu ekranı uygulamakla sınırlı tut. Backend bu branch'te JWT claim'leri, Gateway header/filter sözleşmesi ve debate/file servislerinin yetkilendirmesi değiştirilmeden uygulanmıştır.
 
 Bu sınırın sonucu açık olmalı: mobil uygulama UGC yazımını kabul verilene kadar engeller; debate-service ve file-service doğrudan API çağrısında kabul durumunu doğrulayamaz. İstemci kontrolü değiştirilebilir/bypass edilebilir. Daha sonra tüm API istemcilerine karşı kesin sunucu enforcement istenirse, bunu ayrı kapsam olarak ele alıp event projeksiyonu veya auth-context değişikliği değerlendirilmelidir.
 
@@ -16,20 +16,20 @@ Bu sınırın sonucu açık olmalı: mobil uygulama UGC yazımını kabul verile
 ### Belgeleri ve ürün davranışını hazırla
 
 - [ ] Kullanım Koşulları ve Topluluk Kuralları metinlerini yayımla; her belge için sabit sürüm, kalıcı URL, locale ve yürürlük tarihi belirle.
-- [ ] Kabul geçmişinin hesap hard-delete sonrası saklanma süresini ve gerekçesini migration'dan önce kararlaştır.
-- [ ] 29 Şubat doğumlu kullanıcılar için 18. yaş günü sınırını açıkça belirle; tarih kütüphanesinin varsayılanına bırakma.
+- [x] Kabul kayıtları hesap hard-delete sırasında user ile birlikte silinir; migration FK'si ON DELETE CASCADE davranışını izler.
+- [x] 29 Şubat doğumlu kullanıcılar için sistem kuralı, artık olmayan yıllarda 28 Şubat'ta 18 yaşın dolmasıdır; kontrol UTC takvim tarihine göre yapılır.
 
 ### User-service yaş kontrolü ve kabul API'si
 
-- [ ] Enjekte edilen Clock kullanan ortak 18+ doğrulamasını parola kaydı, OAuth onboarding ve doğum tarihi güncellemesine bağla.
-- [ ] Login ve refresh sırasında da doğum tarihini doğrula; 18 yaşından küçük kullanıcıya yeni normal oturum verme. Mevcut küçük yaştaki hesapları otomatik silme; destek/hesap silme yolunu koru.
-- [ ] Yaş reddini user/profile/identity, activation, token, refresh token, outbox veya e-posta yan etkisi oluşmadan döndür.
-- [ ] Güncel belge metaverisini config-server'dan ver ve istemci için public GET /legal-documents/current endpoint'i ekle.
-- [ ] Kabul kayıtlarını user-service'te tut. Her satır belge anahtarı, sürüm, locale ve API saatinden acceptedAt içersin; istemcinin gönderdiği sürüm güncel config ile eşleşmeden kabul yazma.
-- [ ] Parola register ve OAuth onboarding request'lerine gösterilen Terms/Guidelines sürümlerini ekle; user, profile, OAuth identity, acceptance, outbox ve session oluşturmayı mevcut transaction sınırlarında tut.
-- [ ] Mevcut kullanıcılar için GET /user/me/legal-acceptances ve POST /user/me/legal-acceptances benzeri durum/yeniden kabul API'leri ekle. API adlarını sözleşme PR'ında kesinleştir.
-- [ ] Kabul tablosunu yeni additive user-service V8 migration ile ekle. Mevcut V1–V7 dosyalarını düzenleme; tabloyu append-only tasarla, unique constraint ve lookup index ekle, SQL'i okunabilir çok satırlı biçimde yaz.
-- [ ] Yeni, eski veya eksik belge sürümünü API hata koduyla ayırt et; sayısal error code'u mevcut katalogda yer ayırdıktan sonra belirle.
+- [x] Enjekte edilen UTC Clock kullanan ortak 18+ doğrulaması parola kaydı, OAuth onboarding ve doğum tarihi güncellemesine bağlandı.
+- [x] Login ve refresh sırasında doğum tarihi doğrulanır; uygun olmayan hesaba yeni oturum verilmez. Hesap otomatik silinmez, mevcut destek/hesap silme yolu korunur.
+- [x] Yaş kontrolü tüm ilgili kayıt ve oturum yazımlarından, outbox ve e-posta yan etkilerinden önce çalışır.
+- [x] Güncel belge metaverisi Config Server'dan verilir; public GET /auth/legal-documents/current endpoint'i eklendi; mevcut auth route'u üzerinden sunulur.
+- [x] Kabul kayıtları user-service'te belge anahtarı, sürüm, locale ve API saatinden acceptedAt ile tutulur; eski sürüm/locale yazılmaz.
+- [x] Parola register ve OAuth onboarding güncel Terms/Guidelines sürümlerini ister; ilgili user, profile, identity, acceptance, outbox ve session yazımları mevcut transaction içinde kalır.
+- [x] GET ve POST /user/me/legal-acceptances durum ve yeniden kabul API'leri eklendi.
+- [x] Kabul tablosu additive V8 migration ile eklendi; V1–V7 değişmedi. Unique constraint, lookup index ve çok satırlı SQL kullanıldı.
+- [x] Yaş ve legal belge hataları mevcut katalogda ayrılmış 360–363 kodlarıyla tanımlandı ve API dokümantasyonuna eklendi.
 
 ### Mobil istemcide UGC kapısı
 
@@ -45,8 +45,9 @@ Bu sınırın sonucu açık olmalı: mobil uygulama UGC yazımını kabul verile
 - [ ] Yaş sınırını 18. doğum gününden bir gün önce, doğum gününde, gelecek tarihte ve 29 Şubat politikasında doğrula.
 - [ ] Yaş reddinde hiçbir kullanıcı/identity/token/outbox/mail yan etkisi kalmadığını; eski veya değiştirilmiş belge sürümünün kaydedilmediğini doğrula.
 - [ ] Mobil uygulamada kabul edilmeden UGC API çağrısı gönderilmediğini ve kabulden sonra ekranın/işlemin açıldığını doğrula.
-- [ ] Yaş kapısını açmadan önce eski refresh oturumlarını iptal et ve mevcut access token'ların en uzun ömrünün dolmasını bekle. Küçük yaştaki mevcut hesaplar için destek ve hesap silme akışını yayımdan önce doğrula.
-- [ ] İlgili servis test/build komutlarını repo talimatındaki scripts/dev.sh üzerinden çalıştır; gerçek Android/iOS akışlarını ayrıca doğrula.
+- [x] Uygulama henüz yayında olmadığından eski refresh oturumlarını iptal etme veya mevcut access token ömrünü bekleme adımı uygulanmayacak; V8 ve istemci kapısı ilk kullanıcılar alınmadan önce birlikte yayımlanmalı. Küçük yaşta hesap otomatik silinmez; destek ve hesap silme yolu korunur.
+- [x] user-service unit ve integration paketleri scripts/dev.sh üzerinden çalıştırıldı: 268 unit ve 87 integration testi geçti.
+- [ ] Gerçek Android/iOS cihazlarında kayıt, yeniden kabul ve UGC kapısı akışlarını doğrula.
 
 ## Bu kapsamın dışında
 

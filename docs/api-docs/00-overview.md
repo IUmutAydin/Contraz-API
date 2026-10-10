@@ -25,6 +25,7 @@ api.contraz.app/swagger-ui.html (dev)
 | Kullanıcı | User | /user/me/* | user-service | 01-authentication.md |
 | Kullanıcı Arama / Public Profil | User Profile | /users/search, /users/{id}/profile | user-service | 01-authentication.md |
 | Profil | Profile | /user/me/profile | user-service | 01-authentication.md |
+| Legal documents | Legal Documents | /auth/legal-documents/current, /user/me/legal-acceptances | user-service | 14-legal-acceptance.md |
 | Social Graph | Social Graph | /users/*, /user/me/* | user-service | 11-client-social-and-notifications.md |
 | Club | Club | /clubs/* | user-service | 12-clubs.md |
 | Debate | Debate | /debates/* (CRUD, list) | debate-service | 03-debate-lifecycle.md |
@@ -49,8 +50,8 @@ Detay: 09-websocket.md — Server-push-only mimarisi, client STOMP üzerinden me
 ## Hangi Dosyayı Ne Zaman Okumalı?
 | Senaryo | Okunacak Dosyalar |
 |---------|-------------------|
-| Parola ile auth/login | 01-authentication.md |
-| Mobil OAuth giriş, onboarding ve hesap silme | 01-authentication.md, 02-oauth-mobile-client-integration.md |
+| Parola ile auth/login | 01-authentication.md, 14-legal-acceptance.md |
+| Mobil OAuth giriş, onboarding ve hesap silme | 01-authentication.md, 02-oauth-mobile-client-integration.md, 14-legal-acceptance.md |
 | Debate oluşturma/listeleme | 03-debate-lifecycle.md |
 | Debate canlı oturum | 03 + 04 + 05 + 09 (bir kez) |
 | Katılımcı yönetimi | 04-participant-flow.md |
@@ -75,3 +76,4 @@ Detay: 09-websocket.md — Server-push-only mimarisi, client STOMP üzerinden me
 - 11-client-social-and-notifications.md — Social Graph ve notification client sync akışları
 - 12-clubs.md — Club, club membership, club-scope debate ve banner kapsamı
 - 13-moderation-and-reporting.md — Report, evidence, admin action ve moderation notification sözleşmesi
+- 14-legal-acceptance.md — 18+ yaş kontrolü, güncel legal documents ve kullanıcı kabul API'si

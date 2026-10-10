@@ -16,6 +16,8 @@ Native OAuth → Sign-in → App token pair
 Token: Access JWT 15dk, Refresh UUID 7gün. Deactivation sırasında refresh token'lar revoke edilir; access token blacklist tutulmadığı için mevcut access token doğal süresi dolana kadar geçerlidir.
 Diğer: GET /auth/check-username, POST /auth/resend-activation, POST /auth/forgot-password, POST /auth/reset-password
 
+Kayıt ve OAuth onboarding istekleri `legalAcceptance.documents` içinde güncel Terms of Service ve Community Guidelines sürümlerini taşır. İstemci önce public `GET /auth/legal-documents/current` çağrısıyla link, sürüm, locale ve yürürlük tarihini almalı; kabul kutuları işaretlendikten sonra aynı değerleri kayıt isteğine eklemelidir. Ayrıntı: [14-legal-acceptance.md](14-legal-acceptance.md).
+
 ## Mobil OAuth
 
 Android'de Google; iOS'ta Google ve Apple girişi desteklenir. Web OAuth bu sürümde kapsam dışıdır. Mobil istemci provider identity token'ını ve her giriş için yeni üretilmiş raw nonce değerini `POST /auth/oauth/sign-in` endpoint'ine gönderir. Tanınan provider identity için mevcut uygulama access/refresh token çifti döner. Kimlik daha önce bağlanmamışsa `ACCOUNT_PENDING_ONBOARDING` (`businessErrorCode: 308`) döner; istemci aynı geçerli provider kanıtıyla `POST /auth/oauth/onboarding` çağırıp profil alanlarını tamamlar.
@@ -40,6 +42,9 @@ Kullanıcı/Profil: Swagger → User / Profile
 | POST /user/me/change-password | Şifre değişikliği başlat |
 | POST /user/me/confirm-password | Şifre değişikliğini doğrula |
 | GET /user/me/profile | Kendi profilini getir |
+| GET /auth/legal-documents/current | Public güncel Terms ve Community Guidelines metaverisi |
+| GET /user/me/legal-acceptances | Güncel Terms ve Community Guidelines kabul durumunu getir |
+| POST /user/me/legal-acceptances | Güncel iki belgeyi kabul et ve kabul zamanını kaydet |
 | PUT /user/me/profile | Kendi profilini güncelle |
 | GET /users/search | Kullanıcı ara |
 | GET /users/{id}/profile | Aktif ve kilitli olmayan public kullanıcı profilini ve sayfalı takipçi/takip edilen listelerini getir |
@@ -83,15 +88,18 @@ Endpoint başına dönebilecek error code numaraları (sadece numara, açıklama
 
 | Endpoint | Error Codes |
 |----------|-------------|
-| POST /auth/register | 311 (USER_ALREADY_EXISTS) |
+| POST /auth/register | 311 (USER_ALREADY_EXISTS), 360 (AGE_REQUIREMENT_NOT_MET), 361 (LEGAL_DOCUMENTS_UNAVAILABLE), 362 (LEGAL_DOCUMENT_VERSION_MISMATCH), 363 (LEGAL_ACCEPTANCE_REQUIRED) |
 | GET /auth/activate-account | 301 (VERIFICATION_TOKEN_INVALID), 302 (ACCOUNT_ALREADY_ACTIVATED) |
-| POST /auth/authenticate | 300 (BAD_CREDENTIALS), 306 (ACCOUNT_DISABLED), 307 (ACCOUNT_LOCKED) |
+| POST /auth/authenticate | 300 (BAD_CREDENTIALS), 306 (ACCOUNT_DISABLED), 307 (ACCOUNT_LOCKED), 360 (AGE_REQUIREMENT_NOT_MET) |
 | POST /auth/oauth/sign-in | 308 (ACCOUNT_PENDING_ONBOARDING), 312–315 (OAuth identity/token errors), 318–319 (provider configuration/keys), 357 (provider unavailable) |
-| POST /auth/oauth/onboarding | 311 (USER_ALREADY_EXISTS), 312 (AUTH_METHOD_CONFLICT), 313–315 (provider email/token errors), 318–319, 357 (provider errors) |
-| POST /auth/refresh | 305 (REFRESH_TOKEN_INVALID), 306 (ACCOUNT_DISABLED), 307 (ACCOUNT_LOCKED) |
+| POST /auth/oauth/onboarding | 311 (USER_ALREADY_EXISTS), 312 (AUTH_METHOD_CONFLICT), 313–315 (provider email/token errors), 318–319, 357 (provider errors), 360–362 (age/legal errors), 363 (LEGAL_ACCEPTANCE_REQUIRED) |
+| POST /auth/refresh | 305 (REFRESH_TOKEN_INVALID), 306 (ACCOUNT_DISABLED), 307 (ACCOUNT_LOCKED), 360 (AGE_REQUIREMENT_NOT_MET) |
 | POST /auth/resend-activation | 310 (USER_NOT_FOUND), 302 (ACCOUNT_ALREADY_ACTIVATED) |
-| PUT /user/me | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
-| PATCH /user/me | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD) |
+| PUT /user/me | 310 (USER_NOT_FOUND), 360 (AGE_REQUIREMENT_NOT_MET) |
+| PATCH /user/me | 310 (USER_NOT_FOUND), 360 (AGE_REQUIREMENT_NOT_MET) |
+| GET /auth/legal-documents/current | 361 (LEGAL_DOCUMENTS_UNAVAILABLE) |
+| GET /user/me/legal-acceptances | 310 (USER_NOT_FOUND), 361 (LEGAL_DOCUMENTS_UNAVAILABLE) |
+| POST /user/me/legal-acceptances | 310 (USER_NOT_FOUND), 361–363 (legal acceptance errors) |
 | POST /user/me/deactivate | 310 (USER_NOT_FOUND) |
 | DELETE /user/me | 310 (USER_NOT_FOUND), 304 (INCORRECT_PASSWORD), 355–357 (OAuth deletion proof/provider errors) |
 | PUT /user/me/profile | 310 (USER_NOT_FOUND) |

@@ -23,6 +23,7 @@ import com.founder.userservice.repository.profile.UserProfileRepository;
 import com.founder.userservice.repository.oauth.OAuthRevocationJobRepository;
 import com.founder.userservice.service.authentication.RefreshTokenService;
 import com.founder.userservice.service.email.EmailService;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -53,6 +54,7 @@ public class UserService {
     private final EmailService emailService;
     private final RefreshTokenService refreshTokenService;
     private final OAuthRevocationJobRepository oauthRevocationJobRepository;
+    private final MinimumAgePolicy minimumAgePolicy;
 
     public UserResponse getUserInfo(Integer userId) {
         User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
@@ -147,6 +149,7 @@ public class UserService {
     public UserResponse updateUser(Integer userId, UserUpdateRequest request) {
         User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+        minimumAgePolicy.requireAdult(request.birthDate());
 
         if (request.email() != null && !request.email().equals(user.getEmail())) {
             if (userRepository.existsByEmail(request.email())) {
@@ -171,6 +174,9 @@ public class UserService {
     public UserResponse patchUser(Integer userId, UserPatchRequest request) {
         User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
+        if (request.birthDate() != null) {
+            minimumAgePolicy.requireAdult(request.birthDate());
+        }
 
         if (request.userName() != null && !request.userName().equals(user.getUserNameField())) {
             if (userRepository.existsByUserName(request.userName())) {

@@ -1,7 +1,9 @@
 package com.founder.userservice.dto.request.authentication;
 
+import com.founder.userservice.dto.request.legal.LegalAcceptanceRequest;
 import com.founder.userservice.entity.oauth.OAuthProvider;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
@@ -27,8 +29,23 @@ public record OAuthOnboardingRequest(
         @NotBlank @Size(min = 3, max = 30)
         @Pattern(regexp = "^[a-zA-Z0-9_]+$") String userName,
         @Schema(description = "Date of birth — must be a past date", example = "1995-06-15")
-        @NotNull @Past LocalDate birthDate
+        @NotNull @Past LocalDate birthDate,
+        @Schema(description = "Current Terms of Service and Community Guidelines accepted by the user")
+        @Valid LegalAcceptanceRequest legalAcceptance
 ) {
+    public OAuthOnboardingRequest(
+            OAuthProvider provider,
+            String identityToken,
+            String rawNonce,
+            String authorizationCode,
+            String firstName,
+            String lastName,
+            String userName,
+            LocalDate birthDate) {
+        this(provider, identityToken, rawNonce, authorizationCode,
+                firstName, lastName, userName, birthDate, null);
+    }
+
     @Override
     public String toString() {
         return "OAuthOnboardingRequest[provider=" + provider + "]";

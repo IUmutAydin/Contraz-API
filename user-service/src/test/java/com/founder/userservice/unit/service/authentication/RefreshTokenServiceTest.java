@@ -5,8 +5,11 @@ import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.legal.LegalException;
+import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.repository.authentication.RefreshTokenRepository;
 import com.founder.userservice.service.authentication.RefreshTokenService;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,6 +31,8 @@ class RefreshTokenServiceTest {
 
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
+    @Mock
+    private MinimumAgePolicy minimumAgePolicy;
 
     @InjectMocks
     private RefreshTokenService refreshTokenService;
@@ -104,6 +109,29 @@ class RefreshTokenServiceTest {
         assertThatThrownBy(() -> refreshTokenService.validateAndRotate("invalid"))
                 .isInstanceOf(AuthenticationException.class)
                 .hasMessage("Refresh token is invalid or expired");
+    }
+
+    @Test
+    void validateAndRotate_underageUserDoesNotRotateRefreshToken() {
+        var token = RefreshToken.builder()
+                .id(1)
+                .token("underage-uuid")
+                .status(TokenStatus.PENDING)
+                .expiresAt(LocalDateTime.now().plusDays(7))
+                .user(user)
+                .build();
+        when(refreshTokenRepository.findByTokenAndStatus("underage-uuid", TokenStatus.PENDING))
+                .thenReturn(Optional.of(token));
+        doThrow(new LegalException(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET))
+                .when(minimumAgePolicy).requireAdult(null);
+
+        assertThatThrownBy(() -> refreshTokenService.validateAndRotate("underage-uuid"))
+                .isInstanceOf(LegalException.class)
+                .extracting("errorCode")
+                .isEqualTo(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET);
+
+        assertThat(token.getStatus()).isEqualTo(TokenStatus.PENDING);
+        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
     }
 
     @Test

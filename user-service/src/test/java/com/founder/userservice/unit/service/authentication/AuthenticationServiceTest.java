@@ -11,6 +11,7 @@ import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.legal.LegalException;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.event.user.UserCreatedEvent;
 import com.founder.userservice.event.user.UserUpdatedEvent;
@@ -25,6 +26,8 @@ import com.founder.userservice.security.JwtService;
 import com.founder.userservice.service.authentication.AuthenticationService;
 import com.founder.userservice.service.email.EmailService;
 import com.founder.userservice.service.authentication.RefreshTokenService;
+import com.founder.userservice.service.legal.LegalAcceptanceService;
+import com.founder.userservice.service.legal.MinimumAgePolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -74,6 +77,10 @@ class AuthenticationServiceTest {
     private OutboxHelper outboxHelper;
     @Mock
     private EventMapper eventMapper;
+    @Mock
+    private MinimumAgePolicy minimumAgePolicy;
+    @Mock
+    private LegalAcceptanceService legalAcceptanceService;
 
     @InjectMocks
     private AuthenticationService authenticationService;
@@ -125,6 +132,22 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void register_underageUserIsRejectedBeforeAnyRegistrationSideEffect() {
+        var request = new RegistrationRequest(
+                "John", "Doe", "johndoe", LocalDate.of(2008, 10, 11), "john@example.com", "Password123!");
+        doThrow(new LegalException(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET))
+                .when(minimumAgePolicy).requireAdult(request.birthDate());
+
+        assertThatThrownBy(() -> authenticationService.register(request))
+                .isInstanceOf(LegalException.class)
+                .extracting("errorCode")
+                .isEqualTo(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET);
+
+        verifyNoInteractions(userRepository, userProfileRepository, roleRepository, tokenRepository,
+                passwordEncoder, emailService, outboxHelper, legalAcceptanceService);
+    }
+
+    @Test
     void register_duplicateUserName_throwsException() {
         var request = new RegistrationRequest("John", "Doe", "johndoe", LocalDate.of(1995, 5, 15), "john@example.com", "Password123!");
         when(userRepository.existsByEmail("john@example.com")).thenReturn(false);
@@ -168,6 +191,25 @@ class AuthenticationServiceTest {
         assertThat(response.refreshToken()).isEqualTo("rt-uuid");
         assertThat(response.roles()).containsExactly("USER", "MODERATOR");
         verify(refreshTokenService).create(user);
+    }
+
+    @Test
+    void authenticate_underageUserDoesNotCreateSession() {
+        var request = new AuthenticationRequest("john@example.com", "Password123!");
+        var user = User.builder().id(1).email("john@example.com").build();
+        var auth = mock(Authentication.class);
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(auth);
+        when(auth.getPrincipal()).thenReturn(user);
+        doThrow(new LegalException(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET))
+                .when(minimumAgePolicy).requireAdult(null);
+
+        assertThatThrownBy(() -> authenticationService.authenticate(request))
+                .isInstanceOf(LegalException.class)
+                .extracting("errorCode")
+                .isEqualTo(BusinessErrorCodes.AGE_REQUIREMENT_NOT_MET);
+
+        verify(refreshTokenService, never()).create(any());
+        verifyNoInteractions(jwtService);
     }
 
     @Test
