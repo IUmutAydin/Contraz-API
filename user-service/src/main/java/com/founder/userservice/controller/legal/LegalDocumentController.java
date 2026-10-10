@@ -21,7 +21,7 @@ public class LegalDocumentController {
     @Operation(summary = "Get the current terms and community guidelines")
     @GetMapping("/auth/legal-documents/current")
     public ResponseEntity<List<LegalDocumentResponse>> getCurrentDocuments() {
-        var documents = documentCatalogService.currentDocuments().stream()
+        var documents = documentCatalogService.documentsForRegistration().stream()
                 .map(document -> new LegalDocumentResponse(
                         document.documentKey(),
                         document.version(),

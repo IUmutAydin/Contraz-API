@@ -52,6 +52,7 @@ app:
   mail:
     from: noreply@mail.contraz.app
   legal-documents:
+    require-acceptance-for-registration: true
     terms-of-service:
       version: terms-test-v1
       url: https://docs.example.test/terms

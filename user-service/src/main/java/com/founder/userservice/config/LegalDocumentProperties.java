@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "app.legal-documents")
 public class LegalDocumentProperties {
 
+    private boolean requireAcceptanceForRegistration;
     private Document termsOfService = new Document();
     private Document communityGuidelines = new Document();
 

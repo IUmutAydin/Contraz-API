@@ -20,11 +20,27 @@ public class LegalDocumentCatalogService {
 
     private final LegalDocumentProperties properties;
 
+    public boolean isAcceptanceRequiredForRegistration() {
+        return properties.isRequireAcceptanceForRegistration();
+    }
+
     public List<CurrentLegalDocument> currentDocuments() {
         return List.of(
                 toCurrentDocument(LegalDocumentKey.TERMS_OF_SERVICE, properties.getTermsOfService()),
                 toCurrentDocument(LegalDocumentKey.COMMUNITY_GUIDELINES, properties.getCommunityGuidelines())
         );
+    }
+
+    public List<CurrentLegalDocument> documentsForRegistration() {
+        try {
+            return currentDocuments();
+        } catch (LegalException exception) {
+            if (!properties.isRequireAcceptanceForRegistration()
+                    && exception.getErrorCode() == LEGAL_DOCUMENTS_UNAVAILABLE) {
+                return List.of();
+            }
+            throw exception;
+        }
     }
 
     private CurrentLegalDocument toCurrentDocument(

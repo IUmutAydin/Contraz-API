@@ -53,6 +53,7 @@ app:
   mail:
     from: ${MAIL_FROM}
   legal-documents:
+    require-acceptance-for-registration: ${LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE:false}
     terms-of-service:
       version: ${LEGAL_TERMS_VERSION:}
       url: ${LEGAL_TERMS_URL:}

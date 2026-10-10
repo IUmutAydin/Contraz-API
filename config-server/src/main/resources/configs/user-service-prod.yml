@@ -1,4 +1,6 @@
 app:
+  legal-documents:
+    require-acceptance-for-registration: ${LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE:false}
   resend:
     api-url: ${RESEND_API_URL:https://api.resend.com}
     api-key: ${RESEND_API_KEY}

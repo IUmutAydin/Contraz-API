@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.LEGAL_ACCEPTANCE_REQUIRED;
+import static com.founder.userservice.exception.handler.BusinessErrorCodes.LEGAL_DOCUMENTS_UNAVAILABLE;
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.LEGAL_DOCUMENT_VERSION_MISMATCH;
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.USER_NOT_FOUND;
 
@@ -38,7 +39,7 @@ public class LegalAcceptanceService {
             throw new UserException(USER_NOT_FOUND);
         }
 
-        return documentCatalogService.currentDocuments().stream()
+        return documentCatalogService.documentsForRegistration().stream()
                 .map(document -> legalAcceptanceRepository.findByUser_IdAndDocumentKeyAndDocumentVersionAndLocale(
                                 userId,
                                 document.documentKey(),
@@ -54,6 +55,25 @@ public class LegalAcceptanceService {
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserException(USER_NOT_FOUND));
         recordAcceptedDocuments(user, validateCurrentAcceptance(request));
+    }
+
+    public List<CurrentLegalDocument> validateRegistrationAcceptance(LegalAcceptanceRequest request) {
+        if (documentCatalogService.isAcceptanceRequiredForRegistration()) {
+            return validateCurrentAcceptance(request);
+        }
+        if (request == null || request.documents() == null || request.documents().isEmpty()) {
+            return List.of();
+        }
+        try {
+            return validateCurrentAcceptance(request);
+        } catch (LegalException exception) {
+            if (exception.getErrorCode() == LEGAL_ACCEPTANCE_REQUIRED
+                    || exception.getErrorCode() == LEGAL_DOCUMENT_VERSION_MISMATCH
+                    || exception.getErrorCode() == LEGAL_DOCUMENTS_UNAVAILABLE) {
+                return List.of();
+            }
+            throw exception;
+        }
     }
 
     public List<CurrentLegalDocument> validateCurrentAcceptance(LegalAcceptanceRequest request) {

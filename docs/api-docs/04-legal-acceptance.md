@@ -23,49 +23,48 @@ Base URL: `/api/v1`
 ]
 ```
 
-`GET /auth/legal-documents/current` public endpoint'idir; mevcut Gateway auth route'u üzerinden çalışır. İstemci kayıt/onboarding ekranında belge bağlantılarını ve sürümlerini bu yanıttan almalıdır.
+`GET /auth/legal-documents/current` public endpoint'idir; mevcut Gateway auth route'u üzerinden çalışır. İstemci kayıt/onboarding ekranında belge bağlantılarını ve sürümlerini bu yanıttan almalıdır. Belgeler yayımlanana kadar `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE=false` modunda endpoint metadata yoksa `200 OK` ve boş liste döndürür.
 
-Örnek metadata içindeki example.com ve sürüm değerleri yalnızca şema örneğidir; gerçek değerler Config Server'dan alınmalıdır. URL, sürüm, locale veya yürürlük tarihi yapılandırılmamış ya da geçersizse endpoint `LEGAL_DOCUMENTS_UNAVAILABLE` (361, 503) döndürür. Backend remote URL'yi açıp hukuk metnini doğrulamaz; yapılandırılmış HTTPS URL'sinin biçimini ve metadata'yı doğrular. Bu nedenle örnek URL'ler gerçek belge yerine kullanılamaz.
+Örnek metadata içindeki example.com ve sürüm değerleri yalnızca şema örneğidir; gerçek değerler Config Server'dan alınmalıdır. URL, sürüm, locale veya yürürlük tarihi yapılandırılmamış ya da geçersizse `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE=true` olduğunda endpoint `LEGAL_DOCUMENTS_UNAVAILABLE` (361, 503) döndürür. Zorunluluk kapalıyken boş liste döner. Backend remote URL'yi açıp hukuk metnini doğrulamaz; yapılandırılmış HTTPS URL'sinin biçimini ve metadata'yı doğrular. Bu nedenle örnek URL'ler gerçek belge yerine kullanılamaz.
 
-Config Server'daki `LEGAL_TERMS_VERSION`, `LEGAL_TERMS_URL`, `LEGAL_TERMS_EFFECTIVE_AT`, `LEGAL_GUIDELINES_VERSION`, `LEGAL_GUIDELINES_URL` ve `LEGAL_GUIDELINES_EFFECTIVE_AT` değişkenlerinin varsayılanı boştur. `LEGAL_DOCUMENTS_LOCALE` varsayılanı `tr-TR`'dir. Gerçek metinler ve kalıcı HTTPS adresleri yayımlanana kadar belge metadata'sı tamamlanmış sayılmaz; bu durumda mevcut belge endpoint'i 361/503 verir ve yeni hesap kabulü tamamlanamaz. Yayına çıkmadan önce sürümler, URL'ler, locale ve yürürlük tarihleri gerçek yayımlanmış belgelerle eşleştirilmelidir.
+Config Server'daki `LEGAL_TERMS_VERSION`, `LEGAL_TERMS_URL`, `LEGAL_TERMS_EFFECTIVE_AT`, `LEGAL_GUIDELINES_VERSION`, `LEGAL_GUIDELINES_URL` ve `LEGAL_GUIDELINES_EFFECTIVE_AT` değişkenlerinin varsayılanı boştur. `LEGAL_DOCUMENTS_LOCALE` varsayılanı `tr-TR`'dir. `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE` varsayılanı `false`'tur; böylece sözleşmeler yayımlanmadan parola kaydı ve yeni OAuth onboarding kabul olmadan tamamlanabilir. Kabul gönderilmez veya doğrulanamazsa kabul kaydı yazılmaz. Geçerli güncel kabul gönderilirse kayıt edilir. Gerçek belgeler yayımlandığında bu değişkeni `true` yaparak zorunluluk açılır; sürümler, URL'ler, locale ve yürürlük tarihleri yayımlanmış belgelerle eşleştirilmelidir.
 
 ### Belgeler yayımlanmamışken auth etkisi
 
-| Akış | Güncel legal metadata gerekir mi? | Metadata yoksa davranış |
+| Akış | `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE=false` | `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE=true` |
 |---|---|---|
-| `GET /auth/legal-documents/current` | Evet | `LEGAL_DOCUMENTS_UNAVAILABLE` (361, 503) |
-| Parola ile yeni kayıt | Evet | Güncel kabul doğrulanamadığı için hesap oluşturulamaz. Eksik kabul gövdesi 363/428; geçerli şekilli kabul ile metadata yüklenememesi 361/503 üretir. |
-| Yeni OAuth hesabı onboarding'i | Evet | OAuth sign-in yeni identity için 308 `ACCOUNT_PENDING_ONBOARDING` döndürür; onboarding tamamlanamaz ve hesap/token oluşturulmaz. |
-| Mevcut parola hesabının sign-in'i | Hayır | Legal kabul kontrolü çalışmaz; parola, hesap durumu ve yaş kontrolleri yine uygulanır. |
-| Önceden bağlı OAuth identity ile sign-in | Hayır | Legal kabul kontrolü çalışmaz; provider doğrulaması, hesap durumu ve yaş kontrolleri yine uygulanır. |
-| Refresh token | Hayır | Legal kabul kontrolü çalışmaz; refresh ve yaş/hesap kontrolleri uygulanır. |
-| Mevcut legal acceptance durumunu okuma veya kabul etme | Evet | Durum sorgusu ve güncel, tam kabul payload'ı 361/503 alır. Eksik kabul payload'ı 363/428 alır. Metadata olmadan kabul kaydı başarıyla yazılamaz. |
+| `GET /auth/legal-documents/current` | Metadata yoksa `200 OK` ve boş liste | Metadata yoksa 361/503 |
+| Parola ile yeni kayıt | Kabul olmadan devam eder; kabul kaydı oluşturulmaz. Geçerli güncel kabul gönderilirse kaydedilir. | İki güncel belgenin açık kabulü zorunlu |
+| Yeni OAuth hesabı onboarding'i | Kabul olmadan tamamlanır; kabul kaydı oluşturulmaz. Geçerli güncel kabul gönderilirse kaydedilir. | İki güncel belgenin açık kabulü zorunlu |
+| Mevcut parola/OAuth hesabıyla sign-in ve refresh | Legal kabul aranmaz; hesap, parola/provider ve yaş kontrolleri uygulanır. | Aynı |
+| Legal kabul durumunu okuma | Metadata yoksa boş liste | Metadata yoksa 361/503 |
+| Mevcut hesap için legal kabul yazma | Güncel belgeler ve tam kabul payload'ı yine gerekir | Aynı |
 
-Dolayısıyla belgeler henüz yoksa yeni parola kaydı ve yeni OAuth onboarding için gerçek bir ürün engeli vardır. Mevcut kullanıcıların sign-in ve refresh'i legal metadata nedeniyle kesilmez. Config Server'ın deploy ortamındaki çözülmüş değerleri ayrıca kontrol edilmelidir; repository'deki boş fallback, tek başına canlı ortamın değerlerini kanıtlamaz.
+Şu an zorunluluk kapalıdır; yeni hesap akışları sözleşme kabulüne takılmaz. İleride metinler hazır olduğunda Config Server'da `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE=true` ayarlanmalıdır.
 
 ## Kayıt ve OAuth onboarding
 
 ### Yeni parola hesabı: client akışı
 
 1. Kullanıcı kayıt ekranını açtığında, auth gerektirmeyen `GET /auth/legal-documents/current` çağrısını yapın.
-2. Her belge için yanıtın `url`, `version`, `locale` ve `effectiveAt` değerlerini gösterin. URL'leri kullanıcıya açılabilir bağlantı olarak sunun; metadata içindeki değerleri yerel olarak güncel sürüm kabul edin.
-3. İki onay kutusunu da başlangıçta işaretsiz gösterin. Kullanıcı her iki belgeyi açıkça kabul etmeden kayıt butonunu etkinleştirmeyin. Seçimleri yalnızca formun geçici durumunda tutun; kabulü yeni hesap adına önceden yazacak authenticated endpoint yoktur.
-4. Kullanıcı kayıt gönderdiğinde profil, doğum tarihi, email, parola ve kabul edilen iki belgenin `documentKey`, `version`, `locale` değerlerini tek `POST /auth/register` isteğinde gönderin. `POST /user/me/legal-acceptances` bu aşamada kullanılmaz; o endpoint oturum açmış mevcut hesaplar içindir.
+2. Yanıt boş listeyse belge gösterimi ve kabul kaydı olmadan kayıt akışına devam edin. Belgeler dönüyorsa bağlantıları ve metadata'yı gösterin.
+3. `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE=false` iken kabul kutuları kayıt için zorunlu değildir. Kullanıcı açıkça kabul ederse seçimleri isteğe ekleyin; kabul edilmediyse `legalAcceptance` alanını göndermeyin.
+4. Kayıt isteğinde profil, doğum tarihi, email ve parola alanlarını gönderin. Geçerli güncel bir kabul payload'ı gönderilmişse aynı `POST /auth/register` işleminde kaydedilir. `POST /user/me/legal-acceptances` bu aşamada kullanılmaz; o endpoint oturum açmış mevcut hesaplar içindir.
 5. `202 Accepted` ve boş body alındığında email aktivasyon ekranına geçin. Aktivasyon tamamlandıktan sonra kullanıcı `POST /auth/authenticate` ile giriş yapar.
 
-`GET /auth/legal-documents/current` `361 LEGAL_DOCUMENTS_UNAVAILABLE` dönerse client örnek ya da hardcoded belge değeri kullanarak kayıt denememelidir. Kayıt ekranında belge yüklenemediğini belirtip yeniden denemeyi sunun; metadata sunucu tarafında hazır olana kadar yeni parola hesabı oluşturulamaz.
+`GET /auth/legal-documents/current` zorunluluk açıkken `361 LEGAL_DOCUMENTS_UNAVAILABLE` dönerse client örnek ya da hardcoded belge değeri kullanmamalı ve kayıt akışını durdurmalıdır. Zorunluluk kapalıyken metadata yokluğu boş listeyle belirtilir ve parola kaydı devam edebilir.
 
 ### OAuth ile yeni hesap: client akışı
 
-OAuth `POST /auth/oauth/sign-in` isteğinden `200` ve uygulama token'ları dönerse bu mevcut hesaptır; sign-in sırasında legal kabul aranmaz. `ACCOUNT_PENDING_ONBOARDING` (`code`, numeric `businessErrorCode: 308`) dönerse henüz kullanıcı/oturum oluşturulmamıştır. Client güncel belgeleri alıp açık kabul ve onboarding profil alanlarını toplar, sonra geçerli provider kanıtı ve `legalAcceptance` ile `POST /auth/oauth/onboarding` çağırır. Başarılı onboarding token döndürür.
+OAuth `POST /auth/oauth/sign-in` isteğinden `200` ve uygulama token'ları dönerse bu mevcut hesaptır; sign-in sırasında legal kabul aranmaz. `ACCOUNT_PENDING_ONBOARDING` (`code`, numeric `businessErrorCode: 308`) dönerse henüz kullanıcı/oturum oluşturulmamıştır. Client onboarding profil alanlarını toplar. Belgeler varsa gösterilebilir; `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE=false` iken kabul isteğe bağlıdır. Sonra geçerli provider kanıtı ve varsa geçerli `legalAcceptance` ile `POST /auth/oauth/onboarding` çağrılır. Başarılı onboarding token döndürür.
 
-Yeni OAuth onboarding için metadata alınamıyorsa `361` ile onboarding durdurulur. Bu yanıt yeni identity için kalıcı pending hesap veya uygulama token'ı oluşturmaz; metadata hazır olduktan sonra provider sign-in akışı yeniden başlatılmalıdır. Var olan ve önceden bağlanmış OAuth hesabının sign-in'i bu metadata hatasından etkilenmez.
+Zorunluluk kapalıyken metadata yoksa onboarding devam eder ve legal kabul kaydı oluşturulmaz. Zorunluluk açıkken metadata alınamazsa `361` döner ve onboarding tamamlanmaz. Var olan ve önceden bağlanmış OAuth hesabının sign-in'i bu metadata hatasından etkilenmez.
 
 ### Kabul isteği ve hata sonrası davranış
 
 Yeni hesap kaydında da OAuth onboarding'de de aşağıdaki payload aynı isteğin parçasıdır; kabul için önceden ayrı bir authenticated çağrı yapılmaz:
 
-`POST /auth/register` ve yeni OAuth hesabı için `POST /auth/oauth/onboarding` gövdeleri `legalAcceptance` alanı içermelidir:
+Zorunluluk açıkken `POST /auth/register` ve yeni OAuth hesabı için `POST /auth/oauth/onboarding` gövdeleri `legalAcceptance` alanı içermelidir. Zorunluluk kapalıyken bu alan isteğe bağlıdır:
 
 ```json
 {
@@ -86,13 +85,13 @@ Yeni hesap kaydında da OAuth onboarding'de de aşağıdaki payload aynı isteğ
 }
 ```
 
-İstemci `documents` listesine yalnızca kullanıcının açıkça kabul ettiği iki güncel belgeyi koymalıdır. Sunucu her belge için sürüm ve locale değerlerini Config Server'daki güncel değerle karşılaştırır. Güncel olmayan veya farklı locale kullanan istek `LEGAL_DOCUMENT_VERSION_MISMATCH` (362, 409); eksik belge `LEGAL_ACCEPTANCE_REQUIRED` (363, 428) döndürür. Kullanıcı, profil, OAuth identity, kabul kayıtları, outbox ve ilk token'lar aynı veritabanı transaction'ında oluşturulur.
+İstemci `documents` listesine yalnızca kullanıcının açıkça kabul ettiği belgeleri koymalıdır. Sunucu her belge için sürüm ve locale değerlerini Config Server'daki güncel değerle karşılaştırır. Zorunluluk açıkken güncel olmayan veya farklı locale kullanan istek 362/409; eksik belge 363/428 döndürür. Zorunluluk kapalıyken eksik, eski veya doğrulanamayan kabul kayıt oluşturmaz ve hesap kaydını durdurmaz. Kullanıcı, profil, OAuth identity, geçerli kabul kayıtları, outbox ve ilk token'lar aynı veritabanı transaction'ında oluşturulur.
 
 | Yanıt | Client davranışı |
 |---|---|
-| `362 LEGAL_DOCUMENT_VERSION_MISMATCH` | Belge listesini yeniden alın; yeni sürüm/linkleri kullanıcıya gösterin ve her iki açık kabulü tekrar alın. Eski payload'ı otomatik tekrar göndermeyin. |
-| `363 LEGAL_ACCEPTANCE_REQUIRED` | Eksik belge onayını işaretleyin; kullanıcıya ilgili belgeyi açıp açıkça kabul etme olanağı verin. |
-| `361 LEGAL_DOCUMENTS_UNAVAILABLE` | Kayıt/onboarding'i durdurun; örnek veya önbellekteki metadata ile kabul varmış gibi davranmayın. |
+| `362 LEGAL_DOCUMENT_VERSION_MISMATCH` | Zorunluluk açıkken metadata'yı yeniden alın ve güncel belgeyi kullanıcıya gösterin. Zorunluluk kapalıyken kabul kaydı olmadan kayıt devam eder. |
+| `363 LEGAL_ACCEPTANCE_REQUIRED` | Zorunluluk açıkken eksik belgeyi kullanıcıya açıkça kabul ettirin. Zorunluluk kapalıyken kabul isteğe bağlıdır. |
+| `361 LEGAL_DOCUMENTS_UNAVAILABLE` | Zorunluluk açıkken kayıt/onboarding'i durdurun; örnek metadata kullanmayın. Zorunluluk kapalıyken güncel belgeler endpoint'i boş liste döndürür. |
 | `360 AGE_REQUIREMENT_NOT_MET` | Akışı sonlandırın; doğum tarihini client'ta değiştirmeye veya kayıt isteğini tekrar etmeye yönlendirmeyin. |
 
 Belge seçimi, versiyon ve locale hata dalları için client `code` alanını kullanmalıdır; numeric code servis bağlamındaki ek referanstır. Ortak hata sözleşmesi için [01-error-codes.md](01-error-codes.md) dosyasına bakın.

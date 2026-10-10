@@ -65,7 +65,7 @@ Kullanıcıya ait `(provider, subject)` henüz kayıtlı değilse sign-in isteğ
 
 `POST /api/v1/auth/oauth/onboarding`
 
-Onboarding'den önce GET /api/v1/auth/legal-documents/current ile güncel belge bağlantılarını ve sürümlerini alın. Kullanıcı Terms of Service ve Community Guidelines belgelerini ayrı ayrı görüp açıkça kabul ettikten sonra bu değerleri onboarding isteğine ekleyin. OAuth onboarding de 18+ yaş şartını uygular.
+Onboarding ekranında GET /api/v1/auth/legal-documents/current ile yayımlanmış belge bağlantılarını ve sürümlerini alın. Şu an legal kabul isteğe bağlıdır; endpoint boş liste dönerse kabul alanı göndermeden onboarding'e devam edin. Belgeler mevcutsa kullanıcı açıkça kabul ettiğinde güncel değerleri isteğe ekleyin. OAuth onboarding de 18+ yaş şartını uygular.
 
 ```json
 {
@@ -117,9 +117,9 @@ API hata zarfındaki stabil `code` alanına göre yönlendirme yapın; numeric `
 | `OAUTH_PROVIDER_CONFIGURATION_INVALID` (`318`) | Sunucu yapılandırma hatası | Genel hata gösterin; otomatik tekrarlamayın. |
 | `OAUTH_PROVIDER_KEYS_UNAVAILABLE` (`319`), `OAUTH_PROVIDER_UNAVAILABLE` (`357`) | Provider anahtarları veya provider geçici olarak kullanılamıyor | Geçici hata gösterin; eski authorization code'u tekrar kullanmayın. |
 | `AGE_REQUIREMENT_NOT_MET` (`360`) | Hesap 18+ şartını karşılamıyor | Onboarding'i durdurun; doğum tarihini değiştirmeye yönlendirmeyin. |
-| `LEGAL_DOCUMENTS_UNAVAILABLE` (`361`) | Güncel belge metadata'sı sunucuda hazır değil | Yeni hesap onboarding'ini durdurun; hardcoded/önbellekteki eski belgeyle tekrar denemeyin. |
-| `LEGAL_DOCUMENT_VERSION_MISMATCH` (`362`) | Formdaki sürüm/locale artık güncel değil | Güncel metadata'yı yeniden alın ve kullanıcıdan iki belgeyi yeniden kabul etmesini isteyin. |
-| `LEGAL_ACCEPTANCE_REQUIRED` (`363`) | Zorunlu kabul eksik | Eksik belgeyi açık onaylatın ve isteği yeniden gönderin. |
+| `LEGAL_DOCUMENTS_UNAVAILABLE` (`361`) | Güncel belge metadata'sı sunucuda hazır değil; zorunluluk açık | Onboarding'i durdurun; hardcoded/önbellekteki eski belgeyle tekrar denemeyin. Şu an zorunluluk kapalıyken endpoint boş liste döner. |
+| `LEGAL_DOCUMENT_VERSION_MISMATCH` (`362`) | Formdaki sürüm/locale artık güncel değil; zorunluluk açık | Güncel metadata'yı yeniden alın ve kullanıcıdan güncel belgeyi açıkça kabul etmesini isteyin. |
+| `LEGAL_ACCEPTANCE_REQUIRED` (`363`) | Zorunlu kabul eksik; zorunluluk açık | Eksik belgeyi açık onaylatın ve isteği yeniden gönderin. |
 
 E-posta eşleşmesi hesap bağlama izni değildir. İlk sürümde otomatik veya kullanıcı tarafından başlatılan hesap bağlama/birleştirme yoktur.
 

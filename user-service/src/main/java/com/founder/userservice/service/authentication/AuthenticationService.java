@@ -66,7 +66,7 @@ public class AuthenticationService {
     @Transactional
     public void register(RegistrationRequest request) {
         minimumAgePolicy.requireAdult(request.birthDate());
-        var acceptedDocuments = legalAcceptanceService.validateCurrentAcceptance(request.legalAcceptance());
+        var acceptedDocuments = legalAcceptanceService.validateRegistrationAcceptance(request.legalAcceptance());
 
         if (userRepository.existsByEmail(request.email())) {
             throw new UserException(USER_ALREADY_EXISTS);

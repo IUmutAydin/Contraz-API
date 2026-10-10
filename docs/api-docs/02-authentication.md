@@ -14,7 +14,7 @@ Access JWT 15 dakika, refresh token 7 gündür. Refresh isteği token çiftini r
 
 ## Parola ile kayıt: client adımları
 
-Bu akışta kullanıcının henüz hesabı veya oturumu yoktur. `GET /auth/legal-documents/current` public çağrısıyla güncel belge metaverisini alın, Terms of Service ve Community Guidelines belgelerini gösterin; kullanıcı iki belgeyi de açıkça kabul edince `legalAcceptance` alanını kayıt isteğine ekleyin. Akış ve hata sonrası client davranışı için [04-legal-acceptance.md](04-legal-acceptance.md) dosyasını izleyin.
+Bu akışta kullanıcının henüz hesabı veya oturumu yoktur. `GET /auth/legal-documents/current` public çağrısıyla belge metaverisini alın. Şu an sözleşmeler yayımlanana kadar kayıt için legal kabul zorunlu değildir; endpoint boş liste dönerse `legalAcceptance` göndermeden devam edin. Gelecekte zorunluluk açılırsa kullanıcı iki belgeyi açıkça kabul edip güncel metadata'yı kayıt isteğine eklemelidir. Ayrıntı için [04-legal-acceptance.md](04-legal-acceptance.md) dosyasını izleyin.
 
 `POST /auth/register` JSON body örneği:
 
@@ -53,9 +53,9 @@ Diğer public auth işlemleri: `POST /auth/resend-activation`, `POST /auth/forgo
 
 `POST /auth/forgot-password`, e-posta kayıtlı olmasa veya hesap parola ile giriş kullanmasa da aynı `202 Accepted` yanıtını verir. Client yanıtı kullanıcı var/yok göstergesi olarak kullanmamalıdır. `POST /auth/resend-activation` için bulunmayan e-posta `BAD_CREDENTIALS` (300) ile eşlenir; `USER_NOT_FOUND` (310) dönmez.
 
-Kayıt ve OAuth onboarding istekleri `legalAcceptance.documents` içinde güncel Terms of Service ve Community Guidelines sürümlerini taşır. İstemci önce public `GET /auth/legal-documents/current` çağrısıyla link, sürüm, locale ve yürürlük tarihini almalı; kabul kutuları işaretlendikten sonra aynı değerleri kayıt isteğine eklemelidir. Ayrıntı: [04-legal-acceptance.md](04-legal-acceptance.md).
+Kayıt ve OAuth onboarding'de `legalAcceptance.documents` isteğe bağlıdır. Geçerli belgeler varsa kullanıcı kabul ettiğinde güncel sürüm ve locale değerlerini gönderin; kullanıcı kabul etmediyse bu alanı atlayın. Belgeler yokken kayıt engellenmez ve kabul kaydı oluşturulmaz. Ayrıntı: [04-legal-acceptance.md](04-legal-acceptance.md).
 
-Bu legal kontrol yeni parola kaydı ve yeni OAuth onboarding için zorunludur. Gerçek belge metadata'sı Config Server'da yoksa bu iki yeni hesap akışı tamamlanamaz; mevcut kullanıcıların parola/OAuth sign-in'i ve token refresh'i legal kabul nedeniyle engellenmez. Ayrıntılı endpoint davranışı ve yayın öncesi gereksinimler [04-legal-acceptance.md](04-legal-acceptance.md) içindedir.
+`LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE` varsayılanı `false`'tur; gerçek belgeler yayımlandığında Config Server'da `true` yaparak zorunluluğu açın. Bu ayar açıkken kayıt ve OAuth onboarding eksik/eski kabulü reddeder. Mevcut kullanıcıların sign-in'i ve token refresh'i legal kabulden bağımsızdır.
 
 ## Mobil OAuth
 

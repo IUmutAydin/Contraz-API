@@ -63,7 +63,7 @@ public class OAuthAccountService {
     @Transactional
     public AuthenticationResponse completeOnboarding(VerifiedOAuthIdentity identity,
                                                        OAuthOnboardingRequest request) {
-        var acceptedDocuments = legalAcceptanceService.validateCurrentAcceptance(request.legalAcceptance());
+        var acceptedDocuments = legalAcceptanceService.validateRegistrationAcceptance(request.legalAcceptance());
         validateEmailClaim(identity, true);
         var existingIdentity = oauthIdentityRepository.findByProviderAndSubject(identity.provider(), identity.subject())
                 .orElse(null);
