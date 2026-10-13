@@ -35,6 +35,7 @@ import org.springframework.stereotype.Service;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -223,10 +224,19 @@ public class UserService {
 
     @Transactional
     public void deletePermanentlyWithOAuth(Integer userId, OAuthRevocationJob revocationJob) {
+        deletePermanentlyWithOAuth(userId, Optional.of(revocationJob));
+    }
+
+    @Transactional
+    public void deletePermanentlyWithOAuth(Integer userId) {
+        deletePermanentlyWithOAuth(userId, Optional.empty());
+    }
+
+    private void deletePermanentlyWithOAuth(Integer userId, Optional<OAuthRevocationJob> revocationJob) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
 
-        oauthRevocationJobRepository.save(revocationJob);
+        revocationJob.ifPresent(oauthRevocationJobRepository::save);
         deleteUserAndPublish(user);
     }
 

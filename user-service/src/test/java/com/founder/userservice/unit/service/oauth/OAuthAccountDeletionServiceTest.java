@@ -165,16 +165,15 @@ class OAuthAccountDeletionServiceTest {
     }
 
     @Test
-    void deletePermanently_providerExchangeUnavailableDoesNotDeleteLocalAccount() {
+    void deletePermanently_providerExchangeUnavailableDeletesLocalAccountWithoutRevocationJob() {
         configureValidProof();
         when(tokenClient.exchangeAuthorizationCode(AUTHORIZATION_CODE))
                 .thenThrow(new com.founder.userservice.service.oauth.OAuthProviderUnavailableException(
                         new RuntimeException("provider unavailable")));
 
-        assertThatThrownBy(() -> deletionService.deletePermanently(USER_ID, new DeleteAccountRequest(null, proof())))
-                .isInstanceOf(com.founder.userservice.service.oauth.OAuthProviderUnavailableException.class)
-                .extracting("errorCode")
-                .isEqualTo(BusinessErrorCodes.OAUTH_PROVIDER_UNAVAILABLE);
+        deletionService.deletePermanently(USER_ID, new DeleteAccountRequest(null, proof()));
+
+        verify(userService).deletePermanentlyWithOAuth(USER_ID);
         verify(userService, never()).deletePermanentlyWithOAuth(any(), any());
     }
 

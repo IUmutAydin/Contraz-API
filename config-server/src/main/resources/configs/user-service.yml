@@ -89,7 +89,7 @@ app:
       encryption-key: ${OAUTH_REVOCATION_ENCRYPTION_KEY:}
       retry-interval-ms: 60000
       batch-size: 20
-      lease-seconds: 30
+      lease-seconds: 120
       max-attempts: 5
 
 user:

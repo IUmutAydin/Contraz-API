@@ -24,6 +24,7 @@ import com.founder.userservice.repository.club.ClubRepository;
 import com.founder.userservice.repository.moderation.ModerationContentActionRepository;
 import com.founder.userservice.repository.moderation.ModerationReportRepository;
 import com.founder.userservice.repository.moderation.ModerationUserActionRepository;
+import com.founder.userservice.repository.oauth.OAuthRevocationJobRepository;
 import com.founder.userservice.repository.role.RoleRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.repository.profile.UserProfileRepository;
@@ -81,6 +82,8 @@ class UserServiceTest {
     private EmailService emailService;
     @Mock
     private RefreshTokenService refreshTokenService;
+    @Mock
+    private OAuthRevocationJobRepository oauthRevocationJobRepository;
     @Mock
     private MinimumAgePolicy minimumAgePolicy;
 
@@ -361,6 +364,22 @@ class UserServiceTest {
         verify(userRepository).delete(user);
         verify(outboxHelper).saveOutbox(eq("1"), eq("user"),
                 eq(com.founder.userservice.entity.outbox.EventType.USER_DELETED), any());
+    }
+
+    @Test
+    void deletePermanentlyWithOAuth_withoutRevocationJob_deletesUserAndPublishesEvent() {
+        var user = buildUser();
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(eventMapper.toUserDeletedEvent(1)).thenReturn(new UserDeletedEvent(1));
+
+        userService.deletePermanentlyWithOAuth(1);
+
+        verify(userRepository).delete(user);
+        verify(refreshTokenService).revokeAll(1);
+        verify(outboxHelper).saveOutbox(eq("1"), eq("user"),
+                eq(com.founder.userservice.entity.outbox.EventType.USER_DELETED), any());
+        verify(oauthRevocationJobRepository, never()).save(any());
     }
 
     @Test

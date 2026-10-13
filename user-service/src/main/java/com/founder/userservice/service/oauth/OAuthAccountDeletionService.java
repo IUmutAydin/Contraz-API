@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.OAUTH_DELETION_IDENTITY_MISMATCH;
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.OAUTH_DELETION_PROOF_REQUIRED;
@@ -37,10 +38,12 @@ public class OAuthAccountDeletionService {
         if (request.oauthProof() == null) {
             throw new AuthenticationException(OAUTH_DELETION_PROOF_REQUIRED);
         }
-        userService.deletePermanentlyWithOAuth(userId, prepareRevocationJob(userId, request.oauthProof()));
+        prepareRevocationJob(userId, request.oauthProof()).ifPresentOrElse(
+                revocationJob -> userService.deletePermanentlyWithOAuth(userId, revocationJob),
+                () -> userService.deletePermanentlyWithOAuth(userId));
     }
 
-    private OAuthRevocationJob prepareRevocationJob(Integer userId, OAuthDeletionProof proof) {
+    private Optional<OAuthRevocationJob> prepareRevocationJob(Integer userId, OAuthDeletionProof proof) {
         var credential = new OAuthTokenCredential(
                 proof.provider(), proof.identityToken(), proof.rawNonce(), proof.authorizationCode());
         var verifiedIdentity = verifyDeletionIdentity(credential, "submitted_proof");
@@ -58,6 +61,10 @@ public class OAuthAccountDeletionService {
         } catch (AuthenticationException exception) {
             log.warn("OAuth account deletion authorization code exchange failed for provider={}", proof.provider());
             throw exception;
+        } catch (OAuthProviderUnavailableException exception) {
+            log.warn("OAuth account deletion will proceed without token revocation because provider exchange is unavailable for provider={}",
+                    proof.provider());
+            return Optional.empty();
         }
         var exchangedIdentity = verifyDeletionIdentity(new OAuthTokenCredential(
                 proof.provider(), exchange.identityToken(), proof.rawNonce(), null), "exchanged_token");
@@ -75,13 +82,13 @@ public class OAuthAccountDeletionService {
             throw new AuthenticationException(OAUTH_DELETION_PROOF_REQUIRED);
         }
         var now = Instant.now();
-        return OAuthRevocationJob.builder()
+        return Optional.of(OAuthRevocationJob.builder()
                 .provider(proof.provider())
                 .tokenCiphertext(revocationCipher.encrypt(token))
                 .tokenType(tokenType)
                 .nextAttemptAt(now)
                 .expiresAt(now.plusSeconds(86400))
-                .build();
+                .build());
     }
 
     private VerifiedOAuthIdentity verifyDeletionIdentity(OAuthTokenCredential credential, String tokenStage) {

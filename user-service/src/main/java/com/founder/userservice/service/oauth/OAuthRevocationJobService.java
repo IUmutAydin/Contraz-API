@@ -16,7 +16,7 @@ public class OAuthRevocationJobService {
 
     private final OAuthRevocationJobRepository jobRepository;
 
-    @Value("${app.oauth.revocation.lease-seconds:30}")
+    @Value("${app.oauth.revocation.lease-seconds:120}")
     private long leaseSeconds;
 
     @Value("${app.oauth.revocation.max-attempts:5}")
