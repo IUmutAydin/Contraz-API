@@ -7,6 +7,7 @@ import com.founder.userservice.entity.oauth.OAuthProvider;
 import com.founder.userservice.entity.oauth.OAuthRevocationJob;
 import com.founder.userservice.entity.oauth.OAuthRevocationTokenType;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.oauth.OAuthProviderUnavailableException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.repository.oauth.OAuthIdentityRepository;
 import com.founder.userservice.service.oauth.OAuthAccountDeletionService;
@@ -172,8 +173,7 @@ class OAuthAccountDeletionServiceTest {
     void deletePermanently_providerExchangeUnavailableDeletesLocalAccountWithoutRevocationJob() {
         configureSubmittedProof();
         when(tokenClient.exchangeAuthorizationCode(AUTHORIZATION_CODE))
-                .thenThrow(new com.founder.userservice.service.oauth.OAuthProviderUnavailableException(
-                        new RuntimeException("provider unavailable")));
+                .thenThrow(new OAuthProviderUnavailableException(new RuntimeException("provider unavailable")));
 
         deletionService.deletePermanently(USER_ID, new DeleteAccountRequest(null, proof()));
 

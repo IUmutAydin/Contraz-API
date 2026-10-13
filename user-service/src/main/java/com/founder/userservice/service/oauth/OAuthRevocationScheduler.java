@@ -2,6 +2,7 @@ package com.founder.userservice.service.oauth;
 
 import com.founder.userservice.exception.error.BaseException;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.oauth.OAuthProviderUnavailableException;
 import com.founder.userservice.entity.oauth.OAuthRevocationJob;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

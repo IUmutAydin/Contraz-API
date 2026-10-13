@@ -3,6 +3,7 @@ package com.founder.userservice.service.oauth;
 import com.founder.userservice.config.OAuthProviderProperties;
 import com.founder.userservice.entity.oauth.OAuthProvider;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.oauth.OAuthProviderUnavailableException;
 import io.jsonwebtoken.Jwts;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;

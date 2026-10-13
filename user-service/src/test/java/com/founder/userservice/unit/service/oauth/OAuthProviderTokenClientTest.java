@@ -6,7 +6,7 @@ import com.founder.userservice.exception.error.authentication.AuthenticationExce
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.service.oauth.AppleOAuthProviderTokenClient;
 import com.founder.userservice.service.oauth.GoogleOAuthProviderTokenClient;
-import com.founder.userservice.service.oauth.OAuthProviderUnavailableException;
+import com.founder.userservice.exception.error.oauth.OAuthProviderUnavailableException;
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

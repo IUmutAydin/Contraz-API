@@ -6,7 +6,7 @@ import com.founder.userservice.entity.oauth.OAuthRevocationTokenType;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.service.oauth.OAuthProviderTokenClient;
-import com.founder.userservice.service.oauth.OAuthProviderUnavailableException;
+import com.founder.userservice.exception.error.oauth.OAuthProviderUnavailableException;
 import com.founder.userservice.service.oauth.OAuthRevocationCipher;
 import com.founder.userservice.service.oauth.OAuthRevocationJobService;
 import com.founder.userservice.service.oauth.OAuthRevocationScheduler;

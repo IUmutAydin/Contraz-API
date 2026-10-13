@@ -1,4 +1,4 @@
-package com.founder.userservice.service.oauth;
+package com.founder.userservice.exception.error.oauth;
 
 import com.founder.userservice.exception.error.BaseException;
 

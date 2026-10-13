@@ -5,6 +5,7 @@ import com.founder.userservice.dto.request.user.OAuthDeletionProof;
 import com.founder.userservice.entity.oauth.OAuthRevocationJob;
 import com.founder.userservice.entity.oauth.OAuthRevocationTokenType;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import com.founder.userservice.exception.error.oauth.OAuthProviderUnavailableException;
 import com.founder.userservice.repository.oauth.OAuthIdentityRepository;
 import com.founder.userservice.service.user.UserService;
 import lombok.RequiredArgsConstructor;
@@ -39,9 +40,12 @@ public class OAuthAccountDeletionService {
         if (request.oauthProof() == null) {
             throw new AuthenticationException(OAUTH_DELETION_PROOF_REQUIRED);
         }
-        prepareRevocationJob(userId, request.oauthProof()).ifPresentOrElse(
-                revocationJob -> userService.deletePermanentlyWithOAuth(userId, revocationJob),
+        var revocationJob = prepareRevocationJob(userId, request.oauthProof());
+        revocationJob.ifPresentOrElse(
+                job -> userService.deletePermanentlyWithOAuth(userId, job),
                 () -> userService.deletePermanentlyWithOAuth(userId));
+        log.info("OAuth account deletion completed for provider={} userId={} tokenRevocationQueued={}",
+                request.oauthProof().provider(), userId, revocationJob.isPresent());
     }
 
     private Optional<OAuthRevocationJob> prepareRevocationJob(Integer userId, OAuthDeletionProof proof) {
