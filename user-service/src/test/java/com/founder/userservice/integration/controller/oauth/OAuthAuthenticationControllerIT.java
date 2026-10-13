@@ -226,6 +226,7 @@ class OAuthAuthenticationControllerIT extends BaseIT {
                 .subject(SUBJECT)
                 .build());
         stubProviderIdentity(SUBJECT, "delete-oauth@example.com", true);
+        stubExchangedProviderIdentity(SUBJECT, "delete-oauth@example.com", true);
         when(googleTokenClient.provider()).thenReturn(OAuthProvider.GOOGLE);
         when(googleTokenClient.exchangeAuthorizationCode("fresh-authorization-code"))
                 .thenReturn(new OAuthTokenExchangeResult(OAuthProvider.GOOGLE, "exchanged-identity-token",
@@ -251,6 +252,8 @@ class OAuthAuthenticationControllerIT extends BaseIT {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = ? AND payload_type LIKE '%UserDeletedEvent%'",
                 Integer.class, user.getId().toString())).isEqualTo(1);
+        verify(tokenVerifier).verifyExchangedToken(
+                eq(OAuthProvider.GOOGLE), eq("exchanged-identity-token"), anyList());
         verify(googleTokenClient, never()).revoke(anyString(), anyString());
     }
 
@@ -287,11 +290,22 @@ class OAuthAuthenticationControllerIT extends BaseIT {
     }
 
     private void stubProviderIdentity(String subject, String email, Object emailVerified) {
+        var claims = providerClaims(subject, email, emailVerified);
+        when(tokenVerifier.verify(eq(OAuthProvider.GOOGLE), anyString(), anyString(), anyList()))
+                .thenReturn(claims);
+    }
+
+    private void stubExchangedProviderIdentity(String subject, String email, Object emailVerified) {
+        var claims = providerClaims(subject, email, emailVerified);
+        when(tokenVerifier.verifyExchangedToken(
+                eq(OAuthProvider.GOOGLE), anyString(), anyList())).thenReturn(claims);
+    }
+
+    private Claims providerClaims(String subject, String email, Object emailVerified) {
         var claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn(subject);
         when(claims.get("email", String.class)).thenReturn(email);
         when(claims.get("email_verified")).thenReturn(emailVerified);
-        when(tokenVerifier.verify(eq(OAuthProvider.GOOGLE), anyString(), anyString(), anyList()))
-                .thenReturn(claims);
+        return claims;
     }
 }
