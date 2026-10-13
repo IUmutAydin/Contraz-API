@@ -470,7 +470,7 @@ class ProfileControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty())
-                .andExpect(jsonPath("$.totalElements").value(0));
+                .andExpect(jsonPath("$.page.totalElements").value(0));
     }
 
     @Test
