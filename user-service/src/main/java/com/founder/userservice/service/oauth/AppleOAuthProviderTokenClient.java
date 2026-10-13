@@ -66,8 +66,8 @@ public class AppleOAuthProviderTokenClient implements OAuthProviderTokenClient {
             if (status.value() == 408 || status.value() == 429 || status.is5xxServerError()) {
                 throw new OAuthProviderUnavailableException(exception);
             }
-            log.warn("OAuth authorization code exchange was rejected for provider={} status={}",
-                    provider(), status.value());
+            log.warn("OAuth authorization code exchange was rejected for provider={} status={} providerError={}",
+                    provider(), status.value(), OAuthProviderErrorCode.parse(exception.getResponseBodyAsString()));
             throw new AuthenticationException(PROVIDER_TOKEN_INVALID);
         } catch (RestClientException exception) {
             throw new OAuthProviderUnavailableException(exception);
