@@ -127,6 +127,8 @@ E-posta eşleşmesi hesap bağlama izni değildir. İlk sürümde otomatik veya 
 
 OAuth ile açılmış hesapların silinmesi için kullanıcının uygulamada oturumu açık olmalıdır. Mevcut uygulama access token'ını `Authorization: Bearer <token>` başlığına koyun. Kullanıcıdan provider ile yeniden doğrulama isteyin ve **yeni** identity token, nonce ve tek kullanımlık authorization code alın. Sign-in/onboarding sırasında alınmış veya daha önce kullanılmış authorization code'u göndermeyin.
 
+Doğru native provider akışını seçmek için önce `GET /api/v1/user/me` yanıtındaki `loginMethods` alanını okuyun. OAuth giriş yöntemini (`GOOGLE` veya `APPLE`) `oauthProof.provider` alanında kullanın. `PASSWORD` dönerse mevcut parola kanıtı akışını kullanın.
+
 `DELETE /api/v1/user/me`
 
 ```json
@@ -149,6 +151,7 @@ Silme hatalarında `code` ile yönlendirme yapın; numeric `businessErrorCode` s
 
 | `code` (`businessErrorCode`) | İstemci davranışı |
 |---|---|
+| `PROVIDER_TOKEN_INVALID` (`315`) | Aynı provider ile yeniden doğrulama başlatın; o işlemden alınan yeni identity token, eşleşen raw nonce ve kullanılmamış authorization code'u birlikte gönderin. |
 | `OAUTH_DELETION_PROOF_REQUIRED` (`355`) | Provider ile yeniden doğrulatıp yeni nonce ve authorization code alın. |
 | `OAUTH_DELETION_IDENTITY_MISMATCH` (`356`) | Silme işlemini durdurun; doğru mevcut hesapla yeniden doğrulama isteyin. |
 | `OAUTH_PROVIDER_UNAVAILABLE` (`357`) | Kullanıcıya geçici hata gösterin; eski tek kullanımlık kodu tekrar göndermek yerine gerektiğinde yeniden doğrulatın. |

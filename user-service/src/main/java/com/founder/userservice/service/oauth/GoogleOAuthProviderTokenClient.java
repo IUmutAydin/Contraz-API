@@ -3,6 +3,7 @@ package com.founder.userservice.service.oauth;
 import com.founder.userservice.config.OAuthProviderProperties;
 import com.founder.userservice.entity.oauth.OAuthProvider;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import static com.founder.userservice.exception.handler.BusinessErrorCodes.OAUTH
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.PROVIDER_TOKEN_INVALID;
 
 @Component
+@Slf4j
 public class GoogleOAuthProviderTokenClient implements OAuthProviderTokenClient {
 
     private static final String TOKEN_URI = "https://oauth2.googleapis.com/token";
@@ -56,6 +58,7 @@ public class GoogleOAuthProviderTokenClient implements OAuthProviderTokenClient 
                     .retrieve()
                     .body(TokenResponse.class);
             if (response == null || isBlank(response.idToken())) {
+                log.warn("OAuth authorization code exchange returned no identity token for provider={}", provider());
                 throw new AuthenticationException(PROVIDER_TOKEN_INVALID);
             }
             return new OAuthTokenExchangeResult(provider(), response.idToken(), response.refreshToken(), response.accessToken());
@@ -64,6 +67,8 @@ public class GoogleOAuthProviderTokenClient implements OAuthProviderTokenClient 
             if (status.value() == 408 || status.value() == 429 || status.is5xxServerError()) {
                 throw new OAuthProviderUnavailableException(exception);
             }
+            log.warn("OAuth authorization code exchange was rejected for provider={} status={}",
+                    provider(), status.value());
             throw new AuthenticationException(PROVIDER_TOKEN_INVALID);
         } catch (RestClientException exception) {
             throw new OAuthProviderUnavailableException(exception);

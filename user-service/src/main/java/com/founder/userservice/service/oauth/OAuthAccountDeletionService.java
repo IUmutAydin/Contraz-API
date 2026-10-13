@@ -8,6 +8,7 @@ import com.founder.userservice.exception.error.authentication.AuthenticationExce
 import com.founder.userservice.repository.oauth.OAuthIdentityRepository;
 import com.founder.userservice.service.user.UserService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -19,6 +20,7 @@ import static com.founder.userservice.exception.handler.BusinessErrorCodes.OAUTH
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class OAuthAccountDeletionService {
 
     private final UserService userService;
@@ -41,7 +43,7 @@ public class OAuthAccountDeletionService {
     private OAuthRevocationJob prepareRevocationJob(Integer userId, OAuthDeletionProof proof) {
         var credential = new OAuthTokenCredential(
                 proof.provider(), proof.identityToken(), proof.rawNonce(), proof.authorizationCode());
-        var verifiedIdentity = authenticationService.verify(credential);
+        var verifiedIdentity = verifyDeletionIdentity(credential, "submitted_proof");
         oauthIdentityRepository.findByProviderAndSubjectAndUser_Id(
                         verifiedIdentity.provider(), verifiedIdentity.subject(), userId)
                 .orElseThrow(() -> new AuthenticationException(OAUTH_DELETION_IDENTITY_MISMATCH));
@@ -50,9 +52,15 @@ public class OAuthAccountDeletionService {
                 .filter(candidate -> candidate.provider() == proof.provider())
                 .findFirst()
                 .orElseThrow(() -> new AuthenticationException(OAUTH_PROVIDER_CONFIGURATION_INVALID));
-        var exchange = client.exchangeAuthorizationCode(proof.authorizationCode());
-        var exchangedIdentity = authenticationService.verify(new OAuthTokenCredential(
-                proof.provider(), exchange.identityToken(), proof.rawNonce(), null));
+        OAuthTokenExchangeResult exchange;
+        try {
+            exchange = client.exchangeAuthorizationCode(proof.authorizationCode());
+        } catch (AuthenticationException exception) {
+            log.warn("OAuth account deletion authorization code exchange failed for provider={}", proof.provider());
+            throw exception;
+        }
+        var exchangedIdentity = verifyDeletionIdentity(new OAuthTokenCredential(
+                proof.provider(), exchange.identityToken(), proof.rawNonce(), null), "exchanged_token");
         if (!verifiedIdentity.subject().equals(exchangedIdentity.subject())) {
             throw new AuthenticationException(OAUTH_DELETION_IDENTITY_MISMATCH);
         }
@@ -74,5 +82,15 @@ public class OAuthAccountDeletionService {
                 .nextAttemptAt(now)
                 .expiresAt(now.plusSeconds(86400))
                 .build();
+    }
+
+    private VerifiedOAuthIdentity verifyDeletionIdentity(OAuthTokenCredential credential, String tokenStage) {
+        try {
+            return authenticationService.verify(credential);
+        } catch (AuthenticationException exception) {
+            log.warn("OAuth account deletion identity validation failed for provider={} tokenStage={}",
+                    credential.provider(), tokenStage);
+            throw exception;
+        }
     }
 }

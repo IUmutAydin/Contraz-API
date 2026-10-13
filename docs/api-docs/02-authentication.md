@@ -88,6 +88,8 @@ Kullanıcı/Profil: Swagger → User / Profile
 | GET /users/search | Kullanıcı ara |
 | GET /users/{id}/profile | Aktif ve kilitli olmayan public kullanıcı profilini ve sayfalı takipçi/takip edilen listelerini getir |
 
+`GET /user/me` yanıtındaki `loginMethods`, hesapta kullanılabilen giriş yöntemlerini gösterir. Değerler `PASSWORD`, `GOOGLE` veya `APPLE` olabilir; bir hesap birden fazla yöntemle girişe sahipse dizi birden fazla değer içerir.
+
 ## Hesap Durumu ve Silme Akışları
 
 `users.account_status` hesabın lifecycle kaynağıdır. Kullanılabilen değerler:

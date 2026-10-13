@@ -46,8 +46,9 @@ public class JwksTokenVerifier {
             throw new AuthenticationException(OAUTH_PROVIDER_CONFIGURATION_INVALID);
         }
 
+        Claims claims;
         try {
-            Claims claims = Jwts.parser()
+            claims = Jwts.parser()
                     .keyLocator(new LocatorAdapter<Key>() {
                         @Override
                         protected Key locate(ProtectedHeader header) {
@@ -60,10 +61,19 @@ public class JwksTokenVerifier {
                     .build()
                     .parseSignedClaims(identityToken)
                     .getPayload();
+        } catch (JwtException | IllegalArgumentException exception) {
+            log.warn("OAuth identity token parsing or signature validation failed for provider={}", provider);
+            throw new AuthenticationException(PROVIDER_TOKEN_INVALID);
+        }
 
+        try {
             validateClaims(provider, claims, rawNonce, audiences);
             return claims;
-        } catch (JwtException | IllegalArgumentException exception) {
+        } catch (InvalidIdentityClaimException exception) {
+            log.warn("OAuth identity token claim rejected for provider={} claim={}", provider, exception.claim());
+            throw new AuthenticationException(PROVIDER_TOKEN_INVALID);
+        } catch (IllegalArgumentException exception) {
+            log.warn("OAuth identity token claim validation failed for provider={}", provider);
             throw new AuthenticationException(PROVIDER_TOKEN_INVALID);
         }
     }
@@ -73,29 +83,29 @@ public class JwksTokenVerifier {
                                 String rawNonce,
                                 Set<String> configuredAudiences) {
         if (!provider.getAcceptedIssuers().contains(claims.getIssuer())) {
-            throw new IllegalArgumentException("Provider token issuer is invalid");
+            throw new InvalidIdentityClaimException("issuer");
         }
 
         var tokenAudiences = claims.getAudience();
         if (tokenAudiences == null || tokenAudiences.size() != 1
                 || !configuredAudiences.contains(tokenAudiences.iterator().next())) {
-            throw new IllegalArgumentException("Provider token audience is invalid");
+            throw new InvalidIdentityClaimException("audience");
         }
 
         var expiration = claims.getExpiration();
         if (expiration == null || !expiration.toInstant().isAfter(Instant.now())) {
-            throw new IllegalArgumentException("Provider token expiration is invalid");
+            throw new InvalidIdentityClaimException("expiration");
         }
 
         String subject = claims.getSubject();
         if (subject == null || subject.isBlank() || subject.length() > 255) {
-            throw new IllegalArgumentException("Provider token subject is invalid");
+            throw new InvalidIdentityClaimException("subject");
         }
 
         Object nonceValue = claims.get("nonce");
         if (!(nonceValue instanceof String tokenNonce) || rawNonce == null || rawNonce.isBlank()
                 || !nonceMatches(tokenNonce, rawNonce)) {
-            throw new IllegalArgumentException("Provider token nonce is invalid");
+            throw new InvalidIdentityClaimException("nonce");
         }
     }
 
@@ -118,6 +128,19 @@ public class JwksTokenVerifier {
         } catch (NoSuchAlgorithmException exception) {
             log.error("SHA-256 is unavailable for OAuth nonce verification", exception);
             throw new AuthenticationException(SERVER_ERROR, exception);
+        }
+    }
+
+    private static final class InvalidIdentityClaimException extends IllegalArgumentException {
+
+        private final String claim;
+
+        private InvalidIdentityClaimException(String claim) {
+            this.claim = claim;
+        }
+
+        private String claim() {
+            return claim;
         }
     }
 }

@@ -5,6 +5,7 @@ import com.founder.userservice.entity.user.AccountStatus;
 import lombok.Builder;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Builder
 public record UserResponse(
@@ -23,5 +24,7 @@ public record UserResponse(
         @Schema(description = "Current account lifecycle status", example = "ACTIVE")
         AccountStatus accountStatus,
         @Schema(description = "User's date of birth", example = "1995-06-15")
-        LocalDate birthDate
+        LocalDate birthDate,
+        @Schema(description = "Available login methods for the account", example = "[\"GOOGLE\"]")
+        List<LoginMethod> loginMethods
 ) {}

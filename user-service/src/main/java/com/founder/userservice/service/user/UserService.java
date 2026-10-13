@@ -56,6 +56,7 @@ public class UserService {
     private final OAuthRevocationJobRepository oauthRevocationJobRepository;
     private final MinimumAgePolicy minimumAgePolicy;
 
+    @Transactional(readOnly = true)
     public UserResponse getUserInfo(Integer userId) {
         User user = userRepository.findByIdAndAccountStatusAndEnabledTrue(userId, AccountStatus.ACTIVE)
                 .orElseThrow(() -> new UserException(BusinessErrorCodes.USER_NOT_FOUND));
