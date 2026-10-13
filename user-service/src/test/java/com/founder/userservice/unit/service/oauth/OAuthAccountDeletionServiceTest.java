@@ -86,8 +86,8 @@ class OAuthAccountDeletionServiceTest {
     @Test
     void deletePermanently_validProofQueuesEncryptedRefreshTokenAndDeletesLocally() {
         var proof = proof();
-        when(authenticationService.verify(any(OAuthTokenCredential.class)))
-                .thenReturn(linkedIdentity, linkedIdentity);
+        when(authenticationService.verify(any(OAuthTokenCredential.class))).thenReturn(linkedIdentity);
+        when(authenticationService.verifyExchangedToken(any(OAuthTokenCredential.class))).thenReturn(linkedIdentity);
         when(oauthIdentityRepository.findByProviderAndSubjectAndUser_Id(
                 OAuthProvider.GOOGLE, "google-subject", USER_ID))
                 .thenReturn(Optional.of(OAuthIdentity.builder().provider(OAuthProvider.GOOGLE)
@@ -108,6 +108,10 @@ class OAuthAccountDeletionServiceTest {
         assertThat(job.getNextAttemptAt()).isBeforeOrEqualTo(Instant.now());
         assertThat(job.getExpiresAt()).isAfter(Instant.now()).isBeforeOrEqualTo(Instant.now().plusSeconds(86400));
         verify(tokenClient).exchangeAuthorizationCode(AUTHORIZATION_CODE);
+        var exchangedCredentialCaptor = ArgumentCaptor.forClass(OAuthTokenCredential.class);
+        verify(authenticationService).verifyExchangedToken(exchangedCredentialCaptor.capture());
+        assertThat(exchangedCredentialCaptor.getValue().identityToken()).isEqualTo("exchanged-identity-token");
+        assertThat(exchangedCredentialCaptor.getValue().rawNonce()).isNull();
         verify(revocationCipher).encrypt("provider-refresh-token");
     }
 
@@ -141,8 +145,8 @@ class OAuthAccountDeletionServiceTest {
     @Test
     void deletePermanently_exchangedIdentitySubjectMismatchRejectsDeletion() {
         configureLinkedIdentity();
-        when(authenticationService.verify(any(OAuthTokenCredential.class))).thenReturn(
-                linkedIdentity,
+        when(authenticationService.verify(any(OAuthTokenCredential.class))).thenReturn(linkedIdentity);
+        when(authenticationService.verifyExchangedToken(any(OAuthTokenCredential.class))).thenReturn(
                 new VerifiedOAuthIdentity(OAuthProvider.GOOGLE, "different-subject", "person@example.com", true));
         when(tokenClient.exchangeAuthorizationCode(AUTHORIZATION_CODE))
                 .thenReturn(new OAuthTokenExchangeResult(OAuthProvider.GOOGLE, "other-identity-token",
@@ -166,7 +170,7 @@ class OAuthAccountDeletionServiceTest {
 
     @Test
     void deletePermanently_providerExchangeUnavailableDeletesLocalAccountWithoutRevocationJob() {
-        configureValidProof();
+        configureSubmittedProof();
         when(tokenClient.exchangeAuthorizationCode(AUTHORIZATION_CODE))
                 .thenThrow(new com.founder.userservice.service.oauth.OAuthProviderUnavailableException(
                         new RuntimeException("provider unavailable")));
@@ -192,7 +196,12 @@ class OAuthAccountDeletionServiceTest {
     }
 
     private void configureValidProof() {
-        when(authenticationService.verify(any(OAuthTokenCredential.class))).thenReturn(linkedIdentity, linkedIdentity);
+        configureSubmittedProof();
+        when(authenticationService.verifyExchangedToken(any(OAuthTokenCredential.class))).thenReturn(linkedIdentity);
+    }
+
+    private void configureSubmittedProof() {
+        when(authenticationService.verify(any(OAuthTokenCredential.class))).thenReturn(linkedIdentity);
         configureLinkedIdentity();
     }
 

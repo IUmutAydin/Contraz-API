@@ -70,6 +70,36 @@ class JwksTokenVerifierTest {
     }
 
     @Test
+    void verifyExchangedToken_withDifferentNonceStillValidatesIdentityClaims() {
+        var token = token(List.of("mobile-client-id"), "provider-subject",
+                Instant.now().plusSeconds(300), "different-auth-request-nonce");
+
+        var claims = verifier.verifyExchangedToken(OAuthProvider.GOOGLE, token, AUDIENCES);
+
+        assertThat(claims.getSubject()).isEqualTo("provider-subject");
+    }
+
+    @Test
+    void verifyExchangedToken_withoutNonceStillValidatesIdentityClaims() {
+        var token = token(List.of("mobile-client-id"), "provider-subject", Instant.now().plusSeconds(300), null);
+
+        var claims = verifier.verifyExchangedToken(OAuthProvider.GOOGLE, token, AUDIENCES);
+
+        assertThat(claims.getSubject()).isEqualTo("provider-subject");
+    }
+
+    @Test
+    void verifyExchangedToken_wrongAudience_failsAsInvalidProviderToken() {
+        var token = token(List.of("other-client-id"), "provider-subject",
+                Instant.now().plusSeconds(300), "different-auth-request-nonce");
+
+        assertThatThrownBy(() -> verifier.verifyExchangedToken(OAuthProvider.GOOGLE, token, AUDIENCES))
+                .isInstanceOf(AuthenticationException.class)
+                .extracting("errorCode")
+                .isEqualTo(BusinessErrorCodes.PROVIDER_TOKEN_INVALID);
+    }
+
+    @Test
     void verify_blankConfiguredAudiences_failsAsConfigurationError() {
         var token = token(List.of("mobile-client-id"), "provider-subject", Instant.now().plusSeconds(300), RAW_NONCE);
 

@@ -32,12 +32,22 @@ public class OAuthAuthenticationService {
     }
 
     public VerifiedOAuthIdentity verify(OAuthTokenCredential credential) {
+        return verify(credential, false);
+    }
+
+    public VerifiedOAuthIdentity verifyExchangedToken(OAuthTokenCredential credential) {
+        return verify(credential, true);
+    }
+
+    private VerifiedOAuthIdentity verify(OAuthTokenCredential credential, boolean exchangedToken) {
         OAuthProvider provider = credential.provider();
         OAuthProviderVerifier verifier = providerVerifiers.stream()
                 .filter(candidate -> candidate.provider() == provider)
                 .findFirst()
                 .orElseThrow(() -> new AuthenticationException(PROVIDER_TOKEN_INVALID));
-        var identity = verifier.verify(credential);
+        var identity = exchangedToken
+                ? verifier.verifyExchangedToken(credential)
+                : verifier.verify(credential);
         if (identity.provider() != provider) {
             throw new AuthenticationException(PROVIDER_TOKEN_INVALID);
         }

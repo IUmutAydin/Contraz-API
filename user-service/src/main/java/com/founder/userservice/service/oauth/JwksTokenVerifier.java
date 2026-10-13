@@ -38,6 +38,20 @@ public class JwksTokenVerifier {
                          String identityToken,
                          String rawNonce,
                          List<String> configuredAudiences) {
+        return verify(provider, identityToken, rawNonce, configuredAudiences, true);
+    }
+
+    public Claims verifyExchangedToken(OAuthProvider provider,
+                                       String identityToken,
+                                       List<String> configuredAudiences) {
+        return verify(provider, identityToken, null, configuredAudiences, false);
+    }
+
+    private Claims verify(OAuthProvider provider,
+                          String identityToken,
+                          String rawNonce,
+                          List<String> configuredAudiences,
+                          boolean nonceRequired) {
         var audiences = configuredAudiences.stream()
                 .filter(audience -> audience != null && !audience.isBlank())
                 .collect(Collectors.toUnmodifiableSet());
@@ -67,7 +81,7 @@ public class JwksTokenVerifier {
         }
 
         try {
-            validateClaims(provider, claims, rawNonce, audiences);
+            validateClaims(provider, claims, rawNonce, audiences, nonceRequired);
             return claims;
         } catch (InvalidIdentityClaimException exception) {
             log.warn("OAuth identity token claim rejected for provider={} claim={}", provider, exception.claim());
@@ -81,7 +95,8 @@ public class JwksTokenVerifier {
     private void validateClaims(OAuthProvider provider,
                                 Claims claims,
                                 String rawNonce,
-                                Set<String> configuredAudiences) {
+                                Set<String> configuredAudiences,
+                                boolean nonceRequired) {
         if (!provider.getAcceptedIssuers().contains(claims.getIssuer())) {
             throw new InvalidIdentityClaimException("issuer");
         }
@@ -102,10 +117,12 @@ public class JwksTokenVerifier {
             throw new InvalidIdentityClaimException("subject");
         }
 
-        Object nonceValue = claims.get("nonce");
-        if (!(nonceValue instanceof String tokenNonce) || rawNonce == null || rawNonce.isBlank()
-                || !nonceMatches(tokenNonce, rawNonce)) {
-            throw new InvalidIdentityClaimException("nonce");
+        if (nonceRequired) {
+            Object nonceValue = claims.get("nonce");
+            if (!(nonceValue instanceof String tokenNonce) || rawNonce == null || rawNonce.isBlank()
+                    || !nonceMatches(tokenNonce, rawNonce)) {
+                throw new InvalidIdentityClaimException("nonce");
+            }
         }
     }
 

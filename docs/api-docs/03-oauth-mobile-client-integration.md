@@ -125,7 +125,7 @@ E-posta eşleşmesi hesap bağlama izni değildir. İlk sürümde otomatik veya 
 
 ## OAuth hesabını kalıcı silme
 
-OAuth ile açılmış hesapların silinmesi için kullanıcının uygulamada oturumu açık olmalıdır. Mevcut uygulama access token'ını `Authorization: Bearer <token>` başlığına koyun. Kullanıcıdan provider ile yeniden doğrulama isteyin ve **yeni** identity token, nonce ve tek kullanımlık authorization code alın. Sign-in/onboarding sırasında alınmış veya daha önce kullanılmış authorization code'u göndermeyin.
+OAuth ile açılmış hesapların silinmesi için kullanıcının uygulamada oturumu açık olmalıdır. Mevcut uygulama access token'ını `Authorization: Bearer <token>` başlığına koyun. Kullanıcıdan provider ile yeniden doğrulama isteyin ve **yeni** identity token ile bu token için üretilen raw nonce'ı alın. Ayrıca aynı provider hesabına ait, taze ve kullanılmamış server authorization code alın. Sign-in/onboarding sırasında alınmış veya daha önce kullanılmış authorization code'u göndermeyin. Flutter `google_sign_in` sürüm 7 ve sonrasında server authorization code'u `authorizeServer()` adımıyla ayrı alır; bu kodu aynı Google hesabı için yeni doğrulamanın hemen ardından isteyin.
 
 Doğru native provider akışını seçmek için önce `GET /api/v1/user/me` yanıtındaki `loginMethods` alanını okuyun. OAuth giriş yöntemini (`GOOGLE` veya `APPLE`) `oauthProof.provider` alanında kullanın. `PASSWORD` dönerse mevcut parola kanıtı akışını kullanın.
 
@@ -143,7 +143,7 @@ Doğru native provider akışını seçmek için önce `GET /api/v1/user/me` yan
 }
 ```
 
-Google için `authorizationCode` alanına yeniden doğrulama sırasında native SDK'dan alınan server authorization code; Apple için yeni Apple authorization code konur. Silme isteği provider token exchange yaptığı için kodların taze ve kullanılmamış olması gerekir. Backend token exchange sonucundaki provider subject'in mevcut hesaba bağlı subject ile aynı olduğunu doğrular. Kanıt eksikse veya başka hesaba aitse hesap silinmez.
+Google için `authorizationCode` alanına server authorization adımından alınan kod; Apple için yeni Apple authorization code konur. Silme isteği provider token exchange yaptığı için kodların taze ve kullanılmamış olması gerekir. Backend nonce'ı gönderilen identity token üzerinde doğrular; exchanged token'ın imza, issuer, audience, süre ve subject claim'lerini doğrular ve subject'in gönderilen identity token ile aynı olduğunu denetler. Exchanged token üzerinde raw nonce eşitliği aranmaz. Kanıt eksikse veya başka hesaba aitse hesap silinmez.
 
 `204 No Content` cevabı yerel hesap silme işleminin tamamlandığını gösterir. Provider token revoke işlemi sunucu tarafında kuyruklanıp yeniden denenir; istemci provider token'ını kendisi saklamaz veya revoke job'ını yönetmez. Başarıdan sonra istemcideki uygulama access/refresh token'larını ve kullanıcı oturumunu temizleyin.
 

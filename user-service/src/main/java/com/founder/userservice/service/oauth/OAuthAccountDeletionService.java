@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.OAUTH_DELETION_IDENTITY_MISMATCH;
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.OAUTH_DELETION_PROOF_REQUIRED;
@@ -46,7 +47,8 @@ public class OAuthAccountDeletionService {
     private Optional<OAuthRevocationJob> prepareRevocationJob(Integer userId, OAuthDeletionProof proof) {
         var credential = new OAuthTokenCredential(
                 proof.provider(), proof.identityToken(), proof.rawNonce(), proof.authorizationCode());
-        var verifiedIdentity = verifyDeletionIdentity(credential, "submitted_proof");
+        var verifiedIdentity = verifyDeletionIdentity(
+                credential, "submitted_proof", authenticationService::verify);
         oauthIdentityRepository.findByProviderAndSubjectAndUser_Id(
                         verifiedIdentity.provider(), verifiedIdentity.subject(), userId)
                 .orElseThrow(() -> new AuthenticationException(OAUTH_DELETION_IDENTITY_MISMATCH));
@@ -67,7 +69,8 @@ public class OAuthAccountDeletionService {
             return Optional.empty();
         }
         var exchangedIdentity = verifyDeletionIdentity(new OAuthTokenCredential(
-                proof.provider(), exchange.identityToken(), proof.rawNonce(), null), "exchanged_token");
+                proof.provider(), exchange.identityToken(), null, null),
+                "exchanged_token", authenticationService::verifyExchangedToken);
         if (!verifiedIdentity.subject().equals(exchangedIdentity.subject())) {
             throw new AuthenticationException(OAUTH_DELETION_IDENTITY_MISMATCH);
         }
@@ -91,9 +94,12 @@ public class OAuthAccountDeletionService {
                 .build());
     }
 
-    private VerifiedOAuthIdentity verifyDeletionIdentity(OAuthTokenCredential credential, String tokenStage) {
+    private VerifiedOAuthIdentity verifyDeletionIdentity(
+            OAuthTokenCredential credential,
+            String tokenStage,
+            Function<OAuthTokenCredential, VerifiedOAuthIdentity> verifier) {
         try {
-            return authenticationService.verify(credential);
+            return verifier.apply(credential);
         } catch (AuthenticationException exception) {
             log.warn("OAuth account deletion identity validation failed for provider={} tokenStage={}",
                     credential.provider(), tokenStage);

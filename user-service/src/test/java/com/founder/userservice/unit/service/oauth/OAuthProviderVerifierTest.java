@@ -67,6 +67,19 @@ class OAuthProviderVerifierTest {
     }
 
     @Test
+    void googleVerifier_verifiesExchangedTokenWithoutRequestNonce() {
+        var claims = claims("google-subject", "google@example.com", true);
+        when(tokenVerifier.verifyExchangedToken(OAuthProvider.GOOGLE, IDENTITY_TOKEN, List.of("google-client")))
+                .thenReturn(claims);
+
+        var identity = new GoogleOAuthProviderVerifier(tokenVerifier, properties)
+                .verifyExchangedToken(new OAuthTokenCredential(OAuthProvider.GOOGLE, IDENTITY_TOKEN, RAW_NONCE, null));
+
+        assertThat(identity.subject()).isEqualTo("google-subject");
+        verify(tokenVerifier).verifyExchangedToken(OAuthProvider.GOOGLE, IDENTITY_TOKEN, List.of("google-client"));
+    }
+
+    @Test
     void appleVerifier_mapsStringAndMissingEmailClaims() {
         var claims = claims("apple-subject", null, "false");
         when(tokenVerifier.verify(OAuthProvider.APPLE, IDENTITY_TOKEN, RAW_NONCE, List.of("apple-client")))

@@ -7,4 +7,8 @@ public interface OAuthProviderVerifier {
     OAuthProvider provider();
 
     VerifiedOAuthIdentity verify(OAuthTokenCredential credential);
+
+    default VerifiedOAuthIdentity verifyExchangedToken(OAuthTokenCredential credential) {
+        return verify(credential);
+    }
 }
