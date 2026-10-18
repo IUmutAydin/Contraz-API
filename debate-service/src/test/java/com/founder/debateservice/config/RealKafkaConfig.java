@@ -2,6 +2,8 @@ package com.founder.debateservice.config;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -15,9 +17,12 @@ import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.ContainerProperties;
+import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
+import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.kafka.support.serializer.JsonSerializer;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @TestConfiguration
@@ -27,10 +32,18 @@ public class RealKafkaConfig {
     @Bean
     @Primary
     public KafkaTemplate<String, Object> kafkaTemplate() {
-        return new KafkaTemplate<>(new DefaultKafkaProducerFactory<>(Map.of(
-                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaTestContainer.getBootstrapServers(),
-                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
-                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class)));
+        var producerFactory = new DefaultKafkaProducerFactory<String, Object>(
+                Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaTestContainer.getBootstrapServers()),
+                new StringSerializer(), new JsonSerializer<>());
+        producerFactory.setValueSerializerSupplier(() -> {
+            Map<Class<?>, Serializer<?>> delegates = new LinkedHashMap<>();
+            delegates.put(byte[].class, new ByteArraySerializer());
+            var defaultSerializer = new JsonSerializer<>();
+            defaultSerializer.configure(producerFactory.getConfigurationProperties(), false);
+            delegates.put(Object.class, defaultSerializer);
+            return new DelegatingByTypeSerializer(delegates, true);
+        });
+        return new KafkaTemplate<>(producerFactory);
     }
 
     @Bean
@@ -45,7 +58,7 @@ public class RealKafkaConfig {
                         ConsumerConfig.GROUP_ID_CONFIG, "debate-test-sync",
                         ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
                         ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false),
-                new StringDeserializer(), deserializer);
+                new StringDeserializer(), new ErrorHandlingDeserializer<>(deserializer));
     }
 
     @Bean

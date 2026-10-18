@@ -33,6 +33,7 @@ spring:
           com.founder.debateservice.event.vote.VoteCastEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.debateservice.event.vote.VoteOpenedEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.debateservice.event.vote.VoteClosedEvent:com.fasterxml.jackson.databind.JsonNode,
+          com.founder.debateservice.event.vote.MvpVoteCastEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.debateservice.event.argument.ArgumentAddedEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.debateservice.event.argument.ArgumentUpdatedEvent:com.fasterxml.jackson.databind.JsonNode,
           com.founder.debateservice.event.reaction.ReactionAddedEvent:com.fasterxml.jackson.databind.JsonNode,

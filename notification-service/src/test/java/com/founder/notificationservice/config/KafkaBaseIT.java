@@ -28,7 +28,7 @@ public abstract class KafkaBaseIT {
     @Autowired
     protected NotificationRepository notificationRepository;
     @Autowired
-    protected KafkaTemplate<String, String> kafkaTemplate;
+    protected KafkaTemplate<String, Object> kafkaTemplate;
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {

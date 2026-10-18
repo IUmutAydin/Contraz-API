@@ -2,9 +2,13 @@ package com.founder.notificationservice.integration.kafka.notification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.notificationservice.config.KafkaBaseIT;
+import com.founder.notificationservice.config.KafkaTestContainer;
 import com.founder.notificationservice.entity.notification.NotificationCategory;
 import com.founder.notificationservice.entity.notification.NotificationType;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -13,6 +17,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -66,6 +73,61 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                     "SELECT aggregateid FROM outbox_events ORDER BY aggregateid", String.class))
                     .containsExactly("10", "11");
         });
+    }
+
+    @Test
+    void malformedEvent_goesToDeadLetterTopicAndFollowingJoinRequestIsProcessed() throws Exception {
+        var key = "poison-" + UUID.randomUUID();
+        var malformedPayload = "{";
+        var malformedRecord = new ProducerRecord<String, Object>(DEBATE_TOPIC, key, malformedPayload);
+        malformedRecord.headers().add(new RecordHeader(TYPE_HEADER,
+                "com.founder.debateservice.event.participant.ParticipantJoinRequestedEvent"
+                        .getBytes(StandardCharsets.UTF_8)));
+        malformedRecord.headers().add(new RecordHeader(EVENT_ID_HEADER,
+                UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8)));
+        kafkaTemplate.send(malformedRecord).get();
+
+        var eventId = UUID.randomUUID();
+        var payload = objectMapper.createObjectNode()
+                .put("participantId", 18)
+                .put("debateId", 42)
+                .put("userId", 18)
+                .put("firstName", "Test")
+                .put("lastName", "Participant")
+                .put("userName", "test-participant")
+                .put("side", "FOR")
+                .put("role", "PARTICIPANT")
+                .put("status", "JOIN_REQUESTED")
+                .put("debateTitle", "Scheduled Debate");
+        payload.set("recipientUserIds", objectMapper.createArrayNode().add(10));
+        publish(DEBATE_TOPIC, key,
+                "com.founder.debateservice.event.participant.ParticipantJoinRequestedEvent", eventId, payload);
+
+        await().atMost(30, SECONDS).untilAsserted(() -> {
+            var notifications = notificationRepository.findAll();
+            assertThat(notifications).hasSize(1);
+            assertThat(notifications.get(0).getRecipientUserId()).isEqualTo(10);
+            assertThat(notifications.get(0).getNotificationType())
+                    .isEqualTo(NotificationType.PARTICIPANT_JOIN_REQUESTED);
+            assertThat(notifications.get(0).getSourceEventId()).isEqualTo(eventId);
+        });
+
+        var consumerProperties = Map.<String, Object>of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaTestContainer.getBootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, "dlt-test-" + UUID.randomUUID(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        try (var dltConsumer = new KafkaConsumer<>(consumerProperties,
+                new ByteArrayDeserializer(), new ByteArrayDeserializer())) {
+            dltConsumer.subscribe(List.of(DEBATE_TOPIC + ".DLT"));
+            await().atMost(30, SECONDS).untilAsserted(() -> {
+                var records = dltConsumer.poll(Duration.ofMillis(500));
+                assertThat(records).anySatisfy(record -> {
+                    assertThat(record.key()).isEqualTo(key.getBytes(StandardCharsets.UTF_8));
+                    assertThat(record.value()).isEqualTo(malformedPayload.getBytes(StandardCharsets.UTF_8));
+                });
+            });
+        }
     }
 
     @ParameterizedTest(name = "{0}")
@@ -350,7 +412,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                          String eventType,
                          UUID eventId,
                          Object payload) throws Exception {
-        var record = new ProducerRecord<>(topic, key, objectMapper.writeValueAsString(payload));
+        var record = new ProducerRecord<String, Object>(topic, key, objectMapper.writeValueAsString(payload));
         record.headers().add(new RecordHeader(TYPE_HEADER, eventType.getBytes(StandardCharsets.UTF_8)));
         record.headers().add(new RecordHeader(EVENT_ID_HEADER, eventId.toString().getBytes(StandardCharsets.UTF_8)));
         kafkaTemplate.send(record).get();
