@@ -6,6 +6,7 @@ import com.founder.debateservice.dto.response.debate.ParticipantResponse;
 import com.founder.debateservice.entity.debate.*;
 import com.founder.debateservice.entity.outbox.EventType;
 import com.founder.debateservice.exception.error.club.ClubException;
+import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.exception.error.participant.ParticipantException;
 import com.founder.debateservice.mapper.debate.DebateMapper;
 import com.founder.debateservice.mapper.event.EventMapper;
@@ -256,14 +257,24 @@ public class ParticipantService {
 
     @Transactional
     public ParticipantResponse changeSide(Integer debateId, Integer userId, Integer changerId, ParticipantSide newSide) {
-        var debate = helper.findActiveById(debateId);
+        var debate = debateRepository.findByIdAndDeletedFalseForUpdate(debateId)
+                .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
         helper.checkCreatorOrModerator(debate, changerId);
         var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
                 .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
-        if (newSide != ParticipantSide.OBSERVER) {
+
+        if (participant.getSide() == newSide) {
+            return debateMapper.toParticipantResponse(participant);
+        }
+
+        var wasCountingTowardCapacity = participant.getSide() == ParticipantSide.FOR
+                || participant.getSide() == ParticipantSide.AGAINST;
+        var willCountTowardCapacity = newSide == ParticipantSide.FOR
+                || newSide == ParticipantSide.AGAINST;
+        if (willCountTowardCapacity && !wasCountingTowardCapacity) {
             helper.checkCapacity(debate);
         }
         participant.setSide(newSide);

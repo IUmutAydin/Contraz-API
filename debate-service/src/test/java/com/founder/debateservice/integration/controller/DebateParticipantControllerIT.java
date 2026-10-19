@@ -694,6 +694,37 @@ class DebateParticipantControllerIT extends BaseIT {
     }
 
     @Test
+    void changeSide_fullOneVsOneDebateSideToSide_returns200() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (112, 'Full Side Change', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (209, 112, 2, 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW()),
+                       (210, 112, 3, 'AGAINST', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+
+        mockMvc.perform(patch("/debates/112/side/2")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"AGAINST\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.side").value("AGAINST"))
+                .andExpect(jsonPath("$.id").value(209));
+
+        var targetSide = jdbcTemplate.queryForObject(
+                "SELECT side FROM debate_participants WHERE debate_id = 112 AND user_id = 2",
+                String.class);
+        assertThat(targetSide).isEqualTo("AGAINST");
+    }
+
+    @Test
     void getParticipants_returnsPage() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)

@@ -77,6 +77,22 @@ class ParticipantServiceTest {
         });
     }
 
+    private DebateParticipant stubChangeSide(Debate debate, ParticipantSide currentSide) {
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(debate.getId())).thenReturn(Optional.of(debate));
+        var participant = buildParticipant(1, debate.getId(), 20, currentSide,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        when(participantRepository.findByDebateIdAndUserId(debate.getId(), 20)).thenReturn(Optional.of(participant));
+        return participant;
+    }
+
+    private void stubChangeSideResponse(DebateParticipant participant) {
+        when(debateMapper.toParticipantResponse(participant)).thenAnswer(invocation -> {
+            var mappedParticipant = invocation.getArgument(0, DebateParticipant.class);
+            var side = mappedParticipant.getSide() == null ? null : mappedParticipant.getSide().name();
+            return buildParticipantResponse(1, 20, side, "PARTICIPANT", "ACCEPTED");
+        });
+    }
+
     @Test
     void findCurrentParticipant_activeDebateWithParticipant_shouldReturnMappedContext() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
@@ -641,17 +657,84 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void changeSide_byCreator_acceptedParticipant_shouldChangeSide() {
-        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
-        when(helper.findActiveById(1)).thenReturn(debate);
-        var target = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
-        when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
-        when(participantRepository.save(any())).thenReturn(target);
-        when(debateMapper.toParticipantResponse(any())).thenReturn(
-                buildParticipantResponse(1, 20, "AGAINST", "PARTICIPANT", "ACCEPTED"));
+    void changeSide_fullDebateSideToSide_shouldChangeWithoutCapacityCheck() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
+        var target = stubChangeSide(debate, ParticipantSide.FOR);
+        stubChangeSideResponse(target);
 
-        participantService.changeSide(1, 20, 10, ParticipantSide.AGAINST);
+        var result = participantService.changeSide(1, 20, 10, ParticipantSide.AGAINST);
 
         assertThat(target.getSide()).isEqualTo(ParticipantSide.AGAINST);
+        assertThat(result.side()).isEqualTo("AGAINST");
+        verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
+        verify(helper, never()).checkCapacity(any());
+        verify(participantRepository).save(target);
+        verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
+                eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
+    }
+
+    @Test
+    void changeSide_fullDebateObserverToSide_shouldRejectAndKeepObserver() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
+        var target = stubChangeSide(debate, ParticipantSide.OBSERVER);
+        doThrow(new DebateException(DEBATE_CAPACITY_REACHED)).when(helper).checkCapacity(debate);
+
+        assertThatThrownBy(() -> participantService.changeSide(1, 20, 10, ParticipantSide.FOR))
+                .isInstanceOf(DebateException.class);
+
+        assertThat(target.getSide()).isEqualTo(ParticipantSide.OBSERVER);
+        verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
+        verify(helper).checkCapacity(debate);
+        verify(participantRepository, never()).save(any());
+        verifyNoInteractions(outboxHelper, eventMapper);
+    }
+
+    @Test
+    void changeSide_fullDebateNullSideToSide_shouldRejectAndKeepNullSide() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
+        var target = stubChangeSide(debate, null);
+        doThrow(new DebateException(DEBATE_CAPACITY_REACHED)).when(helper).checkCapacity(debate);
+
+        assertThatThrownBy(() -> participantService.changeSide(1, 20, 10, ParticipantSide.AGAINST))
+                .isInstanceOf(DebateException.class);
+
+        assertThat(target.getSide()).isNull();
+        verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
+        verify(helper).checkCapacity(debate);
+        verify(participantRepository, never()).save(any());
+        verifyNoInteractions(outboxHelper, eventMapper);
+    }
+
+    @Test
+    void changeSide_fullDebateSideToObserver_shouldReleaseCapacityWithoutCapacityCheck() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
+        var target = stubChangeSide(debate, ParticipantSide.FOR);
+        stubChangeSideResponse(target);
+
+        var result = participantService.changeSide(1, 20, 10, ParticipantSide.OBSERVER);
+
+        assertThat(target.getSide()).isEqualTo(ParticipantSide.OBSERVER);
+        assertThat(result.side()).isEqualTo("OBSERVER");
+        verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
+        verify(helper, never()).checkCapacity(any());
+        verify(participantRepository).save(target);
+        verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
+                eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
+    }
+
+    @Test
+    void changeSide_sameSide_shouldReturnWithoutSavingOrPublishing() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
+        var target = stubChangeSide(debate, ParticipantSide.FOR);
+        stubChangeSideResponse(target);
+
+        var result = participantService.changeSide(1, 20, 10, ParticipantSide.FOR);
+
+        assertThat(target.getSide()).isEqualTo(ParticipantSide.FOR);
+        assertThat(result.side()).isEqualTo("FOR");
+        verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
+        verify(helper, never()).checkCapacity(any());
+        verify(participantRepository, never()).save(any());
+        verifyNoInteractions(outboxHelper, eventMapper);
     }
 }
