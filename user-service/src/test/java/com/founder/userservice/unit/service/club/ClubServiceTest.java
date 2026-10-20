@@ -34,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -46,6 +47,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -132,6 +134,25 @@ class ClubServiceTest {
     }
 
     @Test
+    void list_memberCountSortUsesProjectedCountWithoutBatchQuery() {
+        var pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "memberCount"));
+        var unsortedPageable = PageRequest.of(0, 20);
+        var club = club(ClubVisibility.PUBLIC);
+        var row = mock(Tuple.class);
+        var response = ClubResponse.builder().id(CLUB_ID).memberCount(3).build();
+
+        when(clubRepository.findActiveClubsByMemberCount(
+                "", ClubMembershipStatus.ACCEPTED, unsortedPageable))
+                .thenReturn(new PageImpl<>(List.of(row), unsortedPageable, 1));
+        when(row.get("club", Club.class)).thenReturn(club);
+        when(row.get("memberCount", Long.class)).thenReturn(3L);
+        when(clubMapper.toResponse(club, 3L)).thenReturn(response);
+
+        assertThat(clubService.list(pageable).getContent()).containsExactly(response);
+        verifyNoInteractions(membershipRepository);
+    }
+
+    @Test
     void search_trimsQueryAndReturnsMatchingClubs() {
         var pageable = PageRequest.of(0, 20);
         var club = club(ClubVisibility.PUBLIC);
@@ -149,6 +170,25 @@ class ClubServiceTest {
 
         assertThat(result.getContent()).containsExactly(response);
         verify(clubRepository).searchActiveClubs("debate", pageable);
+    }
+
+    @Test
+    void search_memberCountSortTrimsQueryAndUsesProjectedCount() {
+        var pageable = PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "memberCount"));
+        var unsortedPageable = PageRequest.of(1, 5);
+        var club = club(ClubVisibility.PUBLIC);
+        var row = mock(Tuple.class);
+        var response = ClubResponse.builder().id(CLUB_ID).memberCount(2).build();
+
+        when(clubRepository.findActiveClubsByMemberCount(
+                "debate", ClubMembershipStatus.ACCEPTED, unsortedPageable))
+                .thenReturn(new PageImpl<>(List.of(row), unsortedPageable, 6));
+        when(row.get("club", Club.class)).thenReturn(club);
+        when(row.get("memberCount", Long.class)).thenReturn(2L);
+        when(clubMapper.toResponse(club, 2L)).thenReturn(response);
+
+        assertThat(clubService.search("  debate  ", pageable).getContent()).containsExactly(response);
+        verifyNoInteractions(membershipRepository);
     }
 
     @Test

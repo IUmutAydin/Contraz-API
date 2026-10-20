@@ -5,6 +5,7 @@ import com.founder.userservice.dto.request.club.ClubCreateRequest;
 import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
 import com.founder.userservice.dto.request.club.ClubUpdateRequest;
 import com.founder.userservice.dto.request.user.DeleteAccountRequest;
+import com.founder.userservice.entity.club.Club;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
@@ -66,6 +67,51 @@ class ClubControllerIT extends BaseIT {
     }
 
     @Test
+    void listClubs_memberCountSortOrdersAcceptedCountsAcrossPages() throws Exception {
+        var popularCreator = saveUser("popular-creator@example.com", "Popular", "Creator");
+        var firstCreator = saveUser("tie-first@example.com", "First", "Creator");
+        var secondCreator = saveUser("tie-second@example.com", "Second", "Creator");
+        var firstMember = saveUser("popular-member-one@example.com", "First", "Member");
+        var secondMember = saveUser("popular-member-two@example.com", "Second", "Member");
+        var reader = saveUser("popular-reader@example.com", "Popular", "Reader");
+        var popularId = createClub(popularCreator, "Popular Club", "Description", ClubVisibility.PUBLIC);
+        var firstTieId = createClub(firstCreator, "First Tie Club", "Description", ClubVisibility.PUBLIC);
+        var secondTieId = createClub(secondCreator, "Second Tie Club", "Description", ClubVisibility.PUBLIC);
+        var emptyId = clubRepository.save(Club.builder()
+                .title("Empty Club")
+                .visibility(ClubVisibility.PUBLIC)
+                .creatorUserId(reader.getId())
+                .build()).getId();
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", popularId), firstMember))
+                .andExpect(status().isOk());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", popularId), secondMember))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(authenticated(get("/clubs")
+                        .param("sort", "memberCount,desc")
+                        .param("size", "2")
+                        .param("page", "0"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(popularId))
+                .andExpect(jsonPath("$.content[0].memberCount").value(3))
+                .andExpect(jsonPath("$.content[1].id").value(firstTieId))
+                .andExpect(jsonPath("$.content[1].memberCount").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(4));
+
+        mockMvc.perform(authenticated(get("/clubs")
+                        .param("sort", "memberCount,desc")
+                        .param("size", "2")
+                        .param("page", "1"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(secondTieId))
+                .andExpect(jsonPath("$.content[0].memberCount").value(1))
+                .andExpect(jsonPath("$.content[1].id").value(emptyId))
+                .andExpect(jsonPath("$.content[1].memberCount").value(0))
+                .andExpect(jsonPath("$.page.totalElements").value(4));
+    }
+
+    @Test
     void searchClubs_returnsOnlyActiveTitleMatches() throws Exception {
         var firstCreator = saveUser("search-first@example.com", "Search", "First");
         var secondCreator = saveUser("search-second@example.com", "Search", "Second");
@@ -85,6 +131,56 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.content[0].title").value("Debate Lounge"))
                 .andExpect(jsonPath("$.page.totalElements").value(1))
                 .andExpect(jsonPath("$.page.totalPages").value(1));
+    }
+
+    @Test
+    void searchClubs_memberCountSortKeepsTitleFilter() throws Exception {
+        var firstCreator = saveUser("popular-search-first@example.com", "Search", "First");
+        var secondCreator = saveUser("popular-search-second@example.com", "Search", "Second");
+        var thirdCreator = saveUser("popular-search-third@example.com", "Search", "Third");
+        var member = saveUser("popular-search-member@example.com", "Search", "Member");
+        var reader = saveUser("popular-search-reader@example.com", "Search", "Reader");
+        var firstId = createClub(firstCreator, "Debate Circle", "Description", ClubVisibility.PUBLIC);
+        var secondId = createClub(secondCreator, "Debate Room", "Description", ClubVisibility.PUBLIC);
+        var otherId = createClub(thirdCreator, "Cooking Circle", "Description", ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", firstId), member))
+                .andExpect(status().isOk());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", otherId), member))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(authenticated(get("/clubs/search")
+                        .param("query", "DEBATE")
+                        .param("sort", "memberCount,desc"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(firstId))
+                .andExpect(jsonPath("$.content[0].memberCount").value(2))
+                .andExpect(jsonPath("$.content[1].id").value(secondId))
+                .andExpect(jsonPath("$.content[1].memberCount").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+    }
+
+    @Test
+    void memberCountSort_rejectsUnsupportedDirectionsAndEndpoints() throws Exception {
+        var reader = saveUser("popular-invalid-reader@example.com", "Popular", "Reader");
+
+        mockMvc.perform(authenticated(get("/clubs")
+                        .param("sort", "memberCount,asc"), reader))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+
+        mockMvc.perform(authenticated(get("/clubs/search")
+                        .param("query", "debate")
+                        .param("sort", "memberCount,desc")
+                        .param("sort", "title,asc"), reader))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+
+        mockMvc.perform(authenticated(get("/clubs/participated")
+                        .param("userId", reader.getId().toString())
+                        .param("sort", "memberCount,desc"), reader))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
     }
 
     @Test

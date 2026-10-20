@@ -34,8 +34,10 @@ import com.founder.userservice.repository.club.ClubMembershipRepository;
 import com.founder.userservice.repository.club.ClubRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.moderation.ModerationReportService;
+import jakarta.persistence.Tuple;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -93,16 +95,22 @@ public class ClubService {
 
     @Transactional(readOnly = true)
     public Page<ClubResponse> list(Pageable pageable) {
+        if (isMemberCountSort(pageable)) return popular("", pageable);
         return responses(clubRepository.findAllByDeletedFalse(pageable));
     }
 
     @Transactional(readOnly = true)
     public Page<ClubResponse> search(String query, Pageable pageable) {
-        return responses(clubRepository.searchActiveClubs(query.trim(), pageable));
+        var trimmedQuery = query.trim();
+        if (isMemberCountSort(pageable)) return popular(trimmedQuery, pageable);
+        return responses(clubRepository.searchActiveClubs(trimmedQuery, pageable));
     }
 
     @Transactional(readOnly = true)
     public Page<ClubResponse> participated(Integer userId, ClubMembershipRole role, Pageable pageable) {
+        if (pageable.getSort().getOrderFor("memberCount") != null) {
+            throw new ClubException(BusinessErrorCodes.INVALID_PARAMETER);
+        }
         var roles = role == null ? EnumSet.allOf(ClubMembershipRole.class) : EnumSet.of(role);
         return responses(membershipRepository.findParticipatedClubs(
                 userId, ClubMembershipStatus.ACCEPTED, roles, AccountStatus.ACTIVE, pageable));
@@ -488,6 +496,25 @@ public class ClubService {
                         row -> row.get("clubId", Integer.class),
                         row -> row.get("memberCount", Long.class)));
         return clubs.map(club -> clubMapper.toResponse(club, memberCounts.getOrDefault(club.getId(), 0L)));
+    }
+
+    private boolean isMemberCountSort(Pageable pageable) {
+        var order = pageable.getSort().getOrderFor("memberCount");
+        if (order == null) return false;
+        if (!order.isDescending() || pageable.getSort().stream().count() != 1) {
+            throw new ClubException(BusinessErrorCodes.INVALID_PARAMETER);
+        }
+        return true;
+    }
+
+    private Page<ClubResponse> popular(String query, Pageable pageable) {
+        var unsortedPageable = pageable.isPaged()
+                ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())
+                : Pageable.unpaged();
+        return clubRepository.findActiveClubsByMemberCount(
+                query, ClubMembershipStatus.ACCEPTED, unsortedPageable)
+                .map(row -> clubMapper.toResponse(
+                        row.get("club", Club.class), row.get("memberCount", Long.class)));
     }
 
     private ClubMembershipResponse saveMembership(ClubMembership membership,
