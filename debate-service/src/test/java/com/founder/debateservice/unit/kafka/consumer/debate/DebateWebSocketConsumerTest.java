@@ -21,7 +21,6 @@ import com.founder.debateservice.event.vote.VoteOpenedEvent;
 import com.founder.debateservice.kafka.consumer.debate.DebateWebSocketConsumer;
 import com.founder.debateservice.mapper.websocket.WsMapper;
 import com.founder.debateservice.websocket.dto.WsSessionPayload;
-import com.founder.debateservice.websocket.dto.WsParticipantSideChangedPayload;
 import com.founder.debateservice.websocket.dto.WsVotePayload;
 import com.founder.debateservice.websocket.publisher.WsPublisher;
 import com.founder.debateservice.websocket.session.WebSocketSessionRegistry;
@@ -249,10 +248,10 @@ class DebateWebSocketConsumerTest {
         var removed = new ParticipantModeratorRemovedEvent(1, 10, 20, "John", "Doe",
                 "johndoe", "picture-20", "PARTICIPANT", "Test Debate");
         var sideChanged = new ParticipantSideChangedEvent(1, 10, 20, "OBSERVER", "FOR", "Test Debate");
-        var sidePayload = new WsParticipantSideChangedPayload(1,
+        var sidePayload = new ParticipantResponse(1,
                 new ParticipantResponse.UserInfo(20, null, null, null, null),
                 "OBSERVER", "FOR", null, null);
-        when(wsMapper.toWsParticipantSideChangedPayload(sideChanged)).thenReturn(sidePayload);
+        when(wsMapper.toParticipantResponse(sideChanged)).thenReturn(sidePayload);
 
         consumer.handleParticipantModeratorAssigned(assigned);
         consumer.handleParticipantModeratorRemoved(removed);

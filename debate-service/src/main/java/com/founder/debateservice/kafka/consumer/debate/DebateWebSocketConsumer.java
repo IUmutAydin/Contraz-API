@@ -152,7 +152,7 @@ public class DebateWebSocketConsumer {
     @KafkaHandler
     public void handleParticipantSideChanged(ParticipantSideChangedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_SIDE_CHANGED", wsMapper.toWsParticipantSideChangedPayload(event));
+                "PARTICIPANT_SIDE_CHANGED", wsMapper.toParticipantResponse(event));
     }
 
     @KafkaHandler
