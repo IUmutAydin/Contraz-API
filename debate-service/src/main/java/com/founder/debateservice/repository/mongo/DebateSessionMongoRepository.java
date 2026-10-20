@@ -39,11 +39,13 @@ public class DebateSessionMongoRepository {
         return Optional.ofNullable(mongoTemplate.findOne(query, DebateSessionDocument.class));
     }
 
-    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
+    public Page<DebateSessionDocument> search(Integer creatorId, Integer clubId, DebateStatus status,
+                                                 DebateVisibility visibility, DebateFormat format,
                                                  List<String> tags, String search,
                                                  boolean excludeDeleted, Set<Integer> blockedCreatorIds, Pageable pageable) {
         Criteria criteria = new Criteria();
         if (creatorId != null) criteria.and("creator.userId").is(creatorId);
+        if (clubId != null) criteria.and("club.clubId").is(clubId);
         if (blockedCreatorIds != null && !blockedCreatorIds.isEmpty()) {
             criteria.and("creator.userId").nin(blockedCreatorIds);
         }

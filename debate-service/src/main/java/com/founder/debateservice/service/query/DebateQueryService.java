@@ -57,16 +57,16 @@ public class DebateQueryService {
     private final SocialRelationMongoRepository socialRelationRepository;
 
     public Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                          List<String> tags, String search, Integer creatorId, Integer requesterId,
-                                          Pageable pageable) {
-        return list(status, visibility, format, tags, search, creatorId,
+                                          List<String> tags, String search, Integer creatorId, Integer clubId,
+                                          Integer requesterId, Pageable pageable) {
+        return list(status, visibility, format, tags, search, creatorId, clubId,
                 blockedUserIds(requesterId), pageable);
     }
 
     private Page<DebateListResponse> list(DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                           List<String> tags, String search, Integer creatorId,
+                                           List<String> tags, String search, Integer creatorId, Integer clubId,
                                            Set<Integer> blockedUserIds, Pageable pageable) {
-        var page = sessionService.search(creatorId, status, visibility, format, tags, search, true,
+        var page = sessionService.search(creatorId, clubId, status, visibility, format, tags, search, true,
                 blockedUserIds, pageable);
         return mapListPage(page);
     }

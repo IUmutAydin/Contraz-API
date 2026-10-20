@@ -59,8 +59,8 @@ Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayı
 **GET /debates** — Spring Pageable (`page`, `size`, `sort` parametreleri)
 - Default sort: `createdAt,DESC`
 - Sort alanları: createdAt, scheduledAt, startedAt, title, debateId
-- Filtreler: status, visibility, format, tags (List\<String\>), search (title/description), creatorId
-- Club scope filtresi yoktur; liste genel ve herkese açıktır. Club membership veya club visibility ek bir liste kısıtlaması oluşturmaz.
+- Filtreler: status, visibility, format, tags (List\<String\>), search (title/description), creatorId, clubId (ör. `GET /debates?clubId=7`)
+- `clubId` gönderilirse yalnızca ilgili club'a bağlı debate'ler döner; gönderilmezse tüm club'lardaki ve club dışındaki debate'ler listelenebilir. Bu filtre üyelik şartı getirmez; genel liste herkese açıktır.
 - Response: `Page<DebateListResponse>` (content, totalPages, totalElements, ...)
 
 **GET /debates/participated** — `userId` zorunludur; belirtilen kullanıcının `DECLINED` dışındaki participant kayıtlarına ait debate'leri sayfalı döner. `JOIN_REQUESTED` kayıtları dahildir.

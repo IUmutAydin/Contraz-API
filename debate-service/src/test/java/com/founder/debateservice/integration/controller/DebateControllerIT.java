@@ -3,6 +3,7 @@ package com.founder.debateservice.integration.controller;
 import com.founder.debateservice.config.BaseIT;
 import com.founder.debateservice.document.debate.DebateParticipantDocument;
 import com.founder.debateservice.document.debate.DebateSessionDocument;
+import com.founder.debateservice.document.debate.embed.ClubEmbed;
 import com.founder.debateservice.document.debate.embed.ParticipantItem;
 import com.founder.debateservice.document.debate.embed.SessionEmbed;
 import com.founder.debateservice.document.debate.embed.UserEmbed;
@@ -189,6 +190,23 @@ class DebateControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].status").value("DRAFT"))
                 .andExpect(jsonPath("$.content[1].status").value("DRAFT"));
+    }
+
+    @Test
+    void list_withClubId_returnsOnlyThatClubsDebates() throws Exception {
+        seedMongoSession(70, "Club 7 Debate", "DRAFT", "PUBLIC", 1, 7);
+        seedMongoSession(71, "Club 8 Debate", "DRAFT", "PUBLIC", 1, 8);
+
+        mockMvc.perform(get("/debates")
+                        .param("clubId", "7")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].debateId").value(70))
+                .andExpect(jsonPath("$.content[0].club.clubId").value(7));
     }
 
     @Test
@@ -736,6 +754,11 @@ class DebateControllerIT extends BaseIT {
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility, Integer creatorId) {
+        seedMongoSession(debateId, title, status, visibility, creatorId, null);
+    }
+
+    private void seedMongoSession(Integer debateId, String title, String status, String visibility,
+                                  Integer creatorId, Integer clubId) {
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId)
                 .title(title)
@@ -745,6 +768,7 @@ class DebateControllerIT extends BaseIT {
                 .language("tr")
                 .maxParticipants(2)
                 .creator(UserEmbed.builder().userId(creatorId).firstName("John").lastName("Doe").userName("johndoe").build())
+                .club(clubId == null ? null : ClubEmbed.builder().clubId(clubId).title("Club " + clubId).build())
                 .tags(List.of())
                 .deleted(false)
                 .build());

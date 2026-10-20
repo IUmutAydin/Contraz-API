@@ -80,7 +80,7 @@ Club membership request'i ile debate participant request'i farklı lifecycle'lar
 
 Club bilgisi okuma erişimini kısıtlamaz. Kick, accepted club üyeliğini düşürür ve doğrudan katılımı engeller. `GET /debates/{debateId}` CLUB detayında accepted club member veya accepted debate participant şartı vardır; sosyal block kuralları ayrıca uygulanır.
 
-`GET /debates` ve `GET /debates/live` herkese açık genel listeleme akışlarıdır. Bu listelerde club scope'a özel erişim filtresi, `clubId` zorunluluğu veya ek bir club limitation uygulanmaz.
+`GET /debates` herkese açık genel listeleme akışıdır; isteğe bağlı `clubId` query parametresiyle belirli bir club'a bağlı debate'ler filtrelenebilir. Parametre üyelik şartı getirmez. `GET /debates/live` genel liste olarak kalır ve `clubId` filtresi uygulamaz.
 
 ## Read model ve cache sözleşmesi
 

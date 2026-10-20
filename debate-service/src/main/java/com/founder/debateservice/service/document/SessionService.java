@@ -50,10 +50,11 @@ public class SessionService {
         repository.save(document);
     }
 
-    public Page<DebateSessionDocument> search(Integer creatorId, DebateStatus status, DebateVisibility visibility, DebateFormat format,
-                                                 List<String> tags, String search, boolean excludeDeleted,
+    public Page<DebateSessionDocument> search(Integer creatorId, Integer clubId, DebateStatus status,
+                                                 DebateVisibility visibility, DebateFormat format, List<String> tags,
+                                                 String search, boolean excludeDeleted,
                                                  Set<Integer> blockedCreatorIds, Pageable pageable) {
-        return repository.search(creatorId, status, visibility, format, tags, search,
+        return repository.search(creatorId, clubId, status, visibility, format, tags, search,
                 excludeDeleted, blockedCreatorIds, pageable);
     }
 

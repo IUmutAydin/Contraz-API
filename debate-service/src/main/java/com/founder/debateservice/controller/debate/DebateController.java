@@ -86,11 +86,12 @@ public class DebateController {
             @Parameter(description = "Filter by tags") @RequestParam(required = false) List<String> tags,
             @Parameter(description = "Search term for title/description") @RequestParam(required = false) String search,
             @Parameter(description = "Filter by creator user ID") @RequestParam(required = false) Integer creatorId,
+            @Parameter(description = "Filter by club ID") @RequestParam(required = false) Integer clubId,
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Sort fields: createdAt, scheduledAt, startedAt, title, debateId. Format: field,direction")
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(debateQueryService.list(status, visibility, format, tags, search, creatorId,
-                currentUser.id(), pageable));
+                clubId, currentUser.id(), pageable));
     }
 
     @Operation(summary = "List debates a user participated in")
