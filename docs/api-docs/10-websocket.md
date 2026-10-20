@@ -135,7 +135,8 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ın�
 | DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} | WsSessionPayload | 06-debate-lifecycle.md |
 | DEBATE_UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 06-debate-lifecycle.md |
 | PARTICIPANT_JOINED/JOIN_REQUESTED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | 07-participant-flow.md |
-| PARTICIPANT_ACCEPTED/KICKED/MODERATOR_ASSIGNED/MODERATOR_REMOVED/SIDE_CHANGED | /topic/debate/{id} | ParticipantResponse | Ayrıca hedef kullanıcıya personal notification gönderilebilir |
+| PARTICIPANT_ACCEPTED/KICKED/MODERATOR_ASSIGNED/MODERATOR_REMOVED | /topic/debate/{id} | ParticipantResponse | Ayrıca hedef kullanıcıya personal notification gönderilebilir |
+| PARTICIPANT_SIDE_CHANGED | /topic/debate/{id} | WsParticipantSideChangedPayload | `id`, `user`, `previousSide`, `side`, `role`, `status`; ayrıca hedef kullanıcıya personal notification gönderilir |
 | PARTICIPANT_INVITED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | 12-client-social-and-notifications.md |
 | CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 08-interactions.md |
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 08-interactions.md |

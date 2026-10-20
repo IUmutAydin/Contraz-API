@@ -3,6 +3,7 @@ package com.founder.debateservice.mapper.event;
 import com.founder.debateservice.entity.debate.Debate;
 import com.founder.debateservice.entity.debate.DebateParticipant;
 import com.founder.debateservice.entity.debate.MvpVote;
+import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.entity.debate.Vote;
 import com.founder.debateservice.document.redis.CachedUserProfileDocument;
 import com.founder.debateservice.event.debate.DebateCancelledEvent;
@@ -152,9 +153,11 @@ public interface EventMapper {
     @Mapping(source = "participant.id", target = "participantId")
     @Mapping(source = "participant.debate.id", target = "debateId")
     @Mapping(source = "participant.userId", target = "userId")
+    @Mapping(source = "previousSide", target = "previousSide")
     @Mapping(source = "participant.side", target = "side")
     @Mapping(source = "participant.debate.title", target = "debateTitle")
-    ParticipantSideChangedEvent toParticipantSideChangedEvent(DebateParticipant participant);
+    ParticipantSideChangedEvent toParticipantSideChangedEvent(
+            DebateParticipant participant, ParticipantSide previousSide);
 
     @Mapping(source = "id", target = "voteId")
     @Mapping(source = "debate.id", target = "debateId")

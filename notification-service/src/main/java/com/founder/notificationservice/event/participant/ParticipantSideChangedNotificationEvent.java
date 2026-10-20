@@ -11,6 +11,7 @@ public record ParticipantSideChangedNotificationEvent(
         Instant readAt,
         Integer participantId,
         Integer debateId,
+        String previousSide,
         String side,
         String debateTitle
 ) {

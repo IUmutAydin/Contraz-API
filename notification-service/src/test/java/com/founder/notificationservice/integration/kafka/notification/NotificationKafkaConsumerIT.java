@@ -193,6 +193,7 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("participantId", 5)
                 .put("debateId", 50)
                 .put("userId", 21)
+                .put("previousSide", "OBSERVER")
                 .put("side", "FOR")
                 .put("debateTitle", "Side Debate");
 
@@ -205,6 +206,11 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
             assertThat(notification.getRecipientUserId()).isEqualTo(21);
             assertThat(notification.getNotificationType()).isEqualTo(NotificationType.PARTICIPANT_SIDE_CHANGED);
             assertThat(notification.getActorUserId()).isNull();
+            assertThat(notification.getPayload().get("previousSide").asText()).isEqualTo("OBSERVER");
+            assertThat(notification.getPayload().get("side").asText()).isEqualTo("FOR");
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT payload ->> 'previousSide' FROM outbox_events WHERE aggregateid = '21'",
+                    String.class)).isEqualTo("OBSERVER");
         });
     }
 

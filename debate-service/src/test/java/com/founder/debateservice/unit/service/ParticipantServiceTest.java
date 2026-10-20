@@ -669,6 +669,23 @@ class ParticipantServiceTest {
         verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
         verify(helper, never()).checkCapacity(any());
         verify(participantRepository).save(target);
+        verify(eventMapper).toParticipantSideChangedEvent(target, ParticipantSide.FOR);
+        verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
+                eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
+    }
+
+    @Test
+    void changeSide_observerToSide_shouldCaptureObserverAndCheckCapacity() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
+        var target = stubChangeSide(debate, ParticipantSide.OBSERVER);
+        stubChangeSideResponse(target);
+
+        var result = participantService.changeSide(1, 20, 10, ParticipantSide.FOR);
+
+        assertThat(target.getSide()).isEqualTo(ParticipantSide.FOR);
+        assertThat(result.side()).isEqualTo("FOR");
+        verify(helper).checkCapacity(debate);
+        verify(eventMapper).toParticipantSideChangedEvent(target, ParticipantSide.OBSERVER);
         verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
                 eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
     }
@@ -718,6 +735,7 @@ class ParticipantServiceTest {
         verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
         verify(helper, never()).checkCapacity(any());
         verify(participantRepository).save(target);
+        verify(eventMapper).toParticipantSideChangedEvent(target, ParticipantSide.FOR);
         verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
                 eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
     }

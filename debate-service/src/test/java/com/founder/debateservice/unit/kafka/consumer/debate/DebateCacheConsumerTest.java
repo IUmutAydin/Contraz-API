@@ -199,7 +199,7 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSideViaCacheParticipant() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR", "Test Debate");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 

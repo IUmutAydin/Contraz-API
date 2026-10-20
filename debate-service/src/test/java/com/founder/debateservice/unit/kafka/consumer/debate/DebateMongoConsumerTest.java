@@ -238,7 +238,7 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSide() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "FOR", "Test Debate");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 

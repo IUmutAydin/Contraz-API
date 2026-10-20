@@ -270,8 +270,9 @@ public class ParticipantService {
             return debateMapper.toParticipantResponse(participant);
         }
 
-        var wasCountingTowardCapacity = participant.getSide() == ParticipantSide.FOR
-                || participant.getSide() == ParticipantSide.AGAINST;
+        var previousSide = participant.getSide();
+        var wasCountingTowardCapacity = previousSide == ParticipantSide.FOR
+                || previousSide == ParticipantSide.AGAINST;
         var willCountTowardCapacity = newSide == ParticipantSide.FOR
                 || newSide == ParticipantSide.AGAINST;
         if (willCountTowardCapacity && !wasCountingTowardCapacity) {
@@ -280,8 +281,7 @@ public class ParticipantService {
         participant.setSide(newSide);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_SIDE_CHANGED,
-                eventMapper.toParticipantSideChangedEvent(
-                        participant));
+                eventMapper.toParticipantSideChangedEvent(participant, previousSide));
         return debateMapper.toParticipantResponse(participant);
     }
 

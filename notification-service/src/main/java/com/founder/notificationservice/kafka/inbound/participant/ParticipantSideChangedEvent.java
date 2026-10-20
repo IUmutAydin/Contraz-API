@@ -4,6 +4,7 @@ public record ParticipantSideChangedEvent(
         Integer participantId,
         Integer debateId,
         Integer userId,
+        String previousSide,
         String side,
         String debateTitle
 ) {

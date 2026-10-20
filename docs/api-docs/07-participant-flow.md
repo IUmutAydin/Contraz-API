@@ -30,7 +30,7 @@ Participant değişiklikleri debate broadcast kanalında yayınlanır. Kişisel 
 
 ### Broadcast (`/topic/debate/{id}`)
 
-Hepsi `ParticipantResponse` data tipi ile.
+`PARTICIPANT_SIDE_CHANGED` dışında hepsi `ParticipantResponse` data tipi ile. Taraf değişikliği `WsParticipantSideChangedPayload` taşır; mevcut participant alanlarına `previousSide` eklenir. `previousSide` eski, `side` yeni taraftır. `OBSERVER` geçişleri de aynı kurala tabidir.
 
 | Event | Tetikleyici REST |
 |-------|-----------------|

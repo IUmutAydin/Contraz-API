@@ -21,6 +21,7 @@ import com.founder.debateservice.event.vote.VoteOpenedEvent;
 import com.founder.debateservice.kafka.consumer.debate.DebateWebSocketConsumer;
 import com.founder.debateservice.mapper.websocket.WsMapper;
 import com.founder.debateservice.websocket.dto.WsSessionPayload;
+import com.founder.debateservice.websocket.dto.WsParticipantSideChangedPayload;
 import com.founder.debateservice.websocket.dto.WsVotePayload;
 import com.founder.debateservice.websocket.publisher.WsPublisher;
 import com.founder.debateservice.websocket.session.WebSocketSessionRegistry;
@@ -247,7 +248,11 @@ class DebateWebSocketConsumerTest {
                 "johndoe", "picture-20", "MODERATOR", "Test Debate");
         var removed = new ParticipantModeratorRemovedEvent(1, 10, 20, "John", "Doe",
                 "johndoe", "picture-20", "PARTICIPANT", "Test Debate");
-        var sideChanged = new ParticipantSideChangedEvent(1, 10, 20, "FOR", "Test Debate");
+        var sideChanged = new ParticipantSideChangedEvent(1, 10, 20, "OBSERVER", "FOR", "Test Debate");
+        var sidePayload = new WsParticipantSideChangedPayload(1,
+                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                "OBSERVER", "FOR", null, null);
+        when(wsMapper.toWsParticipantSideChangedPayload(sideChanged)).thenReturn(sidePayload);
 
         consumer.handleParticipantModeratorAssigned(assigned);
         consumer.handleParticipantModeratorRemoved(removed);
@@ -255,7 +260,7 @@ class DebateWebSocketConsumerTest {
 
         verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_MODERATOR_ASSIGNED"), org.mockito.ArgumentMatchers.any());
         verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_MODERATOR_REMOVED"), org.mockito.ArgumentMatchers.any());
-        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_SIDE_CHANGED"), org.mockito.ArgumentMatchers.any());
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_SIDE_CHANGED", sidePayload);
     }
 
     @Test

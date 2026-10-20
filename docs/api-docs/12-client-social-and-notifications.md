@@ -71,6 +71,8 @@ Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data`
 
 Client envelope'ı `event` alanına göre ayrıştırmalı ve `data` alanını ilgili union/DTO tipine dönüştürmelidir. Yeni bir notification type eklendiğinde yeni event modeli ve discriminator branch eklenir; mevcut modellerin genel map alanına bağımlılığı yoktur.
 
+`PARTICIPANT_SIDE_CHANGED` bildiriminde `data.previousSide` değişiklikten önceki, `data.side` değişiklikten sonraki taraftır. `FOR`, `AGAINST` ve `OBSERVER` arasındaki geçişlerde bu alanlar aynı şekilde kullanılır. Eski bildirimlerde `previousSide` bulunmadığından `null` olabilir. Debate odası yayını da aynı iki taraf alanını taşır.
+
 Notification WebSocket server-push-only'dir. Client application message göndermez; notification üretme, okundu işaretleme ve silme işlemleri REST üzerinden yapılır. WebSocket arka planda aktif değilse inbox çalışmaya devam eder.
 
 FCM/APNs device push entegrasyonu bu aşamada yoktur. Client REST + WebSocket sync'i tamamlandıktan sonra device token kaydı ve background push akışı ayrı bir aşama olarak eklenmelidir.

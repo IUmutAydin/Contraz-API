@@ -12,6 +12,8 @@ import com.founder.debateservice.entity.debate.DebateVisibility;
 import com.founder.debateservice.entity.club.Club;
 import com.founder.debateservice.mapper.event.EventMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mapstruct.factory.Mappers;
 
 import java.time.Instant;
@@ -53,6 +55,27 @@ class EventMapperTest {
         assertThat(event.side()).isEqualTo("FOR");
         assertThat(event.role()).isEqualTo("PARTICIPANT");
         assertThat(event.status()).isEqualTo("ACCEPTED");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FOR, AGAINST", "FOR, OBSERVER", "OBSERVER, FOR", "OBSERVER, AGAINST"})
+    void toParticipantSideChangedEvent_validTransition_shouldMapPreviousAndNewSides(
+            ParticipantSide previousSide, ParticipantSide newSide) {
+        var participant = DebateParticipant.builder()
+                .id(5)
+                .debate(Debate.builder().id(10).title("Test Debate").build())
+                .userId(20)
+                .side(newSide)
+                .build();
+
+        var event = mapper.toParticipantSideChangedEvent(participant, previousSide);
+
+        assertThat(event.participantId()).isEqualTo(5);
+        assertThat(event.debateId()).isEqualTo(10);
+        assertThat(event.userId()).isEqualTo(20);
+        assertThat(event.previousSide()).isEqualTo(previousSide.name());
+        assertThat(event.side()).isEqualTo(newSide.name());
+        assertThat(event.debateTitle()).isEqualTo("Test Debate");
     }
 
     @Test

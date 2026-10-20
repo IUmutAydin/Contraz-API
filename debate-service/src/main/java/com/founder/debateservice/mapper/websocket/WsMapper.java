@@ -11,6 +11,8 @@ import com.founder.debateservice.event.participant.ParticipantAcceptedEvent;
 import com.founder.debateservice.event.participant.ParticipantJoinedEvent;
 import com.founder.debateservice.event.participant.ParticipantJoinRequestedEvent;
 import com.founder.debateservice.event.participant.ParticipantKickedEvent;
+import com.founder.debateservice.event.participant.ParticipantSideChangedEvent;
+import com.founder.debateservice.websocket.dto.WsParticipantSideChangedPayload;
 import com.founder.debateservice.event.vote.VoteOpenedEvent;
 import com.founder.debateservice.websocket.dto.WsSessionPayload;
 import com.founder.debateservice.websocket.dto.WsVotePayload;
@@ -55,6 +57,12 @@ public interface WsMapper {
     @Mapping(source = "voteStatus", target = "voteStatus")
     @Mapping(source = "voteEndsAt", target = "voteEndsAt")
     WsVotePayload toWsVotePayload(VoteOpenedEvent event);
+
+    @Mapping(source = "participantId", target = "id")
+    @Mapping(source = "userId", target = "user.userId")
+    @Mapping(source = "previousSide", target = "previousSide")
+    @Mapping(source = "side", target = "side")
+    WsParticipantSideChangedPayload toWsParticipantSideChangedPayload(ParticipantSideChangedEvent event);
 
     default ParticipantResponse toParticipantResponse(ParticipantJoinedEvent event) {
         return new ParticipantResponse(

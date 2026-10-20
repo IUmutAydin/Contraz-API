@@ -168,7 +168,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .status("ACCEPTED")
                 .build());
 
-        var event = new ParticipantSideChangedEvent(10, 600, 70, "FOR", "Cache Debate");
+        var event = new ParticipantSideChangedEvent(10, 600, 70, "OBSERVER", "FOR", "Cache Debate");
         kafkaTemplate.send(TOPIC, "600", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

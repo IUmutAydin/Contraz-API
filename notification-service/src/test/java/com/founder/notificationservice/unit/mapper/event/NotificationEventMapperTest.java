@@ -7,6 +7,7 @@ import com.founder.notificationservice.entity.notification.NotificationType;
 import com.founder.notificationservice.entity.outbox.EventType;
 import com.founder.notificationservice.event.debate.DebateStartedNotificationEvent;
 import com.founder.notificationservice.event.participant.ParticipantInvitedNotificationEvent;
+import com.founder.notificationservice.event.participant.ParticipantSideChangedNotificationEvent;
 import com.founder.notificationservice.event.social.UserFollowedNotificationEvent;
 import com.founder.notificationservice.event.moderation.ModerationNotificationEvent;
 import com.founder.notificationservice.mapper.event.NotificationEventMapper;
@@ -78,6 +79,24 @@ class NotificationEventMapperTest {
         var followJson = objectMapper.valueToTree(followEvent);
         assertThat(followJson.has("targetUserId")).isFalse();
         assertThat(((UserFollowedNotificationEvent) followEvent).sourceUserName()).isEqualTo("source-user");
+    }
+
+    @Test
+    void toEvent_participantSideChanged_shouldPreservePreviousAndNewSides() {
+        var payload = objectMapper.createObjectNode()
+                .put("participantId", 5)
+                .put("debateId", 42)
+                .put("userId", 7)
+                .put("previousSide", "FOR")
+                .put("side", "OBSERVER")
+                .put("debateTitle", "Debate");
+
+        var event = (ParticipantSideChangedNotificationEvent) mapper.toEvent(
+                notification(NotificationType.PARTICIPANT_SIDE_CHANGED, payload)).event();
+
+        assertThat(event.previousSide()).isEqualTo("FOR");
+        assertThat(event.side()).isEqualTo("OBSERVER");
+        assertThat(objectMapper.valueToTree(event).has("userId")).isFalse();
     }
 
     @ParameterizedTest

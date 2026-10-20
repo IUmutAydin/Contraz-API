@@ -297,7 +297,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getSide()).isEqualTo("FOR"));
         });
 
-        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "AGAINST", "Test Debate");
+        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "FOR", "AGAINST", "Test Debate");
         kafkaTemplate.send(TOPIC, "1000", sideEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
