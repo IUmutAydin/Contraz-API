@@ -4,6 +4,7 @@ import com.founder.userservice.dto.request.club.ClubCreateRequest;
 import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
 import com.founder.userservice.dto.request.club.ClubUpdateRequest;
 import com.founder.userservice.dto.request.moderation.ModerationReportRequest;
+import com.founder.userservice.dto.response.club.ClubMembershipContextResponse;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.dto.response.club.ClubResponse;
 import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
@@ -173,6 +174,16 @@ public class ClubController {
                                         @Parameter(description = "Club identifier") @PathVariable Integer clubId) {
         clubService.decline(clubId, currentUser.id());
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "Get current club membership context")
+    @GetMapping("/{clubId}/members/me")
+    public ResponseEntity<ClubMembershipContextResponse> currentMembership(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Club identifier") @PathVariable Integer clubId) {
+        return clubService.currentMembership(clubId, currentUser.id())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @Operation(summary = "Leave a club")

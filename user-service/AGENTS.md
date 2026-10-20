@@ -161,6 +161,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, so
 | POST | `/clubs/{clubId}/members/accept` | Header | Authenticated kullanıcının kendi invite'ını kabul etmesi |
 | POST | `/clubs/{clubId}/members/approve/{userId}` | Header | Creator/moderator tarafından `JOIN_REQUESTED` üyeliğin onaylanması |
 | POST | `/clubs/{clubId}/members/decline` | Header | Authenticated kullanıcının kendi invite'ını reddetmesi |
+| GET | `/clubs/{clubId}/members/me` | Header | Authenticated kullanıcının üyelik rolü ve durumunu döndürür; kayıt yoksa 204 |
 | DELETE | `/clubs/{clubId}/members/me` | Header | Accepted üyelikten ayrılma |
 | POST | `/clubs/{clubId}/members/{userId}/kick` | Header | Accepted üyeyi kickleme |
 | POST | `/clubs/{clubId}/members/{userId}/unkick` | Header | Kicked üyeliği LEFT durumuna alma |

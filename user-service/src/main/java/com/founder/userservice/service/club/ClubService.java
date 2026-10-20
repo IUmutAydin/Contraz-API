@@ -6,6 +6,7 @@ import com.founder.userservice.dto.request.moderation.ModerationReportRequest;
 import com.founder.userservice.dto.request.club.ClubCreateRequest;
 import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
 import com.founder.userservice.dto.request.club.ClubUpdateRequest;
+import com.founder.userservice.dto.response.club.ClubMembershipContextResponse;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.dto.response.club.ClubResponse;
 import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
@@ -41,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.MODERATION_EVIDENCE_FAILED;
 
@@ -110,6 +112,13 @@ public class ClubService {
     @Transactional(readOnly = true)
     public ClubResponse get(Integer clubId) {
         return response(activeClub(clubId));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ClubMembershipContextResponse> currentMembership(Integer clubId, Integer userId) {
+        activeClub(clubId);
+        return membershipRepository.findByClubIdAndUserIdAndDeletedFalse(clubId, userId)
+                .map(membershipMapper::toContextResponse);
     }
 
     @Transactional

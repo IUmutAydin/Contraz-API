@@ -19,6 +19,8 @@ public interface ClubMembershipRepository extends JpaRepository<ClubMembership, 
 
     Optional<ClubMembership> findByClubIdAndUserId(Integer clubId, Integer userId);
 
+    Optional<ClubMembership> findByClubIdAndUserIdAndDeletedFalse(Integer clubId, Integer userId);
+
     @Query("""
             select membership
             from ClubMembership membership

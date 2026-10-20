@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -278,6 +279,76 @@ class ClubControllerIT extends BaseIT {
                 .get()
                 .extracting(membership -> membership.getStatus())
                 .isEqualTo(ClubMembershipStatus.DECLINED);
+    }
+
+    @Test
+    void currentMembership_returnsCurrentRoleAndStatus() throws Exception {
+        var creator = saveUser("context-creator@example.com", "Context", "Creator");
+        var member = saveUser("context-member@example.com", "Context", "Member");
+        var clubId = createClub(creator, ClubVisibility.PRIVATE);
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/me", clubId), creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("CREATOR"))
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), member))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/me", clubId), member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MEMBER"))
+                .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/approve/{userId}", clubId, member.getId()), creator))
+                .andExpect(status().isOk());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/moderator", clubId, member.getId()), creator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/me", clubId), member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MODERATOR"))
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void currentMembership_withoutActiveMembership_returnsNoContent() throws Exception {
+        var creator = saveUser("context-empty-creator@example.com", "Context", "Creator");
+        var reader = saveUser("context-empty-reader@example.com", "Context", "Reader");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/me", clubId), reader))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        mockMvc.perform(get("/clubs/{clubId}/members/me", clubId))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), reader))
+                .andExpect(status().isOk());
+        var membership = membershipRepository.findByClubIdAndUserId(clubId, reader.getId()).orElseThrow();
+        membership.setDeleted(true);
+        membershipRepository.save(membership);
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/me", clubId), reader))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void currentMembership_missingOrDeletedClub_returnsClubNotFound() throws Exception {
+        var creator = saveUser("context-deleted-creator@example.com", "Context", "Creator");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/me", 9999), creator))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLUB_NOT_FOUND"));
+
+        mockMvc.perform(authenticated(delete("/clubs/{clubId}", clubId), creator))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/me", clubId), creator))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CLUB_NOT_FOUND"));
     }
 
     @Test

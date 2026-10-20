@@ -46,6 +46,7 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 | POST | `/clubs/{clubId}/members/accept` | Authenticated kullanıcının kendi `INVITED` membership'ini kabul etmesi |
 | POST | `/clubs/{clubId}/members/approve/{userId}` | Creator/moderator tarafından `JOIN_REQUESTED` membership onayı |
 | POST | `/clubs/{clubId}/members/decline` | Authenticated kullanıcının kendi `INVITED` membership'ini reddetmesi |
+| GET | `/clubs/{clubId}/members/me` | Authenticated kullanıcının üyelik rolünü ve durumunu döndürür |
 | DELETE | `/clubs/{clubId}/members/me` | Creator dışındaki accepted üye club'tan ayrılır |
 | POST | `/clubs/{clubId}/members/{userId}/kick` | Accepted üyeyi kickler |
 | POST | `/clubs/{clubId}/members/{userId}/unkick` | Kicked üyeyi `LEFT` durumuna alır |
@@ -56,6 +57,8 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 `/clubs/search` için `query` 2–50 karakter olmalıdır ve yalnızca `title` alanında case-insensitive içerik eşleşmesi aranır. Her iki liste endpoint'i Spring Pageable'ın `page`, `size` ve `sort` parametrelerini kabul eder; varsayılan sayfa boyutu 20'dir ve servis üst sınırı 50'dir. `/clubs/participated` yalnız `ACCEPTED` ve silinmemiş membership kayıtlarını, ayrıca silinmemiş club'ları döndürür; `INVITED`, `JOIN_REQUESTED`, `DECLINED`, `KICKED` ve `LEFT` kayıtları dahil edilmez. İsteğe bağlı `role` parametresi `CREATOR`, `MODERATOR` veya `MEMBER` değerlerinden birini alır; verilmezse tüm roller listelenir.
 
 `/clubs/{clubId}/members` endpoint'i `status` (`INVITED`, `JOIN_REQUESTED`, `ACCEPTED`, `DECLINED`, `KICKED`, `LEFT`) ve `role` (`CREATOR`, `MODERATOR`, `MEMBER`) query parametrelerini bağımsız ve opsiyonel olarak kabul eder. Invite request yalnızca `userId` taşır; yeni veya yeniden davet edilen üyelikler `MEMBER` rolüyle açılır. Creator yalnız club oluşturulurken `CREATOR` olur; moderator rolü ayrı moderator atama endpoint'iyle verilir. Lifecycle `PRIVATE join → JOIN_REQUESTED → approve` ve `invite → INVITED → accept/decline` şeklindedir; `accept` ve `decline` yalnız authenticated kullanıcının kendi davetinde kullanılabilir.
+
+`GET /clubs/{clubId}/members/me` yanıtı yalnız `role` ve `status` alanlarını taşır. Üyelik kaydı bulunmadığında boş `204 No Content` döner; `INVITED`, `JOIN_REQUESTED`, `DECLINED`, `KICKED` ve `LEFT` kayıtları varsa kayıtlı durumlarıyla döner. Club bulunamadığında veya silinmiş olduğunda mevcut `CLUB_NOT_FOUND` hata yanıtı (`404`, business error code `330`) döner.
 
 Membership response'ları `membershipId`, `clubId`, `userId`, `userName`, `firstName`, `lastName` ve `profilePictureId` alanlarını taşır. Kullanıcı ve profil ilişkileri `LAZY` yüklenir; liste sorgusu silinmiş kullanıcıları dışlar.
 

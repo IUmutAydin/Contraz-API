@@ -1,5 +1,6 @@
 package com.founder.userservice.mapper.club;
 
+import com.founder.userservice.dto.response.club.ClubMembershipContextResponse;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.entity.club.ClubMembership;
 import org.mapstruct.Mapper;
@@ -17,4 +18,6 @@ public interface ClubMembershipMapper {
     @Mapping(source = "user.lastName", target = "lastName")
     @Mapping(source = "user.profile.profilePictureId", target = "profilePictureId")
     ClubMembershipResponse toResponse(ClubMembership membership);
+
+    ClubMembershipContextResponse toContextResponse(ClubMembership membership);
 }
