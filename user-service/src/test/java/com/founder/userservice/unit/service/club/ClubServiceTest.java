@@ -22,6 +22,7 @@ import com.founder.userservice.repository.club.ClubMembershipRepository;
 import com.founder.userservice.repository.club.ClubRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.club.ClubService;
+import jakarta.persistence.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -43,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -54,6 +56,7 @@ class ClubServiceTest {
     private static final Integer CREATOR_ID = 1;
     private static final Integer MEMBER_ID = 2;
     private static final Integer CLUB_ID = 10;
+    private static final Integer SECOND_CLUB_ID = 11;
 
     @Mock
     private ClubRepository clubRepository;
@@ -105,16 +108,27 @@ class ClubServiceTest {
     void list_returnsActiveClubsWithoutMembershipFiltering() {
         var pageable = PageRequest.of(0, 20);
         var club = club(ClubVisibility.PRIVATE);
-        var response = ClubResponse.builder().id(CLUB_ID).title("Private Club").memberCount(0).build();
+        var secondClub = club(SECOND_CLUB_ID, ClubVisibility.PUBLIC);
+        var response = ClubResponse.builder().id(CLUB_ID).title("Private Club").memberCount(2).build();
+        var secondResponse = ClubResponse.builder().id(SECOND_CLUB_ID).title("Public Club").memberCount(4).build();
+        var firstCount = memberCount(CLUB_ID, 2L);
+        var secondCount = memberCount(SECOND_CLUB_ID, 4L);
 
-        when(clubRepository.findAllByDeletedFalse(pageable)).thenReturn(new PageImpl<>(List.of(club), pageable, 1));
-        when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(0L);
-        when(clubMapper.toResponse(club, 0L)).thenReturn(response);
+        when(clubRepository.findAllByDeletedFalse(pageable))
+                .thenReturn(new PageImpl<>(List.of(club, secondClub), pageable, 2));
+        when(membershipRepository.countMembersByClubIdsAndStatus(
+                List.of(CLUB_ID, SECOND_CLUB_ID), ClubMembershipStatus.ACCEPTED))
+                .thenReturn(List.of(firstCount, secondCount));
+        when(clubMapper.toResponse(club, 2L)).thenReturn(response);
+        when(clubMapper.toResponse(secondClub, 4L)).thenReturn(secondResponse);
 
         var result = clubService.list(pageable);
 
-        assertThat(result.getContent()).containsExactly(response);
+        assertThat(result.getContent()).containsExactly(response, secondResponse);
         verify(clubRepository).findAllByDeletedFalse(pageable);
+        verify(membershipRepository).countMembersByClubIdsAndStatus(
+                List.of(CLUB_ID, SECOND_CLUB_ID), ClubMembershipStatus.ACCEPTED);
+        verify(membershipRepository, never()).countByClubIdAndStatus(any(), any());
     }
 
     @Test
@@ -122,10 +136,13 @@ class ClubServiceTest {
         var pageable = PageRequest.of(0, 20);
         var club = club(ClubVisibility.PUBLIC);
         var response = ClubResponse.builder().id(CLUB_ID).title("Debate Club").memberCount(2).build();
+        var memberCount = memberCount(CLUB_ID, 2L);
 
         when(clubRepository.searchActiveClubs("debate", pageable))
                 .thenReturn(new PageImpl<>(List.of(club), pageable, 1));
-        when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(2L);
+        when(membershipRepository.countMembersByClubIdsAndStatus(
+                List.of(CLUB_ID), ClubMembershipStatus.ACCEPTED))
+                .thenReturn(List.of(memberCount));
         when(clubMapper.toResponse(club, 2L)).thenReturn(response);
 
         var result = clubService.search("  debate  ", pageable);
@@ -139,12 +156,15 @@ class ClubServiceTest {
         var pageable = PageRequest.of(0, 20);
         var club = club(ClubVisibility.PRIVATE);
         var response = ClubResponse.builder().id(CLUB_ID).title("Private Club").memberCount(1).build();
+        var memberCount = memberCount(CLUB_ID, 1L);
 
         when(membershipRepository.findParticipatedClubs(
                 MEMBER_ID, ClubMembershipStatus.ACCEPTED, EnumSet.allOf(ClubMembershipRole.class),
                 AccountStatus.ACTIVE, pageable))
                 .thenReturn(new PageImpl<>(List.of(club), pageable, 1));
-        when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(1L);
+        when(membershipRepository.countMembersByClubIdsAndStatus(
+                List.of(CLUB_ID), ClubMembershipStatus.ACCEPTED))
+                .thenReturn(List.of(memberCount));
         when(clubMapper.toResponse(club, 1L)).thenReturn(response);
 
         var result = clubService.participated(MEMBER_ID, null, pageable);
@@ -699,8 +719,12 @@ class ClubServiceTest {
     }
 
     private Club club(ClubVisibility visibility) {
+        return club(CLUB_ID, visibility);
+    }
+
+    private Club club(Integer id, ClubVisibility visibility) {
         return Club.builder()
-                .id(CLUB_ID)
+                .id(id)
                 .title("Club")
                 .visibility(visibility)
                 .creatorUserId(CREATOR_ID)
@@ -726,5 +750,12 @@ class ClubServiceTest {
                 .role(role)
                 .status(status)
                 .build();
+    }
+
+    private Tuple memberCount(Integer clubId, Long count) {
+        var tuple = mock(Tuple.class);
+        when(tuple.get("clubId", Integer.class)).thenReturn(clubId);
+        when(tuple.get("memberCount", Long.class)).thenReturn(count);
+        return tuple;
     }
 }

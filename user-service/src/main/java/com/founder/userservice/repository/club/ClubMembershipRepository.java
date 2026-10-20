@@ -5,6 +5,7 @@ import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.user.AccountStatus;
+import jakarta.persistence.Tuple;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -52,6 +53,16 @@ public interface ClubMembershipRepository extends JpaRepository<ClubMembership, 
                                      @Param("roles") Collection<ClubMembershipRole> roles,
                                      @Param("activeStatus") AccountStatus activeStatus,
                                      Pageable pageable);
+
+    @Query("""
+            select membership.club.id as clubId, count(membership) as memberCount
+            from ClubMembership membership
+            where membership.club.id in :clubIds
+              and membership.status = :status
+            group by membership.club.id
+            """)
+    List<Tuple> countMembersByClubIdsAndStatus(@Param("clubIds") Collection<Integer> clubIds,
+                                               @Param("status") ClubMembershipStatus status);
 
     long countByClubIdAndStatus(Integer clubId, ClubMembershipStatus status);
 

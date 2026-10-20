@@ -42,7 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.MODERATION_EVIDENCE_FAILED;
 
@@ -91,22 +93,19 @@ public class ClubService {
 
     @Transactional(readOnly = true)
     public Page<ClubResponse> list(Pageable pageable) {
-        return clubRepository.findAllByDeletedFalse(pageable)
-                .map(this::response);
+        return responses(clubRepository.findAllByDeletedFalse(pageable));
     }
 
     @Transactional(readOnly = true)
     public Page<ClubResponse> search(String query, Pageable pageable) {
-        return clubRepository.searchActiveClubs(query.trim(), pageable)
-                .map(this::response);
+        return responses(clubRepository.searchActiveClubs(query.trim(), pageable));
     }
 
     @Transactional(readOnly = true)
     public Page<ClubResponse> participated(Integer userId, ClubMembershipRole role, Pageable pageable) {
         var roles = role == null ? EnumSet.allOf(ClubMembershipRole.class) : EnumSet.of(role);
-        return membershipRepository.findParticipatedClubs(
-                        userId, ClubMembershipStatus.ACCEPTED, roles, AccountStatus.ACTIVE, pageable)
-                .map(this::response);
+        return responses(membershipRepository.findParticipatedClubs(
+                userId, ClubMembershipStatus.ACCEPTED, roles, AccountStatus.ACTIVE, pageable));
     }
 
     @Transactional(readOnly = true)
@@ -476,6 +475,19 @@ public class ClubService {
     private ClubResponse response(Club club) {
         return clubMapper.toResponse(club,
                 membershipRepository.countByClubIdAndStatus(club.getId(), ClubMembershipStatus.ACCEPTED));
+    }
+
+    private Page<ClubResponse> responses(Page<Club> clubs) {
+        var clubIds = clubs.getContent().stream().map(Club::getId).toList();
+        if (clubIds.isEmpty()) return clubs.map(club -> clubMapper.toResponse(club, 0L));
+
+        Map<Integer, Long> memberCounts = membershipRepository
+                .countMembersByClubIdsAndStatus(clubIds, ClubMembershipStatus.ACCEPTED)
+                .stream()
+                .collect(Collectors.toMap(
+                        row -> row.get("clubId", Integer.class),
+                        row -> row.get("memberCount", Long.class)));
+        return clubs.map(club -> clubMapper.toResponse(club, memberCounts.getOrDefault(club.getId(), 0L)));
     }
 
     private ClubMembershipResponse saveMembership(ClubMembership membership,

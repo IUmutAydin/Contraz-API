@@ -61,6 +61,7 @@ class ClubControllerIT extends BaseIT {
         mockMvc.perform(authenticated(get("/clubs").param("size", "20"), reader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[*].memberCount").value(containsInAnyOrder(1, 1)))
                 .andExpect(jsonPath("$.page.totalElements").value(2));
     }
 
