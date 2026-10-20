@@ -34,6 +34,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -140,16 +141,31 @@ class ClubServiceTest {
         var response = ClubResponse.builder().id(CLUB_ID).title("Private Club").memberCount(1).build();
 
         when(membershipRepository.findParticipatedClubs(
-                MEMBER_ID, ClubMembershipStatus.ACCEPTED, AccountStatus.ACTIVE, pageable))
+                MEMBER_ID, ClubMembershipStatus.ACCEPTED, EnumSet.allOf(ClubMembershipRole.class),
+                AccountStatus.ACTIVE, pageable))
                 .thenReturn(new PageImpl<>(List.of(club), pageable, 1));
         when(membershipRepository.countByClubIdAndStatus(CLUB_ID, ClubMembershipStatus.ACCEPTED)).thenReturn(1L);
         when(clubMapper.toResponse(club, 1L)).thenReturn(response);
 
-        var result = clubService.participated(MEMBER_ID, pageable);
+        var result = clubService.participated(MEMBER_ID, null, pageable);
 
         assertThat(result.getContent()).containsExactly(response);
         verify(membershipRepository).findParticipatedClubs(
-                MEMBER_ID, ClubMembershipStatus.ACCEPTED, AccountStatus.ACTIVE, pageable);
+                MEMBER_ID, ClubMembershipStatus.ACCEPTED, EnumSet.allOf(ClubMembershipRole.class),
+                AccountStatus.ACTIVE, pageable);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ClubMembershipRole.class)
+    void participated_filtersAcceptedClubsByRole(ClubMembershipRole role) {
+        var pageable = PageRequest.of(0, 20);
+        when(membershipRepository.findParticipatedClubs(
+                MEMBER_ID, ClubMembershipStatus.ACCEPTED, EnumSet.of(role), AccountStatus.ACTIVE, pageable))
+                .thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+        assertThat(clubService.participated(MEMBER_ID, role, pageable)).isEmpty();
+        verify(membershipRepository).findParticipatedClubs(
+                MEMBER_ID, ClubMembershipStatus.ACCEPTED, EnumSet.of(role), AccountStatus.ACTIVE, pageable);
     }
 
     @Test

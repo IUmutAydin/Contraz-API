@@ -37,7 +37,7 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 | POST | `/clubs` | Club oluşturur; creator membership'i oluşturulur |
 | GET | `/clubs` | Soft-delete edilmemiş tüm club'ları sayfalar |
 | GET | `/clubs/search?query={query}` | Başlıkta eşleşen aktif club'ları sayfalar |
-| GET | `/clubs/participated?userId={userId}` | Kullanıcının aktif `ACCEPTED` üyeliği bulunan club'ları sayfalar |
+| GET | `/clubs/participated?userId={userId}` | Kullanıcının aktif `ACCEPTED` üyeliği bulunan club'ları isteğe bağlı `role` parametresine göre sayfalar |
 | GET | `/clubs/{clubId}` | Club profilini döner; membership gerekmez |
 | PATCH | `/clubs/{clubId}` | Creator tarafından club profilini günceller |
 | DELETE | `/clubs/{clubId}` | Creator tarafından soft-delete eder |
@@ -53,7 +53,7 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 | DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Moderator rolünü kaldırır |
 | GET | `/clubs/{clubId}/members` | Tüm authenticated kullanıcılar için opsiyonel status ve role filtreli üyelik listesi; silinmiş kullanıcılar hariç |
 
-`/clubs/search` için `query` 2–50 karakter olmalıdır ve yalnızca `title` alanında case-insensitive içerik eşleşmesi aranır. Her iki liste endpoint'i Spring Pageable'ın `page`, `size` ve `sort` parametrelerini kabul eder; varsayılan sayfa boyutu 20'dir ve servis üst sınırı 50'dir. `/clubs/participated` yalnız `ACCEPTED` ve silinmemiş membership kayıtlarını, ayrıca silinmemiş club'ları döndürür; `INVITED`, `JOIN_REQUESTED`, `DECLINED`, `KICKED` ve `LEFT` kayıtları dahil edilmez.
+`/clubs/search` için `query` 2–50 karakter olmalıdır ve yalnızca `title` alanında case-insensitive içerik eşleşmesi aranır. Her iki liste endpoint'i Spring Pageable'ın `page`, `size` ve `sort` parametrelerini kabul eder; varsayılan sayfa boyutu 20'dir ve servis üst sınırı 50'dir. `/clubs/participated` yalnız `ACCEPTED` ve silinmemiş membership kayıtlarını, ayrıca silinmemiş club'ları döndürür; `INVITED`, `JOIN_REQUESTED`, `DECLINED`, `KICKED` ve `LEFT` kayıtları dahil edilmez. İsteğe bağlı `role` parametresi `CREATOR`, `MODERATOR` veya `MEMBER` değerlerinden birini alır; verilmezse tüm roller listelenir.
 
 `/clubs/{clubId}/members` endpoint'i `status` (`INVITED`, `JOIN_REQUESTED`, `ACCEPTED`, `DECLINED`, `KICKED`, `LEFT`) ve `role` (`CREATOR`, `MODERATOR`, `MEMBER`) query parametrelerini bağımsız ve opsiyonel olarak kabul eder. Invite request yalnızca `userId` taşır; yeni veya yeniden davet edilen üyelikler `MEMBER` rolüyle açılır. Creator yalnız club oluşturulurken `CREATOR` olur; moderator rolü ayrı moderator atama endpoint'iyle verilir. Lifecycle `PRIVATE join → JOIN_REQUESTED → approve` ve `invite → INVITED → accept/decline` şeklindedir; `accept` ve `decline` yalnız authenticated kullanıcının kendi davetinde kullanılabilir.
 

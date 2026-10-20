@@ -73,9 +73,10 @@ public class ClubController {
     @GetMapping("/participated")
     public ResponseEntity<Page<ClubResponse>> participated(
             @Parameter(description = "User identifier") @RequestParam Integer userId,
+            @Parameter(description = "Club membership role") @RequestParam(required = false) ClubMembershipRole role,
             @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
-        return ResponseEntity.ok(clubService.participated(userId, pageable));
+        return ResponseEntity.ok(clubService.participated(userId, role, pageable));
     }
 
     @Operation(summary = "Get club by id")

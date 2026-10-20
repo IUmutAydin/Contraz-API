@@ -111,6 +111,62 @@ class ClubControllerIT extends BaseIT {
     }
 
     @Test
+    void participatedClubs_filtersByRoleAndPreservesUnfilteredResults() throws Exception {
+        var user = saveUser("role-user@example.com", "Role", "User");
+        var owner = saveUser("role-owner@example.com", "Role", "Owner");
+        var reader = saveUser("role-reader@example.com", "Role", "Reader");
+        var createdClubId = createClub(user, "Created Club", "Description", ClubVisibility.PUBLIC);
+        var moderatedClubId = createClub(owner, "Moderated Club", "Description", ClubVisibility.PUBLIC);
+        var joinedClubId = createClub(owner, "Joined Club", "Description", ClubVisibility.PUBLIC);
+        var requestedClubId = createClub(owner, "Requested Club", "Description", ClubVisibility.PRIVATE);
+
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", moderatedClubId), user))
+                .andExpect(status().isOk());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/moderator",
+                        moderatedClubId, user.getId()), owner))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", joinedClubId), user))
+                .andExpect(status().isOk());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", requestedClubId), user))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(authenticated(get("/clubs/participated")
+                        .param("userId", user.getId().toString()), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder(
+                        createdClubId, moderatedClubId, joinedClubId)))
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+
+        mockMvc.perform(authenticated(get("/clubs/participated")
+                        .param("userId", user.getId().toString())
+                        .param("role", "CREATOR"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(createdClubId))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+
+        mockMvc.perform(authenticated(get("/clubs/participated")
+                        .param("userId", user.getId().toString())
+                        .param("role", "MODERATOR"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(moderatedClubId))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+
+        mockMvc.perform(authenticated(get("/clubs/participated")
+                        .param("userId", user.getId().toString())
+                        .param("role", "MEMBER"), reader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(joinedClubId))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+
+        mockMvc.perform(authenticated(get("/clubs/participated")
+                        .param("userId", user.getId().toString())
+                        .param("role", "UNKNOWN"), reader))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+    }
+
+    @Test
     void updateAndDelete_areRestrictedToCreatorOrManager() throws Exception {
         var creator = saveUser("owner@example.com", "Club", "Owner");
         var outsider = saveUser("outsider@example.com", "Club", "Outsider");

@@ -152,7 +152,7 @@ User-service; kayıt, giriş, hesap aktivasyonu, user CRUD, profil yönetimi, so
 | POST | `/clubs` | Header | Club oluşturur ve creator membership'i açar |
 | GET | `/clubs` | Header | Soft-delete edilmemiş club'ları sayfalar; membership gerekmez |
 | GET | `/clubs/search` | Header | Başlığa göre aktif club'ları sayfalar |
-| GET | `/clubs/participated` | Header | `userId` için `ACCEPTED` üyeliği bulunan club'ları sayfalar |
+| GET | `/clubs/participated` | Header | `userId` için `ACCEPTED` üyeliği bulunan club'ları isteğe bağlı `role` filtresiyle sayfalar |
 | GET | `/clubs/{clubId}` | Header | Club profilini döner; private club da okunabilir |
 | PATCH | `/clubs/{clubId}` | Header | Creator club profilini günceller |
 | DELETE | `/clubs/{clubId}` | Header | Creator club'ı soft-delete eder |

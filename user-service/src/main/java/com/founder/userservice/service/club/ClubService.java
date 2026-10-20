@@ -39,6 +39,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumSet;
 import java.util.List;
 
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.MODERATION_EVIDENCE_FAILED;
@@ -99,9 +100,10 @@ public class ClubService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ClubResponse> participated(Integer userId, Pageable pageable) {
+    public Page<ClubResponse> participated(Integer userId, ClubMembershipRole role, Pageable pageable) {
+        var roles = role == null ? EnumSet.allOf(ClubMembershipRole.class) : EnumSet.of(role);
         return membershipRepository.findParticipatedClubs(
-                        userId, ClubMembershipStatus.ACCEPTED, AccountStatus.ACTIVE, pageable)
+                        userId, ClubMembershipStatus.ACCEPTED, roles, AccountStatus.ACTIVE, pageable)
                 .map(this::response);
     }
 

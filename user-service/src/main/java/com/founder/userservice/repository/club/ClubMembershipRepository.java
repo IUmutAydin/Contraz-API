@@ -41,11 +41,13 @@ public interface ClubMembershipRepository extends JpaRepository<ClubMembership, 
             where membership.user.id = :userId
               and membership.user.accountStatus = :activeStatus
               and membership.status = :status
+              and membership.role in :roles
               and membership.deleted = false
               and membership.club.deleted = false
             """)
     Page<Club> findParticipatedClubs(@Param("userId") Integer userId,
                                      @Param("status") ClubMembershipStatus status,
+                                     @Param("roles") Collection<ClubMembershipRole> roles,
                                      @Param("activeStatus") AccountStatus activeStatus,
                                      Pageable pageable);
 
