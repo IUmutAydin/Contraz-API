@@ -13,6 +13,8 @@ public record ParticipantSideChangedNotificationEvent(
         Integer debateId,
         String previousSide,
         String side,
+        String role,
+        String status,
         String debateTitle
 ) {
 }

@@ -11,7 +11,11 @@ import com.founder.debateservice.event.participant.ParticipantAcceptedEvent;
 import com.founder.debateservice.event.participant.ParticipantJoinedEvent;
 import com.founder.debateservice.event.participant.ParticipantJoinRequestedEvent;
 import com.founder.debateservice.event.participant.ParticipantKickedEvent;
+import com.founder.debateservice.event.participant.ParticipantLeftEvent;
+import com.founder.debateservice.event.participant.ParticipantModeratorAssignedEvent;
+import com.founder.debateservice.event.participant.ParticipantModeratorRemovedEvent;
 import com.founder.debateservice.event.participant.ParticipantSideChangedEvent;
+import com.founder.debateservice.event.participant.ParticipantUnkickedEvent;
 import com.founder.debateservice.event.vote.VoteOpenedEvent;
 import com.founder.debateservice.websocket.dto.WsSessionPayload;
 import com.founder.debateservice.websocket.dto.WsVotePayload;
@@ -62,6 +66,30 @@ public interface WsMapper {
     @Mapping(source = "previousSide", target = "previousSide")
     @Mapping(source = "side", target = "side")
     ParticipantResponse toParticipantResponse(ParticipantSideChangedEvent event);
+
+    @Mapping(source = "participantId", target = "id")
+    @Mapping(source = "userId", target = "user.userId")
+    ParticipantResponse toParticipantResponse(ParticipantLeftEvent event);
+
+    @Mapping(source = "participantId", target = "id")
+    @Mapping(source = "userId", target = "user.userId")
+    ParticipantResponse toParticipantResponse(ParticipantUnkickedEvent event);
+
+    @Mapping(source = "participantId", target = "id")
+    @Mapping(source = "userId", target = "user.userId")
+    @Mapping(source = "firstName", target = "user.firstName")
+    @Mapping(source = "lastName", target = "user.lastName")
+    @Mapping(source = "userName", target = "user.userName")
+    @Mapping(source = "profilePictureId", target = "user.profilePictureId")
+    ParticipantResponse toParticipantResponse(ParticipantModeratorAssignedEvent event);
+
+    @Mapping(source = "participantId", target = "id")
+    @Mapping(source = "userId", target = "user.userId")
+    @Mapping(source = "firstName", target = "user.firstName")
+    @Mapping(source = "lastName", target = "user.lastName")
+    @Mapping(source = "userName", target = "user.userName")
+    @Mapping(source = "profilePictureId", target = "user.profilePictureId")
+    ParticipantResponse toParticipantResponse(ParticipantModeratorRemovedEvent event);
 
     default ParticipantResponse toParticipantResponse(ParticipantJoinedEvent event) {
         return new ParticipantResponse(

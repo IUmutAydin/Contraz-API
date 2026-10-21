@@ -37,14 +37,21 @@ public class DebateParticipantCacheService {
     private final RedisTemplate<String, Object> redisTemplate;
 
     public void cacheParticipant(Integer debateId, Integer userId, String side, String role, String status) {
-        var doc = participantRepository.findById(debateId + ":" + userId)
-                .map(existing -> {
-                    if (side != null) existing.setSide(side);
-                    if (role != null) existing.setRole(role);
-                    if (status != null) existing.setStatus(status);
-                    return existing;
-                })
-                .orElseGet(() -> cacheMapper.toLiveParticipantDocument(debateId, userId, side, role, status));
+        var cacheId = debateId + ":" + userId;
+        var cached = participantRepository.findById(cacheId);
+        if (cached.isEmpty() && (side == null || role == null || status == null)) {
+            log.warn("Skipped incomplete participant cache entry for debateId={}, userId={}", debateId, userId);
+            return;
+        }
+        var doc = cached.orElseGet(() -> cacheMapper.toLiveParticipantDocument(debateId, userId, side, role, status));
+        if (side != null) doc.setSide(side);
+        if (role != null) doc.setRole(role);
+        if (status != null) doc.setStatus(status);
+        if (doc.getSide() == null || doc.getRole() == null || doc.getStatus() == null) {
+            participantRepository.deleteById(cacheId);
+            log.warn("Removed incomplete participant cache entry for debateId={}, userId={}", debateId, userId);
+            return;
+        }
         participantRepository.save(doc);
         log.debug("Cached participant userId={} for debateId={}", userId, debateId);
     }

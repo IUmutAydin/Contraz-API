@@ -129,9 +129,11 @@ public class DebateMongoConsumer {
     @KafkaHandler
     public void handleParticipantLeft(ParticipantLeftEvent event) {
         participantDocumentService.updateParticipantStatusAndRole(
-                event.debateId(), event.participantId(), event.status(), ParticipantRole.PARTICIPANT.name());
+                event.debateId(), event.participantId(), event.status(),
+                event.role() != null ? event.role() : ParticipantRole.PARTICIPANT.name());
         participantDocumentService.updateParticipantSide(
-                event.debateId(), event.participantId(), ParticipantSide.OBSERVER.name());
+                event.debateId(), event.participantId(),
+                event.side() != null ? event.side() : ParticipantSide.OBSERVER.name());
     }
 
     @KafkaHandler
@@ -143,9 +145,15 @@ public class DebateMongoConsumer {
 
     @KafkaHandler
     public void handleParticipantUnkicked(ParticipantUnkickedEvent event) {
-        participantDocumentService.updateParticipantStatus(event.debateId(), event.participantId(), event.status());
+        if (event.role() == null) {
+            participantDocumentService.updateParticipantStatus(event.debateId(), event.participantId(), event.status());
+        } else {
+            participantDocumentService.updateParticipantStatusAndRole(
+                    event.debateId(), event.participantId(), event.status(), event.role());
+        }
         participantDocumentService.updateParticipantSide(
-                event.debateId(), event.participantId(), ParticipantSide.OBSERVER.name());
+                event.debateId(), event.participantId(),
+                event.side() != null ? event.side() : ParticipantSide.OBSERVER.name());
     }
 
     @KafkaHandler

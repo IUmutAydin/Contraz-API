@@ -195,6 +195,8 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
                 .put("userId", 21)
                 .put("previousSide", "OBSERVER")
                 .put("side", "FOR")
+                .put("role", "PARTICIPANT")
+                .put("status", "ACCEPTED")
                 .put("debateTitle", "Side Debate");
 
         publish(DEBATE_TOPIC, "50", "com.founder.debateservice.event.participant.ParticipantSideChangedEvent", eventId, payload);
@@ -208,6 +210,8 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
             assertThat(notification.getActorUserId()).isNull();
             assertThat(notification.getPayload().get("previousSide").asText()).isEqualTo("OBSERVER");
             assertThat(notification.getPayload().get("side").asText()).isEqualTo("FOR");
+            assertThat(notification.getPayload().get("role").asText()).isEqualTo("PARTICIPANT");
+            assertThat(notification.getPayload().get("status").asText()).isEqualTo("ACCEPTED");
             assertThat(jdbcTemplate.queryForObject(
                     "SELECT payload ->> 'previousSide' FROM outbox_events WHERE aggregateid = '21'",
                     String.class)).isEqualTo("OBSERVER");

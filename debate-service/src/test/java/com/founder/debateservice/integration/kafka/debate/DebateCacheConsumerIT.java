@@ -148,7 +148,7 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .build());
         redisTemplate.opsForZSet().add(PARTICIPANT_IDS_KEY_PREFIX + "500", "60", System.currentTimeMillis());
 
-        var event = new ParticipantLeftEvent(5, 500, 60, "LEFT");
+        var event = new ParticipantLeftEvent(5, 500, 60, "OBSERVER", "PARTICIPANT", "LEFT");
         kafkaTemplate.send(TOPIC, "500", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -168,13 +168,32 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .status("ACCEPTED")
                 .build());
 
-        var event = new ParticipantSideChangedEvent(10, 600, 70, "OBSERVER", "FOR", "Cache Debate");
+        var event = new ParticipantSideChangedEvent(10, 600, 70, "OBSERVER", "FOR",
+                "PARTICIPANT", "ACCEPTED", "Cache Debate");
         kafkaTemplate.send(TOPIC, "600", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
             var cached = participantRedisRepository.findById("600:70");
             assertThat(cached).isPresent();
             assertThat(cached.get().getSide()).isEqualTo("FOR");
+            assertThat(cached.get().getRole()).isEqualTo("PARTICIPANT");
+            assertThat(cached.get().getStatus()).isEqualTo("ACCEPTED");
+        });
+    }
+
+    @Test
+    void participantSideChanged_cacheMiss_shouldCreateCompleteDocument() {
+        var event = new ParticipantSideChangedEvent(11, 601, 71, "OBSERVER", "AGAINST",
+                "MODERATOR", "ACCEPTED", "Cache Debate");
+
+        kafkaTemplate.send(TOPIC, "601", event);
+
+        await().atMost(10, SECONDS).untilAsserted(() -> {
+            var cached = participantRedisRepository.findById("601:71");
+            assertThat(cached).isPresent();
+            assertThat(cached.get().getSide()).isEqualTo("AGAINST");
+            assertThat(cached.get().getRole()).isEqualTo("MODERATOR");
+            assertThat(cached.get().getStatus()).isEqualTo("ACCEPTED");
         });
     }
 

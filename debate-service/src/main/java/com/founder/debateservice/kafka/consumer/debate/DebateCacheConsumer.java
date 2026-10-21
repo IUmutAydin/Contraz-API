@@ -150,7 +150,7 @@ public class DebateCacheConsumer {
     @KafkaHandler
     public void handleParticipantDeclined(ParticipantDeclinedEvent event) {
         participantCacheService.cacheParticipant(
-                event.debateId(), event.userId(), null, null, event.status());
+                event.debateId(), event.userId(), event.side(), event.role(), event.status());
     }
 
     @KafkaHandler
@@ -165,17 +165,20 @@ public class DebateCacheConsumer {
 
     @KafkaHandler
     public void handleParticipantSideChanged(ParticipantSideChangedEvent event) {
-        participantCacheService.cacheParticipant(event.debateId(), event.userId(), event.side(), null, null);
+        participantCacheService.cacheParticipant(
+                event.debateId(), event.userId(), event.side(), event.role(), event.status());
     }
 
     @KafkaHandler
     public void handleParticipantModeratorAssigned(ParticipantModeratorAssignedEvent event) {
-        participantCacheService.cacheParticipant(event.debateId(), event.userId(), null, event.role(), null);
+        participantCacheService.cacheParticipant(
+                event.debateId(), event.userId(), event.side(), event.role(), event.status());
     }
 
     @KafkaHandler
     public void handleParticipantModeratorRemoved(ParticipantModeratorRemovedEvent event) {
-        participantCacheService.cacheParticipant(event.debateId(), event.userId(), null, event.role(), null);
+        participantCacheService.cacheParticipant(
+                event.debateId(), event.userId(), event.side(), event.role(), event.status());
     }
 
     @KafkaHandler(isDefault = true)

@@ -8,6 +8,8 @@ public record ParticipantDeclinedEvent(
         Integer participantId,
         Integer debateId,
         Integer userId,
+        String side,
+        String role,
         String status,
         String firstName,
         String lastName,

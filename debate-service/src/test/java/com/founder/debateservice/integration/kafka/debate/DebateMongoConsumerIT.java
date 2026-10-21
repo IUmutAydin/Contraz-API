@@ -268,7 +268,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         });
 
         var modEvent = new ParticipantModeratorAssignedEvent(30, 900, 70, "Mod", "User", "moduser", "picture-70",
-                "MODERATOR", "Test Debate");
+                "OBSERVER", "MODERATOR", "ACCEPTED", "Test Debate");
         kafkaTemplate.send(TOPIC, "900", modEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -297,7 +297,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getSide()).isEqualTo("FOR"));
         });
 
-        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "FOR", "AGAINST", "Test Debate");
+        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "FOR", "AGAINST",
+                "PARTICIPANT", "ACCEPTED", "Test Debate");
         kafkaTemplate.send(TOPIC, "1000", sideEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -328,7 +329,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getStatus()).isEqualTo("INVITED"));
         });
 
-        var declineEvent = new ParticipantDeclinedEvent(50, 1100, 120, "DECLINED",
+        var declineEvent = new ParticipantDeclinedEvent(50, 1100, 120, "OBSERVER", "PARTICIPANT", "DECLINED",
                 "Decline", "User", "declineuser", "picture-120", List.of(1), "Test Debate");
         kafkaTemplate.send(TOPIC, "1100", declineEvent);
 
@@ -360,7 +361,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getStatus()).isEqualTo("ACCEPTED"));
         });
 
-        var leftEvent = new ParticipantLeftEvent(60, 1200, 130, "LEFT");
+        var leftEvent = new ParticipantLeftEvent(60, 1200, 130, "OBSERVER", "PARTICIPANT", "LEFT");
         kafkaTemplate.send(TOPIC, "1200", leftEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -389,7 +390,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                 .build();
         mongoTemplate.save(document);
 
-        kafkaTemplate.send(TOPIC, String.valueOf(debateId), new ParticipantLeftEvent(61, debateId, 1, "LEFT"));
+        kafkaTemplate.send(TOPIC, String.valueOf(debateId), new ParticipantLeftEvent(
+                61, debateId, 1, "OBSERVER", "CREATOR", "LEFT"));
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
             var doc = mongoTemplate.findOne(
@@ -452,7 +454,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         });
 
         var assignEvent = new ParticipantModeratorAssignedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "picture-150",
-                "MODERATOR", "Test Debate");
+                "OBSERVER", "MODERATOR", "ACCEPTED", "Test Debate");
         kafkaTemplate.send(TOPIC, "1400", assignEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -464,7 +466,7 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         });
 
         var removeEvent = new ParticipantModeratorRemovedEvent(80, 1400, 150, "Mod", "Removed", "modremoved", "picture-150",
-                "PARTICIPANT", "Test Debate");
+                "OBSERVER", "PARTICIPANT", "ACCEPTED", "Test Debate");
         kafkaTemplate.send(TOPIC, "1400", removeEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {

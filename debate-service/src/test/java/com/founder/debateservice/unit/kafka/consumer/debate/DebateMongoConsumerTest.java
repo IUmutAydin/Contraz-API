@@ -187,7 +187,7 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantDeclined_shouldUpdateStatus() {
-        var event = new ParticipantDeclinedEvent(4, 10, 20, "DECLINED",
+        var event = new ParticipantDeclinedEvent(4, 10, 20, "OBSERVER", "PARTICIPANT", "DECLINED",
                 "John", "Doe", "johndoe", "picture-20", List.of(10), "Test Debate");
 
         consumer.handleParticipantDeclined(event);
@@ -197,7 +197,7 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantLeft_shouldUpdateStatusAndResetRole() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
+        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantLeft(event);
 
@@ -218,10 +218,21 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantUnkicked_shouldUpdateStatus() {
-        var event = new ParticipantUnkickedEvent(7, 10, 20, "LEFT");
+        var event = new ParticipantUnkickedEvent(7, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantUnkicked(event);
 
+        verify(participantDocumentService).updateParticipantStatusAndRole(10, 7, "LEFT", "PARTICIPANT");
+        verify(participantDocumentService).updateParticipantSide(10, 7, "OBSERVER");
+    }
+
+    @Test
+    void handleLegacyParticipantEvents_shouldPreservePreviousMongoBehavior() {
+        consumer.handleParticipantLeft(new ParticipantLeftEvent(5, 10, 20, null, null, "LEFT"));
+        consumer.handleParticipantUnkicked(new ParticipantUnkickedEvent(7, 10, 20, null, null, "LEFT"));
+
+        verify(participantDocumentService).updateParticipantStatusAndRole(10, 5, "LEFT", "PARTICIPANT");
+        verify(participantDocumentService).updateParticipantSide(10, 5, "OBSERVER");
         verify(participantDocumentService).updateParticipantStatus(10, 7, "LEFT");
         verify(participantDocumentService).updateParticipantSide(10, 7, "OBSERVER");
     }
@@ -229,7 +240,7 @@ class DebateMongoConsumerTest {
     @Test
     void handleParticipantModeratorAssigned_shouldUpdateRole() {
         var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "picture-20",
-                "MODERATOR", "Test Debate");
+                "FOR", "MODERATOR", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantModeratorAssigned(event);
 
@@ -238,7 +249,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSide() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR", "Test Debate");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR",
+                "PARTICIPANT", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 

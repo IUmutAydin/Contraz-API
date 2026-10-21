@@ -6,5 +6,7 @@ public record ParticipantSideChangedEvent(
         Integer userId,
         String previousSide,
         String side,
+        String role,
+        String status,
         String debateTitle
 ) {}

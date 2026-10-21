@@ -67,7 +67,7 @@ class DebateVoiceConsumerTest {
 
     @Test
     void handleParticipantLeft_callsRemoveParticipant() {
-        var event = new ParticipantLeftEvent(5, 1, 42, "LEFT");
+        var event = new ParticipantLeftEvent(5, 1, 42, "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantLeft(event);
 

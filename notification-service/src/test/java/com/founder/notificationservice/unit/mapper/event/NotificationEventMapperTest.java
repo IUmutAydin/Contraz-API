@@ -89,6 +89,8 @@ class NotificationEventMapperTest {
                 .put("userId", 7)
                 .put("previousSide", "FOR")
                 .put("side", "OBSERVER")
+                .put("role", "MODERATOR")
+                .put("status", "ACCEPTED")
                 .put("debateTitle", "Debate");
 
         var event = (ParticipantSideChangedNotificationEvent) mapper.toEvent(
@@ -96,7 +98,33 @@ class NotificationEventMapperTest {
 
         assertThat(event.previousSide()).isEqualTo("FOR");
         assertThat(event.side()).isEqualTo("OBSERVER");
+        assertThat(event.role()).isEqualTo("MODERATOR");
+        assertThat(event.status()).isEqualTo("ACCEPTED");
         assertThat(objectMapper.valueToTree(event).has("userId")).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = NotificationType.class, names = {
+            "PARTICIPANT_DECLINED", "PARTICIPANT_MODERATOR_ASSIGNED", "PARTICIPANT_MODERATOR_REMOVED"
+    })
+    void toEvent_participantStateChanges_shouldPreserveCompleteState(NotificationType type) {
+        var payload = objectMapper.createObjectNode()
+                .put("participantId", 5)
+                .put("debateId", 42)
+                .put("userId", 7)
+                .put("side", "FOR")
+                .put("role", type == NotificationType.PARTICIPANT_MODERATOR_ASSIGNED
+                        ? "MODERATOR" : "PARTICIPANT")
+                .put("status", type == NotificationType.PARTICIPANT_DECLINED
+                        ? "DECLINED" : "ACCEPTED");
+
+        var eventJson = objectMapper.valueToTree(mapper.toEvent(notification(type, payload)).event());
+
+        assertThat(eventJson.get("side").asText()).isEqualTo("FOR");
+        assertThat(eventJson.get("role").asText()).isEqualTo(
+                type == NotificationType.PARTICIPANT_MODERATOR_ASSIGNED ? "MODERATOR" : "PARTICIPANT");
+        assertThat(eventJson.get("status").asText()).isEqualTo(
+                type == NotificationType.PARTICIPANT_DECLINED ? "DECLINED" : "ACCEPTED");
     }
 
     @ParameterizedTest

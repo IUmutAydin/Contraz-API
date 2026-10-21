@@ -8,7 +8,9 @@ public record ParticipantModeratorRemovedEvent(
         String lastName,
         String userName,
         String profilePictureId,
+        String side,
         String role,
+        String status,
         String debateTitle
 ) {
 }

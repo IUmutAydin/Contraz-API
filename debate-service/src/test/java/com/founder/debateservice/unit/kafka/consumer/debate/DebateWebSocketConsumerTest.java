@@ -181,7 +181,7 @@ class DebateWebSocketConsumerTest {
 
     @Test
     void participantDeclined_shouldNotPublishFromDebateService() {
-        var declined = new ParticipantDeclinedEvent(1, 10, 20, "DECLINED",
+        var declined = new ParticipantDeclinedEvent(1, 10, 20, "OBSERVER", "PARTICIPANT", "DECLINED",
                 "John", "Doe", "johndoe", "picture-20", List.of(10), "Test Debate");
 
         consumer.handleParticipantDeclined(declined);
@@ -190,30 +190,30 @@ class DebateWebSocketConsumerTest {
     }
 
     @Test
-    void handleParticipantLeft_shouldPublishInlineResponse() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
+    void handleParticipantLeft_shouldPublishMappedResponse() {
+        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var response = new ParticipantResponse(5,
+                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                "OBSERVER", "PARTICIPANT", "LEFT");
+        when(wsMapper.toParticipantResponse(event)).thenReturn(response);
 
         consumer.handleParticipantLeft(event);
 
-        var response = org.mockito.ArgumentCaptor.forClass(ParticipantResponse.class);
-        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_LEFT"), response.capture());
-        assertThat(response.getValue().user().userId()).isEqualTo(20);
-        assertThat(response.getValue().side()).isEqualTo("OBSERVER");
-        assertThat(response.getValue().status()).isEqualTo("LEFT");
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_LEFT", response);
         verify(webSocketSessionRegistry).close(20, 10, CloseStatus.NORMAL);
     }
 
     @Test
     void handleParticipantUnkicked_shouldPublishObserverSide() {
-        var event = new ParticipantUnkickedEvent(7, 10, 20, "LEFT");
+        var event = new ParticipantUnkickedEvent(7, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var response = new ParticipantResponse(7,
+                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                "OBSERVER", "PARTICIPANT", "LEFT");
+        when(wsMapper.toParticipantResponse(event)).thenReturn(response);
 
         consumer.handleParticipantUnkicked(event);
 
-        var response = org.mockito.ArgumentCaptor.forClass(ParticipantResponse.class);
-        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_UNKICKED"), response.capture());
-        assertThat(response.getValue().side()).isEqualTo("OBSERVER");
-        assertThat(response.getValue().role()).isEqualTo("PARTICIPANT");
-        assertThat(response.getValue().status()).isEqualTo("LEFT");
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_UNKICKED", response);
     }
 
     @Test
@@ -233,7 +233,7 @@ class DebateWebSocketConsumerTest {
 
     @Test
     void handleParticipantLeft_shouldPassDebateIdToSessionRegistry() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
+        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantLeft(event);
 
@@ -244,21 +244,30 @@ class DebateWebSocketConsumerTest {
     @Test
     void handleParticipantRoleAndSideChanges_shouldPublishToDebateOnly() {
         var assigned = new ParticipantModeratorAssignedEvent(1, 10, 20, "John", "Doe",
-                "johndoe", "picture-20", "MODERATOR", "Test Debate");
+                "johndoe", "picture-20", "FOR", "MODERATOR", "ACCEPTED", "Test Debate");
         var removed = new ParticipantModeratorRemovedEvent(1, 10, 20, "John", "Doe",
-                "johndoe", "picture-20", "PARTICIPANT", "Test Debate");
-        var sideChanged = new ParticipantSideChangedEvent(1, 10, 20, "OBSERVER", "FOR", "Test Debate");
+                "johndoe", "picture-20", "FOR", "PARTICIPANT", "ACCEPTED", "Test Debate");
+        var sideChanged = new ParticipantSideChangedEvent(1, 10, 20, "OBSERVER", "FOR",
+                "PARTICIPANT", "ACCEPTED", "Test Debate");
+        var assignedPayload = new ParticipantResponse(1,
+                new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
+                "FOR", "MODERATOR", "ACCEPTED");
+        var removedPayload = new ParticipantResponse(1,
+                new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
+                "FOR", "PARTICIPANT", "ACCEPTED");
         var sidePayload = new ParticipantResponse(1,
                 new ParticipantResponse.UserInfo(20, null, null, null, null),
-                "OBSERVER", "FOR", null, null);
+                "OBSERVER", "FOR", "PARTICIPANT", "ACCEPTED");
+        when(wsMapper.toParticipantResponse(assigned)).thenReturn(assignedPayload);
+        when(wsMapper.toParticipantResponse(removed)).thenReturn(removedPayload);
         when(wsMapper.toParticipantResponse(sideChanged)).thenReturn(sidePayload);
 
         consumer.handleParticipantModeratorAssigned(assigned);
         consumer.handleParticipantModeratorRemoved(removed);
         consumer.handleParticipantSideChanged(sideChanged);
 
-        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_MODERATOR_ASSIGNED"), org.mockito.ArgumentMatchers.any());
-        verify(wsPublisher).publishToDebate(eq(10), eq("PARTICIPANT_MODERATOR_REMOVED"), org.mockito.ArgumentMatchers.any());
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_MODERATOR_ASSIGNED", assignedPayload);
+        verify(wsPublisher).publishToDebate(10, "PARTICIPANT_MODERATOR_REMOVED", removedPayload);
         verify(wsPublisher).publishToDebate(10, "PARTICIPANT_SIDE_CHANGED", sidePayload);
     }
 

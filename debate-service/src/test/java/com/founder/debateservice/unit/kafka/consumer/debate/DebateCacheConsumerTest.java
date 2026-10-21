@@ -180,7 +180,7 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantLeft_shouldRemoveParticipant() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "LEFT");
+        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantLeft(event);
 
@@ -199,31 +199,32 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSideViaCacheParticipant() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR", "Test Debate");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR",
+                "PARTICIPANT", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 
-        verify(participantCacheService).cacheParticipant(10, 20, "FOR", null, null);
+        verify(participantCacheService).cacheParticipant(10, 20, "FOR", "PARTICIPANT", "ACCEPTED");
     }
 
     @Test
     void handleParticipantModeratorAssigned_shouldUpdateRoleViaCacheParticipant() {
         var event = new ParticipantModeratorAssignedEvent(8, 10, 20, "John", "Doe", "johndoe", "picture-20",
-                "MODERATOR", "Test Debate");
+                "FOR", "MODERATOR", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantModeratorAssigned(event);
 
-        verify(participantCacheService).cacheParticipant(10, 20, null, "MODERATOR", null);
+        verify(participantCacheService).cacheParticipant(10, 20, "FOR", "MODERATOR", "ACCEPTED");
     }
 
     @Test
     void handleParticipantModeratorRemoved_shouldUpdateRoleViaCacheParticipant() {
         var event = new ParticipantModeratorRemovedEvent(9, 10, 20, "John", "Doe", "johndoe", "picture-20",
-                "PARTICIPANT", "Test Debate");
+                "FOR", "PARTICIPANT", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantModeratorRemoved(event);
 
-        verify(participantCacheService).cacheParticipant(10, 20, null, "PARTICIPANT", null);
+        verify(participantCacheService).cacheParticipant(10, 20, "FOR", "PARTICIPANT", "ACCEPTED");
     }
 
     @Test
@@ -260,13 +261,13 @@ class DebateCacheConsumerTest {
     }
 
     @Test
-    void handleParticipantDeclined_shouldCacheWithNullSideAndRole() {
-        var event = new ParticipantDeclinedEvent(1, 1, 2, "DECLINED",
+    void handleParticipantDeclined_shouldCacheFullState() {
+        var event = new ParticipantDeclinedEvent(1, 1, 2, "OBSERVER", "PARTICIPANT", "DECLINED",
                 "Test", "User", "testuser", "picture-2", List.of(10), "Test Debate");
 
         consumer.handleParticipantDeclined(event);
 
-        verify(participantCacheService).cacheParticipant(1, 2, null, null, "DECLINED");
+        verify(participantCacheService).cacheParticipant(1, 2, "OBSERVER", "PARTICIPANT", "DECLINED");
     }
 
     @Test

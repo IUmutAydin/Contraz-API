@@ -77,6 +77,27 @@ class DebateParticipantCacheServiceTest {
     }
 
     @Test
+    void cacheParticipant_cacheMissWithIncompleteState_shouldNotCreateDocument() {
+        when(participantRepository.findById("1:100")).thenReturn(Optional.empty());
+
+        service.cacheParticipant(1, 100, "FOR", null, "ACCEPTED");
+
+        verify(cacheMapper, never()).toLiveParticipantDocument(any(), any(), any(), any(), any());
+        verify(participantRepository, never()).save(any());
+    }
+
+    @Test
+    void cacheParticipant_existingIncompleteState_shouldRemoveDocument() {
+        var existing = createParticipantDoc(1, 100, null, "PARTICIPANT", "ACCEPTED");
+        when(participantRepository.findById("1:100")).thenReturn(Optional.of(existing));
+
+        service.cacheParticipant(1, 100, null, "MODERATOR", null);
+
+        verify(participantRepository).deleteById("1:100");
+        verify(participantRepository, never()).save(any());
+    }
+
+    @Test
     void cacheParticipant_existingWithNullSide_shouldUpdateOnlyProvidedFields() {
         var existing = createParticipantDoc(1, 100, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantRepository.findById("1:100")).thenReturn(Optional.of(existing));

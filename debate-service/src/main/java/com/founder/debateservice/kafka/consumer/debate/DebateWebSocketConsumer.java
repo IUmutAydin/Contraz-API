@@ -1,8 +1,5 @@
 package com.founder.debateservice.kafka.consumer.debate;
 
-import com.founder.debateservice.dto.response.debate.ParticipantResponse;
-import com.founder.debateservice.entity.debate.ParticipantRole;
-import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.event.debate.DebateCancelledEvent;
 import com.founder.debateservice.event.debate.DebateCompletedEvent;
 import com.founder.debateservice.event.debate.DebateDeletedEvent;
@@ -106,10 +103,7 @@ public class DebateWebSocketConsumer {
     @KafkaHandler
     public void handleParticipantLeft(ParticipantLeftEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_LEFT", new ParticipantResponse(
-                        event.participantId(),
-                        new ParticipantResponse.UserInfo(event.userId(), null, null, null, null),
-                        ParticipantSide.OBSERVER.name(), null, event.status()));
+                "PARTICIPANT_LEFT", wsMapper.toParticipantResponse(event));
         webSocketSessionRegistry.close(event.userId(), event.debateId(), CloseStatus.NORMAL);
     }
 
@@ -123,30 +117,19 @@ public class DebateWebSocketConsumer {
     @KafkaHandler
     public void handleParticipantUnkicked(ParticipantUnkickedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_UNKICKED", new ParticipantResponse(
-                        event.participantId(),
-                        new ParticipantResponse.UserInfo(event.userId(), null, null, null, null),
-                        ParticipantSide.OBSERVER.name(), ParticipantRole.PARTICIPANT.name(), event.status()));
+                "PARTICIPANT_UNKICKED", wsMapper.toParticipantResponse(event));
     }
 
     @KafkaHandler
     public void handleParticipantModeratorAssigned(ParticipantModeratorAssignedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_MODERATOR_ASSIGNED", new ParticipantResponse(
-                        event.participantId(),
-                        new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                                event.lastName(), event.userName(), event.profilePictureId()),
-                        null, event.role(), null));
+                "PARTICIPANT_MODERATOR_ASSIGNED", wsMapper.toParticipantResponse(event));
     }
 
     @KafkaHandler
     public void handleParticipantModeratorRemoved(ParticipantModeratorRemovedEvent event) {
         wsPublisher.publishToDebate(event.debateId(),
-                "PARTICIPANT_MODERATOR_REMOVED", new ParticipantResponse(
-                        event.participantId(),
-                        new ParticipantResponse.UserInfo(event.userId(), event.firstName(),
-                                event.lastName(), event.userName(), event.profilePictureId()),
-                        null, event.role(), null));
+                "PARTICIPANT_MODERATOR_REMOVED", wsMapper.toParticipantResponse(event));
     }
 
     @KafkaHandler

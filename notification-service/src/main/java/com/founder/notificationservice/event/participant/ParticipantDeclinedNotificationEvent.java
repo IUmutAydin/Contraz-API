@@ -12,6 +12,8 @@ public record ParticipantDeclinedNotificationEvent(
         Integer participantId,
         Integer userId,
         Integer debateId,
+        String side,
+        String role,
         String status,
         String firstName,
         String lastName,

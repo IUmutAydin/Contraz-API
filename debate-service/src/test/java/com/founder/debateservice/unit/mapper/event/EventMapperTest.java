@@ -75,7 +75,52 @@ class EventMapperTest {
         assertThat(event.userId()).isEqualTo(20);
         assertThat(event.previousSide()).isEqualTo(previousSide.name());
         assertThat(event.side()).isEqualTo(newSide.name());
+        assertThat(event.role()).isEqualTo("PARTICIPANT");
+        assertThat(event.status()).isEqualTo("INVITED");
         assertThat(event.debateTitle()).isEqualTo("Test Debate");
+    }
+
+    @Test
+    void participantStateEvents_shouldMapCurrentSideRoleAndStatus() {
+        var participant = DebateParticipant.builder()
+                .id(5)
+                .debate(Debate.builder().id(10).title("Test Debate").build())
+                .userId(20)
+                .side(ParticipantSide.FOR)
+                .role(ParticipantRole.MODERATOR)
+                .status(ParticipantStatus.ACCEPTED)
+                .build();
+        var profile = CachedUserProfileDocument.builder().userId(20).build();
+
+        var assigned = mapper.toParticipantModeratorAssignedEvent(participant, profile);
+        assertThat(assigned.side()).isEqualTo("FOR");
+        assertThat(assigned.role()).isEqualTo("MODERATOR");
+        assertThat(assigned.status()).isEqualTo("ACCEPTED");
+
+        participant.setRole(ParticipantRole.PARTICIPANT);
+        var removed = mapper.toParticipantModeratorRemovedEvent(participant, profile);
+        assertThat(removed.side()).isEqualTo("FOR");
+        assertThat(removed.role()).isEqualTo("PARTICIPANT");
+        assertThat(removed.status()).isEqualTo("ACCEPTED");
+
+        participant.setSide(ParticipantSide.OBSERVER);
+        participant.setStatus(ParticipantStatus.DECLINED);
+        var declined = mapper.toParticipantDeclinedEvent(participant, profile, List.of(1));
+        assertThat(declined.side()).isEqualTo("OBSERVER");
+        assertThat(declined.role()).isEqualTo("PARTICIPANT");
+        assertThat(declined.status()).isEqualTo("DECLINED");
+
+        participant.setStatus(ParticipantStatus.LEFT);
+        participant.setRole(ParticipantRole.CREATOR);
+        var left = mapper.toParticipantLeftEvent(participant);
+        participant.setRole(ParticipantRole.PARTICIPANT);
+        var unkicked = mapper.toParticipantUnkickedEvent(participant);
+        assertThat(left.side()).isEqualTo("OBSERVER");
+        assertThat(left.role()).isEqualTo("CREATOR");
+        assertThat(left.status()).isEqualTo("LEFT");
+        assertThat(unkicked.side()).isEqualTo("OBSERVER");
+        assertThat(unkicked.role()).isEqualTo("PARTICIPANT");
+        assertThat(unkicked.status()).isEqualTo("LEFT");
     }
 
     @Test
