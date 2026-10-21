@@ -1,6 +1,4 @@
 ---
-model: opencode-go/deepseek-v4.1-flash
-variant: high
 skill:
   - spring-boot-crud
   - redis-cache

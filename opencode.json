@@ -25,8 +25,8 @@
         "repo_overview": "allow",
         "external_directory": "allow"
       },
-      "model": "opencode-go/gpt-6-luna",
-      "variant": "max"
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "variant": "high"
     },
     "architect": {
       "mode": "subagent",
@@ -61,8 +61,8 @@
     },
     "test-writer": {
       "mode": "subagent",
-      "model": "opencode-go/qwen3.8-flash",
-      "variant": "xhigh",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "variant": "high",
       "description": "Test writing and execution - unit tests, integration tests, Kafka tests. Invoke with @test-writer.",
       "prompt": "{file:.opencode/agents/test-writer.md}"
     },
