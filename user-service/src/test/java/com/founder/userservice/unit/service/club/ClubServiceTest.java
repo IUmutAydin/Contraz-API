@@ -697,7 +697,7 @@ class ClubServiceTest {
         when(membershipMapper.toResponse(membership)).thenReturn(response);
 
         var result = clubService.members(CLUB_ID, ClubMembershipStatus.ACCEPTED,
-                ClubMembershipRole.MODERATOR, pageable);
+                List.of(ClubMembershipRole.MODERATOR), pageable);
 
         assertThat(result.getContent()).containsExactly(response);
         verify(membershipRepository).findAllByClubIdAndStatusInAndRoleIn(

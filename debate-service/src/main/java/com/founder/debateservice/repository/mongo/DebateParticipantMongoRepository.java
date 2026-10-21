@@ -83,9 +83,9 @@ public class DebateParticipantMongoRepository {
     }
 
     public Page<ParticipantItem> findParticipants(Integer debateId, ParticipantStatus status,
-                                                    ParticipantRole role, ParticipantSide side,
+                                                    List<ParticipantRole> roles, ParticipantSide side,
                                                     Pageable pageable) {
-        long total = countParticipants(debateId, status, role, side);
+        long total = countParticipants(debateId, status, roles, side);
         if (total == 0) return new PageImpl<>(List.of(), pageable, 0);
 
         var aggBuilder = new ArrayList<AggregationOperation>();
@@ -95,8 +95,8 @@ public class DebateParticipantMongoRepository {
         if (status != null) {
             aggBuilder.add(Aggregation.match(Criteria.where("status").is(status.name())));
         }
-        if (role != null) {
-            aggBuilder.add(Aggregation.match(Criteria.where("role").is(role.name())));
+        if (roles != null && !roles.isEmpty()) {
+            aggBuilder.add(Aggregation.match(Criteria.where("role").in(roles.stream().map(Enum::name).toList())));
         }
         if (side != null) {
             aggBuilder.add(Aggregation.match(Criteria.where("side").is(side.name())));
@@ -226,8 +226,8 @@ public class DebateParticipantMongoRepository {
         }
     }
 
-    private long countParticipants(Integer debateId, ParticipantStatus status, ParticipantRole role, ParticipantSide side) {
-        if (status == null && role == null && side == null) {
+    private long countParticipants(Integer debateId, ParticipantStatus status, List<ParticipantRole> roles, ParticipantSide side) {
+        if (status == null && (roles == null || roles.isEmpty()) && side == null) {
             var agg = Aggregation.newAggregation(
                     Aggregation.match(Criteria.where("session.debateId").is(debateId)),
                     Aggregation.project().and("participants").size().as("total")
@@ -243,8 +243,8 @@ public class DebateParticipantMongoRepository {
         if (status != null) {
             aggBuilder.add(Aggregation.match(Criteria.where("status").is(status.name())));
         }
-        if (role != null) {
-            aggBuilder.add(Aggregation.match(Criteria.where("role").is(role.name())));
+        if (roles != null && !roles.isEmpty()) {
+            aggBuilder.add(Aggregation.match(Criteria.where("role").in(roles.stream().map(Enum::name).toList())));
         }
         if (side != null) {
             aggBuilder.add(Aggregation.match(Criteria.where("side").is(side.name())));

@@ -157,13 +157,13 @@ public class DebateQueryService {
     }
 
     public Page<ParticipantResponse> participants(Integer debateId, Integer userId,
-                                                     ParticipantStatus status, ParticipantRole role, ParticipantSide side,
+                                                     ParticipantStatus status, List<ParticipantRole> roles, ParticipantSide side,
                                                      Pageable pageable) {
         helper.ensureRoomReadAccess(debateId, userId);
         if (participantCacheService.isParticipantsCached(debateId)) {
-            return participantCacheService.getLiveParticipants(debateId, status, role, side, pageable);
+            return participantCacheService.getLiveParticipants(debateId, status, roles, side, pageable);
         }
-        return participantDocumentService.getParticipantsPaginated(debateId, status, role, side, pageable);
+        return participantDocumentService.getParticipantsPaginated(debateId, status, roles, side, pageable);
     }
 
     public ArgumentPageResponse arguments(Integer debateId, Integer userId, String cursor, String direction, int limit) {

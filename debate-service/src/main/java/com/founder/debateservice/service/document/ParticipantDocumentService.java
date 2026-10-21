@@ -44,9 +44,9 @@ public class ParticipantDocumentService {
     }
 
     public Page<ParticipantResponse> getParticipantsPaginated(Integer debateId, ParticipantStatus status,
-                                                                ParticipantRole role, ParticipantSide side,
+                                                                List<ParticipantRole> roles, ParticipantSide side,
                                                                 Pageable pageable) {
-        return repository.findParticipants(debateId, status, role, side, pageable)
+        return repository.findParticipants(debateId, status, roles, side, pageable)
                 .map(documentMapper::toParticipantResponse);
     }
 

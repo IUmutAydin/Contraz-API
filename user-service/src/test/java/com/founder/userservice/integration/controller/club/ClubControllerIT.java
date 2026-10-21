@@ -452,19 +452,25 @@ class ClubControllerIT extends BaseIT {
     void members_areVisibleToAllAuthenticatedUsersAndCanFilterByStatus() throws Exception {
         var creator = saveUser("members-owner@example.com", "Members", "Owner");
         var member = saveUser("members-user@example.com", "Members", "User");
+        var regularMember = saveUser("members-regular@example.com", "Members", "Regular");
         var outsider = saveUser("members-outsider@example.com", "Members", "Outsider");
         var clubId = createClub(creator, ClubVisibility.PUBLIC);
 
         mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), member))
                 .andExpect(status().isOk());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), regularMember))
+                .andExpect(status().isOk());
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/members/{userId}/moderator",
+                        clubId, member.getId()), creator))
+                .andExpect(status().isNoContent());
 
         mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId)
                         .param("status", "ACCEPTED"), creator))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content.length()").value(3))
                 .andExpect(jsonPath("$.content[0].status").value("ACCEPTED"))
                 .andExpect(jsonPath("$.content[*].userName",
-                        containsInAnyOrder("members-owner", "members-user")));
+                        containsInAnyOrder("members-owner", "members-user", "members-regular")));
 
         mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId)
                         .param("status", "ACCEPTED")
@@ -474,9 +480,23 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.content[0].userName").value("members-owner"))
                 .andExpect(jsonPath("$.content[0].role").value("CREATOR"));
 
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId)
+                        .param("status", "ACCEPTED")
+                        .param("role", "CREATOR", "MODERATOR")
+                        .param("size", "1"), creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId)
+                        .param("role", "CREATOR,MODERATOR"), creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].role", containsInAnyOrder("CREATOR", "MODERATOR")))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+
         mockMvc.perform(authenticated(get("/clubs/{clubId}/members", clubId), outsider))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(2));
+                .andExpect(jsonPath("$.content.length()").value(3));
     }
 
     @Test

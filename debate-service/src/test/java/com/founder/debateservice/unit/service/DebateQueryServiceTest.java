@@ -565,12 +565,12 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         var redisPage = new PageImpl<ParticipantResponse>(List.of(), pageable, 0);
         when(participantCacheService.isParticipantsCached(1)).thenReturn(true);
-        when(participantCacheService.getLiveParticipants(1, ParticipantStatus.ACCEPTED, ParticipantRole.MODERATOR, ParticipantSide.FOR, pageable)).thenReturn(redisPage);
+        when(participantCacheService.getLiveParticipants(1, ParticipantStatus.ACCEPTED, List.of(ParticipantRole.MODERATOR), ParticipantSide.FOR, pageable)).thenReturn(redisPage);
 
-        debateQueryService.participants(1, 10, ParticipantStatus.ACCEPTED, ParticipantRole.MODERATOR, ParticipantSide.FOR, pageable);
+        debateQueryService.participants(1, 10, ParticipantStatus.ACCEPTED, List.of(ParticipantRole.MODERATOR), ParticipantSide.FOR, pageable);
 
         verify(helper).ensureRoomReadAccess(1, 10);
-        verify(participantCacheService).getLiveParticipants(1, ParticipantStatus.ACCEPTED, ParticipantRole.MODERATOR, ParticipantSide.FOR, pageable);
+        verify(participantCacheService).getLiveParticipants(1, ParticipantStatus.ACCEPTED, List.of(ParticipantRole.MODERATOR), ParticipantSide.FOR, pageable);
     }
 
     @Test
@@ -591,12 +591,12 @@ class DebateQueryServiceTest {
         var pageable = PageRequest.of(0, 10);
         var mongoPage = new PageImpl<ParticipantResponse>(List.of(), pageable, 0);
         when(participantCacheService.isParticipantsCached(1)).thenReturn(false);
-        when(participantDocumentService.getParticipantsPaginated(1, null, ParticipantRole.CREATOR, ParticipantSide.FOR, pageable)).thenReturn(mongoPage);
+        when(participantDocumentService.getParticipantsPaginated(1, null, List.of(ParticipantRole.CREATOR), ParticipantSide.FOR, pageable)).thenReturn(mongoPage);
 
-        debateQueryService.participants(1, 10, null, ParticipantRole.CREATOR, ParticipantSide.FOR, pageable);
+        debateQueryService.participants(1, 10, null, List.of(ParticipantRole.CREATOR), ParticipantSide.FOR, pageable);
 
         verify(helper).ensureRoomReadAccess(1, 10);
-        verify(participantDocumentService).getParticipantsPaginated(1, null, ParticipantRole.CREATOR, ParticipantSide.FOR, pageable);
+        verify(participantDocumentService).getParticipantsPaginated(1, null, List.of(ParticipantRole.CREATOR), ParticipantSide.FOR, pageable);
     }
 
     @Test

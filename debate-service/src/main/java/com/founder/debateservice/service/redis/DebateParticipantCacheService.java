@@ -88,9 +88,9 @@ public class DebateParticipantCacheService {
     }
 
     public Page<ParticipantResponse> getLiveParticipants(Integer debateId, ParticipantStatus status,
-                                                           ParticipantRole role, ParticipantSide side,
+                                                           List<ParticipantRole> roles, ParticipantSide side,
                                                            Pageable pageable) {
-        var filtered = participantQueryRepository.findByFilters(debateId, status, role, side);
+        var filtered = participantQueryRepository.findByFilters(debateId, status, roles, side);
         if (filtered.isEmpty()) return Page.empty(pageable);
 
         var page = PageUtils.slice(filtered, pageable);

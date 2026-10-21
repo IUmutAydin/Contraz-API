@@ -454,7 +454,7 @@ public class ClubService {
     @Transactional(readOnly = true)
     public Page<ClubMembershipResponse> members(Integer clubId,
                                                 ClubMembershipStatus status,
-                                                ClubMembershipRole role,
+                                                List<ClubMembershipRole> roles,
                                                 Pageable pageable) {
         activeClub(clubId);
         List<ClubMembershipStatus> statuses = status == null
@@ -462,11 +462,11 @@ public class ClubService {
                 ClubMembershipStatus.ACCEPTED, ClubMembershipStatus.DECLINED,
                 ClubMembershipStatus.KICKED, ClubMembershipStatus.LEFT)
                 : List.of(status);
-        List<ClubMembershipRole> roles = role == null
+        List<ClubMembershipRole> filterRoles = roles == null || roles.isEmpty()
                 ? List.of(ClubMembershipRole.CREATOR, ClubMembershipRole.MODERATOR, ClubMembershipRole.MEMBER)
-                : List.of(role);
+                : roles;
         return membershipRepository.findAllByClubIdAndStatusInAndRoleIn(
-                        clubId, statuses, roles, AccountStatus.ACTIVE, pageable)
+                        clubId, statuses, filterRoles, AccountStatus.ACTIVE, pageable)
                 .map(membershipMapper::toResponse);
     }
 

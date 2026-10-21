@@ -204,11 +204,11 @@ class DebateParticipantCacheServiceTest {
     void getLiveParticipants_withRoleFilter_shouldReturnOnlyMatching() {
         var pageable = org.springframework.data.domain.PageRequest.of(0, 10);
         var doc1 = createParticipantDoc(1, 10, "FOR", "MODERATOR", "ACCEPTED");
-        when(participantQueryRepository.findByFilters(1, null, ParticipantRole.MODERATOR, null))
+        when(participantQueryRepository.findByFilters(1, null, List.of(ParticipantRole.MODERATOR), null))
                 .thenReturn(List.of(doc1));
         when(userProfileCacheService.getOrLoadBatch(any())).thenReturn(Map.of());
 
-        var result = service.getLiveParticipants(1, null, ParticipantRole.MODERATOR, null, pageable);
+        var result = service.getLiveParticipants(1, null, List.of(ParticipantRole.MODERATOR), null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).role()).isEqualTo("MODERATOR");

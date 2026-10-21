@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -743,7 +744,11 @@ class DebateParticipantControllerIT extends BaseIT {
                         ParticipantItem.builder()
                                 .participantId(2)
                                 .user(UserEmbed.builder().userId(2).firstName("Jane").lastName("Smith").build())
-                                .side("FOR").role("PARTICIPANT").status("ACCEPTED").build()
+                                .side("FOR").role("PARTICIPANT").status("ACCEPTED").build(),
+                        ParticipantItem.builder()
+                                .participantId(3)
+                                .user(UserEmbed.builder().userId(3).firstName("Jack").lastName("Brown").build())
+                                .side("AGAINST").role("MODERATOR").status("ACCEPTED").build()
                 ))
                 .build());
 
@@ -754,7 +759,26 @@ class DebateParticipantControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray())
-                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.totalElements").value(3));
+
+        mockMvc.perform(get("/debates/108/participants")
+                        .param("role", "CREATOR", "MODERATOR")
+                        .param("size", "1")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        mockMvc.perform(get("/debates/108/participants")
+                        .param("role", "CREATOR,MODERATOR")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].role", containsInAnyOrder("CREATOR", "MODERATOR")))
                 .andExpect(jsonPath("$.totalElements").value(2));
     }
 

@@ -23,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Objects;
 
 @RestController
@@ -40,10 +41,10 @@ public class DebateParticipantController {
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
             @Parameter(description = "Filter by participant status") @RequestParam(required = false) ParticipantStatus status,
-            @Parameter(description = "Filter by participant role") @RequestParam(required = false) ParticipantRole role,
+            @Parameter(description = "Filter by participant roles") @RequestParam(name = "role", required = false) List<ParticipantRole> roles,
             @Parameter(description = "Filter by participant side") @RequestParam(required = false) ParticipantSide side,
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
-        return ResponseEntity.ok(debateQueryService.participants(id, currentUser.id(), status, role, side, pageable));
+        return ResponseEntity.ok(debateQueryService.participants(id, currentUser.id(), status, roles, side, pageable));
     }
 
     @Operation(summary = "Get current participant context")

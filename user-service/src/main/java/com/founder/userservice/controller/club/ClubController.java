@@ -37,6 +37,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/clubs")
@@ -235,8 +237,8 @@ public class ClubController {
     public ResponseEntity<Page<ClubMembershipResponse>> members(
             @Parameter(description = "Club identifier") @PathVariable Integer clubId,
             @Parameter(description = "Filter by membership status") @RequestParam(required = false) ClubMembershipStatus status,
-            @Parameter(description = "Filter by membership role") @RequestParam(required = false) ClubMembershipRole role,
+            @Parameter(description = "Filter by membership roles") @RequestParam(name = "role", required = false) List<ClubMembershipRole> roles,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(clubService.members(clubId, status, role, pageable));
+        return ResponseEntity.ok(clubService.members(clubId, status, roles, pageable));
     }
 }

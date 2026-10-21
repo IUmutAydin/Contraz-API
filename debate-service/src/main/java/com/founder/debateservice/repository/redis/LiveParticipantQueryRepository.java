@@ -21,12 +21,14 @@ public class LiveParticipantQueryRepository {
     private final EntityStream entityStream;
 
     public List<LiveParticipantDocument> findByFilters(Integer debateId, ParticipantStatus status,
-                                                         ParticipantRole role, ParticipantSide side) {
+                                                         List<ParticipantRole> roles, ParticipantSide side) {
         try (SearchStream<LiveParticipantDocument> stream = entityStream.of(LiveParticipantDocument.class)) {
             SearchStream<LiveParticipantDocument> filtered = stream.filter(DEBATE_ID.eq(debateId));
 
             if (status != null) filtered = filtered.filter(STATUS.eq(status.name()));
-            if (role != null) filtered = filtered.filter(ROLE.eq(role.name()));
+            if (roles != null && !roles.isEmpty()) {
+                filtered = filtered.filter(ROLE.in(roles.stream().map(Enum::name).toList()));
+            }
             if (side != null) filtered = filtered.filter(SIDE.eq(side.name()));
 
             return filtered.collect(Collectors.toList());
