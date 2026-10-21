@@ -46,6 +46,7 @@ class UserProfileCacheServiceTest {
                 .lastName(lastName)
                 .username(username)
                 .profilePictureId(ppId)
+                .profileLoadedFromMongo(true)
                 .build();
     }
 
@@ -130,6 +131,26 @@ class UserProfileCacheServiceTest {
     }
 
     @Test
+    void getOrLoad_cachedProfileMissingFields_shouldLoadMissingValuesFromMongo() {
+        var cached = createCachedProfile(1, null, "Doe", null, null);
+        cached.setProfileLoadedFromMongo(false);
+        when(userProfileRedisRepository.findById(1)).thenReturn(Optional.of(cached));
+        var stored = UserProfileDocument.builder().userId(1).firstName("John").lastName("Doe")
+                .userName("johndoe").profilePictureId("pp-1").build();
+        when(userProfileRepository.findByUserId(1)).thenReturn(Optional.of(stored));
+
+        var result = service.getOrLoad(1);
+
+        assertThat(result.getFirstName()).isEqualTo("John");
+        assertThat(result.getLastName()).isEqualTo("Doe");
+        assertThat(result.getUsername()).isEqualTo("johndoe");
+        assertThat(result.getProfilePictureId()).isEqualTo("pp-1");
+        assertThat(result.isProfileLoadedFromMongo()).isTrue();
+        verify(userProfileRedisRepository).save(cached);
+        verify(userProfileRepository).findByUserId(1);
+    }
+
+    @Test
     void getOrLoad_notCached_shouldLoadFromMongoAndCache() {
         when(userProfileRedisRepository.findById(1)).thenReturn(Optional.empty());
         var doc = UserProfileDocument.builder().userId(1).firstName("John").lastName("Doe")
@@ -140,6 +161,7 @@ class UserProfileCacheServiceTest {
 
         assertThat(result).isNotNull();
         assertThat(result.getFirstName()).isEqualTo("John");
+        assertThat(result.isProfileLoadedFromMongo()).isTrue();
         verify(userProfileRedisRepository).saveAll(any());
     }
 

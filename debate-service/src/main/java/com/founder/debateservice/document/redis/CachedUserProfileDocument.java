@@ -24,4 +24,6 @@ public class CachedUserProfileDocument {
     private String lastName;
 
     private String profilePictureId;
+
+    private boolean profileLoadedFromMongo;
 }

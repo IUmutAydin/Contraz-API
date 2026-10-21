@@ -46,7 +46,18 @@ public class UserProfileCacheService {
 
     public CachedUserProfileDocument getOrLoad(Integer userId) {
         var cached = userProfileRedisRepository.findById(userId);
-        if (cached.isPresent()) return cached.get();
+        if (cached.isPresent()) {
+            var cachedProfile = cached.get();
+            if (cachedProfile.isProfileLoadedFromMongo()) return cachedProfile;
+
+            var storedProfile = userProfileRepository.findByUserId(userId);
+            if (storedProfile.isEmpty()) return cachedProfile;
+
+            mergeMissingFields(cachedProfile, toDocument(storedProfile.get()));
+            cachedProfile.setProfileLoadedFromMongo(true);
+            userProfileRedisRepository.save(cachedProfile);
+            return cachedProfile;
+        }
 
         var profile = userProfileRepository.findByUserId(userId).orElse(null);
         if (profile == null) return null;
@@ -84,6 +95,22 @@ public class UserProfileCacheService {
                 .lastName(profile.getLastName())
                 .username(profile.getUserName())
                 .profilePictureId(profile.getProfilePictureId())
+                .profileLoadedFromMongo(true)
                 .build();
+    }
+
+    private void mergeMissingFields(CachedUserProfileDocument cached, CachedUserProfileDocument stored) {
+        if (cached.getFirstName() == null && stored.getFirstName() != null) {
+            cached.setFirstName(stored.getFirstName());
+        }
+        if (cached.getLastName() == null && stored.getLastName() != null) {
+            cached.setLastName(stored.getLastName());
+        }
+        if (cached.getUsername() == null && stored.getUsername() != null) {
+            cached.setUsername(stored.getUsername());
+        }
+        if (cached.getProfilePictureId() == null && stored.getProfilePictureId() != null) {
+            cached.setProfilePictureId(stored.getProfilePictureId());
+        }
     }
 }
