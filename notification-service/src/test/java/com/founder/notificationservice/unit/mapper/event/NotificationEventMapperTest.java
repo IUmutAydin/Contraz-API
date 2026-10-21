@@ -87,6 +87,10 @@ class NotificationEventMapperTest {
                 .put("participantId", 5)
                 .put("debateId", 42)
                 .put("userId", 7)
+                .put("firstName", "Jane")
+                .put("lastName", "Doe")
+                .put("userName", "janedoe")
+                .put("profilePictureId", "picture-7")
                 .put("previousSide", "FOR")
                 .put("side", "OBSERVER")
                 .put("role", "MODERATOR")
@@ -96,11 +100,16 @@ class NotificationEventMapperTest {
         var event = (ParticipantSideChangedNotificationEvent) mapper.toEvent(
                 notification(NotificationType.PARTICIPANT_SIDE_CHANGED, payload)).event();
 
+        assertThat(event.firstName()).isEqualTo("Jane");
+        assertThat(event.lastName()).isEqualTo("Doe");
+        assertThat(event.userName()).isEqualTo("janedoe");
+        assertThat(event.profilePictureId()).isEqualTo("picture-7");
         assertThat(event.previousSide()).isEqualTo("FOR");
         assertThat(event.side()).isEqualTo("OBSERVER");
         assertThat(event.role()).isEqualTo("MODERATOR");
         assertThat(event.status()).isEqualTo("ACCEPTED");
         assertThat(objectMapper.valueToTree(event).has("userId")).isFalse();
+        assertThat(objectMapper.valueToTree(event).get("profilePictureId").asText()).isEqualTo("picture-7");
     }
 
     @ParameterizedTest

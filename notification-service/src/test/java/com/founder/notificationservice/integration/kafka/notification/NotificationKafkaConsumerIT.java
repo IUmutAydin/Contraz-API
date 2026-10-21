@@ -245,6 +245,9 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
             assertThat(notification.getPayload().get("lastName").asText()).isEqualTo("Doe");
             assertThat(notification.getPayload().get("userName").asText()).isEqualTo("janedoe");
             assertThat(notification.getPayload().get("profilePictureId").asText()).isEqualTo("picture-22");
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT payload ->> 'profilePictureId' FROM outbox_events WHERE aggregateid = '22'",
+                    String.class)).isEqualTo("picture-22");
         });
     }
 
