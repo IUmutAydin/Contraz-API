@@ -16,15 +16,15 @@ Bu klasör mobil/web istemcilerin Gateway üzerinden çağırdığı API sözle�
 
 ```text
 GET /auth/legal-documents/current (oturumsuz)
-  → belgeleri göster ve kullanıcıdan açık kabul al
-POST /auth/register (profil + doğum tarihi + parola + kabul bilgileri)
+  → config zorunlu kılıyorsa belgeleri göster ve açık kabul al; değilse kabul isteğe bağlıdır
+POST /auth/register (profil + doğum tarihi + parola + varsa legal kabul)
   → 202 Accepted
 e-postadaki bağlantı ile hesabı etkinleştir
 POST /auth/authenticate
   → access token + refresh token
 ```
 
-Yeni hesap için önceden kullanıcı veya oturum gerekmez. Belge metadata'sı yoksa kayıt tamamlanamaz. Ayrıntılar [04-legal-acceptance.md](04-legal-acceptance.md) ve [02-authentication.md](02-authentication.md) içindedir.
+Yeni hesap için önceden kullanıcı veya oturum gerekmez. Belge metadata'sının kayıt için zorunlu olup olmadığı `LEGAL_DOCUMENTS_REQUIRE_ACCEPTANCE` ayarına bağlıdır. Ayar `false` iken metadata yoksa endpoint boş liste döner ve parola kaydı kabul olmadan tamamlanabilir; `true` iken güncel belgeler ve açık kabul gerekir. Ayrıntılar [04-legal-acceptance.md](04-legal-acceptance.md) ve [02-authentication.md](02-authentication.md) içindedir.
 
 ### Mobil OAuth hesabı
 
@@ -32,12 +32,12 @@ Yeni hesap için önceden kullanıcı veya oturum gerekmez. Belge metadata'sı y
 Native provider sign-in
 POST /auth/oauth/sign-in
   ├─ 200: mevcut hesap, uygulama token'larını sakla
-  └─ 409 / ACCOUNT_PENDING_ONBOARDING: belge + profil ekranını aç
+  └─ 409 / ACCOUNT_PENDING_ONBOARDING: profil ekranını aç; belge gösterimi ve kabul config'e bağlı
        POST /auth/oauth/onboarding
-         → 200: yeni hesap ve uygulama token'ları
+         → 200: yeni hesap ve uygulama token'ları (legal kabul config'e bağlı)
 ```
 
-OAuth SDK ayarları, nonce, hata yönlendirmesi ve silme kanıtı için [03-oauth-mobile-client-integration.md](03-oauth-mobile-client-integration.md) dosyasını izleyin. Onboarding sırasında legal kabul de aynı istekte gönderilir.
+OAuth SDK ayarları, nonce, hata yönlendirmesi ve silme kanıtı için [03-oauth-mobile-client-integration.md](03-oauth-mobile-client-integration.md) dosyasını izleyin. Onboarding sırasında legal kabul gerekiyorsa aynı istekte gönderilir; zorunluluk ve metadata davranışı [04-legal-acceptance.md](04-legal-acceptance.md) içinde açıklanır.
 
 ### Oturumlu çağrılar ve gerçek zamanlı güncellemeler
 

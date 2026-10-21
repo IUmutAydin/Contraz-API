@@ -29,7 +29,7 @@ DEPLETED mekanizması için → Detay: 11-presence.md
 
 ## Oluşturma
 
-format, visibility, maxParticipants (max 20, observer hariç), tags (sadece mevcut tag'lerden) ve isteğe bağlı `clubId` alınır. `CLUB` visibility kullanıldığında `clubId` zorunludur; creator ilgili club'ta accepted member olmalıdır. Club id oluşturma sonrasında PUT/PATCH ile değiştirilemez.
+format, visibility, `maxParticipants` (2–100; observer katılımcılar bu limite dahil değildir), tags (sadece mevcut tag'lerden) ve isteğe bağlı `clubId` alınır. `CLUB` visibility kullanıldığında `clubId` zorunludur; creator ilgili club'ta accepted member olmalıdır. Club id oluşturma sonrasında PUT/PATCH ile değiştirilemez.
 
 ## WS Event'leri
 

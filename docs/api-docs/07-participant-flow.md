@@ -16,11 +16,11 @@ CLUB:        accepted club member ──▶ ACCEPTED
 | invite/approve | CREATOR, MODERATOR |
 | accept/decline | Kendi |
 | kick | CREATOR, MODERATOR |
-| leave | Kendisi (CREATOR hariç) |
+| leave | Kendisi (CREATOR dahil) |
 | side change | CREATOR, MODERATOR |
 | moderator ata/kaldır | CREATOR |
 
-CREATOR kaldırılamaz. Kapasite: max 20 (observer hariç).
+CREATOR kicklenemez; kendisi ayrılabilir. Ayrılınca `status=LEFT` ve `side=OBSERVER` olur, `role=CREATOR` korunur. Kapasite: `maxParticipants` 2–100 aralığındadır; observer katılımcılar limite dahil değildir.
 
 CLUB visibility'li debate'lerde club üyeliği ile debate participant lifecycle'ı ayrıdır. Accepted club member doğrudan accepted participant olur. Club'tan kicked veya accepted olmayan kullanıcı doğrudan katılamaz; join request gönderebilir veya creator/moderator tarafından invite edilebilir. Debate detayını accepted club member veya accepted debate participant okuyabilir; genel listeler açıktır.
 
@@ -30,19 +30,23 @@ Participant değişiklikleri debate broadcast kanalında yayınlanır. Kişisel 
 
 ### Broadcast (`/topic/debate/{id}`)
 
-Tüm katılımcı olayları `ParticipantResponse` data tipi ile yayınlanır. Yalnız `PARTICIPANT_SIDE_CHANGED` olayında `previousSide` bulunur; `previousSide` eski, `side` yeni taraftır. `OBSERVER` geçişleri de aynı kurala tabidir.
+Tüm oda katılımcı event'leri `ParticipantResponse` data tipi ile yayınlanır. Payload `id`, `user`, `side`, `role` ve `status` alanlarını taşır; `PARTICIPANT_SIDE_CHANGED` ayrıca `previousSide` taşır. `previousSide` eski, `side` yeni taraftır; `OBSERVER` geçişleri de aynı kurala tabidir. `LEFT` ve `UNKICKED` payload'larında user profil snapshot'ı kaynağı yoktur; `user.userId` ve güncel side/role/status gönderilir, profil alanları `null` olabilir.
 
 | Event | Tetikleyici REST |
 |-------|-----------------|
 | PARTICIPANT_JOINED | POST /debates/{id}/join |
+| PARTICIPANT_JOIN_REQUESTED | POST /debates/{id}/join |
 | PARTICIPANT_ACCEPTED | POST /debates/{id}/accept veya /approve/{userId} |
 | PARTICIPANT_LEFT | POST /debates/{id}/leave |
 | PARTICIPANT_KICKED | DELETE /debates/{id}/kick/{userId} |
+| PARTICIPANT_UNKICKED | POST /debates/{id}/unkick/{userId} |
 | PARTICIPANT_MODERATOR_ASSIGNED | POST /debates/{id}/moderator/{userId} |
 | PARTICIPANT_MODERATOR_REMOVED | DELETE /debates/{id}/moderator/{userId} |
 | PARTICIPANT_SIDE_CHANGED | PATCH /debates/{id}/side/{userId} |
 
 `decline` işlemi participant durumunu günceller; debate oda topic'ine broadcast yapılmaz. Creator ve kabul edilmiş moderatörlere notification WebSocket'i üzerinden `PARTICIPANT_DECLINED` gönderilir.
+
+`PARTICIPANT_UNKICKED` payload'ında `status=LEFT` ve `side=OBSERVER` olur; `role` participant kaydındaki güncel değerdir. Kick akışında moderator rolü `PARTICIPANT`'a düşürüldüğü için moderator olarak kicklenmiş kullanıcının unkick event'inde de `role=PARTICIPANT` gönderilir. Unkick kişisel notification üretmez.
 
 ### Kişisel notification (`/ws/notifications` → `/user/queue/notifications`)
 
@@ -69,7 +73,7 @@ Aktif room shell pending participant listesini canlı notification WebSocket eve
 
 **GET /debates/{id}/participants** — Spring Pageable
 - Default: size=50, sort=createdAt,ASC
-- Filtreler: status, role, side
+- Filtreler: `status`, `role`, `side`; `role` tekrarlanarak birden fazla rol birlikte seçilebilir (ör. `?role=CREATOR&role=MODERATOR`), eşleşmeler OR mantığıyla birleştirilir
 - Response: `Page<ParticipantResponse>`
 
 **GET /debates/{id}/participants/me** — authenticated kullanıcının `status`, `role` ve `side` bilgisini döner. Participant kaydı yoksa `204 No Content` döner.

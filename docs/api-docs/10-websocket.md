@@ -79,13 +79,14 @@ Handshake HTTP `401` dönerse response içindeki Gateway `AUTHENTICATION_REQUIRE
 | Debate güncelle | PUT/PATCH /debates/{id} (REST) | DEBATE_UPDATED |
 | Debate sil | DELETE /debates/{id} (REST) | DEBATE_DELETED |
 | Debate deplete | (otomatik timer) | DEBATE_DEPLETED |
-| Katıl | POST /debates/{id}/join (REST) | PUBLIC: PARTICIPANT_JOINED; INVITE_ONLY: debate kanalında PARTICIPANT_JOIN_REQUESTED + kişisel notification |
+| Katıl | POST /debates/{id}/join (REST) | PUBLIC: PARTICIPANT_JOINED; INVITE_ONLY: PARTICIPANT_JOIN_REQUESTED; CLUB: accepted club member için PARTICIPANT_JOINED, diğer herkes için PARTICIPANT_JOIN_REQUESTED. Join request oda topic'ine ve creator/accepted moderator'ların kişisel notification kanalına gider. |
 | Davet | POST /debates/{id}/invite (REST) | Kişisel PARTICIPANT_INVITED |
 | Kabul | POST /debates/{id}/accept (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
 | Onayla | POST /debates/{id}/approve/{userId} (REST) | Oda: PARTICIPANT_ACCEPTED; ayrıca kişisel notification |
 | Reddet | POST /debates/{id}/decline (REST) | Kişisel PARTICIPANT_DECLINED; oda broadcast'i yok |
 | Ayrıl | POST /debates/{id}/leave (REST) | PARTICIPANT_LEFT + hedef kullanıcının server-side WS bağlantısı kapanır |
 | At | DELETE /debates/{id}/kick/{userId} (REST) | PARTICIPANT_KICKED + hedef kullanıcının server-side WS bağlantısı kapanır |
+| Unkick | POST /debates/{id}/unkick/{userId} (REST) | Oda: PARTICIPANT_UNKICKED; kişisel notification gönderilmez |
 | Mod ata | POST /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_ASSIGNED |
 | Mod kaldır | DELETE /debates/{id}/moderator/{userId} (REST) | PARTICIPANT_MODERATOR_REMOVED |
 | Taraf değiştir | PATCH /debates/{id}/side/{userId} (REST) | PARTICIPANT_SIDE_CHANGED |
@@ -134,17 +135,18 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ın�
 |-------|-------|-----------|-------|
 | DEBATE_STARTED/COMPLETED/DEPLETED/CANCELLED | /topic/debate/{id} | WsSessionPayload | 06-debate-lifecycle.md |
 | DEBATE_UPDATED/DELETED | /topic/debate/{id} | WsSessionPayload | 06-debate-lifecycle.md |
-| PARTICIPANT_JOINED/JOIN_REQUESTED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | 07-participant-flow.md |
-| PARTICIPANT_ACCEPTED/KICKED/MODERATOR_ASSIGNED/MODERATOR_REMOVED | /topic/debate/{id} | ParticipantResponse | Ayrıca hedef kullanıcıya personal notification gönderilebilir |
-| PARTICIPANT_SIDE_CHANGED | /topic/debate/{id} | ParticipantResponse | `previousSide` eski, `side` yeni taraftır; ayrıca hedef kullanıcıya personal notification gönderilir |
-| PARTICIPANT_INVITED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | 12-client-social-and-notifications.md |
+| PARTICIPANT_JOINED/LEFT/UNKICKED | /topic/debate/{id} | ParticipantResponse | JOINED/LEFT/UNKICKED için kişisel notification oluşturulmaz; LEFT sonrası hedef WS session'ı kapatılır. |
+| PARTICIPANT_JOIN_REQUESTED | Oda: /topic/debate/{id}; notification: `/ws/notifications` → `/user/queue/notifications` | ParticipantResponse; typed notification event | Creator ve accepted moderator'lar kişisel notification alır. |
+| PARTICIPANT_ACCEPTED/KICKED/MODERATOR_ASSIGNED/MODERATOR_REMOVED | Oda: /topic/debate/{id}; notification: `/ws/notifications` → `/user/queue/notifications` | ParticipantResponse; typed notification event | Her event hedef kullanıcıya kişisel notification üretir; aynı event'in duplicate teslimi idempotency ile tekilleştirilir. KICKED sonrası hedef WS session'ı kapatılır. |
+| PARTICIPANT_SIDE_CHANGED | Oda: /topic/debate/{id}; notification: `/ws/notifications` → `/user/queue/notifications` | ParticipantResponse; typed notification event | `previousSide` eski, `side` yeni taraftır; hedef kullanıcıya her event için kişisel notification üretilir. |
+| PARTICIPANT_INVITED/DECLINED | `/ws/notifications` → `/user/queue/notifications` | Typed notification event | Oda broadcast'i yoktur. |
 | CHAT_MESSAGE_* | /topic/debate/{id} | ChatMessageResponse / Map | 08-interactions.md |
 | ARGUMENT_* | /topic/debate/{id} | ArgumentResponse / Map | 08-interactions.md |
 | REACTION_UPDATED | /topic/debate/{id} | ReactionSnapshot | 08-interactions.md |
 | VOTE_OPENED/CAST/CLOSED | /topic/debate/{id} | Map / VoteCountResponse | 08-interactions.md |
 | MVP_VOTE_CAST/MVP_VOTE_CLOSED | /topic/debate/{id} | List<MvpVoteResult> | 08-interactions.md |
 
-`PARTICIPANT_JOIN_REQUESTED` debate topic'inin broadcast event'idir. Client bu event'i yalnız creator veya moderator rolündeki katılımcılara göstermeli; diğer katılımcılar event'i yok saymalıdır. Notification event'inde kullanılan `recipientUserIds` debate WS payload'ına taşınmaz.
+`PARTICIPANT_JOIN_REQUESTED` debate topic'inin broadcast event'idir. Client bu event'i yalnız creator veya moderator rolündeki katılımcılara göstermeli; diğer katılımcılar event'i yok saymalıdır. Club görünürlüğünde de accepted club member olmayan her kullanıcı (club üyesi olmayanlar dahil) join isteği oluşturur. Notification event'inde kullanılan `recipientUserIds` debate WS payload'ına taşınmaz.
 
 ## WS Payload Şemaları
 
@@ -160,6 +162,19 @@ Subscription allowlist yalnız `/topic/debate/{pozitifInteger}` destination'ın�
 | `tags` | List\<String\ |
 | `startedAt` | Instant |
 | `endedAt` | Instant |
+
+### ParticipantResponse
+
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `id` | Integer | Participant kaydı |
+| `user` | Object | `userId`, `firstName`, `lastName`, `userName`, `profilePictureId`; LEFT ve UNKICKED event'lerinde yalnız `userId` kaynağı taşınır, profil alanları `null` olabilir. |
+| `previousSide` | `FOR`, `AGAINST`, `OBSERVER` veya null | Yalnız SIDE_CHANGED event'inde değişiklik öncesi taraf |
+| `side` | `FOR`, `AGAINST`, `OBSERVER` | Event sonrası güncel taraf |
+| `role` | `CREATOR`, `PARTICIPANT`, `MODERATOR` | Event sonrası güncel rol |
+| `status` | `INVITED`, `JOIN_REQUESTED`, `ACCEPTED`, `DECLINED`, `KICKED`, `LEFT` | Event sonrası güncel participant durumu |
+
+Katılımcı event'lerinin oda payload'ında `side`, `role` ve `status` güncel participant kaydından doldurulur. `PARTICIPANT_UNKICKED` için `status=LEFT`, `side=OBSERVER`; `role` kayıttaki güncel değerdir. `PARTICIPANT_LEFT` için `status=LEFT`, `side=OBSERVER`; creator ayrılmışsa `role=CREATOR` olarak korunur.
 
 ### ReactionSnapshot
 

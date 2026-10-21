@@ -16,9 +16,10 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - PUBLIC debate: join anında ACCEPTED
 - INVITE_ONLY debate: join → JOIN_REQUESTED → approve → ACCEPTED
 - INVITE_ONLY debate: invite → INVITED → accept/decline
-- CREATOR kaldırılamaz (kick/leave)
+- CLUB debate: accepted club member join ile ACCEPTED olur; diğer kullanıcılar (club üyesi olmayanlar dahil) JOIN_REQUESTED olur
+- CREATOR kicklenemez; kendi isteğiyle ayrılabilir ve ayrıldıktan sonra CREATOR rolünü koruyarak LEFT durumuna geçer
 - CREATOR moderator rolünü kaybedemez
-- Max 20 katılımcı (OBSERVER hariç — observer'lar limite sayılmaz)
+- `maxParticipants` 2–100 aralığındadır (OBSERVER katılımcılar limite dahil değildir)
 
 ## Durum (Debate)
 - DRAFT / SCHEDULED → LIVE (start, CREATOR/MODERATOR)
@@ -94,7 +95,7 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 | invite/approve/kick | CREATOR + MODERATOR |
 | moderator ata/kaldır | SADECE CREATOR |
 | side change | CREATOR + MODERATOR |
-| leave | Kendisi (CREATOR hariç) |
+| leave | Kendisi (CREATOR dahil; ayrıldıktan sonra rolü korunur) |
 | vote open/close | CREATOR + MODERATOR |
 | voice token | ACCEPTED (herkes bağlanabilir) |
 | mic grant/revoke/team/grant-all/mute-all | CREATOR + MODERATOR |

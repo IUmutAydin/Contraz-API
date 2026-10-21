@@ -60,7 +60,7 @@ Bağlantı akışı:
 4. Server notification type adını (`DEBATE_STARTED`, `PARTICIPANT_INVITED`, `USER_FOLLOWED` gibi) `event` alanında, ilgili somut notification event DTO'sunu `data` alanında gönderir.
 5. Reconnect sonrasında REST sync ile kaçırılan unread kayıtlar tamamlanır.
 
-Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data` alanı artık genel bir `payload` nesnesi değildir. Her event kendi DTO sözleşmesine sahiptir; tüm event'lerde notification `id`, `category`, `createdAt` ve `readAt` bulunur. `USER_FOLLOWED` ayrıca `actorUserId` ve takip eden kullanıcının snapshot alanlarını taşır. Debate event'leri debate snapshot'ını, participant event'leri event'e göre `participantId`, `debateId`, durum/side ve güvenli profil snapshot'ını taşır; recipient ID'leri gönderilmez. `PARTICIPANT_JOIN_REQUESTED` ve `PARTICIPANT_DECLINED` event'lerinde `userId`, bildirimin subject participant'ını belirtir; actor veya recipient listesi değildir.
+Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data` alanı artık genel bir `payload` nesnesi değildir. Her event kendi DTO sözleşmesine sahiptir; tüm event'lerde notification `id`, `category`, `createdAt` ve `readAt` bulunur. `USER_FOLLOWED` ayrıca `actorUserId` ve takip eden kullanıcının snapshot alanlarını taşır. Debate event'leri debate snapshot'ını, participant event'leri event'e göre `participantId`, `debateId`, güncel `role`, `status`, `side` ve güvenli profil snapshot'ını taşır; recipient ID'leri gönderilmez. `PARTICIPANT_JOIN_REQUESTED` ve `PARTICIPANT_DECLINED` event'lerinde `userId`, bildirimin subject participant'ını belirtir; actor veya recipient listesi değildir.
 
 | `event` grubu | Client data modeli |
 |---|---|
@@ -72,6 +72,8 @@ Notification WS mesajı `{ event, timestamp, data }` zarfını kullanır. `data`
 Client envelope'ı `event` alanına göre ayrıştırmalı ve `data` alanını ilgili union/DTO tipine dönüştürmelidir. Yeni bir notification type eklendiğinde yeni event modeli ve discriminator branch eklenir; mevcut modellerin genel map alanına bağımlılığı yoktur.
 
 `PARTICIPANT_SIDE_CHANGED` bildiriminde `data.previousSide` değişiklikten önceki, `data.side` değişiklikten sonraki taraftır. `FOR`, `AGAINST` ve `OBSERVER` arasındaki geçişlerde bu alanlar aynı şekilde kullanılır. Eski bildirimlerde `previousSide` bulunmadığından `null` olabilir. Debate odası yayını da aynı iki taraf alanını taşır.
+
+`PARTICIPANT_LEFT` ve `PARTICIPANT_UNKICKED` oda broadcast event'leridir; notification-service bu event'ler için kişisel notification üretmez. Unkick sonrası oda payload'ında `status=LEFT` ve `side=OBSERVER` bulunur.
 
 Notification WebSocket server-push-only'dir. Client application message göndermez; notification üretme, okundu işaretleme ve silme işlemleri REST üzerinden yapılır. WebSocket arka planda aktif değilse inbox çalışmaya devam eder.
 
