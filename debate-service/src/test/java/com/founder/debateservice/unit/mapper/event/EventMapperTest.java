@@ -61,6 +61,13 @@ class EventMapperTest {
     @CsvSource({"FOR, AGAINST", "FOR, OBSERVER", "OBSERVER, FOR", "OBSERVER, AGAINST"})
     void toParticipantSideChangedEvent_validTransition_shouldMapPreviousAndNewSides(
             ParticipantSide previousSide, ParticipantSide newSide) {
+        var profile = CachedUserProfileDocument.builder()
+                .userId(20)
+                .firstName("Jane")
+                .lastName("Doe")
+                .username("janedoe")
+                .profilePictureId("picture-20")
+                .build();
         var participant = DebateParticipant.builder()
                 .id(5)
                 .debate(Debate.builder().id(10).title("Test Debate").build())
@@ -68,11 +75,15 @@ class EventMapperTest {
                 .side(newSide)
                 .build();
 
-        var event = mapper.toParticipantSideChangedEvent(participant, previousSide);
+        var event = mapper.toParticipantSideChangedEvent(participant, profile, previousSide);
 
         assertThat(event.participantId()).isEqualTo(5);
         assertThat(event.debateId()).isEqualTo(10);
         assertThat(event.userId()).isEqualTo(20);
+        assertThat(event.firstName()).isEqualTo("Jane");
+        assertThat(event.lastName()).isEqualTo("Doe");
+        assertThat(event.userName()).isEqualTo("janedoe");
+        assertThat(event.profilePictureId()).isEqualTo("picture-20");
         assertThat(event.previousSide()).isEqualTo(previousSide.name());
         assertThat(event.side()).isEqualTo(newSide.name());
         assertThat(event.role()).isEqualTo("PARTICIPANT");
@@ -90,12 +101,20 @@ class EventMapperTest {
                 .role(ParticipantRole.MODERATOR)
                 .status(ParticipantStatus.ACCEPTED)
                 .build();
-        var profile = CachedUserProfileDocument.builder().userId(20).build();
+        var profile = CachedUserProfileDocument.builder()
+                .userId(20)
+                .firstName("Jane")
+                .lastName("Doe")
+                .username("janedoe")
+                .profilePictureId("picture-20")
+                .build();
 
         var assigned = mapper.toParticipantModeratorAssignedEvent(participant, profile);
         assertThat(assigned.side()).isEqualTo("FOR");
         assertThat(assigned.role()).isEqualTo("MODERATOR");
         assertThat(assigned.status()).isEqualTo("ACCEPTED");
+        assertThat(assigned.firstName()).isEqualTo("Jane");
+        assertThat(assigned.profilePictureId()).isEqualTo("picture-20");
 
         participant.setRole(ParticipantRole.PARTICIPANT);
         var removed = mapper.toParticipantModeratorRemovedEvent(participant, profile);
@@ -112,15 +131,23 @@ class EventMapperTest {
 
         participant.setStatus(ParticipantStatus.LEFT);
         participant.setRole(ParticipantRole.CREATOR);
-        var left = mapper.toParticipantLeftEvent(participant);
+        var left = mapper.toParticipantLeftEvent(participant, profile);
         participant.setRole(ParticipantRole.PARTICIPANT);
-        var unkicked = mapper.toParticipantUnkickedEvent(participant);
+        var unkicked = mapper.toParticipantUnkickedEvent(participant, profile);
         assertThat(left.side()).isEqualTo("OBSERVER");
         assertThat(left.role()).isEqualTo("CREATOR");
         assertThat(left.status()).isEqualTo("LEFT");
+        assertThat(left.firstName()).isEqualTo("Jane");
+        assertThat(left.lastName()).isEqualTo("Doe");
+        assertThat(left.userName()).isEqualTo("janedoe");
+        assertThat(left.profilePictureId()).isEqualTo("picture-20");
         assertThat(unkicked.side()).isEqualTo("OBSERVER");
         assertThat(unkicked.role()).isEqualTo("PARTICIPANT");
         assertThat(unkicked.status()).isEqualTo("LEFT");
+        assertThat(unkicked.firstName()).isEqualTo("Jane");
+        assertThat(unkicked.lastName()).isEqualTo("Doe");
+        assertThat(unkicked.userName()).isEqualTo("janedoe");
+        assertThat(unkicked.profilePictureId()).isEqualTo("picture-20");
     }
 
     @Test

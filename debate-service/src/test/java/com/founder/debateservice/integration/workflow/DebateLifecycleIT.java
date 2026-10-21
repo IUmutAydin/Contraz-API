@@ -125,8 +125,8 @@ class DebateLifecycleIT extends KafkaBaseIT {
         });
 
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), new ParticipantSideChangedEvent(
-                participantId2, debateId, userId2, "FOR", "AGAINST",
-                "PARTICIPANT", "ACCEPTED", "Lifecycle Debate"));
+                participantId2, debateId, userId2, "Jane", "Doe", "janedoe", "picture-" + userId2,
+                "FOR", "AGAINST", "PARTICIPANT", "ACCEPTED", "Lifecycle Debate"));
 
         await().atMost(30, SECONDS).untilAsserted(() -> {
             var doc = mongoTemplate.findOne(

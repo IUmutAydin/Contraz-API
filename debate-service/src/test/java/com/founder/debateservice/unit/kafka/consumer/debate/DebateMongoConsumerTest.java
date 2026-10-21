@@ -197,7 +197,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantLeft_shouldUpdateStatusAndResetRole() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var event = new ParticipantLeftEvent(5, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantLeft(event);
 
@@ -218,7 +219,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantUnkicked_shouldUpdateStatus() {
-        var event = new ParticipantUnkickedEvent(7, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var event = new ParticipantUnkickedEvent(7, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantUnkicked(event);
 
@@ -228,8 +230,10 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleLegacyParticipantEvents_shouldPreservePreviousMongoBehavior() {
-        consumer.handleParticipantLeft(new ParticipantLeftEvent(5, 10, 20, null, null, "LEFT"));
-        consumer.handleParticipantUnkicked(new ParticipantUnkickedEvent(7, 10, 20, null, null, "LEFT"));
+        consumer.handleParticipantLeft(new ParticipantLeftEvent(5, 10, 20, "Jane", "Doe", "janedoe",
+                "picture-20", null, null, "LEFT"));
+        consumer.handleParticipantUnkicked(new ParticipantUnkickedEvent(7, 10, 20, "Jane", "Doe", "janedoe",
+                "picture-20", null, null, "LEFT"));
 
         verify(participantDocumentService).updateParticipantStatusAndRole(10, 5, "LEFT", "PARTICIPANT");
         verify(participantDocumentService).updateParticipantSide(10, 5, "OBSERVER");
@@ -249,8 +253,8 @@ class DebateMongoConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSide() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR",
-                "PARTICIPANT", "ACCEPTED", "Test Debate");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "FOR", "PARTICIPANT", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 

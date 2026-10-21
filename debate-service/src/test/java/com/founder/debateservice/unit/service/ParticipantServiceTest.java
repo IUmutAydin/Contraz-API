@@ -77,6 +77,18 @@ class ParticipantServiceTest {
         });
     }
 
+    private CachedUserProfileDocument stubUserProfile(Integer userId) {
+        var profile = CachedUserProfileDocument.builder()
+                .userId(userId)
+                .firstName("Jane")
+                .lastName("Doe")
+                .username("janedoe")
+                .profilePictureId("picture-" + userId)
+                .build();
+        when(userProfileCacheService.getOrLoad(userId)).thenReturn(profile);
+        return profile;
+    }
+
     private DebateParticipant stubChangeSide(Debate debate, ParticipantSide currentSide) {
         when(debateRepository.findByIdAndDeletedFalseForUpdate(debate.getId())).thenReturn(Optional.of(debate));
         var participant = buildParticipant(1, debate.getId(), 20, currentSide,
@@ -456,6 +468,7 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         debate.setStatus(DebateStatus.LIVE);
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        var profile = stubUserProfile(20);
         when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
@@ -465,6 +478,8 @@ class ParticipantServiceTest {
         assertThat(participant.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
                 eq(com.founder.debateservice.entity.outbox.EventType.PARTICIPANT_LEFT), any());
+        verify(userProfileCacheService).getOrLoad(20);
+        verify(eventMapper).toParticipantLeftEvent(participant, profile);
     }
 
     @Test
@@ -472,6 +487,7 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         debate.setStatus(DebateStatus.LIVE);
         var participant = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.MODERATOR, ParticipantStatus.ACCEPTED);
+        stubUserProfile(20);
         when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(participant));
 
@@ -487,6 +503,7 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         debate.setStatus(DebateStatus.SCHEDULED);
         var participant = buildParticipant(1, 1, 10, ParticipantSide.FOR, ParticipantRole.CREATOR, ParticipantStatus.ACCEPTED);
+        stubUserProfile(10);
         when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
         when(participantRepository.findByDebateIdAndUserId(1, 10)).thenReturn(Optional.of(participant));
 
@@ -526,6 +543,7 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
         var target = buildParticipant(1, 1, 20, ParticipantSide.FOR, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        stubUserProfile(20);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
 
         participantService.kick(1, 20, 10);
@@ -539,6 +557,7 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
         var target = buildParticipant(1, 1, 20, null, ParticipantRole.MODERATOR, ParticipantStatus.ACCEPTED);
+        stubUserProfile(20);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
 
         participantService.kick(1, 20, 10);
@@ -564,15 +583,22 @@ class ParticipantServiceTest {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         var target = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
                 ParticipantRole.PARTICIPANT, ParticipantStatus.KICKED);
+        var profile = stubUserProfile(20);
         when(helper.findActiveById(1)).thenReturn(debate);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.of(target));
+        var event = new com.founder.debateservice.event.participant.ParticipantUnkickedEvent(
+                1, 1, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "LEFT");
+        when(eventMapper.toParticipantUnkickedEvent(target, profile)).thenReturn(event);
 
         participantService.unkickParticipant(1, 20, 10);
 
         assertThat(target.getStatus()).isEqualTo(ParticipantStatus.LEFT);
         assertThat(target.getSide()).isEqualTo(ParticipantSide.OBSERVER);
         verify(participantRepository).save(target);
-        verify(outboxHelper).saveOutbox("1", "debate", EventType.PARTICIPANT_UNKICKED, null);
+        verify(outboxHelper).saveOutbox("1", "debate", EventType.PARTICIPANT_UNKICKED, event);
+        verify(userProfileCacheService).getOrLoad(20);
+        verify(eventMapper).toParticipantUnkickedEvent(target, profile);
     }
 
     @Test
@@ -660,6 +686,7 @@ class ParticipantServiceTest {
     void changeSide_fullDebateSideToSide_shouldChangeWithoutCapacityCheck() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
         var target = stubChangeSide(debate, ParticipantSide.FOR);
+        var profile = stubUserProfile(20);
         stubChangeSideResponse(target);
 
         var result = participantService.changeSide(1, 20, 10, ParticipantSide.AGAINST);
@@ -669,7 +696,8 @@ class ParticipantServiceTest {
         verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
         verify(helper, never()).checkCapacity(any());
         verify(participantRepository).save(target);
-        verify(eventMapper).toParticipantSideChangedEvent(target, ParticipantSide.FOR);
+        verify(userProfileCacheService).getOrLoad(20);
+        verify(eventMapper).toParticipantSideChangedEvent(target, profile, ParticipantSide.FOR);
         verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
                 eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
     }
@@ -678,6 +706,7 @@ class ParticipantServiceTest {
     void changeSide_observerToSide_shouldCaptureObserverAndCheckCapacity() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
         var target = stubChangeSide(debate, ParticipantSide.OBSERVER);
+        var profile = stubUserProfile(20);
         stubChangeSideResponse(target);
 
         var result = participantService.changeSide(1, 20, 10, ParticipantSide.FOR);
@@ -685,7 +714,8 @@ class ParticipantServiceTest {
         assertThat(target.getSide()).isEqualTo(ParticipantSide.FOR);
         assertThat(result.side()).isEqualTo("FOR");
         verify(helper).checkCapacity(debate);
-        verify(eventMapper).toParticipantSideChangedEvent(target, ParticipantSide.OBSERVER);
+        verify(userProfileCacheService).getOrLoad(20);
+        verify(eventMapper).toParticipantSideChangedEvent(target, profile, ParticipantSide.OBSERVER);
         verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
                 eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
     }
@@ -726,6 +756,7 @@ class ParticipantServiceTest {
     void changeSide_fullDebateSideToObserver_shouldReleaseCapacityWithoutCapacityCheck() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 2);
         var target = stubChangeSide(debate, ParticipantSide.FOR);
+        var profile = stubUserProfile(20);
         stubChangeSideResponse(target);
 
         var result = participantService.changeSide(1, 20, 10, ParticipantSide.OBSERVER);
@@ -735,7 +766,8 @@ class ParticipantServiceTest {
         verify(debateRepository).findByIdAndDeletedFalseForUpdate(1);
         verify(helper, never()).checkCapacity(any());
         verify(participantRepository).save(target);
-        verify(eventMapper).toParticipantSideChangedEvent(target, ParticipantSide.FOR);
+        verify(userProfileCacheService).getOrLoad(20);
+        verify(eventMapper).toParticipantSideChangedEvent(target, profile, ParticipantSide.FOR);
         verify(outboxHelper).saveOutbox(anyString(), eq("debate"),
                 eq(EventType.PARTICIPANT_SIDE_CHANGED), any());
     }

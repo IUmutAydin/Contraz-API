@@ -148,7 +148,8 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .build());
         redisTemplate.opsForZSet().add(PARTICIPANT_IDS_KEY_PREFIX + "500", "60", System.currentTimeMillis());
 
-        var event = new ParticipantLeftEvent(5, 500, 60, "OBSERVER", "PARTICIPANT", "LEFT");
+        var event = new ParticipantLeftEvent(5, 500, 60, "Jane", "Doe", "janedoe", "picture-60",
+                "OBSERVER", "PARTICIPANT", "LEFT");
         kafkaTemplate.send(TOPIC, "500", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -168,8 +169,8 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
                 .status("ACCEPTED")
                 .build());
 
-        var event = new ParticipantSideChangedEvent(10, 600, 70, "OBSERVER", "FOR",
-                "PARTICIPANT", "ACCEPTED", "Cache Debate");
+        var event = new ParticipantSideChangedEvent(10, 600, 70, "Jane", "Doe", "janedoe", "picture-70",
+                "OBSERVER", "FOR", "PARTICIPANT", "ACCEPTED", "Cache Debate");
         kafkaTemplate.send(TOPIC, "600", event);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -183,8 +184,8 @@ class DebateCacheConsumerIT extends KafkaBaseIT {
 
     @Test
     void participantSideChanged_cacheMiss_shouldCreateCompleteDocument() {
-        var event = new ParticipantSideChangedEvent(11, 601, 71, "OBSERVER", "AGAINST",
-                "MODERATOR", "ACCEPTED", "Cache Debate");
+        var event = new ParticipantSideChangedEvent(11, 601, 71, "Jane", "Doe", "janedoe", "picture-71",
+                "OBSERVER", "AGAINST", "MODERATOR", "ACCEPTED", "Cache Debate");
 
         kafkaTemplate.send(TOPIC, "601", event);
 

@@ -63,16 +63,28 @@ public interface WsMapper {
 
     @Mapping(source = "participantId", target = "id")
     @Mapping(source = "userId", target = "user.userId")
+    @Mapping(source = "firstName", target = "user.firstName")
+    @Mapping(source = "lastName", target = "user.lastName")
+    @Mapping(source = "userName", target = "user.userName")
+    @Mapping(source = "profilePictureId", target = "user.profilePictureId")
     @Mapping(source = "previousSide", target = "previousSide")
     @Mapping(source = "side", target = "side")
     ParticipantResponse toParticipantResponse(ParticipantSideChangedEvent event);
 
     @Mapping(source = "participantId", target = "id")
     @Mapping(source = "userId", target = "user.userId")
+    @Mapping(source = "firstName", target = "user.firstName")
+    @Mapping(source = "lastName", target = "user.lastName")
+    @Mapping(source = "userName", target = "user.userName")
+    @Mapping(source = "profilePictureId", target = "user.profilePictureId")
     ParticipantResponse toParticipantResponse(ParticipantLeftEvent event);
 
     @Mapping(source = "participantId", target = "id")
     @Mapping(source = "userId", target = "user.userId")
+    @Mapping(source = "firstName", target = "user.firstName")
+    @Mapping(source = "lastName", target = "user.lastName")
+    @Mapping(source = "userName", target = "user.userName")
+    @Mapping(source = "profilePictureId", target = "user.profilePictureId")
     ParticipantResponse toParticipantResponse(ParticipantUnkickedEvent event);
 
     @Mapping(source = "participantId", target = "id")

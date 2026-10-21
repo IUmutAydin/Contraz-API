@@ -100,12 +100,17 @@ public interface EventMapper {
     ParticipantAcceptedEvent toParticipantAcceptedEvent(
             DebateParticipant participant, CachedUserProfileDocument profile);
 
-    @Mapping(source = "id", target = "participantId")
-    @Mapping(source = "debate.id", target = "debateId")
-    @Mapping(source = "userId", target = "userId")
-    @Mapping(source = "side", target = "side")
-    @Mapping(source = "role", target = "role")
-    ParticipantLeftEvent toParticipantLeftEvent(DebateParticipant participant);
+    @Mapping(source = "participant.id", target = "participantId")
+    @Mapping(source = "participant.debate.id", target = "debateId")
+    @Mapping(source = "participant.userId", target = "userId")
+    @Mapping(source = "profile.firstName", target = "firstName")
+    @Mapping(source = "profile.lastName", target = "lastName")
+    @Mapping(source = "profile.username", target = "userName")
+    @Mapping(source = "profile.profilePictureId", target = "profilePictureId")
+    @Mapping(source = "participant.side", target = "side")
+    @Mapping(source = "participant.role", target = "role")
+    ParticipantLeftEvent toParticipantLeftEvent(
+            DebateParticipant participant, CachedUserProfileDocument profile);
 
     @Mapping(source = "participant.id", target = "participantId")
     @Mapping(source = "participant.debate.id", target = "debateId")
@@ -165,9 +170,13 @@ public interface EventMapper {
     @Mapping(source = "participant.side", target = "side")
     @Mapping(source = "participant.role", target = "role")
     @Mapping(source = "participant.status", target = "status")
+    @Mapping(source = "profile.firstName", target = "firstName")
+    @Mapping(source = "profile.lastName", target = "lastName")
+    @Mapping(source = "profile.username", target = "userName")
+    @Mapping(source = "profile.profilePictureId", target = "profilePictureId")
     @Mapping(source = "participant.debate.title", target = "debateTitle")
     ParticipantSideChangedEvent toParticipantSideChangedEvent(
-            DebateParticipant participant, ParticipantSide previousSide);
+            DebateParticipant participant, CachedUserProfileDocument profile, ParticipantSide previousSide);
 
     @Mapping(source = "id", target = "voteId")
     @Mapping(source = "debate.id", target = "debateId")
@@ -186,12 +195,17 @@ public interface EventMapper {
     ParticipantKickedEvent toParticipantKickedEvent(
             DebateParticipant participant, CachedUserProfileDocument profile);
 
-    @Mapping(source = "id", target = "participantId")
-    @Mapping(source = "debate.id", target = "debateId")
-    @Mapping(source = "userId", target = "userId")
-    @Mapping(source = "side", target = "side")
-    @Mapping(source = "role", target = "role")
-    ParticipantUnkickedEvent toParticipantUnkickedEvent(DebateParticipant participant);
+    @Mapping(source = "participant.id", target = "participantId")
+    @Mapping(source = "participant.debate.id", target = "debateId")
+    @Mapping(source = "participant.userId", target = "userId")
+    @Mapping(source = "profile.firstName", target = "firstName")
+    @Mapping(source = "profile.lastName", target = "lastName")
+    @Mapping(source = "profile.username", target = "userName")
+    @Mapping(source = "profile.profilePictureId", target = "profilePictureId")
+    @Mapping(source = "participant.side", target = "side")
+    @Mapping(source = "participant.role", target = "role")
+    ParticipantUnkickedEvent toParticipantUnkickedEvent(
+            DebateParticipant participant, CachedUserProfileDocument profile);
 
     @Mapping(source = "participant.id", target = "participantId")
     @Mapping(source = "participant.debate.id", target = "debateId")

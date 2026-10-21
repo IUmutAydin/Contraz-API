@@ -191,9 +191,10 @@ class DebateWebSocketConsumerTest {
 
     @Test
     void handleParticipantLeft_shouldPublishMappedResponse() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var event = new ParticipantLeftEvent(5, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "LEFT");
         var response = new ParticipantResponse(5,
-                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                new ParticipantResponse.UserInfo(20, "Jane", "Doe", "janedoe", "picture-20"),
                 "OBSERVER", "PARTICIPANT", "LEFT");
         when(wsMapper.toParticipantResponse(event)).thenReturn(response);
 
@@ -205,9 +206,10 @@ class DebateWebSocketConsumerTest {
 
     @Test
     void handleParticipantUnkicked_shouldPublishObserverSide() {
-        var event = new ParticipantUnkickedEvent(7, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var event = new ParticipantUnkickedEvent(7, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "LEFT");
         var response = new ParticipantResponse(7,
-                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                new ParticipantResponse.UserInfo(20, "Jane", "Doe", "janedoe", "picture-20"),
                 "OBSERVER", "PARTICIPANT", "LEFT");
         when(wsMapper.toParticipantResponse(event)).thenReturn(response);
 
@@ -233,7 +235,8 @@ class DebateWebSocketConsumerTest {
 
     @Test
     void handleParticipantLeft_shouldPassDebateIdToSessionRegistry() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var event = new ParticipantLeftEvent(5, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantLeft(event);
 
@@ -247,8 +250,8 @@ class DebateWebSocketConsumerTest {
                 "johndoe", "picture-20", "FOR", "MODERATOR", "ACCEPTED", "Test Debate");
         var removed = new ParticipantModeratorRemovedEvent(1, 10, 20, "John", "Doe",
                 "johndoe", "picture-20", "FOR", "PARTICIPANT", "ACCEPTED", "Test Debate");
-        var sideChanged = new ParticipantSideChangedEvent(1, 10, 20, "OBSERVER", "FOR",
-                "PARTICIPANT", "ACCEPTED", "Test Debate");
+        var sideChanged = new ParticipantSideChangedEvent(1, 10, 20, "John", "Doe", "johndoe", "picture-20",
+                "OBSERVER", "FOR", "PARTICIPANT", "ACCEPTED", "Test Debate");
         var assignedPayload = new ParticipantResponse(1,
                 new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
                 "FOR", "MODERATOR", "ACCEPTED");
@@ -256,7 +259,7 @@ class DebateWebSocketConsumerTest {
                 new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
                 "FOR", "PARTICIPANT", "ACCEPTED");
         var sidePayload = new ParticipantResponse(1,
-                new ParticipantResponse.UserInfo(20, null, null, null, null),
+                new ParticipantResponse.UserInfo(20, "John", "Doe", "johndoe", "picture-20"),
                 "OBSERVER", "FOR", "PARTICIPANT", "ACCEPTED");
         when(wsMapper.toParticipantResponse(assigned)).thenReturn(assignedPayload);
         when(wsMapper.toParticipantResponse(removed)).thenReturn(removedPayload);

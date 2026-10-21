@@ -180,7 +180,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantLeft_shouldRemoveParticipant() {
-        var event = new ParticipantLeftEvent(5, 10, 20, "OBSERVER", "PARTICIPANT", "LEFT");
+        var event = new ParticipantLeftEvent(5, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "PARTICIPANT", "LEFT");
 
         consumer.handleParticipantLeft(event);
 
@@ -199,8 +200,8 @@ class DebateCacheConsumerTest {
 
     @Test
     void handleParticipantSideChanged_shouldUpdateSideViaCacheParticipant() {
-        var event = new ParticipantSideChangedEvent(10, 10, 20, "OBSERVER", "FOR",
-                "PARTICIPANT", "ACCEPTED", "Test Debate");
+        var event = new ParticipantSideChangedEvent(10, 10, 20, "Jane", "Doe", "janedoe", "picture-20",
+                "OBSERVER", "FOR", "PARTICIPANT", "ACCEPTED", "Test Debate");
 
         consumer.handleParticipantSideChanged(event);
 

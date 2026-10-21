@@ -219,6 +219,36 @@ class NotificationKafkaConsumerIT extends KafkaBaseIT {
     }
 
     @Test
+    void participantSideChanged_preservesEnrichedUserProfile() throws Exception {
+        var eventId = UUID.randomUUID();
+        var payload = objectMapper.createObjectNode()
+                .put("participantId", 6)
+                .put("debateId", 51)
+                .put("userId", 22)
+                .put("firstName", "Jane")
+                .put("lastName", "Doe")
+                .put("userName", "janedoe")
+                .put("profilePictureId", "picture-22")
+                .put("previousSide", "OBSERVER")
+                .put("side", "FOR")
+                .put("role", "PARTICIPANT")
+                .put("status", "ACCEPTED")
+                .put("debateTitle", "Profile Debate");
+
+        publish(DEBATE_TOPIC, "51", "com.founder.debateservice.event.participant.ParticipantSideChangedEvent",
+                eventId, payload);
+
+        await().atMost(30, SECONDS).untilAsserted(() -> {
+            var notification = notificationRepository.findAll().getFirst();
+            assertThat(notification.getPayload().get("userId").asInt()).isEqualTo(22);
+            assertThat(notification.getPayload().get("firstName").asText()).isEqualTo("Jane");
+            assertThat(notification.getPayload().get("lastName").asText()).isEqualTo("Doe");
+            assertThat(notification.getPayload().get("userName").asText()).isEqualTo("janedoe");
+            assertThat(notification.getPayload().get("profilePictureId").asText()).isEqualTo("picture-22");
+        });
+    }
+
+    @Test
     void userFollowed_createsSocialNotificationWithActorAndTarget() throws Exception {
         var eventId = UUID.randomUUID();
         var payload = objectMapper.createObjectNode()

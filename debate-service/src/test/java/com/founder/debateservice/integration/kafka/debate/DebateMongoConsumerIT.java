@@ -297,8 +297,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getSide()).isEqualTo("FOR"));
         });
 
-        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "FOR", "AGAINST",
-                "PARTICIPANT", "ACCEPTED", "Test Debate");
+        var sideEvent = new ParticipantSideChangedEvent(40, 1000, 110, "Jane", "Doe", "janedoe", "picture-110",
+                "FOR", "AGAINST", "PARTICIPANT", "ACCEPTED", "Test Debate");
         kafkaTemplate.send(TOPIC, "1000", sideEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -361,7 +361,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
                     assertThat(p.getStatus()).isEqualTo("ACCEPTED"));
         });
 
-        var leftEvent = new ParticipantLeftEvent(60, 1200, 130, "OBSERVER", "PARTICIPANT", "LEFT");
+        var leftEvent = new ParticipantLeftEvent(60, 1200, 130, "Jane", "Doe", "janedoe", "picture-130",
+                "OBSERVER", "PARTICIPANT", "LEFT");
         kafkaTemplate.send(TOPIC, "1200", leftEvent);
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
@@ -391,7 +392,8 @@ class DebateMongoConsumerIT extends KafkaBaseIT {
         mongoTemplate.save(document);
 
         kafkaTemplate.send(TOPIC, String.valueOf(debateId), new ParticipantLeftEvent(
-                61, debateId, 1, "OBSERVER", "CREATOR", "LEFT"));
+                61, debateId, 1, "Jane", "Doe", "janedoe", "picture-1",
+                "OBSERVER", "CREATOR", "LEFT"));
 
         await().atMost(10, SECONDS).untilAsserted(() -> {
             var doc = mongoTemplate.findOne(
