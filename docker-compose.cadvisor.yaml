@@ -1,0 +1,35 @@
+services:
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.55.1
+    container_name: contraz-cadvisor
+    restart: unless-stopped
+    privileged: true
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --enable_metrics=cpu,memory
+      - --disable_root_cgroup_stats=true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    expose:
+      - "8080"
+    networks:
+      - contraz-prod
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+
+networks:
+  contraz-prod:
+    external: true
+    name: contraz-prod

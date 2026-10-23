@@ -35,6 +35,39 @@ prometheus.scrape "application_services" {
   forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
 }
 
+prometheus.scrape "alloy_self" {
+  targets = [
+    {
+      "__address__"      = "127.0.0.1:12345",
+      "__metrics_path__" = "/metrics",
+      "service"          = "alloy",
+    },
+  ]
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.scrape "container_metrics" {
+  targets = [
+    {
+      "__address__" = "cadvisor:8080",
+      "service"     = "cadvisor",
+    },
+  ]
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.container_metrics.receiver]
+}
+
+prometheus.relabel "container_metrics" {
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "container_(cpu_(usage_seconds_total|user_seconds_total|system_seconds_total|cfs_throttled_seconds_total|cfs_throttled_periods_total|cfs_periods_total)|memory_(usage_bytes|working_set_bytes|rss|cache)|spec_memory_limit_bytes)"
+    action        = "keep"
+  }
+}
+
 prometheus.remote_write "grafana_cloud" {
   endpoint {
     url = sys.env("GRAFANA_CLOUD_PROMETHEUS_URL")
@@ -54,6 +87,16 @@ prometheus.remote_write "grafana_cloud" {
 
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "docker_log_targets" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_coolify_serviceName"]
+    regex         = "contraz-(api-gateway|debate-service|file-service|notification-service|user-service)"
+    action        = "keep"
+  }
 }
 
 discovery.relabel "docker_logs" {
@@ -81,7 +124,7 @@ discovery.relabel "docker_logs" {
 
 loki.source.docker "containers" {
   host          = "unix:///var/run/docker.sock"
-  targets       = discovery.docker.containers.targets
+  targets       = discovery.relabel.docker_log_targets.output
   labels        = { environment = sys.env("DEPLOYMENT_ENVIRONMENT") }
   relabel_rules = discovery.relabel.docker_logs.rules
   forward_to    = [loki.process.container_logs.receiver]
