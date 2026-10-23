@@ -7,7 +7,6 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.Serializer;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.kafka.autoconfigure.DefaultKafkaProducerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +24,6 @@ import org.springframework.util.backoff.FixedBackOff;
 public class KafkaConfig {
 
     @Bean
-    @ConditionalOnBean(KafkaOperations.class)
     public CommonErrorHandler kafkaErrorHandler(KafkaOperations<?, ?> kafkaOperations) {
         var recoverer = new DeadLetterPublishingRecoverer(kafkaOperations, (record, exception) -> {
             if (record.topic().endsWith(".DLT")) {

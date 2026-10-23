@@ -5,10 +5,11 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -16,6 +17,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 
 @Getter
 @Setter
@@ -24,12 +26,15 @@ import org.hibernate.type.SqlTypes;
 @Builder
 @Entity
 @Table(name = "clubs")
-public class Club extends BaseEntity {
+public class Club extends BaseEntity implements Persistable<Integer> {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "club_id")
     private Integer id;
+
+    @Transient
+    @Builder.Default
+    private boolean newEntity = true;
 
     @Column(nullable = false, length = 120)
     private String title;
@@ -50,4 +55,15 @@ public class Club extends BaseEntity {
 
     @Column(name = "creator_user_id", nullable = false)
     private Integer creatorUserId;
+
+    @Override
+    public boolean isNew() {
+        return newEntity;
+    }
+
+    @PostLoad
+    @PostPersist
+    private void markNotNew() {
+        newEntity = false;
+    }
 }
