@@ -9,6 +9,7 @@ public record ClubBannerUploadRequest(
         @Size(max = 255, message = "File name must be at most 255 characters")
         String fileName,
         @NotBlank(message = "Content type must not be blank")
+        @Size(max = 127, message = "Content type must be at most 127 characters")
         String contentType,
         @Positive(message = "File size must be greater than 0")
         long sizeBytes

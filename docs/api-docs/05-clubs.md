@@ -54,6 +54,16 @@ Membership, ayrı request veya invitation tablosu olmadan `ClubMembership.status
 | DELETE | `/clubs/{clubId}/members/{userId}/moderator` | Moderator rolünü kaldırır |
 | GET | `/clubs/{clubId}/members` | Tüm authenticated kullanıcılar için opsiyonel status ve role filtreli üyelik listesi; silinmiş kullanıcılar hariç |
 
+Club oluşturma ve güncelleme formu limitleri:
+
+| Alan | Üst sınır | İstemci davranışı |
+|------|-----------|------------------|
+| `title` | 80 karakter | Zorunlu; metin alanında sayaç gösterin. |
+| `description` | 400 karakter | İsteğe bağlı; kısa açıklama alanında sayaç gösterin. |
+| `rules` | 800 karakter | İsteğe bağlı; kurallar alanında sayaç gösterin ve metni gerektiğinde açılır gösterin. |
+
+Create ve update body'lerinde aynı sınırlar geçerlidir. İstemci `maxlength` değerlerini bu limitlerle eşleştirmeli ve limit yaklaşırken kalan karakter sayısını göstermelidir.
+
 `/clubs/search` için `query` 2–50 karakter olmalıdır ve yalnızca `title` alanında case-insensitive içerik eşleşmesi aranır. Her iki liste endpoint'i Spring Pageable'ın `page`, `size` ve `sort` parametrelerini kabul eder; varsayılan sayfa boyutu 20'dir ve servis üst sınırı 50'dir. `/clubs` ve `/clubs/search` için `sort=memberCount,desc` kabul edilmiş üye sayısına göre azalan sıralama sağlar; eşit sayıda club'lar ID'ye göre artan sıralanır. `memberCount,asc` ve birden fazla sıralama alanıyla birlikte kullanımı `400 INVALID_PARAMETER` döner. `/clubs/participated` için `memberCount` sıralaması desteklenmez. `/clubs/participated` yalnız `ACCEPTED` ve silinmemiş membership kayıtlarını, ayrıca silinmemiş club'ları döndürür; `INVITED`, `JOIN_REQUESTED`, `DECLINED`, `KICKED` ve `LEFT` kayıtları dahil edilmez. İsteğe bağlı `role` parametresi `CREATOR`, `MODERATOR` veya `MEMBER` değerlerinden birini alır; verilmezse tüm roller listelenir.
 
 `/clubs/{clubId}/members` endpoint'i `status` (`INVITED`, `JOIN_REQUESTED`, `ACCEPTED`, `DECLINED`, `KICKED`, `LEFT`) ve `role` (`CREATOR`, `MODERATOR`, `MEMBER`) query parametrelerini bağımsız ve opsiyonel olarak kabul eder. `role` tekrarlanarak birden fazla rol birlikte filtrelenebilir; örneğin `GET /clubs/{clubId}/members?role=CREATOR&role=MODERATOR`. Birden fazla rol eşleşmesi OR mantığıyla değerlendirilir. Bu çoklu filtre `/clubs/participated` endpoint'ine uygulanmaz; oradaki `role` tek değerdir. Invite request yalnızca `userId` taşır; yeni veya yeniden davet edilen üyelikler `MEMBER` rolüyle açılır. Creator yalnız club oluşturulurken `CREATOR` olur; moderator rolü ayrı moderator atama endpoint'iyle verilir. Lifecycle `PRIVATE join → JOIN_REQUESTED → approve` ve `invite → INVITED → accept/decline` şeklindedir; `accept` ve `decline` yalnız authenticated kullanıcının kendi davetinde kullanılabilir.
@@ -90,6 +100,8 @@ Debate-service PostgreSQL write modelinde `Club` ve `ClubMembership` local proje
 |------------|---------------|
 | `DebateSessionDocument.club` / `ClubEmbed` | `clubId`, `title`, `bannerRef` |
 | `LiveDebateDocument` | `clubId`, `clubTitle`, `clubBannerRef` |
+
+Debate create/update/detail/list response'larındaki `club` alanı da bu minimal snapshot sözleşmesini kullanır: `clubId`, `title`, `bannerRef`. Açıklama, kurallar ve visibility gibi tam Club profili alanları debate response'unda bulunmaz; bu bilgiler gerektiğinde user-service `GET /clubs/{clubId}` ile alınmalıdır.
 
 Live debate listesi Redis cache üzerinden okunur. Cache içindeki club alanları yalnızca id, title ve banner bilgisidir; description, rules, visibility veya deleted alanları cache'e yazılmaz. MongoDB session document'ı da aynı minimal `ClubEmbed` snapshot'ını kullanır.
 

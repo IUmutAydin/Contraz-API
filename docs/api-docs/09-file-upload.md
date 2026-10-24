@@ -12,6 +12,8 @@ file-service, profil resmi ve Club banner dosyalarını presigned URL üzerinden
 - Confirm sonrası `updatedAt` değeriyle version'lanmış download URL üretilir. `v` query parametresi object key'in parçası değildir.
 - Client kendi timestamp değerini üretmemeli; API veya user-service tarafından dönen download URL'i kullanmalıdır.
 - Varsayılan maksimum dosya boyutu 5 MB'tır ve config ile değiştirilebilir. Desteklenen image MIME türleri PNG, JPEG, GIF ve WebP'dir.
+- Profil resmi ve Club banner upload request'lerinde `fileName` boş olamaz ve en fazla 255 karakter olabilir; `contentType` boş olamaz ve en fazla 127 karakter olabilir. `sizeBytes` sıfırdan büyük olmalıdır.
+- Upload formunda dosya seçildiğinde orijinal dosya adını 255 karakterle, gönderilen MIME türünü 127 karakterle sınırlayın. MIME türü desteklenen görsel biçimlerinden biri olmalıdır.
 
 ## Ortak akış
 

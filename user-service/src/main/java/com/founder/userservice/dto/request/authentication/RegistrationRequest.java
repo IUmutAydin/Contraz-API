@@ -30,9 +30,10 @@ public record RegistrationRequest(
         @NotNull(message = "Birth date is required")
         @Past(message = "Birth date must be in the past")
         LocalDate birthDate,
-        @Schema(description = "Email address", example = "john.doe@example.com")
+        @Schema(description = "Email address", example = "john.doe@example.com", maxLength = 254)
         @NotBlank(message = "Email is required")
         @Email(message = "Email is not valid")
+        @Size(max = 254, message = "Email must be at most 254 characters")
         @Pattern(regexp = "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$", message = "Email is not valid")
         String email,
         @Schema(description = "Password — min 8 chars, at least one uppercase, one lowercase, one digit, one special character", example = "Str0ng!Pass", minLength = 8, maxLength = 16)

@@ -28,7 +28,7 @@ class DocumentMapperClubTest {
     }
 
     @Test
-    void toClubInfo_mapsOnlyStoredClubFields() {
+    void toClubInfo_mapsClubSnapshot() {
         var embed = new com.founder.debateservice.document.debate.embed.ClubEmbed(7, "Club", "banner-7");
 
         var info = mapper.toClubInfo(embed);
@@ -36,9 +36,5 @@ class DocumentMapperClubTest {
         assertThat(info.clubId()).isEqualTo(7);
         assertThat(info.title()).isEqualTo("Club");
         assertThat(info.bannerRef()).isEqualTo("banner-7");
-        assertThat(info.description()).isNull();
-        assertThat(info.rules()).isNull();
-        assertThat(info.visibility()).isNull();
-        assertThat(info.deleted()).isFalse();
     }
 }

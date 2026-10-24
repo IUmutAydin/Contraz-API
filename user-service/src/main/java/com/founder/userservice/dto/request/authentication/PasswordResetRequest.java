@@ -6,8 +6,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record PasswordResetRequest(
-        @Schema(description = "Password reset token received via email", example = "483921", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "Password reset token received via email", example = "483921", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 6, maxLength = 6)
         @NotBlank(message = "Token is required")
+        @Size(min = 6, max = 6, message = "Token must be 6 digits")
+        @Pattern(regexp = "^\\d{6}$", message = "Token must be 6 digits")
         String token,
         @Schema(description = "New password — min 8 chars, at least one uppercase, one lowercase, one digit, one special character", example = "NewStr0ng!Pass", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 8, maxLength = 16)
         @NotBlank(message = "New password is required")

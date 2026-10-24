@@ -31,7 +31,7 @@ public record DebateDetailResponse(
     @Schema(description = "Number of participants currently in the debate", example = "7") Integer participantCount,
     @Schema(description = "Number of FOR and AGAINST accepted participants, excluding observers", example = "5") Integer sideCount,
     @Schema(description = "Debate outcome, populated after the debate ends") Outcome outcome,
-    @Schema(description = "Club snapshot for club-scoped debates") ClubInfo club
+    @Schema(description = "Minimal club snapshot (id, title, banner) for club-scoped debates") ClubInfo club
 ) {
     @Builder
     public record CreatorInfo(

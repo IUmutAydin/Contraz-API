@@ -44,7 +44,7 @@ public class User extends BaseEntity implements UserDetails {
     @Column
     private LocalDate birthDate;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 254)
     private String email;
 
     @Column

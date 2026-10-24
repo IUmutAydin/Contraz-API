@@ -6,10 +6,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record AuthenticationRequest(
-        @Schema(description = "Registered email address", example = "john.doe@example.com")
+        @Schema(description = "Registered email address", example = "john.doe@example.com", maxLength = 254)
         @NotBlank(message = "Email is required")
         @Email(message = "Email is not valid")
-        @Size(max = 255, message = "Email must be at most 255 characters")
+        @Size(max = 254, message = "Email must be at most 254 characters")
         String email,
         @Schema(description = "Account password", example = "Str0ng!Pass")
         @NotBlank(message = "Password is required")

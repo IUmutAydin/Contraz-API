@@ -46,7 +46,7 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 ## Dosya
 - Max 5 MB (config ile değiştirilebilir)
 - Profil resmi: sadece PNG, JPEG, GIF, WebP
-- Dosya adı max 30 karakter
+- Profil resmi ve Club banner dosya adı en fazla 255 karakter; `contentType` en fazla 127 karakter
 - Upload URL 5dk geçerli; download URL public CDN URL'idir ve `?v={updatedAt}` ile version'lanır
 - S3 upload isteğinde API response'undaki `Cache-Control: public, max-age=31536000, immutable` header'ı kullanılmalıdır
 - Confirm 5dk içinde yapılmazsa cleanup
@@ -59,6 +59,14 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 ## Tag
 - Sadece mevcut tag'ler kullanılabilir
 - Yeni tag oluşturulamaz
+- Debate başına en fazla 10 tag gönderilebilir; her tag en fazla 100 karakter olabilir
+
+## Metin uzunlukları
+- Club: title 80, description 400, rules 800 karakter üst sınırı
+- Debate: title 80, description 120, rules 300 karakter üst sınırı
+- Chat ve argument: 200 karakter üst sınırı
+- Profil: bio 120, education 80, location 60 karakter üst sınırı
+- Ayrıntılar ve istemci form önerileri: `02-authentication.md`, `05-clubs.md`, `06-debate-lifecycle.md`, `08-interactions.md`, `09-file-upload.md`
 
 ## Reaction
 - Bir argüman için tek reaksiyon (add → change → remove)

@@ -45,11 +45,13 @@ Bu akışta kullanıcının henüz hesabı veya oturumu yoktur. `GET /auth/legal
 
 `version` ve `locale` değerlerini hardcode etmeyin; son `GET /auth/legal-documents/current` yanıtından kopyalayın. İstek `202 Accepted` ve boş body döner. Bu, email aktivasyonunun gönderilmek üzere kabul edildiğini belirtir; client henüz token almaz. Aktivasyon bağlantısı `GET /auth/activate-account?token=<token>&email=<email>` çağırır ve `200 OK` döner. Ardından kullanıcı `POST /auth/authenticate` ile giriş yapar ve `token`, `refreshToken`, `roles` alır.
 
-Client doğrulama kuralları: `firstName` ve `lastName` 2–50 karakter; `userName` 3–30 ASCII harf/rakam/`_`; `birthDate` geçmiş tarih ve hesap için 18+; password 8–16 karakter ve en az bir büyük harf, küçük harf, rakam ve özel karakter içermelidir. API request'inde `confirmPassword` alanı yoktur; varsa parola eşleşmesini formda client doğrular. Backend hata kodları için [01-error-codes.md](01-error-codes.md) dosyasına bakın.
+Client doğrulama kuralları: `firstName` ve `lastName` 2–50 karakter; `userName` 3–30 ASCII harf/rakam/`_`; `email` en fazla 254 karakter; `birthDate` geçmiş tarih ve hesap için 18+; password 8–16 karakter ve en az bir büyük harf, küçük harf, rakam ve özel karakter içermelidir. API request'inde `confirmPassword` alanı yoktur; varsa parola eşleşmesini formda client doğrular. Backend hata kodları için [01-error-codes.md](01-error-codes.md) dosyasına bakın.
 
 `GET /auth/check-username?username=...` formda erken uygunluk kontrolü içindir; kayıt isteğinin sonucu source of truth'tur. İki istek arasında ad başkası tarafından alınabilir.
 
 Diğer public auth işlemleri: `POST /auth/resend-activation`, `POST /auth/forgot-password`, `POST /auth/reset-password`.
+
+Parola sıfırlama token'ı `POST /auth/reset-password` isteğinde tam 6 rakam olmalıdır. Email değiştirme akışında `POST /user/me/confirm-email` ve parola değiştirme akışında `POST /user/me/confirm-password` için de token tam 6 rakamdır. Bu alanları UI'da altı rakamla sınırlayın; baştaki sıfırları korumak için sayı değil metin olarak gönderin. Hesap e-postası ve yeni e-posta alanları en fazla 254 karakterdir.
 
 `POST /auth/forgot-password`, e-posta kayıtlı olmasa veya hesap parola ile giriş kullanmasa da aynı `202 Accepted` yanıtını verir. Client yanıtı kullanıcı var/yok göstergesi olarak kullanmamalıdır. `POST /auth/resend-activation` için bulunmayan e-posta `BAD_CREDENTIALS` (300) ile eşlenir; `USER_NOT_FOUND` (310) dönmez.
 
@@ -113,6 +115,16 @@ Club ve membership endpoint'leri için `05-clubs.md` esas alınmalıdır. Club l
 ## Profil Güncelleme
 
 `PUT /user/me/profile` ile güncellenebilen alanlar: **bio, education, location**.
+
+Profil formundaki metin limitleri:
+
+| Alan | Üst sınır | UI önerisi |
+|------|-----------|------------|
+| `bio` | 120 karakter | Sayaç gösterin; kısa profil özeti olarak düzenleyin. |
+| `education` | 80 karakter | Sayaç gösterin; okul ve bölüm bilgisini kısa tutun. |
+| `location` | 60 karakter | Sayaç gösterin; şehir/ülke biçiminde kısa değer alın. |
+
+Bu alanlar istekte boş bırakılabilir veya `null` gönderilebilir. Client sayaçları backend limitleriyle aynı tutmalıdır.
 
 `profilePictureId` artık bu endpoint'te **YOK** — profil resmi sadece file-service event bridge üzerinden otomatik set edilir (Detay: 09-file-upload.md). `ProfileResponse.profilePictureId` read-only'dir ve değeri public CDN URL'sidir (eski metadata ID değil).
 

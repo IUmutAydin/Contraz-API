@@ -57,7 +57,7 @@ class DebateChatControllerIT extends BaseIT {
     void send_withReply_returnsParentPreview() throws Exception {
         int debateId = 751;
         int userId = 10;
-        String parentId = "chat-reply-parent";
+        String parentId = "550e8400-e29b-41d4-a716-446655440003";
         seedDebateWithParticipant(debateId, userId);
         seedMessage(debateId, parentId, userId, "Parent message");
 

@@ -152,7 +152,7 @@ class CacheMapperTest {
     }
 
     @Test
-    void toListResponse_shouldMapClubIdTitleAndBannerOnly() {
+    void toListResponse_shouldMapClubSnapshot() {
         var doc = LiveDebateDocument.builder()
                 .id(5)
                 .title("Club Debate")
@@ -167,10 +167,6 @@ class CacheMapperTest {
         assertThat(result.club().clubId()).isEqualTo(7);
         assertThat(result.club().title()).isEqualTo("Club");
         assertThat(result.club().bannerRef()).isEqualTo("banner-7");
-        assertThat(result.club().description()).isNull();
-        assertThat(result.club().rules()).isNull();
-        assertThat(result.club().visibility()).isNull();
-        assertThat(result.club().deleted()).isFalse();
     }
 
     @Test

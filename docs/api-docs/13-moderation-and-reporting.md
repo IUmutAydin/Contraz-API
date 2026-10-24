@@ -170,7 +170,7 @@ Profil fotoğrafı ve banner alanları binary içerik veya garanti edilmiş down
 
 `id`, `title`, `description`, `status`, `format`, `visibility`, `language`, `maxParticipants`, `scheduledAt`, `startedAt`, `endedAt`, `durationMinutes`, `rules`, `tags`, `creator`, `createdAt`, `updatedAt`, `participantCount`, `sideCount`, `outcome`, `club`.
 
-`creator`, `outcome` veya `club` bazı debate'lerde `null` olabilir. Client mevcut debate detail modelini tekrar kullanabilir; moderation için ayrı debate modeline gerek yoktur.
+`creator`, `outcome` veya `club` bazı debate'lerde `null` olabilir. Dolu `club`, yalnız `clubId`, `title` ve `bannerRef` alanlarını içeren minimal snapshot'tır. Client mevcut debate detail modelini tekrar kullanabilir; moderation için ayrı debate modeline gerek yoktur.
 
 ### 3.3 Chat ve argument evidence modeli
 
