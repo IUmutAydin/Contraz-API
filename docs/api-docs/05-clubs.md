@@ -105,13 +105,13 @@ Debate create/update/detail/list response'larındaki `club` alanı da bu minimal
 
 Live debate listesi Redis cache üzerinden okunur. Cache içindeki club alanları yalnızca id, title ve banner bilgisidir; description, rules, visibility veya deleted alanları cache'e yazılmaz. MongoDB session document'ı da aynı minimal `ClubEmbed` snapshot'ını kullanır.
 
-Bağımsız `ClubUpdatedEvent` local PostgreSQL projection'ını günceller. Mevcut MongoDB embed'leri veya Redis LIVE cache kayıtlarını topluca güncelleyen club propagation akışı yoktur. Debate oluşturma/güncelleme event'i kendi taşıdığı id/title/banner snapshot'ını ilgili read modeline yazar.
+`ClubUpdatedEvent`, mevcut `debate-club-sync` consumer group'unda local PostgreSQL projection'ını günceller ve club'a bağlı debate snapshot'larını yeniler: MongoDB `DebateSessionDocument.club` alanlarında ve Redis LIVE kayıtlarında yalnız `title` ile `bannerRef` değiştirilir. Club description, rules, visibility veya deleted alanları debate read model'lerine taşınmaz. Mevcut consumer group kullanıldığı için bu senkronizasyon yeni bir group offset'i veya geçmiş event replay'i başlatmaz; daha önce işlenmiş event'lerden kalmış snapshot'lar için tek seferlik backfill gerekir. Debate create/update event'leri oluşturulma veya güncellenme anındaki id/title/banner değerlerini taşımaya devam eder.
 
 ## Event akışları
 
 | Aggregate/Event kaynağı | Topic | Tüketim |
 |-------------------------|-------|---------|
-| user-service `aggregateType=club` | `club.events` | debate local sync, file access sync, notification sync |
+| user-service `aggregateType=club` | `club.events` | debate PostgreSQL projection, MongoDB snapshot ve Redis LIVE snapshot sync; file access sync; notification sync |
 | file-service `aggregateType=club-banner` | `club-banner.events` | user-service banner ref sync |
 | debate lifecycle event'leri | `debate.events` | Mongo, Redis, WebSocket ve notification consumer'ları |
 

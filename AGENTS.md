@@ -237,4 +237,4 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 
 ### Club read model sözleşmesi
 
-Debate-service `DebateSessionDocument.club` ve Redis `LiveDebateDocument` içinde yalnız club id, title ve banner snapshot'ı taşır. Live debate listesi Redis cache üzerinden okunur; cache'e club description, rules, visibility veya deleted alanları yazılmaz. Bağımsız Club update event'i local PostgreSQL projection'ını günceller, MongoDB ve Redis snapshot'larını topluca propagate etmez.
+Debate-service `DebateSessionDocument.club` ve Redis `LiveDebateDocument` içinde yalnız club id, title ve banner snapshot'ı taşır. Live debate listesi Redis cache üzerinden okunur; cache'e club description, rules, visibility veya deleted alanları yazılmaz. `ClubUpdatedEvent`, mevcut `debate-club-sync` consumer group'unda local PostgreSQL projection'ını, MongoDB debate snapshot'larını ve Redis'teki live debate snapshot'larını günceller.

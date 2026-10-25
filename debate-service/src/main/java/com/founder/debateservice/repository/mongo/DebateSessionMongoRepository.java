@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
@@ -37,6 +38,14 @@ public class DebateSessionMongoRepository {
     public Optional<DebateSessionDocument> findByDebateIdIncludingDeleted(Integer debateId) {
         var query = new Query(Criteria.where("debateId").is(debateId));
         return Optional.ofNullable(mongoTemplate.findOne(query, DebateSessionDocument.class));
+    }
+
+    public long updateClubSnapshot(Integer clubId, String title, String bannerRef) {
+        var query = new Query(Criteria.where("club.clubId").is(clubId));
+        var update = Aggregation.newUpdate()
+                .set("club.title").toValue(title)
+                .set("club.bannerRef").toValue(bannerRef);
+        return mongoTemplate.updateMulti(query, update, DebateSessionDocument.class).getModifiedCount();
     }
 
     public Page<DebateSessionDocument> search(Integer creatorId, Integer clubId, DebateStatus status,

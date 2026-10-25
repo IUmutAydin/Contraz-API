@@ -252,7 +252,7 @@ CoreService.save() + OutboxHelper.saveOutbox() — same @Transactional
     → 5 consumer groups: debate-mongo-sync, debate-cache-sync, debate-websocket-sync, debate-livekit-sync, debate-reaction-sync
 ```
 
-`club.events` topic'i `debate-club-sync` consumer'ı ile yerel `Club` ve `ClubMembership` projection'larını günceller. Club event consumer'ı yalnız kendi servisindeki PostgreSQL projection'ını yönetir; MongoDB ve Redis'e bağımsız Club güncelleme propagation'ı yapmaz.
+`club.events` topic'ini mevcut `debate-club-sync` consumer group'u tüketir. `ClubEventConsumer`, `ClubUpdatedEvent` geldiğinde PostgreSQL projection'ı için `ClubSyncService`, MongoDB `DebateSessionDocument.club` snapshot'ları için `SessionService` ve Redis LIVE snapshot'ları için `DebateLiveCacheService` çağırır. Her iki read model yalnız id, title ve banner alanlarını taşır; bu güncellemeler için yeni consumer group'u açılmaz.
 
 ### Kafka Error Handling
 

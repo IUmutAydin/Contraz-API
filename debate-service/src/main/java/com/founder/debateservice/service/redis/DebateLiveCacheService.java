@@ -34,6 +34,17 @@ public class DebateLiveCacheService {
         log.debug("Cached LIVE debate id={}", doc.getId());
     }
 
+    public void updateClubSnapshot(Integer clubId, String title, String bannerRef) {
+        var debates = liveDebateQueryRepository.findByClubId(clubId);
+        for (var debate : debates) {
+            debate.setClubTitle(title);
+            debate.setClubBannerRef(bannerRef);
+            liveDebateRepository.save(debate);
+        }
+        log.debug("Updated club snapshot in live debate cache for clubId={}, debateCount={}",
+                clubId, debates.size());
+    }
+
     public boolean isDebateCached(Integer debateId) {
         return liveDebateRepository.existsById(debateId);
     }

@@ -95,6 +95,13 @@ class SessionServiceTest {
         verifyNoInteractions(documentMapper);
     }
 
+    @Test
+    void updateClubSnapshot_delegatesToMongoRepository() {
+        sessionService.updateClubSnapshot(7, "Updated Club", "banner-7");
+
+        verify(repository).updateClubSnapshot(7, "Updated Club", "banner-7");
+    }
+
     private DebateSessionDocument buildDocument() {
         return DebateSessionDocument.builder()
                 .debateId(1)

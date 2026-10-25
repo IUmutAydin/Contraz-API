@@ -50,6 +50,12 @@ public class SessionService {
         repository.save(document);
     }
 
+    public void updateClubSnapshot(Integer clubId, String title, String bannerRef) {
+        var updatedCount = repository.updateClubSnapshot(clubId, title, bannerRef);
+        log.debug("Updated club snapshot in debate documents for clubId={}, updatedCount={}",
+                clubId, updatedCount);
+    }
+
     public Page<DebateSessionDocument> search(Integer creatorId, Integer clubId, DebateStatus status,
                                                  DebateVisibility visibility, DebateFormat format, List<String> tags,
                                                  String search, boolean excludeDeleted,

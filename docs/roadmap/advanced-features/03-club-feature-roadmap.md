@@ -206,7 +206,7 @@ Event sözleşmesi mevcut debate event'lerini isim ve içerik disiplininde takli
 | EventType | Event record | Kullanım |
 |---|---|---|
 | `CLUB_CREATED` | `ClubCreatedEvent` | Yerel `Club` kaydı oluşturma |
-| `CLUB_UPDATED` | `ClubUpdatedEvent` | Yerel `Club` snapshot güncelleme |
+| `CLUB_UPDATED` | `ClubUpdatedEvent` | Yerel `Club` ve debate read model club snapshot'larını güncelleme |
 | `CLUB_DELETED` | `ClubDeletedEvent` | Yerel `Club.deleted=true` ve erişim kapatma |
 | `CLUB_MEMBER_JOINED` | `ClubMemberJoinedEvent` | Public/rejoin sonrası `ClubMembership` kaydı güncelleme |
 | `CLUB_MEMBER_INVITED` | `ClubMemberInvitedEvent` | Invite veya moderator invite |
@@ -270,8 +270,8 @@ Club bilgisi request sırasında user-service'e veya başka bir servise gidilere
 |---|---|
 | Debate-service PostgreSQL `Club` | Create/update/patch yetki kontrolü ve PostgreSQL'den dönen write response mapping'i |
 | Debate-service PostgreSQL `ClubMembership` | Club üyeliği, role/status kontrolü ve lifecycle recipient listesi |
-| MongoDB `DebateSessionDocument.club` | Normal detail/list read path'i için yalnız `clubId`, `title` ve `bannerRef` snapshot'ı; bağımsız Club update event'iyle propagation yapılmayacak |
-| Redis `LiveDebateDocument` | LIVE list/read path'inde yalnız `clubId`, `clubTitle` ve `clubBannerRef`; bağımsız Club update event'iyle propagation yapılmayacak |
+| MongoDB `DebateSessionDocument.club` | Normal detail/list read path'i için yalnız `clubId`, `title` ve `bannerRef` snapshot'ı; mevcut Club update consumer'ı ile propagation yapılır |
+| Redis `LiveDebateDocument` | LIVE list/read path'inde yalnız `clubId`, `clubTitle` ve `clubBannerRef`; mevcut Club update consumer'ı ile propagation yapılır |
 
 Mevcut kodda `GET /debates/{id}` session gövdesini MongoDB'den alır; LIVE list/read path'i Redis `LiveDebateDocument` üzerinden map edilir. Club içeren response'larda MongoDB `ClubEmbed` veya Redis'in üç alanlı Club snapshot'ı kullanılır. Redis cache source of truth değildir ve Club description, rules, visibility veya deleted alanlarını taşımaz.
 
@@ -283,20 +283,21 @@ title
 bannerRef
 ```
 
-Redis OM tarafında mevcut `LiveDebateDocument` düz alan yaklaşımı korunur. Club snapshot'ı `clubId`, `clubTitle` ve `clubBannerRef` alanlarıyla sınırlıdır; `ClubUpdatedEvent`/`ClubDeletedEvent` ile Redis update veya invalidation yapılmaz.
+Redis OM tarafında mevcut `LiveDebateDocument` düz alan yaklaşımı korunur. Club snapshot'ı `clubId`, `clubTitle` ve `clubBannerRef` alanlarıyla sınırlıdır. `ClubUpdatedEvent`, `debate-club-sync` consumer group'unda club id ile eşleşen LIVE kayıtların title ve banner alanlarını günceller; description, rules, visibility ve deleted alanları cache'e taşınmaz.
 
 `DebateArgumentDocument`, `DebateMessageDocument`, `DebateReactionDocument`, `DebateParticipantDocument` ve `LiveParticipantDocument` içine full Club embed eklenmez. Bu document'lar zaten debate id/session scope'u üzerinden okunur; `SessionEmbed` içinde de Club alanı bulunmaz.
 
 ### 7.5 Club event sync ve indexler
 
-Club event'leri için `ClubEventConsumer` event'i `ClubSyncService`'e iletir; servis yalnızca debate-service PostgreSQL'indeki yerel entity'leri günceller:
+Club event'lerini `ClubEventConsumer` mevcut `debate-club-sync` consumer group'unda işler. `ClubSyncService`, debate-service PostgreSQL'indeki yerel `Club` ve `ClubMembership` projection'larını günceller. `ClubUpdatedEvent` için consumer, Mongo snapshot'ı adına `SessionService`, Redis snapshot'ı adına `DebateLiveCacheService` çağırır:
 
-1. `ClubCreatedEvent`, `ClubUpdatedEvent` ve `ClubDeletedEvent` ile yerel `Club` kaydı güncellenir.
+1. `ClubCreatedEvent`, `ClubUpdatedEvent` ve `ClubDeletedEvent` ile yerel `Club` projection'ı güncellenir.
 2. Debate oluşturma/güncelleme event'inin taşıdığı club snapshot'ı, ilgili `DebateSessionDocument.club` alanına yazılır.
-3. `ClubUpdatedEvent` veya `ClubDeletedEvent` sonrasında MongoDB `updateMulti` çalıştırılmaz; mevcut `ClubEmbed` snapshot'ı bilinçli olarak propagation edilmez.
-4. Redis'teki LIVE cache'e club update veya invalidation uygulanmaz.
+3. `ClubUpdatedEvent`, `club.clubId` eşleşen Mongo session belgelerinin title ve banner alanlarını aggregation update pipeline ile günceller.
+4. Aynı event, Redis OM sorgusuyla club id eşleşen LIVE kayıtların title ve banner alanlarını günceller.
+5. Senkronizasyon mevcut `debate-club-sync` group offset'ini kullanır; yeni bir consumer group'u veya geçmiş event replay'i oluşturmaz. Önceden işlenmiş event'lerden kalmış eski snapshot'lar için tek seferlik backfill gerekir. Bir read model güncellemesi hata verirse event mevcut group retry/DLT politikasına girer; snapshot güncellemeleri idempotent tutulur.
 
-`ClubEmbed` ve Redis Club alanları bu nedenle debate event'i işlendiği andaki snapshot'tır; Club profilindeki sonraki değişiklikler Mongo detail document'ına veya Redis LIVE cache'e otomatik yansıtılmaz. Club okuma ve katılım kararları snapshot'taki genişletilmiş alanlara dayanmaz.
+`ClubEmbed` ve Redis Club alanları minimal snapshot olarak kalır. Club profilindeki title ve banner değişiklikleri event ile ilgili snapshot'lara yayılır; Club okuma ve katılım kararları snapshot'taki genişletilmiş alanlara dayanmaz.
 
 MongoDB indexleri gerçek filtre ve sıralama sorgularıyla birlikte düzenlenmiştir. Debate session sorguları için `club.clubId`, `status` ve `createdAt` alanlarını kapsayan compound index bulunur. Redis'te Club filtresi veya genişletilmiş Club alanı tutulmadığı için Club'a özel Redis index'i yoktur.
 
@@ -389,7 +390,7 @@ Profile-picture ve club-banner metadata cleanup işlemleri tek `FileCleanupSched
 - Club deleted/status/role/membership bilgileri yerel entity'lerde tutulur.
 - Nullable `debates.club_id`, yerel Club FK'si, `CLUB` visibility ve gerekli index migration'ları eklendi.
 - `DebateSessionDocument` içine `ClubEmbed`, `LiveDebateDocument` içine yalnız id/title/banner alanları eklendi.
-- Club event'leri yerel `Club` entity'sini günceller; MongoDB Club snapshot'ı veya Redis için bağımsız update propagation yapılmaz.
+- `ClubUpdatedEvent` yerel `Club` projection'ına ek olarak MongoDB session ve Redis LIVE club snapshot'larını günceller.
 - `club.clubId`, status ve createdAt alanlarını kapsayan MongoDB index eklendi.
 - DTO, mapper ve repository değişiklikleri uygulandı; debate listeleri genel kaldı.
 
@@ -408,7 +409,7 @@ Profile-picture ve club-banner metadata cleanup işlemleri tek `FileCleanupSched
 - Club management event'leri notification mapping'e eklendi.
 - Unkick için notification mapping eklenmedi.
 - Debate lifecycle event'lerinde participant + accepted Club member recipient merge/dedup uygulanır.
-- Club update event'i PostgreSQL `Club` kaydını günceller; MongoDB `ClubEmbed` ve Redis LIVE cache bağımsız Club event'iyle güncellenmez.
+- Club update event'i mevcut `debate-club-sync` consumer group'unda PostgreSQL `Club` projection'ını, MongoDB `ClubEmbed` snapshot'larını ve Redis LIVE cache snapshot'larını günceller.
 - Inbox idempotency, WebSocket event mapping ve recipient listesi test edildi.
 
 ### Phase 6 — Banner ve rollout ✅
@@ -429,10 +430,10 @@ Profile-picture ve club-banner metadata cleanup işlemleri tek `FileCleanupSched
 - Outbox transaction, `aggregateid`, `aggregatetype=club`, event record serialization ve `__EventId__` header testleri
 - Debate local `Club`/`ClubMembership` replay/idempotency ve `ClubEventConsumer`/`ClubSyncService` testleri
 - Nullable `clubId`, `CLUB` visibility, genel debate listesi ve index sorgu testleri
-- `DebateSessionDocument.club` snapshot yazımı ve Mongo `updateMulti` kullanılmadığı doğrulanır
+- `DebateSessionDocument.club` snapshot yazımı, club update aggregation pipeline'ı ve Redis LIVE snapshot senkronizasyonu doğrulanır
 - LIVE response'un `LiveDebateDocument` içindeki yalnız id/title/banner cache sözleşmesine uygunluğu test edilir
 - Club ve Club-scope debate read erişiminin membership/kick durumundan bağımsız olduğu test edilir
-- Club update sonrası Mongo `ClubEmbed` ve Redis LIVE cache'in otomatik güncellenmediği doğrulanır
+- Club update sonrası Mongo `ClubEmbed` ve Redis LIVE cache'in güncellendiği doğrulanır
 - Club request ile debate participant request'inin ayrı authorization testleri
 - Participant + club member recipient merge, deduplication ve notification inbox idempotency testleri
 - Unkick event'inin yerel `ClubMembership` kaydını güncellemesi ve notification üretmemesi
@@ -447,6 +448,6 @@ Build ve test doğrulaması proje kuralına uygun olarak yalnızca `scripts/dev.
 2. Debate listeleri genel kalır; `GET /debates` ve `GET /debates/live` için Club filtresi veya ekstra Club scope kısıtlaması yoktur.
 3. Moderator invite'inde hedef membership satırı `role=MODERATOR, status=INVITED` olabilir; kabul adımı mevcut membership accept endpoint'iyle yürür.
 4. Club soft delete mevcut Club ve debate satırlarını fiziksel olarak silmez. User-service aktif Club işlemlerinde silinmiş Club'ı dışarıda bırakır; kullanıcı hesabı silinince Club kaydı açık kalır.
-5. Ayrı Mongo `ClubDocument` yoktur. `ClubEmbed` ve Redis LIVE Club alanları yalnız id, title ve banner snapshot'ı taşır; bağımsız Club update propagation yapılmaz.
+5. Ayrı Mongo `ClubDocument` yoktur. `ClubEmbed` ve Redis LIVE Club alanları yalnız id, title ve banner snapshot'ı taşır; `ClubUpdatedEvent` bu minimal snapshot'ları günceller.
 
 Bu kararlar ve fazlar uygulanmıştır. Ayrıntılı endpoint, event, error code ve cache sözleşmeleri için `docs/api-docs/05-clubs.md` ve servis kılavuzları esas alınır.

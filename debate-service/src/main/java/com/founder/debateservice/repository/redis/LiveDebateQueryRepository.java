@@ -48,6 +48,12 @@ public class LiveDebateQueryRepository {
         }
     }
 
+    public List<LiveDebateDocument> findByClubId(Integer clubId) {
+        try (SearchStream<LiveDebateDocument> stream = entityStream.of(LiveDebateDocument.class)) {
+            return stream.filter(CLUB_ID.eq(clubId)).collect(Collectors.toList());
+        }
+    }
+
     public List<Integer> findAllIds() {
         try (SearchStream<LiveDebateDocument> stream = entityStream.of(LiveDebateDocument.class)) {
             return stream.collect(Collectors.toList()).stream()

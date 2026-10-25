@@ -89,6 +89,22 @@ class DebateLiveCacheServiceTest {
     }
 
     @Test
+    void updateClubSnapshot_updatesMatchingLiveDebateDocuments() {
+        var first = createDoc(1, "First", "ONE_VS_ONE", "PUBLIC", List.of());
+        var second = createDoc(2, "Second", "TEAM", "PUBLIC", List.of());
+        when(liveDebateQueryRepository.findByClubId(7)).thenReturn(List.of(first, second));
+
+        service.updateClubSnapshot(7, "Updated Club", "banner-ref");
+
+        assertThat(first.getClubTitle()).isEqualTo("Updated Club");
+        assertThat(first.getClubBannerRef()).isEqualTo("banner-ref");
+        assertThat(second.getClubTitle()).isEqualTo("Updated Club");
+        assertThat(second.getClubBannerRef()).isEqualTo("banner-ref");
+        verify(liveDebateRepository).save(first);
+        verify(liveDebateRepository).save(second);
+    }
+
+    @Test
     void isDebateCached_shouldCheckExistsById() {
         when(liveDebateRepository.existsById(1)).thenReturn(true);
 
