@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -129,18 +130,20 @@ class ClubParticipantServiceTest {
     }
 
     @Test
-    void join_existingActiveClubParticipant_isIdempotencyError() {
+    void join_existingAcceptedClubParticipantReturnsCurrentParticipantWithoutRepeatingSideEffects() {
         var debate = clubDebate();
         var participant = com.founder.debateservice.entity.debate.DebateParticipant.builder()
                 .id(5).debate(debate).userId(USER_ID)
                 .status(com.founder.debateservice.entity.debate.ParticipantStatus.ACCEPTED)
                 .build();
+        var response = response("ACCEPTED");
         when(helper.findActiveById(DEBATE_ID)).thenReturn(debate);
         when(participantRepository.findByDebateIdAndUserIdForUpdate(DEBATE_ID, USER_ID)).thenReturn(Optional.of(participant));
+        when(debateMapper.toParticipantResponse(participant)).thenReturn(response);
 
-        assertThatThrownBy(() -> participantService.join(DEBATE_ID, USER_ID))
-                .isInstanceOf(ParticipantException.class);
+        assertThat(participantService.join(DEBATE_ID, USER_ID)).isEqualTo(response);
         verify(participantRepository, never()).save(any());
+        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper);
     }
 
     private Debate clubDebate() {

@@ -49,7 +49,6 @@ public class ParticipantService {
     public ParticipantResponse join(Integer debateId, Integer userId) {
         var debate = helper.findActiveById(debateId);
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
-        helper.checkJoinableStatus(debate);
 
         var existing = participantRepository.findByDebateIdAndUserIdForUpdate(debateId, userId);
         if (existing.isPresent()) {
@@ -60,7 +59,15 @@ public class ParticipantService {
             if (participant.getStatus() == ParticipantStatus.JOIN_REQUESTED) {
                 return debateMapper.toParticipantResponse(participant);
             }
-            if (isActiveStatus(participant.getStatus())) {
+            if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
+                return debateMapper.toParticipantResponse(participant);
+            }
+        }
+        helper.checkJoinableStatus(debate);
+
+        if (existing.isPresent()) {
+            var participant = existing.get();
+            if (participant.getStatus() == ParticipantStatus.INVITED) {
                 throw new ParticipantException(PARTICIPANT_CONFLICT);
             }
             var creator = debate.getCreatorId().equals(userId);
@@ -121,6 +128,9 @@ public class ParticipantService {
     @Transactional
     public ParticipantResponse accept(Integer debateId, Integer userId) {
         var participant = lockedParticipant(debateId, userId);
+        if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
+            return debateMapper.toParticipantResponse(participant);
+        }
         if (participant.getStatus() != ParticipantStatus.INVITED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
@@ -141,6 +151,9 @@ public class ParticipantService {
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
         helper.checkCreatorOrModerator(debate, approverId);
         var participant = lockedParticipant(debateId, userId);
+        if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
+            return debateMapper.toParticipantResponse(participant);
+        }
         if (participant.getStatus() != ParticipantStatus.JOIN_REQUESTED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
@@ -156,6 +169,9 @@ public class ParticipantService {
     @Transactional
     public void decline(Integer debateId, Integer userId) {
         var participant = lockedParticipant(debateId, userId);
+        if (participant.getStatus() == ParticipantStatus.DECLINED) {
+            return;
+        }
         if (participant.getStatus() != ParticipantStatus.INVITED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
@@ -255,8 +271,13 @@ public class ParticipantService {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, removerId);
         var participant = lockedParticipant(debateId, userId);
-        if (participant.getStatus() != ParticipantStatus.ACCEPTED
-                || participant.getRole() != ParticipantRole.MODERATOR) {
+        if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
+        if (participant.getRole() == ParticipantRole.PARTICIPANT) {
+            return debateMapper.toParticipantResponse(participant);
+        }
+        if (participant.getRole() != ParticipantRole.MODERATOR) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         participant.setRole(ParticipantRole.PARTICIPANT);
@@ -327,11 +348,6 @@ public class ParticipantService {
         }
         return debate.getVisibility() == DebateVisibility.PUBLIC
                 ? ParticipantStatus.ACCEPTED : ParticipantStatus.JOIN_REQUESTED;
-    }
-
-    private boolean isActiveStatus(ParticipantStatus status) {
-        return status == ParticipantStatus.INVITED
-                || status == ParticipantStatus.ACCEPTED;
     }
 
     private DebateParticipant lockedParticipant(Integer debateId, Integer userId) {

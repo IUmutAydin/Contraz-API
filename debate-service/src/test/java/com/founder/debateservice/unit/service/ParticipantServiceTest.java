@@ -205,14 +205,19 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void join_alreadyActiveParticipant_shouldThrowAlreadyParticipant() {
+    void join_alreadyAcceptedParticipant_returnsCurrentParticipantWithoutRepeatingSideEffects() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
         var existing = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        var response = buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(existing));
+        when(debateMapper.toParticipantResponse(existing)).thenReturn(response);
 
-        assertThatThrownBy(() -> participantService.join(1, 20))
-                .isInstanceOf(ParticipantException.class);
+        assertThat(participantService.join(1, 20)).isEqualTo(response);
+
+        verify(helper, never()).checkJoinableStatus(debate);
+        verify(participantRepository, never()).save(any(DebateParticipant.class));
+        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper);
     }
 
     @Test
@@ -438,6 +443,20 @@ class ParticipantServiceTest {
     }
 
     @Test
+    void accept_alreadyAcceptedParticipant_returnsCurrentParticipantWithoutRepeatingSideEffects() {
+        var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        var response = buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
+        when(debateMapper.toParticipantResponse(participant)).thenReturn(response);
+
+        assertThat(participantService.accept(1, 20)).isEqualTo(response);
+
+        verify(participantRepository, never()).save(any(DebateParticipant.class));
+        verifyNoInteractions(helper, blockAccessGuard, userProfileCacheService, eventMapper, outboxHelper);
+    }
+
+    @Test
     void accept_notInvited_shouldThrowInvalidStatus() {
         var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER, ParticipantRole.PARTICIPANT, ParticipantStatus.JOIN_REQUESTED);
         when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
@@ -470,10 +489,26 @@ class ParticipantServiceTest {
     }
 
     @Test
+    void approve_alreadyAcceptedParticipant_returnsCurrentParticipantWithoutRepeatingSideEffects() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        var response = buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
+        when(debateMapper.toParticipantResponse(participant)).thenReturn(response);
+
+        assertThat(participantService.approve(1, 20, 10)).isEqualTo(response);
+
+        verify(participantRepository, never()).save(any(DebateParticipant.class));
+        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper);
+    }
+
+    @Test
     void approve_notJoinRequested_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
-        var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER, ParticipantRole.PARTICIPANT, ParticipantStatus.INVITED);
         when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.approve(1, 20, 10))
@@ -489,6 +524,18 @@ class ParticipantServiceTest {
 
         assertThat(participant.getStatus()).isEqualTo(ParticipantStatus.DECLINED);
         verify(participantRepository).save(participant);
+    }
+
+    @Test
+    void decline_alreadyDeclinedInvitationDoesNothing() {
+        var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.DECLINED);
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
+
+        participantService.decline(1, 20);
+
+        verify(participantRepository, never()).save(any(DebateParticipant.class));
+        verifyNoInteractions(outboxHelper, eventMapper, userProfileCacheService);
     }
 
     @Test
@@ -748,11 +795,27 @@ class ParticipantServiceTest {
     void removeModerator_notModerator_shouldThrowInvalidStatus() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
-        var target = buildParticipant(1, 1, 20, null, ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        var target = buildParticipant(1, 1, 20, null, ParticipantRole.CREATOR, ParticipantStatus.ACCEPTED);
         when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(target));
 
         assertThatThrownBy(() -> participantService.removeModerator(1, 20, 10))
                 .isInstanceOf(ParticipantException.class);
+    }
+
+    @Test
+    void removeModerator_alreadyParticipantReturnsCurrentParticipantWithoutRepeatingSideEffects() {
+        var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
+        var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
+        var response = buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
+        when(debateMapper.toParticipantResponse(participant)).thenReturn(response);
+
+        assertThat(participantService.removeModerator(1, 20, 10)).isEqualTo(response);
+
+        verify(participantRepository, never()).save(any(DebateParticipant.class));
+        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper);
     }
 
     @Test

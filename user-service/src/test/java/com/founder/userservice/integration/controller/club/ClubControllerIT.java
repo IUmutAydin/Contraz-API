@@ -309,6 +309,16 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
 
+        var joinedEventCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = ? AND payload_type LIKE '%ClubMemberJoinedEvent%'",
+                Integer.class, String.valueOf(publicClubId));
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", publicClubId), member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = ? AND payload_type LIKE '%ClubMemberJoinedEvent%'",
+                Integer.class, String.valueOf(publicClubId))).isEqualTo(joinedEventCount);
+
         mockMvc.perform(authenticated(post("/clubs/{clubId}/join", privateClubId), member))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));

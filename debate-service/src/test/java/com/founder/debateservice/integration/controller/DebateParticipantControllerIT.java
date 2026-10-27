@@ -118,6 +118,19 @@ class DebateParticipantControllerIT extends BaseIT {
                 "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%ParticipantJoinedEvent'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
+
+        mockMvc.perform(post("/debates/100/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.side").value("OBSERVER"))
+                .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%ParticipantJoinedEvent'",
+                Integer.class)).isEqualTo(outboxCount);
     }
 
     @Test

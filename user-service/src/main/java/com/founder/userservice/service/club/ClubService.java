@@ -260,7 +260,7 @@ public class ClubService {
                 return membershipMapper.toResponse(membership);
             }
             if (membership.getStatus() == ClubMembershipStatus.ACCEPTED) {
-                throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
+                return membershipMapper.toResponse(membership);
             }
             membership.setStatus(status);
             membership.setRole(creator ? ClubMembershipRole.CREATOR : ClubMembershipRole.MEMBER);
@@ -312,6 +312,9 @@ public class ClubService {
     @Transactional
     public ClubMembershipResponse accept(Integer clubId, Integer userId) {
         ClubMembership membership = lockedMembership(clubId, userId);
+        if (membership.getStatus() == ClubMembershipStatus.ACCEPTED) {
+            return membershipMapper.toResponse(membership);
+        }
         if (membership.getStatus() != ClubMembershipStatus.INVITED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -331,6 +334,9 @@ public class ClubService {
         Club club = activeClub(clubId);
         requireManager(club, approverId);
         ClubMembership membership = lockedMembership(clubId, targetUserId);
+        if (membership.getStatus() == ClubMembershipStatus.ACCEPTED) {
+            return membershipMapper.toResponse(membership);
+        }
         if (membership.getStatus() != ClubMembershipStatus.JOIN_REQUESTED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -347,6 +353,9 @@ public class ClubService {
     @Transactional
     public void decline(Integer clubId, Integer userId) {
         ClubMembership membership = lockedMembership(clubId, userId);
+        if (membership.getStatus() == ClubMembershipStatus.DECLINED) {
+            return;
+        }
         if (membership.getStatus() != ClubMembershipStatus.INVITED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -370,6 +379,9 @@ public class ClubService {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         ClubMembership membership = lockedMembership(clubId, userId);
+        if (membership.getStatus() == ClubMembershipStatus.LEFT) {
+            return;
+        }
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -426,9 +438,11 @@ public class ClubService {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         ClubMembership membership = lockedMembership(clubId, targetUserId);
-        if (membership.getStatus() != ClubMembershipStatus.ACCEPTED
-                || membership.getRole() == ClubMembershipRole.MODERATOR) {
+        if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
+        }
+        if (membership.getRole() == ClubMembershipRole.MODERATOR) {
+            return;
         }
         User target = user(targetUserId);
         membership.setRole(ClubMembershipRole.MODERATOR);
@@ -443,8 +457,13 @@ public class ClubService {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
         ClubMembership membership = lockedMembership(clubId, targetUserId);
-        if (membership.getRole() != ClubMembershipRole.MODERATOR
-                || membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
+        if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
+            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
+        }
+        if (membership.getRole() == ClubMembershipRole.MEMBER) {
+            return;
+        }
+        if (membership.getRole() != ClubMembershipRole.MODERATOR) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
         User target = user(targetUserId);
