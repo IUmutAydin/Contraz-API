@@ -3,14 +3,23 @@ package com.founder.debateservice.repository.mongo;
 import com.founder.debateservice.document.user.UserProfileDocument;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationOperation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
+import org.bson.Document;
 
 import java.util.Collection;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Repository
 @RequiredArgsConstructor
@@ -44,6 +53,43 @@ public class MongoUserProfileRepository {
     public List<UserProfileDocument> findByUserIdIn(Collection<Integer> userIds) {
         return mongoTemplate.find(
                 new Query(Criteria.where("userId").in(userIds)), UserProfileDocument.class);
+    }
+
+    public Page<UserProfileDocument> searchActiveUsers(String query, Collection<Integer> excludedUserIds,
+                                                       Pageable pageable) {
+        String pattern = Pattern.quote(query.trim());
+        var criteria = new ArrayList<Criteria>();
+        criteria.add(Criteria.where("accountStatus").is("ACTIVE"));
+        criteria.add(Criteria.where("enabled").is(true));
+        criteria.add(new Criteria().orOperator(
+                Criteria.where("userName").regex(pattern, "i"),
+                Criteria.where("firstName").regex(pattern, "i"),
+                Criteria.where("lastName").regex(pattern, "i"),
+                Criteria.where("fullName").regex(pattern, "i")));
+        if (excludedUserIds != null && !excludedUserIds.isEmpty()) {
+            criteria.add(Criteria.where("userId").nin(excludedUserIds));
+        }
+        var matchCriteria = new Criteria().andOperator(criteria.toArray(Criteria[]::new));
+        Sort sort = pageable.getSort().isUnsorted() ? Sort.by("userName") : pageable.getSort();
+
+        var results = mongoTemplate.aggregate(
+                Aggregation.newAggregation(
+                        fullNameStage(),
+                        Aggregation.match(matchCriteria),
+                        Aggregation.sort(sort),
+                        Aggregation.skip(pageable.getOffset()),
+                        Aggregation.limit(pageable.getPageSize())),
+                UserProfileDocument.class,
+                UserProfileDocument.class).getMappedResults();
+        var countDocument = mongoTemplate.aggregate(
+                Aggregation.newAggregation(
+                        fullNameStage(),
+                        Aggregation.match(matchCriteria),
+                        Aggregation.count().as("total")),
+                UserProfileDocument.class,
+                Document.class).getUniqueMappedResult();
+        long total = countDocument == null ? 0 : ((Number) countDocument.get("total")).longValue();
+        return new PageImpl<>(results, pageable, total);
     }
 
     public void upsertByUserId(UserProfileDocument document) {
@@ -183,5 +229,13 @@ public class MongoUserProfileRepository {
                 Criteria.where("userId").is(userId),
                 Criteria.where("accountStatus").is("DEACTIVATED")));
         return mongoTemplate.exists(query, UserProfileDocument.class);
+    }
+
+    private AggregationOperation fullNameStage() {
+        return context -> new Document("$addFields", new Document("fullName",
+                new Document("$concat", List.of(
+                        new Document("$ifNull", List.of("$firstName", "")),
+                        " ",
+                        new Document("$ifNull", List.of("$lastName", ""))))));
     }
 }

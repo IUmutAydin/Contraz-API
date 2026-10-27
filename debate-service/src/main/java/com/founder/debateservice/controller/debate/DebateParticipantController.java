@@ -3,6 +3,7 @@ package com.founder.debateservice.controller.debate;
 import com.founder.debateservice.dto.request.debate.ChangeSideRequest;
 import com.founder.debateservice.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateservice.dto.response.debate.ParticipantContextResponse;
+import com.founder.debateservice.dto.response.debate.InviteCandidateResponse;
 import com.founder.debateservice.dto.response.debate.ParticipantResponse;
 import com.founder.debateservice.entity.debate.ParticipantRole;
 import com.founder.debateservice.entity.debate.ParticipantSide;
@@ -14,7 +15,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -72,6 +76,18 @@ public class DebateParticipantController {
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
             @RequestBody @Valid ParticipantInviteRequest request) {
         return ResponseEntity.ok(participantService.invite(id, currentUser.id(), request));
+    }
+
+    @Operation(summary = "Search users eligible for a debate invitation")
+    @GetMapping("/{id}/participants/invite-search")
+    public ResponseEntity<Page<InviteCandidateResponse>> searchInviteCandidates(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Username or name search query") @RequestParam(defaultValue = "")
+            @NotBlank(message = "Query must not be blank")
+            @Size(min = 2, max = 50, message = "Query must be between 2 and 50 characters") String query,
+            @ParameterObject @PageableDefault(size = 20, sort = "userName") Pageable pageable) {
+        return ResponseEntity.ok(participantService.searchInviteCandidates(id, currentUser.id(), query, pageable));
     }
 
     @Operation(summary = "Accept a debate invitation")

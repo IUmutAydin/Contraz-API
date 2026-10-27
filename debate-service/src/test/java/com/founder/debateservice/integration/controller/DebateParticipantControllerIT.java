@@ -7,6 +7,7 @@ import com.founder.debateservice.document.debate.embed.ParticipantItem;
 import com.founder.debateservice.document.debate.embed.SessionEmbed;
 import com.founder.debateservice.document.debate.embed.UserEmbed;
 import com.founder.debateservice.document.social.BlockRelationDocument;
+import com.founder.debateservice.document.user.UserProfileDocument;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
@@ -188,6 +189,58 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INVITED"))
                 .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+    }
+
+    @Test
+    void searchInviteCandidates_excludesEveryParticipantExceptLeft() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (951, 'Invite Search', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(951, "Invite Search", "DRAFT", "PUBLIC");
+        saveInviteCandidateProfile(10, "invite-unjoined");
+        saveInviteCandidateProfile(11, "invite-left");
+        saveInviteCandidateProfile(12, "invite-requested");
+        saveInviteCandidateProfile(13, "invite-invited");
+        saveInviteCandidateProfile(14, "invite-accepted");
+        saveInviteCandidateProfile(15, "invite-declined");
+        saveInviteCandidateProfile(16, "invite-kicked");
+        saveInviteCandidateProfile(17, "invite-blocked");
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (9511, 951, 11, 'OBSERVER', 'PARTICIPANT', 'LEFT', NOW()),
+                       (9512, 951, 12, 'OBSERVER', 'PARTICIPANT', 'JOIN_REQUESTED', NOW()),
+                       (9513, 951, 13, 'OBSERVER', 'PARTICIPANT', 'INVITED', NOW()),
+                       (9514, 951, 14, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW()),
+                       (9515, 951, 15, 'OBSERVER', 'PARTICIPANT', 'DECLINED', NOW()),
+                       (9516, 951, 16, 'OBSERVER', 'PARTICIPANT', 'KICKED', NOW())
+                """);
+        mongoTemplate.save(BlockRelationDocument.builder()
+                .sourceUserId(1)
+                .targetUserId(17)
+                .occurredAt(Instant.now())
+                .build());
+
+        mockMvc.perform(get("/debates/{id}/participants/invite-search", 951)
+                        .param("query", "Invite")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[*].userId", containsInAnyOrder(10, 11)))
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        mockMvc.perform(get("/debates/{id}/participants/invite-search", 951)
+                        .param("query", "Invite")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -896,6 +949,17 @@ class DebateParticipantControllerIT extends BaseIT {
                 .creator(UserEmbed.builder().userId(creatorId).firstName("John").lastName("Doe").userName("johndoe").build())
                 .tags(List.of())
                 .deleted(false)
+                .build());
+    }
+
+    private void saveInviteCandidateProfile(Integer userId, String userName) {
+        mongoTemplate.save(UserProfileDocument.builder()
+                .userId(userId)
+                .firstName("Invite")
+                .lastName("Candidate")
+                .userName(userName)
+                .enabled(true)
+                .accountStatus("ACTIVE")
                 .build());
     }
 

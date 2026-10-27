@@ -2,6 +2,7 @@ package com.founder.userservice.repository.user;
 
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
+import com.founder.userservice.entity.club.ClubMembershipStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,4 +49,57 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     Page<User> searchActiveUsers(@Param("query") String query,
                                  @Param("activeStatus") AccountStatus activeStatus,
                                  Pageable pageable);
+
+    @EntityGraph(attributePaths = "profile")
+    @Query(value = """
+            SELECT u FROM User u
+            WHERE u.accountStatus = :activeStatus
+              AND u.enabled = true
+              AND (
+                    u.accountLocked = false
+                 OR (u.accountLocked = true
+                     AND u.accountLockedUntil IS NOT NULL
+                     AND u.accountLockedUntil <= CURRENT_TIMESTAMP)
+              )
+              AND NOT EXISTS (
+                    SELECT membership.id FROM ClubMembership membership
+                    WHERE membership.club.id = :clubId
+                      AND membership.user.id = u.id
+                      AND membership.status <> :leftStatus
+              )
+              AND (
+                    LOWER(u.userName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(CONCAT(CONCAT(u.firstName, ' '), u.lastName)) LIKE LOWER(CONCAT('%', :query, '%'))
+              )
+            """,
+            countQuery = """
+            SELECT COUNT(u) FROM User u
+            WHERE u.accountStatus = :activeStatus
+              AND u.enabled = true
+              AND (
+                    u.accountLocked = false
+                 OR (u.accountLocked = true
+                     AND u.accountLockedUntil IS NOT NULL
+                     AND u.accountLockedUntil <= CURRENT_TIMESTAMP)
+              )
+              AND NOT EXISTS (
+                    SELECT membership.id FROM ClubMembership membership
+                    WHERE membership.club.id = :clubId
+                      AND membership.user.id = u.id
+                      AND membership.status <> :leftStatus
+              )
+              AND (
+                    LOWER(u.userName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :query, '%'))
+                 OR LOWER(CONCAT(CONCAT(u.firstName, ' '), u.lastName)) LIKE LOWER(CONCAT('%', :query, '%'))
+              )
+            """)
+    Page<User> searchActiveUsersForClubInvite(@Param("clubId") Integer clubId,
+                                              @Param("query") String query,
+                                              @Param("activeStatus") AccountStatus activeStatus,
+                                              @Param("leftStatus") ClubMembershipStatus leftStatus,
+                                              Pageable pageable);
 }

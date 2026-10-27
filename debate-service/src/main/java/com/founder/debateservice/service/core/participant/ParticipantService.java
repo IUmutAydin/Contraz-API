@@ -2,6 +2,7 @@ package com.founder.debateservice.service.core.participant;
 
 import com.founder.debateservice.dto.request.debate.ParticipantInviteRequest;
 import com.founder.debateservice.dto.response.debate.ParticipantContextResponse;
+import com.founder.debateservice.dto.response.debate.InviteCandidateResponse;
 import com.founder.debateservice.dto.response.debate.ParticipantResponse;
 import com.founder.debateservice.entity.debate.*;
 import com.founder.debateservice.entity.outbox.EventType;
@@ -9,9 +10,11 @@ import com.founder.debateservice.exception.error.club.ClubException;
 import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.exception.error.participant.ParticipantException;
 import com.founder.debateservice.mapper.debate.DebateMapper;
+import com.founder.debateservice.mapper.document.DocumentMapper;
 import com.founder.debateservice.mapper.event.EventMapper;
 import com.founder.debateservice.repository.debate.DebateParticipantRepository;
 import com.founder.debateservice.repository.debate.DebateRepository;
+import com.founder.debateservice.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateservice.service.core.DebateServiceHelper;
 import com.founder.debateservice.service.access.DebateBlockAccessGuard;
 import com.founder.debateservice.kafka.outbox.OutboxHelper;
@@ -19,7 +22,10 @@ import com.founder.debateservice.service.redis.UserProfileCacheService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,12 +43,29 @@ public class ParticipantService {
     private final DebateServiceHelper helper;
     private final UserProfileCacheService userProfileCacheService;
     private final DebateBlockAccessGuard blockAccessGuard;
+    private final MongoUserProfileRepository userProfileRepository;
+    private final DocumentMapper documentMapper;
 
     @Transactional(readOnly = true)
     public Optional<ParticipantContextResponse> findCurrentParticipant(Integer debateId, Integer userId) {
         helper.findActiveById(debateId);
         return participantRepository.findByDebateIdAndUserId(debateId, userId)
                 .map(debateMapper::toParticipantContextResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<InviteCandidateResponse> searchInviteCandidates(Integer debateId, Integer requesterId,
+                                                                String query, Pageable pageable) {
+        var debate = helper.findActiveById(debateId);
+        helper.checkCreatorOrModerator(debate, requesterId);
+        blockAccessGuard.ensureInviteAllowed(requesterId, debate.getCreatorId());
+
+        var excludedUserIds = new HashSet<>(participantRepository.findUserIdsByDebateIdAndStatusNot(
+                debateId, ParticipantStatus.LEFT));
+        excludedUserIds.addAll(blockAccessGuard.findBlockedUserIdsForInvite(requesterId, debate.getCreatorId()));
+
+        return userProfileRepository.searchActiveUsers(query, excludedUserIds, pageable)
+                .map(documentMapper::toInviteCandidateResponse);
     }
 
     @Transactional

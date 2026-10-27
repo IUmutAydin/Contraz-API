@@ -6,9 +6,11 @@ import com.founder.userservice.dto.request.club.ClubMemberInviteRequest;
 import com.founder.userservice.dto.request.club.ClubUpdateRequest;
 import com.founder.userservice.dto.request.user.DeleteAccountRequest;
 import com.founder.userservice.entity.club.Club;
+import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
+import com.founder.userservice.entity.user.User;
 import com.founder.userservice.repository.club.ClubMembershipRepository;
 import com.founder.userservice.repository.club.ClubRepository;
 import org.junit.jupiter.api.Test;
@@ -506,6 +508,38 @@ class ClubControllerIT extends BaseIT {
     }
 
     @Test
+    void searchInviteCandidates_excludesEveryMembershipExceptLeft() throws Exception {
+        var creator = saveUser("invite-search-creator@example.com", "Club", "Creator");
+        var unjoined = saveUser("invite-search-unjoined@example.com", "Invite", "Candidate");
+        var left = saveUser("invite-search-left@example.com", "Invite", "Candidate");
+        var requested = saveUser("invite-search-requested@example.com", "Invite", "Candidate");
+        var invited = saveUser("invite-search-invited@example.com", "Invite", "Candidate");
+        var accepted = saveUser("invite-search-accepted@example.com", "Invite", "Candidate");
+        var declined = saveUser("invite-search-declined@example.com", "Invite", "Candidate");
+        var kicked = saveUser("invite-search-kicked@example.com", "Invite", "Candidate");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+        var club = clubRepository.findById(clubId).orElseThrow();
+
+        saveMembership(club, left, ClubMembershipStatus.LEFT);
+        saveMembership(club, requested, ClubMembershipStatus.JOIN_REQUESTED);
+        saveMembership(club, invited, ClubMembershipStatus.INVITED);
+        saveMembership(club, accepted, ClubMembershipStatus.ACCEPTED);
+        saveMembership(club, declined, ClubMembershipStatus.DECLINED);
+        saveMembership(club, kicked, ClubMembershipStatus.KICKED);
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/invite-search", clubId)
+                        .param("query", "Invite"), creator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[*].userId", containsInAnyOrder(unjoined.getId(), left.getId())))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+
+        mockMvc.perform(authenticated(get("/clubs/{clubId}/members/invite-search", clubId)
+                        .param("query", "Invite"), unjoined))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void currentMembership_missingOrDeletedClub_returnsClubNotFound() throws Exception {
         var creator = saveUser("context-deleted-creator@example.com", "Context", "Creator");
         var clubId = createClub(creator, ClubVisibility.PUBLIC);
@@ -644,6 +678,15 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(jsonPath("$.memberCount").value(1))
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asInt();
+    }
+
+    private void saveMembership(Club club, User user, ClubMembershipStatus status) {
+        membershipRepository.save(ClubMembership.builder()
+                .club(club)
+                .user(user)
+                .role(ClubMembershipRole.MEMBER)
+                .status(status)
+                .build());
     }
 
     private MockHttpServletRequestBuilder authenticated(MockHttpServletRequestBuilder request,

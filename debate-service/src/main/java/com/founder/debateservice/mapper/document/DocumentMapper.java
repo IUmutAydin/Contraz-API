@@ -7,6 +7,7 @@ import com.founder.debateservice.document.debate.DebateSessionDocument;
 import com.founder.debateservice.document.debate.embed.*;
 import com.founder.debateservice.document.user.UserProfileDocument;
 import com.founder.debateservice.dto.response.debate.*;
+import com.founder.debateservice.dto.response.debate.InviteCandidateResponse;
 import com.founder.debateservice.kafka.inbound.user.UserCreatedEvent;
 import com.founder.debateservice.kafka.inbound.user.UserReactivatedEvent;
 import com.founder.debateservice.kafka.inbound.user.UserUpdatedEvent;
@@ -31,6 +32,8 @@ import java.util.Map;
 public interface DocumentMapper {
 
     UserEmbed toUserEmbed(UserProfileDocument profile);
+
+    InviteCandidateResponse toInviteCandidateResponse(UserProfileDocument profile);
 
     UserEmbed toUserEmbed(ParticipantJoinedEvent event);
 

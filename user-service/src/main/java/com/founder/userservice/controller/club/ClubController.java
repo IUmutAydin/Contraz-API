@@ -8,6 +8,7 @@ import com.founder.userservice.dto.response.club.ClubMembershipContextResponse;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.dto.response.club.ClubResponse;
 import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
+import com.founder.userservice.dto.response.user.UserSearchResponse;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.security.UserPrincipal;
@@ -153,6 +154,18 @@ public class ClubController {
                                                          @Parameter(description = "Club identifier") @PathVariable Integer clubId,
                                                          @Valid @RequestBody ClubMemberInviteRequest request) {
         return ResponseEntity.ok(clubService.invite(currentUser.id(), clubId, request));
+    }
+
+    @Operation(summary = "Search users eligible for a club invitation")
+    @GetMapping("/{clubId}/members/invite-search")
+    public ResponseEntity<Page<UserSearchResponse>> searchInviteCandidates(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Club identifier") @PathVariable Integer clubId,
+            @Parameter(description = "Username or name search query") @RequestParam(defaultValue = "")
+            @NotBlank(message = "Query must not be blank")
+            @Size(min = 2, max = 50, message = "Query must be between 2 and 50 characters") String query,
+            @ParameterObject @PageableDefault(size = 20, sort = "userName") Pageable pageable) {
+        return ResponseEntity.ok(clubService.searchInviteCandidates(currentUser.id(), clubId, query, pageable));
     }
 
     @Operation(summary = "Accept club membership")

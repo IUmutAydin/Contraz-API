@@ -8,6 +8,7 @@ import com.founder.userservice.entity.authentication.Token;
 import com.founder.userservice.entity.authentication.TokenStatus;
 import com.founder.userservice.entity.authentication.TokenType;
 import com.founder.userservice.entity.user.AccountStatus;
+import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.entity.oauth.OAuthRevocationJob;
 import com.founder.userservice.exception.error.user.UserException;
@@ -144,6 +145,13 @@ public class UserService {
     @Transactional(readOnly = true)
     public Page<UserSearchResponse> searchUsers(String query, Pageable pageable) {
         return userRepository.searchActiveUsers(query.trim(), AccountStatus.ACTIVE, pageable)
+                .map(userMapper::toSearchResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UserSearchResponse> searchUsersForClubInvite(Integer clubId, String query, Pageable pageable) {
+        return userRepository.searchActiveUsersForClubInvite(
+                        clubId, query.trim(), AccountStatus.ACTIVE, ClubMembershipStatus.LEFT, pageable)
                 .map(userMapper::toSearchResponse);
     }
 

@@ -10,6 +10,7 @@ import com.founder.userservice.dto.response.club.ClubMembershipContextResponse;
 import com.founder.userservice.dto.response.club.ClubMembershipResponse;
 import com.founder.userservice.dto.response.club.ClubResponse;
 import com.founder.userservice.dto.response.moderation.ModerationReportAcceptedResponse;
+import com.founder.userservice.dto.response.user.UserSearchResponse;
 import com.founder.userservice.entity.club.Club;
 import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
@@ -34,6 +35,7 @@ import com.founder.userservice.repository.club.ClubMembershipRepository;
 import com.founder.userservice.repository.club.ClubRepository;
 import com.founder.userservice.repository.user.UserRepository;
 import com.founder.userservice.service.moderation.ModerationReportService;
+import com.founder.userservice.service.user.UserService;
 import jakarta.persistence.Tuple;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -65,6 +67,7 @@ public class ClubService {
     private final OutboxHelper outboxHelper;
     private final ObjectMapper objectMapper;
     private final ModerationReportService moderationReportService;
+    private final UserService userService;
 
     @Transactional
     public ClubResponse create(Integer creatorUserId, ClubCreateRequest request) {
@@ -307,6 +310,14 @@ public class ClubService {
                 EventType.CLUB_MEMBER_INVITED,
                 eventMapper.toInvitedEvent(membership, club, target, requesterId, List.of(request.userId())));
         return membershipMapper.toResponse(membership);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<UserSearchResponse> searchInviteCandidates(Integer requesterId, Integer clubId,
+                                                           String query, Pageable pageable) {
+        Club club = activeClub(clubId);
+        requireManager(club, requesterId);
+        return userService.searchUsersForClubInvite(clubId, query, pageable);
     }
 
     @Transactional

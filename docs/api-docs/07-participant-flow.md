@@ -70,6 +70,7 @@ Aktif room shell pending participant listesini canlı notification WebSocket eve
 |----------|-----------|--------|
 | GET /debates/{id}/participants | Page-based (Pageable) | MongoDB |
 | GET /debates/{id}/participants/me | YOK | PostgreSQL |
+| GET /debates/{id}/participants/invite-search | Page-based (Pageable) | MongoDB user profile + PostgreSQL participant durumu |
 
 **GET /debates/{id}/participants** — Spring Pageable
 - Default: size=50, sort=createdAt,ASC
@@ -77,6 +78,8 @@ Aktif room shell pending participant listesini canlı notification WebSocket eve
 - Response: `Page<ParticipantResponse>`
 
 **GET /debates/{id}/participants/me** — authenticated kullanıcının `status`, `role` ve `side` bilgisini döner. Participant kaydı yoksa `204 No Content` döner.
+
+**GET /debates/{id}/participants/invite-search?query={query}** — yalnız creator veya moderator erişebilir. `query` 2–50 karakter olmalı; aktif ve enabled MongoDB user profile projection'ında username, ad, soyad veya tam ada göre case-insensitive içerik araması yapılır. Sonuçlar `page`, `size` ve `sort` ile sayfalanır; varsayılan sayfa boyutu 20, üst sınır 50'dir. Aynı debate'te participant kaydı olmayan veya durumu `LEFT` olan kullanıcılar listelenir; `JOIN_REQUESTED`, `INVITED`, `ACCEPTED`, `DECLINED` ve `KICKED` durumları çıkarılır. Creator veya requester ile block ilişkisi bulunan kullanıcılar da çıkarılır. Profil verisi Kafka projection'ından geldiği için arama güncelliği event işleme gecikmesine bağlıdır.
 
 ## Error Codes
 
@@ -86,6 +89,7 @@ Tablo endpoint'e özgü domain hatalarını listeler. Invalid body/query/path i�
 |----------|-------------|
 | GET `/debates/{id}/participants` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
 | GET `/debates/{id}/participants/me` | `400 DEBATE_NOT_FOUND`; participant kaydı yoksa hata değil `204 No Content` |
+| GET `/debates/{id}/participants/invite-search` | `400 DEBATE_NOT_FOUND`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `417 INVITATION_NOT_ALLOWED` |
 | POST `/debates/{id}/join` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `403 DEBATE_STATE_INVALID`, `404 DEBATE_CAPACITY_REACHED`, `411 PARTICIPANT_CONFLICT`, `412 PARTICIPANT_KICKED`, `422 CLUB_SCOPE_INVALID` |
 | POST `/debates/{id}/invite` | `400 DEBATE_NOT_FOUND`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `411 PARTICIPANT_CONFLICT`, `412 PARTICIPANT_KICKED`, `417 INVITATION_NOT_ALLOWED` |
 | POST `/debates/{id}/accept` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `410 PARTICIPATION_REQUIRED`, `414 PARTICIPANT_STATE_INVALID` |

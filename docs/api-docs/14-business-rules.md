@@ -17,6 +17,7 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - INVITE_ONLY debate: join → JOIN_REQUESTED → approve → ACCEPTED
 - INVITE_ONLY debate: invite → INVITED → accept/decline
 - CLUB debate: accepted club member join ile ACCEPTED olur; diğer kullanıcılar (club üyesi olmayanlar dahil) JOIN_REQUESTED olur
+- Debate invite search: kaydı olmayan veya `LEFT` participant aday olur; diğer tüm participant durumları ve creator/requester block ilişkileri sonuçtan çıkarılır
 - CREATOR kicklenemez; kendi isteğiyle ayrılabilir ve ayrıldıktan sonra CREATOR rolünü koruyarak LEFT durumuna geçer
 - CREATOR moderator rolünü kaybedemez
 - `maxParticipants` 2–100 aralığındadır (OBSERVER katılımcılar limite dahil değildir)
@@ -35,6 +36,7 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - `PUBLIC` club join işlemi membership'i doğrudan `ACCEPTED` yapar
 - `PRIVATE` club join işlemi `JOIN_REQUESTED` oluşturur
 - Club membership lifecycle'ı ile debate participant lifecycle'ı birbirinden bağımsızdır
+- Club invite search: kaydı olmayan veya `LEFT` membership aday olur; `JOIN_REQUESTED` dahil diğer tüm membership durumları sonuçtan çıkarılır
 - Creator ve accepted moderator club yönetebilir; creator club'ı soft-delete eder ve creator club'tan ayrılamaz
 - User hesabı silindiğinde user-service FK cascade ilgili membership satırlarını siler; Club kaydı açık kalır
 - Club'tan kicked kullanıcı club'ı ve genel debate listelerini okuyabilir; CLUB debate detayını yalnız accepted debate participant ise okuyabilir

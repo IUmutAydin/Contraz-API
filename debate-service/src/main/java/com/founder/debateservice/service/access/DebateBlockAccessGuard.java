@@ -7,6 +7,9 @@ import com.founder.debateservice.repository.mongo.SocialRelationMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Component
 @RequiredArgsConstructor
 public class DebateBlockAccessGuard {
@@ -23,6 +26,12 @@ public class DebateBlockAccessGuard {
         if (isBlockedBetween(requesterId, targetId)) {
             throw new ParticipantException(BusinessErrorCodes.INVITATION_NOT_ALLOWED);
         }
+    }
+
+    public Set<Integer> findBlockedUserIdsForInvite(Integer requesterId, Integer creatorId) {
+        var blockedUserIds = new HashSet<>(socialRelationRepository.findBlockedUserIds(requesterId));
+        blockedUserIds.addAll(socialRelationRepository.findBlockedUserIds(creatorId));
+        return blockedUserIds;
     }
 
     private boolean isBlockedBetween(Integer firstUserId, Integer secondUserId) {
