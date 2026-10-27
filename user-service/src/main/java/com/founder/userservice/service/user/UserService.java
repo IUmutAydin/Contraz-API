@@ -149,9 +149,11 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public Page<UserSearchResponse> searchUsersForClubInvite(Integer clubId, String query, Pageable pageable) {
+    public Page<UserSearchResponse> searchUsersForClubInvite(Integer clubId, Integer requesterId,
+                                                             Integer creatorId, String query, Pageable pageable) {
         return userRepository.searchActiveUsersForClubInvite(
-                        clubId, query.trim(), AccountStatus.ACTIVE, ClubMembershipStatus.LEFT, pageable)
+                        clubId, requesterId, creatorId, query.trim(), AccountStatus.ACTIVE,
+                        ClubMembershipStatus.LEFT, pageable)
                 .map(userMapper::toSearchResponse);
     }
 

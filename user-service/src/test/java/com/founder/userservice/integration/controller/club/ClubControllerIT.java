@@ -10,9 +10,11 @@ import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.club.ClubVisibility;
+import com.founder.userservice.entity.social.BlockRelation;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.repository.club.ClubMembershipRepository;
 import com.founder.userservice.repository.club.ClubRepository;
+import com.founder.userservice.repository.social.BlockRelationRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -38,6 +40,8 @@ class ClubControllerIT extends BaseIT {
     private ClubRepository clubRepository;
     @Autowired
     private ClubMembershipRepository membershipRepository;
+    @Autowired
+    private BlockRelationRepository blockRelationRepository;
 
     @Test
     void createClub_createsCreatorMembershipAndPrivateClubIsReadableByAnotherUser() throws Exception {
@@ -508,8 +512,9 @@ class ClubControllerIT extends BaseIT {
     }
 
     @Test
-    void searchInviteCandidates_excludesEveryMembershipExceptLeft() throws Exception {
+    void searchInviteCandidates_excludesMembershipsAndBlocksInEitherDirection() throws Exception {
         var creator = saveUser("invite-search-creator@example.com", "Club", "Creator");
+        var moderator = saveUser("invite-search-moderator@example.com", "Club", "Moderator");
         var unjoined = saveUser("invite-search-unjoined@example.com", "Invite", "Candidate");
         var left = saveUser("invite-search-left@example.com", "Invite", "Candidate");
         var requested = saveUser("invite-search-requested@example.com", "Invite", "Candidate");
@@ -517,18 +522,27 @@ class ClubControllerIT extends BaseIT {
         var accepted = saveUser("invite-search-accepted@example.com", "Invite", "Candidate");
         var declined = saveUser("invite-search-declined@example.com", "Invite", "Candidate");
         var kicked = saveUser("invite-search-kicked@example.com", "Invite", "Candidate");
+        var blockedByCreator = saveUser("invite-search-blocked-by-creator@example.com", "Invite", "Candidate");
+        var blocksCreator = saveUser("invite-search-blocks-creator@example.com", "Invite", "Candidate");
+        var blockedByModerator = saveUser("invite-search-blocked-by-moderator@example.com", "Invite", "Candidate");
+        var blocksModerator = saveUser("invite-search-blocks-moderator@example.com", "Invite", "Candidate");
         var clubId = createClub(creator, ClubVisibility.PUBLIC);
         var club = clubRepository.findById(clubId).orElseThrow();
 
+        saveMembership(club, moderator, ClubMembershipStatus.ACCEPTED, ClubMembershipRole.MODERATOR);
         saveMembership(club, left, ClubMembershipStatus.LEFT);
         saveMembership(club, requested, ClubMembershipStatus.JOIN_REQUESTED);
         saveMembership(club, invited, ClubMembershipStatus.INVITED);
         saveMembership(club, accepted, ClubMembershipStatus.ACCEPTED);
         saveMembership(club, declined, ClubMembershipStatus.DECLINED);
         saveMembership(club, kicked, ClubMembershipStatus.KICKED);
+        saveBlock(creator, blockedByCreator);
+        saveBlock(blocksCreator, creator);
+        saveBlock(moderator, blockedByModerator);
+        saveBlock(blocksModerator, moderator);
 
         mockMvc.perform(authenticated(get("/clubs/{clubId}/members/invite-search", clubId)
-                        .param("query", "Invite"), creator))
+                        .param("query", "Invite"), moderator))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[*].userId", containsInAnyOrder(unjoined.getId(), left.getId())))
@@ -681,11 +695,23 @@ class ClubControllerIT extends BaseIT {
     }
 
     private void saveMembership(Club club, User user, ClubMembershipStatus status) {
+        saveMembership(club, user, status, ClubMembershipRole.MEMBER);
+    }
+
+    private void saveMembership(Club club, User user, ClubMembershipStatus status,
+                                ClubMembershipRole role) {
         membershipRepository.save(ClubMembership.builder()
                 .club(club)
                 .user(user)
-                .role(ClubMembershipRole.MEMBER)
+                .role(role)
                 .status(status)
+                .build());
+    }
+
+    private void saveBlock(User blocker, User blocked) {
+        blockRelationRepository.save(BlockRelation.builder()
+                .blockerUser(blocker)
+                .blockedUser(blocked)
                 .build());
     }
 

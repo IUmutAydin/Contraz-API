@@ -317,7 +317,8 @@ public class ClubService {
                                                            String query, Pageable pageable) {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
-        return userService.searchUsersForClubInvite(clubId, query, pageable);
+        return userService.searchUsersForClubInvite(
+                clubId, requesterId, club.getCreatorUserId(), query, pageable);
     }
 
     @Transactional

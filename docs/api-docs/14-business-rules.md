@@ -36,7 +36,7 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - `PUBLIC` club join işlemi membership'i doğrudan `ACCEPTED` yapar
 - `PRIVATE` club join işlemi `JOIN_REQUESTED` oluşturur
 - Club membership lifecycle'ı ile debate participant lifecycle'ı birbirinden bağımsızdır
-- Club invite search: kaydı olmayan veya `LEFT` membership aday olur; `JOIN_REQUESTED` dahil diğer tüm membership durumları sonuçtan çıkarılır
+- Club invite search: kaydı olmayan veya `LEFT` membership aday olur; `JOIN_REQUESTED` dahil diğer tüm membership durumları ve aramayı yapan kişi/Club creator'ı ile iki yönlü block ilişkisi bulunan adaylar sonuçtan çıkarılır
 - Creator ve accepted moderator club yönetebilir; creator club'ı soft-delete eder ve creator club'tan ayrılamaz
 - User hesabı silindiğinde user-service FK cascade ilgili membership satırlarını siler; Club kaydı açık kalır
 - Club'tan kicked kullanıcı club'ı ve genel debate listelerini okuyabilir; CLUB debate detayını yalnız accepted debate participant ise okuyabilir

@@ -67,6 +67,16 @@ public interface UserRepository extends JpaRepository<User, Integer> {
                       AND membership.user.id = u.id
                       AND membership.status <> :leftStatus
               )
+              AND NOT EXISTS (
+                    SELECT relation.id FROM BlockRelation relation
+                    WHERE relation.deleted = false
+                      AND (
+                            (relation.blockerUser.id IN (:requesterId, :creatorId)
+                             AND relation.blockedUser.id = u.id)
+                         OR (relation.blockedUser.id IN (:requesterId, :creatorId)
+                             AND relation.blockerUser.id = u.id)
+                      )
+              )
               AND (
                     LOWER(u.userName) LIKE LOWER(CONCAT('%', :query, '%'))
                  OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%'))
@@ -90,6 +100,16 @@ public interface UserRepository extends JpaRepository<User, Integer> {
                       AND membership.user.id = u.id
                       AND membership.status <> :leftStatus
               )
+              AND NOT EXISTS (
+                    SELECT relation.id FROM BlockRelation relation
+                    WHERE relation.deleted = false
+                      AND (
+                            (relation.blockerUser.id IN (:requesterId, :creatorId)
+                             AND relation.blockedUser.id = u.id)
+                         OR (relation.blockedUser.id IN (:requesterId, :creatorId)
+                             AND relation.blockerUser.id = u.id)
+                      )
+              )
               AND (
                     LOWER(u.userName) LIKE LOWER(CONCAT('%', :query, '%'))
                  OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :query, '%'))
@@ -98,6 +118,8 @@ public interface UserRepository extends JpaRepository<User, Integer> {
               )
             """)
     Page<User> searchActiveUsersForClubInvite(@Param("clubId") Integer clubId,
+                                              @Param("requesterId") Integer requesterId,
+                                              @Param("creatorId") Integer creatorId,
                                               @Param("query") String query,
                                               @Param("activeStatus") AccountStatus activeStatus,
                                               @Param("leftStatus") ClubMembershipStatus leftStatus,
