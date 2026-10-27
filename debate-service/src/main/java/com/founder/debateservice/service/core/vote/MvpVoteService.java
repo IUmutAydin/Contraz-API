@@ -5,6 +5,7 @@ import com.founder.debateservice.entity.debate.Debate;
 import com.founder.debateservice.entity.debate.DebateParticipant;
 import com.founder.debateservice.entity.debate.MvpVote;
 import com.founder.debateservice.entity.debate.MvpVoteResult;
+import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.entity.debate.ParticipantStatus;
 import com.founder.debateservice.entity.outbox.EventType;
 import com.founder.debateservice.exception.error.debate.DebateException;
@@ -50,7 +51,9 @@ public class MvpVoteService {
 
         DebateParticipant candidate = participantRepository.findByDebateIdAndUserId(debateId, candidateId)
                 .orElseThrow(() -> new VoteException(BusinessErrorCodes.MVP_CANDIDATE_INELIGIBLE));
-        if (candidate.getStatus() != ParticipantStatus.ACCEPTED) {
+        if (candidate.getStatus() != ParticipantStatus.ACCEPTED
+                || candidate.getSide() == null
+                || candidate.getSide() == ParticipantSide.OBSERVER) {
             throw new VoteException(BusinessErrorCodes.MVP_CANDIDATE_INELIGIBLE);
         }
 

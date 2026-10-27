@@ -6,6 +6,6 @@ import jakarta.validation.constraints.Positive;
 
 public record MvpVoteRequest(
         @NotNull @Positive
-        @Schema(description = "Accepted participant user ID receiving the vote", example = "42")
+        @Schema(description = "Accepted FOR or AGAINST participant user ID receiving the vote", example = "42")
         Integer candidateId
 ) {}

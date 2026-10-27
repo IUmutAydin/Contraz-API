@@ -36,7 +36,7 @@ public enum BusinessErrorCodes {
     VOTING_NOT_OPEN(441, FORBIDDEN, "Voting is not open for this debate"),
     VOTING_STATE_INVALID(442, BAD_REQUEST, "Invalid voting state for this operation"),
     SELF_VOTE_FORBIDDEN(443, BAD_REQUEST, "Participants cannot vote for themselves"),
-    MVP_CANDIDATE_INELIGIBLE(444, BAD_REQUEST, "MVP candidate must be an accepted participant"),
+    MVP_CANDIDATE_INELIGIBLE(444, BAD_REQUEST, "MVP candidate must be an accepted FOR or AGAINST participant"),
     VOICE_PROVIDER_UNAVAILABLE(450, SERVICE_UNAVAILABLE, "Voice provider is unavailable"),
     VOICE_ACTION_FORBIDDEN(451, FORBIDDEN, "You are not allowed to perform this voice action"),
     MODERATION_TARGET_INVALID(470, BAD_REQUEST, "Moderation target is invalid"),
