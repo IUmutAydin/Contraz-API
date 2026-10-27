@@ -216,20 +216,19 @@ class ParticipantServiceTest {
     }
 
     @Test
-    void join_existingJoinRequest_shouldThrowPendingRequestConflict() {
+    void join_existingJoinRequest_returnsCurrentParticipantWithoutRepeatingSideEffects() {
         var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         when(helper.findActiveById(1)).thenReturn(debate);
         var pending = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
                 ParticipantRole.PARTICIPANT, ParticipantStatus.JOIN_REQUESTED);
+        var response = buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "JOIN_REQUESTED");
         when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(pending));
+        when(debateMapper.toParticipantResponse(pending)).thenReturn(response);
 
-        assertThatThrownBy(() -> participantService.join(1, 20))
-                .isInstanceOf(ParticipantException.class)
-                .extracting(exception -> ((ParticipantException) exception).getErrorCode())
-                .isEqualTo(PARTICIPANT_REQUEST_PENDING);
+        assertThat(participantService.join(1, 20)).isEqualTo(response);
 
         verify(participantRepository, never()).save(any(DebateParticipant.class));
-        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper, debateMapper);
+        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper);
     }
 
     @Test

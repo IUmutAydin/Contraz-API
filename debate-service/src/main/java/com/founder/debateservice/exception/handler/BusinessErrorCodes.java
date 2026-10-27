@@ -22,7 +22,6 @@ public enum BusinessErrorCodes {
     OBSERVER_ACTION_FORBIDDEN(415, FORBIDDEN, "Observers cannot perform this action"),
     CREATOR_ROLE_PROTECTED(416, CONFLICT, "Cannot remove creator role"),
     INVITATION_NOT_ALLOWED(417, FORBIDDEN, "User cannot be invited to this debate"),
-    PARTICIPANT_REQUEST_PENDING(418, CONFLICT, "A join request is already pending for this debate"),
     CLUB_NOT_FOUND(420, NOT_FOUND, "Club not found"),
     CLUB_ACCESS_FORBIDDEN(421, FORBIDDEN, "Club access denied"),
     CLUB_SCOPE_INVALID(422, BAD_REQUEST, "Invalid club debate scope"),

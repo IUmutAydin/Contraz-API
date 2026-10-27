@@ -33,7 +33,6 @@ public enum BusinessErrorCodes {
     CLUB_ACCESS_FORBIDDEN(331, FORBIDDEN, "Club access denied"),
     MEMBERSHIP_NOT_FOUND(332, NOT_FOUND, "Club membership not found"),
     MEMBERSHIP_CONFLICT(333, CONFLICT, "Club membership operation is not allowed"),
-    MEMBERSHIP_REQUEST_PENDING(334, CONFLICT, "A membership request is already pending for this club"),
     EMAIL_SEND_FAILED(340, INTERNAL_SERVER_ERROR, "Failed to send email"),
     OUTBOX_PAYLOAD_SERIALIZATION_FAILED(341, INTERNAL_SERVER_ERROR, "Failed to create event payload"),
     MODERATION_REPORT_NOT_FOUND(350, NOT_FOUND, "Moderation report not found"),

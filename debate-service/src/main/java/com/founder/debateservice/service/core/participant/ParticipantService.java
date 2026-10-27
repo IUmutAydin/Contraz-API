@@ -58,7 +58,7 @@ public class ParticipantService {
                 throw new ParticipantException(PARTICIPANT_KICKED);
             }
             if (participant.getStatus() == ParticipantStatus.JOIN_REQUESTED) {
-                throw new ParticipantException(PARTICIPANT_REQUEST_PENDING);
+                return debateMapper.toParticipantResponse(participant);
             }
             if (isActiveStatus(participant.getStatus())) {
                 throw new ParticipantException(PARTICIPANT_CONFLICT);
@@ -331,8 +331,7 @@ public class ParticipantService {
 
     private boolean isActiveStatus(ParticipantStatus status) {
         return status == ParticipantStatus.INVITED
-                || status == ParticipantStatus.ACCEPTED
-                || status == ParticipantStatus.JOIN_REQUESTED;
+                || status == ParticipantStatus.ACCEPTED;
     }
 
     private DebateParticipant lockedParticipant(Integer debateId, Integer userId) {

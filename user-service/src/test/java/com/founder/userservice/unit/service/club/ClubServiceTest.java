@@ -14,7 +14,6 @@ import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.user.AccountStatus;
 import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.club.ClubException;
-import com.founder.userservice.exception.handler.BusinessErrorCodes;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
 import com.founder.userservice.mapper.club.ClubEventMapper;
 import com.founder.userservice.mapper.club.ClubMapper;
@@ -391,17 +390,17 @@ class ClubServiceTest {
     }
 
     @Test
-    void join_existingJoinRequestThrowsPendingRequestConflict() {
+    void join_existingJoinRequestReturnsCurrentMembershipWithoutRepeatingSideEffects() {
+        var membership = membership(MEMBER_ID, ClubMembershipRole.MEMBER, ClubMembershipStatus.JOIN_REQUESTED);
+        var response = ClubMembershipResponse.builder().clubId(CLUB_ID).userId(MEMBER_ID)
+                .role(ClubMembershipRole.MEMBER).status(ClubMembershipStatus.JOIN_REQUESTED).build();
         when(userRepository.findById(MEMBER_ID)).thenReturn(Optional.of(user(MEMBER_ID)));
         when(clubRepository.findByIdAndDeletedFalse(CLUB_ID)).thenReturn(Optional.of(club(ClubVisibility.PRIVATE)));
         when(membershipRepository.findByClubIdAndUserIdForUpdate(CLUB_ID, MEMBER_ID))
-                .thenReturn(Optional.of(membership(MEMBER_ID, ClubMembershipRole.MEMBER,
-                        ClubMembershipStatus.JOIN_REQUESTED)));
+                .thenReturn(Optional.of(membership));
+        when(membershipMapper.toResponse(membership)).thenReturn(response);
 
-        assertThatThrownBy(() -> clubService.join(MEMBER_ID, CLUB_ID))
-                .isInstanceOf(ClubException.class)
-                .extracting(exception -> ((ClubException) exception).getErrorCode())
-                .isEqualTo(BusinessErrorCodes.MEMBERSHIP_REQUEST_PENDING);
+        assertThat(clubService.join(MEMBER_ID, CLUB_ID)).isEqualTo(response);
 
         verify(membershipRepository, never()).save(any(ClubMembership.class));
         verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());

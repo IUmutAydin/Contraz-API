@@ -257,7 +257,7 @@ public class ClubService {
                 throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
             }
             if (membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED) {
-                throw new ClubException(BusinessErrorCodes.MEMBERSHIP_REQUEST_PENDING);
+                return membershipMapper.toResponse(membership);
             }
             if (membership.getStatus() == ClubMembershipStatus.ACCEPTED) {
                 throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
