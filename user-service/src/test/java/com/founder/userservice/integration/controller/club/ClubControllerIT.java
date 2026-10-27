@@ -313,6 +313,13 @@ class ClubControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"));
 
+        mockMvc.perform(authenticated(post("/clubs/{clubId}/join", privateClubId), member))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MEMBERSHIP_REQUEST_PENDING"))
+                .andExpect(jsonPath("$.businessErrorCode").value(334))
+                .andExpect(jsonPath("$.message")
+                        .value("A membership request is already pending for this club"));
+
         mockMvc.perform(authenticated(post("/clubs/{clubId}/members/approve/{userId}", privateClubId, member.getId()), privateCreator))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));

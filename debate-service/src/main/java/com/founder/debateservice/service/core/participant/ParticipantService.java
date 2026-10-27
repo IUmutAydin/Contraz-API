@@ -57,6 +57,9 @@ public class ParticipantService {
             if (participant.getStatus() == ParticipantStatus.KICKED) {
                 throw new ParticipantException(PARTICIPANT_KICKED);
             }
+            if (participant.getStatus() == ParticipantStatus.JOIN_REQUESTED) {
+                throw new ParticipantException(PARTICIPANT_REQUEST_PENDING);
+            }
             if (isActiveStatus(participant.getStatus())) {
                 throw new ParticipantException(PARTICIPANT_CONFLICT);
             }

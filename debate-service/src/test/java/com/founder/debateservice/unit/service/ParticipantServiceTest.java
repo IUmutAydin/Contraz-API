@@ -216,6 +216,23 @@ class ParticipantServiceTest {
     }
 
     @Test
+    void join_existingJoinRequest_shouldThrowPendingRequestConflict() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        var pending = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.JOIN_REQUESTED);
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(pending));
+
+        assertThatThrownBy(() -> participantService.join(1, 20))
+                .isInstanceOf(ParticipantException.class)
+                .extracting(exception -> ((ParticipantException) exception).getErrorCode())
+                .isEqualTo(PARTICIPANT_REQUEST_PENDING);
+
+        verify(participantRepository, never()).save(any(DebateParticipant.class));
+        verifyNoInteractions(userProfileCacheService, eventMapper, outboxHelper, debateMapper);
+    }
+
+    @Test
     void join_kickedUser_rejoin_shouldThrowKickedParticipant() {
         var debate = buildDebate(1, 10, DebateVisibility.PUBLIC, 10);
         when(helper.findActiveById(1)).thenReturn(debate);

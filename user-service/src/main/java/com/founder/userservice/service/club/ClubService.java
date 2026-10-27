@@ -256,8 +256,10 @@ public class ClubService {
             if (membership.getStatus() == ClubMembershipStatus.KICKED) {
                 throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
             }
-            if (membership.getStatus() == ClubMembershipStatus.ACCEPTED
-                    || membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED) {
+            if (membership.getStatus() == ClubMembershipStatus.JOIN_REQUESTED) {
+                throw new ClubException(BusinessErrorCodes.MEMBERSHIP_REQUEST_PENDING);
+            }
+            if (membership.getStatus() == ClubMembershipStatus.ACCEPTED) {
                 throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
             }
             membership.setStatus(status);

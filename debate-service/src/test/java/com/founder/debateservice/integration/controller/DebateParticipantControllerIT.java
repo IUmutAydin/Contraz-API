@@ -137,6 +137,17 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("JOIN_REQUESTED"))
                 .andExpect(jsonPath("$.side").value("OBSERVER"));
+
+        mockMvc.perform(post("/debates/101/join")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PARTICIPANT_REQUEST_PENDING"))
+                .andExpect(jsonPath("$.businessErrorCode").value(418))
+                .andExpect(jsonPath("$.message")
+                        .value("A join request is already pending for this debate"));
     }
 
     @Test
