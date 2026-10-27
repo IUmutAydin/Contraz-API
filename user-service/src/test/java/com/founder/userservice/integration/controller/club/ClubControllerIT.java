@@ -16,6 +16,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -355,6 +359,54 @@ class ClubControllerIT extends BaseIT {
         mockMvc.perform(authenticated(post("/clubs/{clubId}/join", clubId), target))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void invite_sameTargetConcurrently_keepsUniqueMembershipAndSingleEvent() throws Exception {
+        var creator = saveUser("concurrent-invite-owner@example.com", "Concurrent", "Owner");
+        var target = saveUser("concurrent-invite-target@example.com", "Concurrent", "Target");
+        var clubId = createClub(creator, ClubVisibility.PUBLIC);
+        var body = toJson(new ClubMemberInviteRequest(target.getId()));
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return mockMvc.perform(authenticated(post("/clubs/{clubId}/members/invite", clubId), creator)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                        .andReturn().getResponse().getStatus();
+            });
+            var second = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return mockMvc.perform(authenticated(post("/clubs/{clubId}/members/invite", clubId), creator)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                        .andReturn().getResponse().getStatus();
+            });
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int firstStatus = first.get(10, TimeUnit.SECONDS);
+            int secondStatus = second.get(10, TimeUnit.SECONDS);
+            assertThat(firstStatus).isIn(200, 409);
+            assertThat(secondStatus).isIn(200, 409);
+            assertThat(firstStatus == 200 || secondStatus == 200).isTrue();
+        }
+
+        assertThat(membershipRepository.findByClubIdAndUserId(clubId, target.getId()))
+                .get()
+                .extracting(membership -> membership.getStatus())
+                .isEqualTo(ClubMembershipStatus.INVITED);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM club_memberships WHERE club_id = ? AND user_id = ?",
+                Integer.class, clubId, target.getId())).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = ? AND payload_type LIKE '%ClubMemberInvitedEvent%'",
+                Integer.class, String.valueOf(clubId))).isEqualTo(1);
     }
 
     @Test

@@ -19,6 +19,7 @@ import com.founder.debateservice.kafka.outbox.OutboxHelper;
 import com.founder.debateservice.mapper.event.EventMapper;
 import com.founder.debateservice.repository.debate.DebateOutcomeRepository;
 import com.founder.debateservice.repository.debate.DebateParticipantRepository;
+import com.founder.debateservice.repository.debate.DebateRepository;
 import com.founder.debateservice.repository.debate.MvpVoteRepository;
 import com.founder.debateservice.service.core.DebateServiceHelper;
 import com.founder.debateservice.service.core.vote.MvpVoteService;
@@ -52,10 +53,10 @@ class MvpVoteServiceTest {
     @Mock private MvpVoteRepository mvpVoteRepository;
     @Mock private DebateParticipantRepository participantRepository;
     @Mock private DebateOutcomeRepository outcomeRepository;
+    @Mock private DebateRepository debateRepository;
     @Mock private EventMapper eventMapper;
     @Mock private OutboxHelper outboxHelper;
     @Mock private DebateServiceHelper helper;
-
     @InjectMocks private MvpVoteService service;
 
     @Test
@@ -65,7 +66,7 @@ class MvpVoteServiceTest {
         var candidate = participant(1, 20, ParticipantStatus.ACCEPTED);
         var event = new MvpVoteCastEvent(1, 1, 10, 20, null);
         stubValidVote(debate, voter, candidate);
-        when(mvpVoteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.empty());
+        when(mvpVoteRepository.findByDebateIdAndVoterIdForUpdate(1, 10)).thenReturn(Optional.empty());
         when(eventMapper.toMvpVoteCastEvent(any(MvpVote.class), isNull())).thenReturn(event);
 
         service.castVote(1, 10, new MvpVoteRequest(20));
@@ -91,7 +92,7 @@ class MvpVoteServiceTest {
                 .build();
         var event = new MvpVoteCastEvent(1, 1, 10, 30, 20);
         stubValidVote(debate, voter, candidate);
-        when(mvpVoteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.of(existingVote));
+        when(mvpVoteRepository.findByDebateIdAndVoterIdForUpdate(1, 10)).thenReturn(Optional.of(existingVote));
         when(eventMapper.toMvpVoteCastEvent(existingVote, 20)).thenReturn(event);
 
         service.castVote(1, 10, new MvpVoteRequest(30));
@@ -102,10 +103,25 @@ class MvpVoteServiceTest {
     }
 
     @Test
+    void castVote_sameCandidate_shouldNotPublishDuplicateEvent() {
+        var debate = liveDebate(1);
+        var voter = participant(1, 10, ParticipantStatus.ACCEPTED);
+        var candidate = participant(1, 20, ParticipantStatus.ACCEPTED);
+        var existingVote = MvpVote.builder().id(1).debate(debate).voterId(10).candidateId(20).build();
+        stubValidVote(debate, voter, candidate);
+        when(mvpVoteRepository.findByDebateIdAndVoterIdForUpdate(1, 10)).thenReturn(Optional.of(existingVote));
+
+        service.castVote(1, 10, new MvpVoteRequest(20));
+
+        verify(mvpVoteRepository, never()).save(any());
+        verifyNoInteractions(eventMapper, outboxHelper);
+    }
+
+    @Test
     void castVote_selfCandidate_shouldRejectVote() {
         var debate = liveDebate(1);
         var voter = participant(1, 10, ParticipantStatus.ACCEPTED);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         when(helper.requireAcceptedParticipant(1, 10)).thenReturn(voter);
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(10)))
@@ -132,7 +148,7 @@ class MvpVoteServiceTest {
     void castVote_candidateNotFound_shouldRejectMvpVote() {
         var debate = liveDebate(1);
         var voter = participant(1, 10, ParticipantStatus.ACCEPTED);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         when(helper.requireAcceptedParticipant(1, 10)).thenReturn(voter);
         when(participantRepository.findByDebateIdAndUserId(1, 20)).thenReturn(Optional.empty());
 
@@ -145,7 +161,7 @@ class MvpVoteServiceTest {
 
     @Test
     void castVote_debateNotFound_shouldRejectVote() {
-        when(helper.findActiveById(99)).thenThrow(new DebateException(DEBATE_NOT_FOUND));
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(99)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.castVote(99, 10, new MvpVoteRequest(20)))
                 .isInstanceOf(DebateException.class);
@@ -156,7 +172,7 @@ class MvpVoteServiceTest {
     @Test
     void castVote_notLiveDebate_shouldRejectVote() {
         var debate = liveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).checkLiveStatus(debate);
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
@@ -168,7 +184,7 @@ class MvpVoteServiceTest {
     @Test
     void castVote_votingNotOpen_shouldRejectVote() {
         var debate = liveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         doThrow(new VoteException(VOTING_NOT_OPEN)).when(helper).checkVoteOpen(debate);
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
@@ -180,7 +196,7 @@ class MvpVoteServiceTest {
     @Test
     void castVote_voterNotAccepted_shouldRejectVote() {
         var debate = liveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         when(helper.requireAcceptedParticipant(1, 10)).thenThrow(new ParticipantException(PARTICIPATION_REQUIRED));
 
         assertThatThrownBy(() -> service.castVote(1, 10, new MvpVoteRequest(20)))
@@ -216,7 +232,7 @@ class MvpVoteServiceTest {
     }
 
     private void stubValidVote(Debate debate, DebateParticipant voter, DebateParticipant candidate) {
-        when(helper.findActiveById(debate.getId())).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(debate.getId())).thenReturn(Optional.of(debate));
         when(helper.requireAcceptedParticipant(debate.getId(), voter.getUserId())).thenReturn(voter);
         when(participantRepository.findByDebateIdAndUserId(debate.getId(), candidate.getUserId()))
                 .thenReturn(Optional.of(candidate));

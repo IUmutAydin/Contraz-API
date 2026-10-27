@@ -16,6 +16,10 @@ import java.util.Optional;
 public interface DebateRepository extends JpaRepository<Debate, Integer> {
     Optional<Debate> findByIdAndDeletedFalse(Integer id);
 
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT d FROM Debate d WHERE d.id = :id AND d.deleted = false")
+    Optional<Debate> findByIdAndDeletedFalseForVoteCast(@Param("id") Integer id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT d FROM Debate d WHERE d.id = :id AND d.deleted = false")
     Optional<Debate> findByIdAndDeletedFalseForUpdate(@Param("id") Integer id);

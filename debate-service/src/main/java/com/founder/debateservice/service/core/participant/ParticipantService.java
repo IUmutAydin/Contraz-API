@@ -51,7 +51,7 @@ public class ParticipantService {
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
         helper.checkJoinableStatus(debate);
 
-        var existing = participantRepository.findByDebateIdAndUserId(debateId, userId);
+        var existing = participantRepository.findByDebateIdAndUserIdForUpdate(debateId, userId);
         if (existing.isPresent()) {
             var participant = existing.get();
             if (participant.getStatus() == ParticipantStatus.KICKED) {
@@ -87,17 +87,23 @@ public class ParticipantService {
         blockAccessGuard.ensureInviteAllowed(request.userId(), inviterId);
         helper.checkCreatorOrModerator(debate, inviterId);
 
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, request.userId())
-                .orElseGet(() -> DebateParticipant.builder()
-                        .debate(debate)
-                        .userId(request.userId())
-                        .build());
-        if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
-            throw new ParticipantException(PARTICIPANT_CONFLICT);
+        var existing = participantRepository.findByDebateIdAndUserIdForUpdate(debateId, request.userId());
+        if (existing.isPresent()) {
+            var current = existing.get();
+            if (current.getStatus() == ParticipantStatus.ACCEPTED) {
+                throw new ParticipantException(PARTICIPANT_CONFLICT);
+            }
+            if (current.getStatus() == ParticipantStatus.KICKED) {
+                throw new ParticipantException(PARTICIPANT_KICKED);
+            }
+            if (current.getStatus() == ParticipantStatus.INVITED) {
+                return debateMapper.toParticipantResponse(current);
+            }
         }
-        if (participant.getStatus() == ParticipantStatus.KICKED) {
-            throw new ParticipantException(PARTICIPANT_KICKED);
-        }
+        var participant = existing.orElseGet(() -> DebateParticipant.builder()
+                .debate(debate)
+                .userId(request.userId())
+                .build());
         participant.setSide(ParticipantSide.OBSERVER);
         participant.setRole(ParticipantRole.PARTICIPANT);
         participant.setStatus(ParticipantStatus.INVITED);
@@ -111,8 +117,7 @@ public class ParticipantService {
 
     @Transactional
     public ParticipantResponse accept(Integer debateId, Integer userId) {
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() != ParticipantStatus.INVITED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
@@ -132,8 +137,7 @@ public class ParticipantService {
         var debate = helper.findActiveById(debateId);
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
         helper.checkCreatorOrModerator(debate, approverId);
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() != ParticipantStatus.JOIN_REQUESTED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
@@ -148,8 +152,10 @@ public class ParticipantService {
 
     @Transactional
     public void decline(Integer debateId, Integer userId) {
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
+        if (participant.getStatus() != ParticipantStatus.INVITED) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
         participant.setStatus(ParticipantStatus.DECLINED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_DECLINED,
@@ -167,8 +173,7 @@ public class ParticipantService {
             return;
         }
 
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() == ParticipantStatus.LEFT || participant.getStatus() == ParticipantStatus.KICKED) {
             return;
         }
@@ -187,10 +192,12 @@ public class ParticipantService {
     public void kick(Integer debateId, Integer userId, Integer moderatorId) {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, moderatorId);
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
         if (participant.getRole() == ParticipantRole.CREATOR) {
             throw new ParticipantException(CREATOR_ROLE_PROTECTED);
+        }
+        if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
+            throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         participant.setStatus(ParticipantStatus.KICKED);
         if (participant.getRole() == ParticipantRole.MODERATOR) {
@@ -208,8 +215,7 @@ public class ParticipantService {
     public void unkickParticipant(Integer debateId, Integer userId, Integer moderatorId) {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, moderatorId);
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() != ParticipantStatus.KICKED) {
             throw new ParticipantException(PARTICIPANT_NOT_KICKED);
         }
@@ -225,10 +231,12 @@ public class ParticipantService {
     public ParticipantResponse assignModerator(Integer debateId, Integer userId, Integer assignerId) {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, assignerId);
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
+        }
+        if (participant.getRole() == ParticipantRole.MODERATOR) {
+            return debateMapper.toParticipantResponse(participant);
         }
         participant.setRole(ParticipantRole.MODERATOR);
         participantRepository.save(participant);
@@ -243,9 +251,9 @@ public class ParticipantService {
     public ParticipantResponse removeModerator(Integer debateId, Integer userId, Integer removerId) {
         var debate = helper.findActiveById(debateId);
         helper.checkOwnership(debate, removerId);
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
-        if (participant.getRole() != ParticipantRole.MODERATOR) {
+        var participant = lockedParticipant(debateId, userId);
+        if (participant.getStatus() != ParticipantStatus.ACCEPTED
+                || participant.getRole() != ParticipantRole.MODERATOR) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
         participant.setRole(ParticipantRole.PARTICIPANT);
@@ -262,8 +270,7 @@ public class ParticipantService {
         var debate = debateRepository.findByIdAndDeletedFalseForUpdate(debateId)
                 .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
         helper.checkCreatorOrModerator(debate, changerId);
-        var participant = participantRepository.findByDebateIdAndUserId(debateId, userId)
-                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+        var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() != ParticipantStatus.ACCEPTED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
@@ -324,4 +331,10 @@ public class ParticipantService {
                 || status == ParticipantStatus.ACCEPTED
                 || status == ParticipantStatus.JOIN_REQUESTED;
     }
+
+    private DebateParticipant lockedParticipant(Integer debateId, Integer userId) {
+        return participantRepository.findByDebateIdAndUserIdForUpdate(debateId, userId)
+                .orElseThrow(() -> new ParticipantException(PARTICIPATION_REQUIRED));
+    }
+
 }

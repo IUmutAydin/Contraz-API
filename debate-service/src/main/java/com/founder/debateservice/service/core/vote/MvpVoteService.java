@@ -7,12 +7,14 @@ import com.founder.debateservice.entity.debate.MvpVote;
 import com.founder.debateservice.entity.debate.MvpVoteResult;
 import com.founder.debateservice.entity.debate.ParticipantStatus;
 import com.founder.debateservice.entity.outbox.EventType;
+import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.exception.error.vote.VoteException;
 import com.founder.debateservice.exception.handler.BusinessErrorCodes;
 import com.founder.debateservice.kafka.outbox.OutboxHelper;
 import com.founder.debateservice.mapper.event.EventMapper;
 import com.founder.debateservice.repository.debate.DebateOutcomeRepository;
 import com.founder.debateservice.repository.debate.DebateParticipantRepository;
+import com.founder.debateservice.repository.debate.DebateRepository;
 import com.founder.debateservice.repository.debate.MvpVoteRepository;
 import com.founder.debateservice.service.core.DebateServiceHelper;
 import lombok.RequiredArgsConstructor;
@@ -28,13 +30,15 @@ public class MvpVoteService {
     private final MvpVoteRepository mvpVoteRepository;
     private final DebateParticipantRepository participantRepository;
     private final DebateOutcomeRepository outcomeRepository;
+    private final DebateRepository debateRepository;
     private final EventMapper eventMapper;
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
 
     @Transactional
     public void castVote(Integer debateId, Integer voterId, MvpVoteRequest request) {
-        Debate debate = helper.findActiveById(debateId);
+        Debate debate = debateRepository.findByIdAndDeletedFalseForVoteCast(debateId)
+                .orElseThrow(() -> new DebateException(BusinessErrorCodes.DEBATE_NOT_FOUND));
         helper.checkLiveStatus(debate);
         helper.checkVoteOpen(debate);
 
@@ -50,9 +54,12 @@ public class MvpVoteService {
             throw new VoteException(BusinessErrorCodes.MVP_CANDIDATE_INELIGIBLE);
         }
 
-        var existingVote = mvpVoteRepository.findByDebateIdAndVoterId(debateId, voterId);
+        var existingVote = mvpVoteRepository.findByDebateIdAndVoterIdForUpdate(debateId, voterId);
         if (existingVote.isPresent()) {
             var vote = existingVote.get();
+            if (vote.getCandidateId().equals(candidateId)) {
+                return;
+            }
             Integer previousCandidateId = vote.getCandidateId();
             vote.setCandidateId(candidateId);
             mvpVoteRepository.save(vote);
@@ -79,4 +86,5 @@ public class MvpVoteService {
         }
         return outcome.getMvpVotes();
     }
+
 }

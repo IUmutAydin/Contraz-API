@@ -12,6 +12,9 @@ import org.springframework.http.MediaType;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -155,6 +158,38 @@ class DebateParticipantControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INVITED"))
                 .andExpect(jsonPath("$.role").value("PARTICIPANT"));
+    }
+
+    @Test
+    void invite_sameTargetConcurrently_keepsUniqueParticipantAndSingleEvent() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (900, 'Concurrent Participant Invite', 1, 'DRAFT', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())
+                """);
+        seedMongoSession(900, "Concurrent Participant Invite", "DRAFT", "PUBLIC");
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> inviteWhenReady(900, ready, start));
+            var second = executor.submit(() -> inviteWhenReady(900, ready, start));
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int firstStatus = first.get(10, TimeUnit.SECONDS);
+            int secondStatus = second.get(10, TimeUnit.SECONDS);
+            assertThat(firstStatus).isIn(200, 409);
+            assertThat(secondStatus).isIn(200, 409);
+            assertThat(firstStatus == 200 || secondStatus == 200).isTrue();
+        }
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_participants WHERE debate_id = 900 AND user_id = 3", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '900' AND payload_type LIKE '%ParticipantInvitedEvent%'",
+                Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -832,5 +867,20 @@ class DebateParticipantControllerIT extends BaseIT {
                 .tags(List.of())
                 .deleted(false)
                 .build());
+    }
+
+    private int inviteWhenReady(Integer debateId, CountDownLatch ready, CountDownLatch start) throws Exception {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent participant invite start timed out");
+        }
+        return mockMvc.perform(post("/debates/{debateId}/invite", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 3}"))
+                .andReturn().getResponse().getStatus();
     }
 }

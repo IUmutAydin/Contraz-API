@@ -250,7 +250,7 @@ public class ClubService {
         boolean creator = club.getCreatorUserId().equals(userId);
         ClubMembershipStatus status = resolveJoinStatus(club, creator);
         User user = user(userId);
-        var existing = membershipRepository.findByClubIdAndUserId(clubId, userId);
+        var existing = membershipRepository.findByClubIdAndUserIdForUpdate(clubId, userId);
         if (existing.isPresent()) {
             var membership = existing.get();
             if (membership.getStatus() == ClubMembershipStatus.KICKED) {
@@ -281,7 +281,7 @@ public class ClubService {
         if (request.userId().equals(club.getCreatorUserId())) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
-        ClubMembership membership = membershipRepository.findByClubIdAndUserId(clubId, request.userId()).orElse(null);
+        ClubMembership membership = membershipRepository.findByClubIdAndUserIdForUpdate(clubId, request.userId()).orElse(null);
         if (membership == null) {
             membership = ClubMembership.builder()
                     .club(club)
@@ -291,9 +291,11 @@ public class ClubService {
                     .build();
         } else {
             if (membership.getStatus() == ClubMembershipStatus.ACCEPTED
-                    || membership.getStatus() == ClubMembershipStatus.INVITED
                     || membership.getStatus() == ClubMembershipStatus.KICKED) {
-            throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
+                throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
+            }
+            if (membership.getStatus() == ClubMembershipStatus.INVITED) {
+                return membershipMapper.toResponse(membership);
             }
             membership.setRole(ClubMembershipRole.MEMBER);
             membership.setStatus(ClubMembershipStatus.INVITED);
@@ -307,7 +309,7 @@ public class ClubService {
 
     @Transactional
     public ClubMembershipResponse accept(Integer clubId, Integer userId) {
-        ClubMembership membership = membership(clubId, userId);
+        ClubMembership membership = lockedMembership(clubId, userId);
         if (membership.getStatus() != ClubMembershipStatus.INVITED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -326,7 +328,7 @@ public class ClubService {
     public ClubMembershipResponse approve(Integer clubId, Integer targetUserId, Integer approverId) {
         Club club = activeClub(clubId);
         requireManager(club, approverId);
-        ClubMembership membership = membership(clubId, targetUserId);
+        ClubMembership membership = lockedMembership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.JOIN_REQUESTED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -342,7 +344,7 @@ public class ClubService {
 
     @Transactional
     public void decline(Integer clubId, Integer userId) {
-        ClubMembership membership = membership(clubId, userId);
+        ClubMembership membership = lockedMembership(clubId, userId);
         if (membership.getStatus() != ClubMembershipStatus.INVITED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -365,7 +367,7 @@ public class ClubService {
         if (club.getCreatorUserId().equals(userId)) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
-        ClubMembership membership = membership(clubId, userId);
+        ClubMembership membership = lockedMembership(clubId, userId);
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -384,7 +386,7 @@ public class ClubService {
         if (club.getCreatorUserId().equals(targetUserId)) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
-        ClubMembership membership = membership(clubId, targetUserId);
+        ClubMembership membership = lockedMembership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -401,7 +403,7 @@ public class ClubService {
     public void unkick(Integer requesterId, Integer clubId, Integer targetUserId) {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
-        ClubMembership membership = membership(clubId, targetUserId);
+        ClubMembership membership = lockedMembership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.KICKED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
@@ -421,7 +423,7 @@ public class ClubService {
         if (club.getCreatorUserId().equals(targetUserId)) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
         }
-        ClubMembership membership = membership(clubId, targetUserId);
+        ClubMembership membership = lockedMembership(clubId, targetUserId);
         if (membership.getStatus() != ClubMembershipStatus.ACCEPTED
                 || membership.getRole() == ClubMembershipRole.MODERATOR) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
@@ -438,7 +440,7 @@ public class ClubService {
     public void removeModerator(Integer requesterId, Integer clubId, Integer targetUserId) {
         Club club = activeClub(clubId);
         requireManager(club, requesterId);
-        ClubMembership membership = membership(clubId, targetUserId);
+        ClubMembership membership = lockedMembership(clubId, targetUserId);
         if (membership.getRole() != ClubMembershipRole.MODERATOR
                 || membership.getStatus() != ClubMembershipStatus.ACCEPTED) {
             throw new ClubException(BusinessErrorCodes.MEMBERSHIP_CONFLICT);
@@ -553,8 +555,8 @@ public class ClubService {
                 .orElseThrow(() -> new ClubException(BusinessErrorCodes.CLUB_NOT_FOUND));
     }
 
-    private ClubMembership membership(Integer clubId, Integer userId) {
-        return membershipRepository.findByClubIdAndUserId(clubId, userId)
+    private ClubMembership lockedMembership(Integer clubId, Integer userId) {
+        return membershipRepository.findByClubIdAndUserIdForUpdate(clubId, userId)
                 .orElseThrow(() -> new ClubException(BusinessErrorCodes.MEMBERSHIP_NOT_FOUND));
     }
 

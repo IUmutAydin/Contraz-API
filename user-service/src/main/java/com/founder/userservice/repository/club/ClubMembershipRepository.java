@@ -5,10 +5,12 @@ import com.founder.userservice.entity.club.ClubMembership;
 import com.founder.userservice.entity.club.ClubMembershipRole;
 import com.founder.userservice.entity.club.ClubMembershipStatus;
 import com.founder.userservice.entity.user.AccountStatus;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.Tuple;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +21,11 @@ import java.util.Optional;
 public interface ClubMembershipRepository extends JpaRepository<ClubMembership, Integer> {
 
     Optional<ClubMembership> findByClubIdAndUserId(Integer clubId, Integer userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select membership from ClubMembership membership where membership.club.id = :clubId and membership.user.id = :userId")
+    Optional<ClubMembership> findByClubIdAndUserIdForUpdate(@Param("clubId") Integer clubId,
+                                                            @Param("userId") Integer userId);
 
     Optional<ClubMembership> findByClubIdAndUserIdAndDeletedFalse(Integer clubId, Integer userId);
 

@@ -70,10 +70,10 @@ class VoteServiceTest {
     @Test
     void castVote_observerFirstVote_shouldCreateVote() {
         var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         var participant = buildObserver(1, 10, ParticipantStatus.ACCEPTED);
         when(helper.requireAcceptedObserver(1, 10)).thenReturn(participant);
-        when(voteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.empty());
+        when(voteRepository.findByDebateIdAndVoterIdForUpdate(1, 10)).thenReturn(Optional.empty());
         when(voteRepository.save(any())).thenAnswer(inv -> {
             var v = inv.getArgument(0, Vote.class);
             ReflectionTestUtils.setField(v, "id", 1);
@@ -91,11 +91,11 @@ class VoteServiceTest {
     @Test
     void castVote_changeVote_shouldUpdateSide() {
         var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         var participant = buildObserver(1, 10, ParticipantStatus.ACCEPTED);
         when(helper.requireAcceptedObserver(1, 10)).thenReturn(participant);
         var existingVote = Vote.builder().id(1).debate(debate).voterId(10).side(ParticipantSide.FOR).build();
-        when(voteRepository.findByDebateIdAndVoterId(1, 10)).thenReturn(Optional.of(existingVote));
+        when(voteRepository.findByDebateIdAndVoterIdForUpdate(1, 10)).thenReturn(Optional.of(existingVote));
         when(voteRepository.save(any())).thenReturn(existingVote);
         when(eventMapper.toVoteCastEvent(any(Vote.class), eq("FOR"))).thenReturn(mock(com.founder.debateservice.event.vote.VoteCastEvent.class));
 
@@ -106,10 +106,24 @@ class VoteServiceTest {
     }
 
     @Test
+    void castVote_sameSide_shouldNotPublishDuplicateEvent() {
+        var debate = buildLiveDebate(1);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
+        when(helper.requireAcceptedObserver(1, 10)).thenReturn(buildObserver(1, 10, ParticipantStatus.ACCEPTED));
+        var existingVote = Vote.builder().id(1).debate(debate).voterId(10).side(ParticipantSide.FOR).build();
+        when(voteRepository.findByDebateIdAndVoterIdForUpdate(1, 10)).thenReturn(Optional.of(existingVote));
+
+        voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR));
+
+        verify(voteRepository, never()).save(any());
+        verifyNoInteractions(eventMapper, outboxHelper);
+    }
+
+    @Test
     void castVote_notLiveDebate_shouldThrowDebateNotLive() {
         var debate = Debate.builder().id(1).creatorId(1).title("d")
                 .status(DebateStatus.DRAFT).build();
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         doThrow(new DebateException(DEBATE_NOT_LIVE)).when(helper).checkLiveStatus(debate);
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
@@ -121,7 +135,7 @@ class VoteServiceTest {
     @Test
     void castVote_votingNotOpen_shouldThrowVotingNotOpen() {
         var debate = buildLiveDebateVoteClosed(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         doThrow(new VoteException(VOTING_NOT_OPEN)).when(helper).checkVoteOpen(debate);
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
@@ -132,7 +146,7 @@ class VoteServiceTest {
 
     @Test
     void castVote_debateNotFound_shouldThrowDebateNotFound() {
-        when(helper.findActiveById(99)).thenThrow(new DebateException(DEBATE_NOT_FOUND));
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(99)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> voteService.castVote(99, 10, new VoteRequest(ParticipantSide.FOR)))
                 .isInstanceOf(DebateException.class);
@@ -141,7 +155,7 @@ class VoteServiceTest {
     @Test
     void castVote_notParticipant_shouldThrowNotParticipant() {
         var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         when(helper.requireAcceptedObserver(1, 10)).thenThrow(new ParticipantException(PARTICIPATION_REQUIRED));
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
@@ -151,7 +165,7 @@ class VoteServiceTest {
     @Test
     void castVote_nonObserver_shouldThrowOnlyObserverCanVote() {
         var debate = buildLiveDebate(1);
-        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.findByIdAndDeletedFalseForVoteCast(1)).thenReturn(Optional.of(debate));
         when(helper.requireAcceptedObserver(1, 10)).thenThrow(new VoteException(OBSERVER_SIDE_REQUIRED));
 
         assertThatThrownBy(() -> voteService.castVote(1, 10, new VoteRequest(ParticipantSide.FOR)))
@@ -259,7 +273,6 @@ class VoteServiceTest {
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
         verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
                 eq(com.founder.debateservice.entity.outbox.EventType.VOTE_CLOSED), any());
-        verify(mvpVoteCacheService, never()).getCachedMvpVotes(anyInt());
     }
 
     @Test
@@ -268,10 +281,10 @@ class VoteServiceTest {
         var mvpResults = List.of(MvpVoteResult.builder().userId(20).voteCount(10).build());
         when(helper.findActiveById(1)).thenReturn(debate);
         when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
-        when(mvpVoteRepository.existsByDebateId(1)).thenReturn(true);
-        when(mvpVoteCacheService.getCachedMvpVotes(1)).thenReturn(mvpResults);
         when(voteCacheService.getCachedVoteCounts(1)).thenReturn(VoteCountResponse.builder()
                 .forVotes(4).againstVotes(2).totalVotes(6).build());
+        when(mvpVoteRepository.existsByDebateId(1)).thenReturn(true);
+        when(mvpVoteCacheService.getCachedMvpVotes(1)).thenReturn(mvpResults);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         voteService.closeVote(1, 1);
@@ -304,7 +317,6 @@ class VoteServiceTest {
         var debate = buildLiveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
         when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
-        when(voteCacheService.getCachedVoteCounts(1)).thenReturn(null);
         when(mvpVoteRepository.existsByDebateId(1)).thenReturn(true);
         when(mvpVoteCacheService.getCachedMvpVotes(1)).thenReturn(null);
 

@@ -6,6 +6,7 @@ import com.founder.debateservice.entity.debate.*;
 import com.founder.debateservice.entity.outbox.EventType;
 import com.founder.debateservice.event.vote.VoteClosedEvent;
 import com.founder.debateservice.event.vote.VoteOpenedEvent;
+import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.exception.error.vote.VoteException;
 import com.founder.debateservice.exception.handler.BusinessErrorCodes;
 import com.founder.debateservice.mapper.event.EventMapper;
@@ -40,14 +41,18 @@ public class VoteService {
 
     @Transactional
     public void castVote(Integer debateId, Integer voterId, VoteRequest request) {
-        var debate = helper.findActiveById(debateId);
+        var debate = debateRepository.findByIdAndDeletedFalseForVoteCast(debateId)
+                .orElseThrow(() -> new DebateException(BusinessErrorCodes.DEBATE_NOT_FOUND));
         helper.checkLiveStatus(debate);
         helper.checkVoteOpen(debate);
         helper.requireAcceptedObserver(debateId, voterId);
 
-        var existingVote = voteRepository.findByDebateIdAndVoterId(debateId, voterId);
+        var existingVote = voteRepository.findByDebateIdAndVoterIdForUpdate(debateId, voterId);
         if (existingVote.isPresent()) {
             var vote = existingVote.get();
+            if (vote.getSide() == request.side()) {
+                return;
+            }
             String previousSide = vote.getSide().name();
             vote.setSide(request.side());
             voteRepository.save(vote);

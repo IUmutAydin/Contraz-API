@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -41,6 +44,80 @@ class DebateVoteControllerIT extends BaseIT {
                 "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%VoteCastEvent'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
+    }
+
+    @Test
+    void castVote_sameObserverConcurrently_keepsUniqueVoteAndSingleEvent() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (322, 'Concurrent Vote', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (415, 322, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(322, "Concurrent Vote", "LIVE", "PUBLIC");
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> castVoteWhenReady(ready, start));
+            var second = executor.submit(() -> castVoteWhenReady(ready, start));
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int firstStatus = first.get(10, TimeUnit.SECONDS);
+            int secondStatus = second.get(10, TimeUnit.SECONDS);
+            assertThat(firstStatus).isIn(200, 409);
+            assertThat(secondStatus).isIn(200, 409);
+            assertThat(firstStatus == 200 || secondStatus == 200).isTrue();
+        }
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM votes WHERE debate_id = 322 AND voter_id = 2", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '322' AND payload_type LIKE '%VoteCastEvent%'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void castVote_racingCloseVote_persistsOnlyAllowedVoteTransition() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (323, 'Vote Close Race', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (416, 323, 2, 'OBSERVER', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(323, "Vote Close Race", "LIVE", "PUBLIC");
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        int castStatus;
+        int voteCount;
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var cast = executor.submit(() -> castVoteWhenReady(323, ready, start));
+            var close = executor.submit(() -> closeVoteWhenReady(323, ready, start));
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            castStatus = cast.get(10, TimeUnit.SECONDS);
+            assertThat(castStatus).isIn(200, 403);
+            assertThat(close.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+
+            voteCount = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM votes WHERE debate_id = 323", Integer.class);
+            assertThat(voteCount).isEqualTo(castStatus == 200 ? 1 : 0);
+        }
+
+        var outcomeVoteCount = jdbcTemplate.queryForObject(
+                "SELECT total_votes_cast FROM debate_outcomes WHERE debate_id = 323", Integer.class);
+        assertThat(outcomeVoteCount).isBetween(0, voteCount);
     }
 
     @Test
@@ -241,6 +318,44 @@ class DebateVoteControllerIT extends BaseIT {
         var totalVotes = jdbcTemplate.queryForObject(
                 "SELECT total_votes_cast FROM debate_outcomes WHERE debate_id = 320", Integer.class);
         assertThat(totalVotes).isEqualTo(0);
+    }
+
+    @Test
+    void castMvpVote_sameVoterConcurrently_keepsUniqueVoteAndSingleEvent() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (324, 'Concurrent MVP Vote', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (417, 324, 2, 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW()),
+                       (418, 324, 3, 'AGAINST', 'PARTICIPANT', 'ACCEPTED', NOW())
+                """);
+        seedMongoSession(324, "Concurrent MVP Vote", "LIVE", "PUBLIC");
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> castMvpVoteWhenReady(324, ready, start));
+            var second = executor.submit(() -> castMvpVoteWhenReady(324, ready, start));
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            int firstStatus = first.get(10, TimeUnit.SECONDS);
+            int secondStatus = second.get(10, TimeUnit.SECONDS);
+            assertThat(firstStatus).isIn(200, 409);
+            assertThat(secondStatus).isIn(200, 409);
+            assertThat(firstStatus == 200 || secondStatus == 200).isTrue();
+        }
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM mvp_votes WHERE debate_id = 324 AND voter_id = 2", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '324' AND payload_type LIKE '%MvpVoteCastEvent%'",
+                Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -884,6 +999,53 @@ class DebateVoteControllerIT extends BaseIT {
                 "SELECT COUNT(*) FROM outbox_events WHERE payload_type LIKE '%VoteClosedEvent'",
                 Integer.class);
         assertThat(outboxCount).isEqualTo(1);
+    }
+
+    private int castVoteWhenReady(CountDownLatch ready, CountDownLatch start) throws Exception {
+        return castVoteWhenReady(322, ready, start);
+    }
+
+    private int castVoteWhenReady(Integer debateId, CountDownLatch ready, CountDownLatch start) throws Exception {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent vote start timed out");
+        }
+        return mockMvc.perform(post("/debates/{debateId}/vote", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"side\": \"FOR\"}"))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int closeVoteWhenReady(Integer debateId, CountDownLatch ready, CountDownLatch start) throws Exception {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent vote close start timed out");
+        }
+        return mockMvc.perform(post("/debates/{debateId}/vote/close", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andReturn().getResponse().getStatus();
+    }
+
+    private int castMvpVoteWhenReady(Integer debateId, CountDownLatch ready, CountDownLatch start) throws Exception {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent MVP vote start timed out");
+        }
+        return mockMvc.perform(post("/debates/{debateId}/mvp-vote", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "2")
+                        .header("X-User-Email", "user2@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"candidateId\": 3}"))
+                .andReturn().getResponse().getStatus();
     }
 
     private void seedMongoSession(Integer debateId, String title, String status, String visibility) {
