@@ -56,7 +56,7 @@ Production runtime secret'ları Coolify Shared Variables'ta tutulur ve tüketen 
 ## Kalıcı veri ve sınırlar
 
 - Production Compose volume'ları PostgreSQL, MongoDB, Kafka ve Alloy log pozisyonlarını taşır. Alloy volume'u kendi Compose resource'una aittir; resource ayrılırken eski pozisyon volume'u otomatik olarak aktarılmaz. Coolify resource/stack prefix'li gerçek volume adlarını envantere alın.
-- Redis volume'u mevcut Coolify Compose kaynağında `redis_data:/data` olarak korunmalıdır. Redis 8.10.3 AOF `everysec` kullanır. Mevcut RDB-only veri AOF etkinleştirilerek doğrudan yeniden başlatılırsa eski anahtarlar kaybolabilir; veri kritik değilse bu kabul edilebilir, korunacaksa önce kontrollü RDB→AOF dönüşümü veya yedek/geri yükleme yapın. Compose volume key'ini veya resource'u değiştirmeyin.
+- Redis 8.10.3 AOF `everysec` kullanır ve production Compose'ta yeni `app_redis_data:/data` volume'una bağlanır. Volume değişikliği boş Redis state'iyle açılır; eski `redis_data` volume'u doğrulama ve geri dönüş süresi bitene kadar silinmemelidir.
 - Kafka tek broker ve replication factor 1 ile çalışır; retention 168 saattir. Bu yapı HA veya tam event replay garantisi değildir.
 - Database-aware backup, S3 bucket backup/versioning ve Coolify control plane backup repository'de otomatikleştirilmemiştir. Backup planı, şifreleme, saklama süresi, RPO/RTO ve restore provası production sahibinin sorumluluğundadır.
 - Production'da docker compose down -v, docker volume prune veya Flyway clean çalıştırmayın.

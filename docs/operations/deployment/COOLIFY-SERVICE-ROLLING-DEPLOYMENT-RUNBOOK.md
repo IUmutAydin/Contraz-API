@@ -19,7 +19,7 @@ Veritabanı sınırları:
 - user-service, user PostgreSQL instance'ındaki user_db'yi kullanır.
 - debate-service, ayrı debate PostgreSQL instance'ı ile MongoDB ve Redis'i kullanır.
 - file-service ve notification-service aynı shared PostgreSQL instance'ında, ayrı file_db ve notification_db veritabanlarını kullanır.
-- Redis cache/presence yanında Redis OM Search/JSON verisini taşır. Redis-first reaksiyon pending listesi mevcut kodda yalnızca debate tamamlanınca, iptal edilince veya depleted olunca MongoDB'ye aktarılır; belgelerdeki 5 saniyelik scheduler mevcut kodda yoktur. Redis 8.10.3 aynı `redis_data:/data` volume'unu ve AOF `everysec` kullanır. Mevcut RDB-only veriyi korumak gerekiyorsa önce kontrollü RDB→AOF dönüşümü veya yedek/geri yükleme yapın.
+- Redis cache/presence yanında Redis OM Search/JSON verisini taşır. Redis-first reaksiyon pending listesi mevcut kodda yalnızca debate tamamlanınca, iptal edilince veya depleted olunca MongoDB'ye aktarılır; belgelerdeki 5 saniyelik scheduler mevcut kodda yoktur. Redis 8.10.3 AOF `everysec` kullanır ve yeni `app_redis_data:/data` volume'una bağlanır. Eski `redis_data` volume'u doğrulama bitene kadar silinmemelidir; yeni volume boş başlar.
 - Kafka tek broker olarak çalışır. Compose topic retention süresi 168 saattir ve internal topic replication factor değeri 1'dir. Bu yapı broker yüksek erişilebilirliği sağlamaz.
 - PostgreSQL init betikleri yalnızca boş data directory ilk kez hazırlanırken çalışır. Flyway şema migration'larını servis başlangıcında yürütür.
 
