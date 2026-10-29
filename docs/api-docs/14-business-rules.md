@@ -74,7 +74,7 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - Bir argüman için tek reaksiyon (add → change → remove)
 - Reaction write authenticated kullanıcı kimliğiyle yapılır
 - Mevcut write yolu debate, argument veya participant varlığını doğrulamaz
-- Redis-first write, MongoDB'ye scheduled flush
+- Redis-first write, yalnızca debate tamamlanma, depletion veya iptal event'inde MongoDB'ye flush edilir
 
 ## Chat & Argüman
 - Chat: ACCEPTED katılımcı gönderebilir; OBSERVER dahildir

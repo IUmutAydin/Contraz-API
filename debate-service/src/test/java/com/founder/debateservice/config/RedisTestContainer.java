@@ -8,7 +8,8 @@ public class RedisTestContainer {
     private static final RedisContainer INSTANCE;
 
     static {
-        INSTANCE = new RedisContainer(DockerImageName.parse("redis/redis-stack-server:7.4.0-v2"));
+        INSTANCE = new RedisContainer(DockerImageName.parse("redis:8.10.3")
+                .asCompatibleSubstituteFor("redis/redis-stack-server"));
         INSTANCE.start();
     }
 

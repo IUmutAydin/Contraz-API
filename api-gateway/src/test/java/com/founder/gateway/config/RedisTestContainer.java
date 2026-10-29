@@ -7,7 +7,7 @@ public class RedisTestContainer {
     private static final GenericContainer<?> INSTANCE;
 
     static {
-        INSTANCE = new GenericContainer<>("redis:7-alpine")
+        INSTANCE = new GenericContainer<>("redis:8.10.3")
                 .withExposedPorts(6379);
         INSTANCE.start();
     }

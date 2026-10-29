@@ -65,7 +65,7 @@
 | Java | 21 | Dil |
 | PostgreSQL | 17 | Primary DB (servis başına ayrı veritabanı; production file + notification aynı instance'ı paylaşır) |
 | MongoDB | 7.0 | Read store (sadece debate-service) |
-| Redis | 7 | Cache + presence + reaction-first-write |
+| Redis | 8 | Cache + presence + reaction-first-write |
 | Kafka | 7.6.1 | Inter-service mesajlaşma |
 | Flyway | managed | DB Migration (sadece PG) |
 | MapStruct | 1.6.3 | DTO ↔ Entity mapping |
@@ -230,7 +230,7 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 |---------|------|----------|
 | **PG-First** | Write → PG + Outbox → Debezium → Kafka → Consumer (MongoDB/Redis) | Debate, Participant, Vote |
 | **Mongo-First** | Write → MongoDB direkt | Argument, Chat |
-| **Redis-First** | Write → Redis (LIVE) → scheduled flush → MongoDB | Reaction |
+| **Redis-First** | Write → Redis (LIVE) → debate lifecycle event flush → MongoDB | Reaction |
 | **Read** | GET → Redis → miss → MongoDB aggregation | Tüm read endpoint'leri |
 | **Club sync** | user-service PG → Debezium → `club.events` → local PG/read-side consumers | Club ve membership projection'ları |
 | **Club banner** | file-service PG + S3 → Debezium → `club-banner.events` → user-service | Club banner ref senkronizasyonu |

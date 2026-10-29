@@ -8,14 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       run_mode:
-        description: "Deploy existing main-tagged service images without building, or choose a build and deploy mode."
+        description: "Deploy the existing Coolify Dockerfile resources while skipping the GitHub Actions image build, or choose a build and deploy mode."
         required: true
         default: "Build only"
         type: choice
         options:
           - "Build only"
           - "Build + deploy Spring services"
-          - "Deploy existing main images (no build)"
+          - "Deploy Dockerfile resources (skip CI build)"
           - "Platform: build CDC + deploy infra, CDC, Alloy"
           - "Full stack: build + deploy"
 
@@ -77,7 +77,7 @@ jobs:
                 echo 'cdc_bootstrap_required=false' >> "$GITHUB_OUTPUT"
                 echo 'alloy_changed=false' >> "$GITHUB_OUTPUT"
                 ;;
-              "Deploy existing main images (no build)")
+              "Deploy Dockerfile resources (skip CI build)")
                 echo "services=${all_services}" >> "$GITHUB_OUTPUT"
                 echo 'deploy_required=true' >> "$GITHUB_OUTPUT"
                 echo 'infra_changed=false' >> "$GITHUB_OUTPUT"
@@ -301,7 +301,7 @@ jobs:
     needs: [changes, test, build-and-push, build-cdc-bootstrap, validate-infra-compose, validate-cdc-compose, validate-alloy-compose]
     if: >-
       always() &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.run_mode == 'Build + deploy Spring services' || inputs.run_mode == 'Deploy existing main images (no build)' || inputs.run_mode == 'Platform: build CDC + deploy infra, CDC, Alloy' || inputs.run_mode == 'Full stack: build + deploy'))) &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.run_mode == 'Build + deploy Spring services' || inputs.run_mode == 'Deploy Dockerfile resources (skip CI build)' || inputs.run_mode == 'Platform: build CDC + deploy infra, CDC, Alloy' || inputs.run_mode == 'Full stack: build + deploy'))) &&
       (github.event_name != 'push' || vars.COOLIFY_DEPLOY_ENABLED == 'true') &&
       needs.changes.result == 'success' &&
       needs.changes.outputs.deploy_required == 'true' &&

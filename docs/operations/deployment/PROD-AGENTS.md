@@ -6,14 +6,14 @@ Recorded Coolify hedef adları project contraz-app, environment production, dest
 
 ## Üretim topolojisi
 
-- Infrastructure Compose: üç PostgreSQL instance'ı, MongoDB, Redis Stack, tek broker Kafka ve Kafka Connect/Kafka UI.
+- Infrastructure Compose: üç PostgreSQL instance'ı, MongoDB, Redis Open Source 8.10.3, tek broker Kafka ve Kafka Connect/Kafka UI.
 - Alloy Compose: Prometheus scrape, Docker log collection ve OTLP trace alımı/Grafana Cloud aktarımı.
 - CDC Bootstrap Compose: migration sonrası publication hazırlığı, dört Debezium connector kaydı ve sürekli connector/task healthcheck'i.
-- Yedi ayrı Coolify Docker Image kaynağı: config-server, eureka-server, api-gateway, user-service, debate-service, file-service ve notification-service.
+- Yedi ayrı Coolify Dockerfile application kaynağı: config-server, eureka-server, api-gateway, user-service, debate-service, file-service ve notification-service.
 - Yalnız api-gateway public domain alır. Uygulama portları Coolify iç ağı üzerinden kullanılır.
 - user-service ve debate-service PostgreSQL instance'larını ayırır. file-service ile notification-service shared PostgreSQL instance'ını fakat ayrı DB ve rolleri kullanır.
 - PostgreSQL veritabanı adları Config Server JDBC ayarlarında sabittir: user_db, debate_db, file_db ve notification_db. Beklenen roller sırasıyla user_svc, debate_svc, file_svc ve notification_svc'dir.
-- MongoDB, debate-service argument/chat belgelerini taşır. Redis cache/presence/reaction için kullanılır; kalıcı source of truth değildir. S3 uyumlu bucket medya nesnelerini taşır.
+- MongoDB, debate-service argument/chat belgelerini taşır. Redis 8 cache/presence ve Redis OM Search/JSON özelliklerini sağlar. Reaksiyon pending listesi Redis-first'tir ve mevcut kodda yalnızca debate tamamlanınca, iptal edilince veya depleted olunca MongoDB'ye flush edilir; periyodik 5 saniyelik flush kodda bulunmuyor. Bu yüzden Redis volume'u tümüyle atılabilir cache gibi değerlendirmeyin. S3 uyumlu bucket medya nesnelerini taşır.
 - Compose PostgreSQL init script'leri yalnız boş volume'un ilk hazırlanmasında çalışır. Flyway migration'larını uygulamalar başlatır.
 
 ## Ağ ve erişim
@@ -56,7 +56,7 @@ Production runtime secret'ları Coolify Shared Variables'ta tutulur ve tüketen 
 ## Kalıcı veri ve sınırlar
 
 - Production Compose volume'ları PostgreSQL, MongoDB, Kafka ve Alloy log pozisyonlarını taşır. Alloy volume'u kendi Compose resource'una aittir; resource ayrılırken eski pozisyon volume'u otomatik olarak aktarılmaz. Coolify resource/stack prefix'li gerçek volume adlarını envantere alın.
-- Redis yeniden kurulabilir cache olarak değerlendirilir.
+- Redis volume'u mevcut Coolify Compose kaynağında `redis_data:/data` olarak korunmalıdır. Redis 8.10.3 AOF `everysec` kullanır. Mevcut RDB-only veri AOF etkinleştirilerek doğrudan yeniden başlatılırsa eski anahtarlar kaybolabilir; veri kritik değilse bu kabul edilebilir, korunacaksa önce kontrollü RDB→AOF dönüşümü veya yedek/geri yükleme yapın. Compose volume key'ini veya resource'u değiştirmeyin.
 - Kafka tek broker ve replication factor 1 ile çalışır; retention 168 saattir. Bu yapı HA veya tam event replay garantisi değildir.
 - Database-aware backup, S3 bucket backup/versioning ve Coolify control plane backup repository'de otomatikleştirilmemiştir. Backup planı, şifreleme, saklama süresi, RPO/RTO ve restore provası production sahibinin sorumluluğundadır.
 - Production'da docker compose down -v, docker volume prune veya Flyway clean çalıştırmayın.

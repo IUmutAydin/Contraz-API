@@ -4,6 +4,14 @@ server:
 spring:
   application:
     name: api-gateway
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s
+
+eureka:
+  client:
+    registry-fetch-interval-seconds: 5
 
 springdoc:
   swagger-ui:
@@ -80,11 +88,6 @@ gateway:
         key-strategy: IP
       api-docs:
         path-pattern: /v3/api-docs/**
-        capacity: 120
-        refill-seconds: 60
-        key-strategy: IP
-      catch-all:
-        path-pattern: /**
         capacity: 120
         refill-seconds: 60
         key-strategy: IP

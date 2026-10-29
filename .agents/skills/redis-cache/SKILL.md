@@ -11,7 +11,7 @@ description: Implement or modify debate-service manual Redis cache lifecycles, R
 4. Preserve special flows:
    - ordinary reads: Redis, then MongoDB aggregation on miss;
    - user profile: `UserProfileCacheService` may load from MongoDB;
-   - reactions: Redis-first live writes followed by scheduled bulk synchronization to MongoDB.
+   - reactions: Redis-first live writes; current code bulk-flushes pending writes only on debate completed, depleted, or cancelled events. Do not assume a periodic scheduler exists.
 5. Cache services must not access MongoDB except the documented `UserProfileCacheService` exception.
 6. Centralize key names, TTLs, and serialization in existing properties and helpers. Avoid ad hoc prefixes.
 7. Use Lua for multi-step atomic mutations and preserve cluster-safe key behavior.

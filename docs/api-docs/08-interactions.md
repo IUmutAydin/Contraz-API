@@ -259,12 +259,12 @@ Reaction **Redis-first**'tir — Redis LIVE kaynak, MongoDB kalıcı kaynaktır.
 
 ```
 POST/PUT/DELETE react → Redis (Lua atomic) → pending queue
-    → scheduled flush (5s) → MongoDB
+    → DebateCompleted/DebateDepleted/DebateCancelled event → final bulk flush → MongoDB
 WS REACTION_UPDATED → Redis'ten anlık snapshot
 GET .../reactions → MongoDB'den kesin sonuç
 ```
 
-`GET .../reactions` MongoDB'den okur (kesin/consolidated sonuç). `REACTION_UPDATED` WS event'i Redis'ten anlık yayınlanır — flush'tan önce geldiği için nihali sayıdan kısa süre fark edebilir.
+`GET .../reactions` MongoDB'den okur. Debate tamamlanana, depleted olana veya iptal edilene kadar Redis'teki pending reaksiyonları içermeyebilir. `REACTION_UPDATED` WS event'i Redis'ten anlık yayınlanır.
 
 ## Error Code Numaraları
 

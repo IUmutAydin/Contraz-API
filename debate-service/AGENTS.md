@@ -109,7 +109,7 @@ com.founder.debateservice/
 │   │   ├── PresenceService         ← Heartbeat + scheduled stale cleanup
 │   │   └── cache/                  ← CachedLiveDebate, CachedParticipant, CachedUserProfile (@Builder records)
 │   └── sync/
-│       ├── reaction/               ← PendingReaction, ReactionSyncProcessor (@Scheduled 5s bulk flush)
+│       ├── reaction/               ← PendingReaction, ReactionSyncProcessor (event-driven final flush)
 │       ├── user/                   ← UserProfileSyncService (Kafka → MongoDB + Redis)
 │       └── social/                 ← SocialRelationSyncService (Kafka → MongoDB)
 ├── util/
@@ -140,7 +140,7 @@ src/main/resources/
 |---------|------|----------|
 | **PG-First** | Write → PG + Outbox → Debezium → Kafka → Consumer (MongoDB/Redis) | Debate, Participant, Vote |
 | **Mongo-First** | Write → MongoDB direkt | Argument, Chat |
-| **Redis-First** | Write → Redis (LIVE) → scheduled flush → MongoDB | Reaction |
+| **Redis-First** | Write → Redis (LIVE) → debate lifecycle event flush → MongoDB | Reaction |
 | **Read** | GET → Redis → miss → MongoDB aggregation | Tüm read endpoint'leri |
 
 ### Event → Redis Cache Flow
@@ -155,8 +155,7 @@ DebateStartedEvent (enriched) → Debezium → Kafka → DebateCacheConsumer
 
 ```
 LIVE: addReaction/updateReaction/deleteReaction → ReactionCacheService (Lua atomic) → Redis + pending queue
-    → ReactionSyncProcessor @Scheduled(5s) → per-item flush → ReactionService (MongoDB)
-COMPLETED: ReactionFlushConsumer → finalFlush() → delete Redis keys
+COMPLETED/DEPLETED/CANCELLED: ReactionFlushConsumer → finalFlush() → MongoDB bulk writes → Redis key cleanup
 ```
 
 ---

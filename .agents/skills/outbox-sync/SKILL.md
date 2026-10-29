@@ -13,5 +13,5 @@ description: Implement or review PG-first transactional outbox flows from Postgr
 6. Use stable aggregate IDs, event types, payload types, and JSON shapes consistent with existing connector routing.
 7. Make downstream handlers idempotent because delivery is at least once.
 8. Keep outbox cleanup separate from delivery and preserve the configured retention behavior.
-9. Do not use this pattern for Mongo-first Argument or Chat writes, or for Redis-first live Reaction writes before their scheduled flush.
+9. Do not use this pattern for Mongo-first Argument or Chat writes, or for Redis-first live Reaction writes before their debate lifecycle event flush.
 10. Define tests for transaction coupling, event serialization, consumer side effects, duplicates, and failure handling. Only `test-writer` may modify `src/test`; other roles hand the scenarios to the root agent. Run through `scripts/dev.sh`.
