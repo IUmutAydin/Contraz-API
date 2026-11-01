@@ -14,7 +14,7 @@ Kapsam: bulk semantiği, transport sertleştirme, 45x hata taksonomisi, token TT
 
 ## Adımlar
 
-1. [ ] `BusinessErrorCodes` (mevcut 450/451 sonrası): 452 `VOICE_ROOM_NOT_FOUND`(404), 453 `VOICE_PARTICIPANT_NOT_FOUND`(404), 454 `VOICE_EGRESS_NOT_FOUND`(404), 455 `VOICE_HAND_NOT_RAISED`(409), 456 `VOICE_BUDGET_EXHAUSTED`(409, rezerv — tetikleyici yok), 457 `VOICE_RECORDING_NOT_READY`(409).
+1. [ ] `BusinessErrorCodes` (mevcut 450/451 sonrası): 452 `VOICE_ROOM_NOT_FOUND`(404), 453 `VOICE_PARTICIPANT_NOT_FOUND`(404), 454 `VOICE_EGRESS_NOT_FOUND`(404, kullanılmıyor — egress kapsam dışı), 455 `VOICE_HAND_NOT_RAISED`(409), 456 `VOICE_BUDGET_EXHAUSTED`(409, rezerv — tetikleyici yok), 457 `VOICE_RECORDING_NOT_READY`(409, kullanılmıyor — kayıt kapsam dışı).
 2. [ ] `LiveKitRoomService.execute`: LiveKit HTTP status ayrıştır — 404 → 452/453, diğer → 450; status kodu İngilizce log + `debateId` MDC (B10).
 3. [ ] `VoiceService` bulk aksiyonları (`muteAll`, `grantAll`, `teamMic`): identity odada değilse NotFound → skip + İngilizce log; sonuç response `{succeeded, failed, skipped}` — hiçbir bulk 503'e düşmez (B4).
 4. [ ] `LiveKitConfig.roomServiceClient`: OkHttp explicit timeout (connect 2s / read 5s / write 5s) + connection pool max 8 (B9).
@@ -39,4 +39,4 @@ Kapsam: bulk semantiği, transport sertleştirme, 45x hata taksonomisi, token TT
 
 - LiveKit iznini DB'ye (PG/Redis) yazma — task-03 attributes sözleşmesi.
 - Yeni dependency ekleme.
-- Grant/revoke'a retry ekleme (çift yazım üretir); retry yalnız idempotent op'larda (createRoom/listEgress).
+- Grant/revoke'a retry ekleme (çift yazım üretir); retry yalnız idempotent op'larda (createRoom).

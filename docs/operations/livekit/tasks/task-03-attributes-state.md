@@ -31,6 +31,6 @@ Kapsam: tek yazıcı `VoiceStateService` + `cz.*` şemasına geçiş + token att
 
 ## Yapma
 
-- Redis/PG'ye voice state yazma — PG yalnız `voice_recordings` (task-05).
+- Redis/PG'ye voice state yazma — voice state'in kalıcı store'u yok (attributes tek kaynak).
 - `metadata`'ya state koyma (replace davranışı state'i ezer).
 - Client'a attribute yazma izni (`CanUpdateOwnMetadata=true` veya write endpoint).

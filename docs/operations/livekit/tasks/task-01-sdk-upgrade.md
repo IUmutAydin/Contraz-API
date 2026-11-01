@@ -16,9 +16,6 @@ Kapsam: sürüm yükseltme + API diff denetimi + test mock uyumu; davranış de�
 3. [ ] API diff denetimi (0.10.0'da imzaları birebir doğrula):
    - `updateParticipant(roomName, identity, metadata, name, permission, Map<String,String> attributes)` — metadata **replace**, attributes **merge** (`LiveKitRoomService`).
    - `mutePublishedTrack(roomName, identity, trackSid, muted)` — task-02 (B5).
-   - `WebhookReceiver(apiKey, secret).receive(rawBody, authHeader)` — task-04.
-   - `EgressServiceClient.startRoomCompositeEgress(room, output, layout, preset, options, audioOnly, videoOnly)` / `stopEgress` / `listEgress` — task-05.
-   - `EncodingOptions` (`audioBitrate`, `audioFrequency`; `audioChannels` alanı yok) + `AudioCodec.OPUS` — task-05.
    - `AccessToken.getAttributes()` mutable map (setter yok) — JWT `attributes` claim'i; task-03.
 4. [ ] `unit/service/livekit/*` `Call` mock'larını SDK uyumuna güncelle (B12).
 

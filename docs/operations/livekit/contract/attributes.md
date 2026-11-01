@@ -7,7 +7,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 |---|---|
 | LiveKit attributes | Voice state'in **tek gerçeği**; oda ömrü boyunca yaşar |
 | Token | İlk render: aynı attribute'lar `accessToken.getAttributes().putAll(attributes)` ile gömülü (SDK'da setter yok; mutable map `attributes` claim'ine yazılır) |
-| PG | Yalnız `voice_recordings`; voice state tutulmaz |
+| PG | Voice kalıcı store yok; voice state tutulmaz |
 | Redis | Yeni anahtar yok; mevcut participant cache değişmez |
 | Timeline | Yok; konuşma/el kaldırma geçmişi saklanmaz |
 

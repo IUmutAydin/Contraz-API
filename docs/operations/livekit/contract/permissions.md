@@ -14,7 +14,7 @@ Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish 
 
 - `RoomAdmin` yalnız CREATOR; `CanPublishData`/`RoomRecord`/`CanUpdateOwnMetadata` kimseye verilmez.
 
-## Endpoint yetki matrisi (10 endpoint × 5 rol)
+## Endpoint yetki matrisi (9 endpoint × 5 rol)
 | Endpoint | CREATOR | MODERATOR | ACCEPTED (FOR/AGAINST) | ACCEPTED OBS. | KICKED/DECLINED |
 |---|---|---|---|---|---|
 | `POST /voice/token` + `/voice/token/refresh` | ✓ | ✓ | ✓ | ✓ | 451 |
@@ -26,7 +26,6 @@ Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish 
 | `POST /mic/request` (hand raise) | 204 no-op | 204 no-op | ✓ | ✓ | 451 |
 | `POST /voice/hand/lower` | n/a (el yok) | n/a | ✓ kendi eli | ✓ kendi eli | 451 |
 | `POST /voice/hand/{userId}/clear` | ✓ | ✓ | 451 | 451 | 451 |
-| `GET /debates/{id}/recording` (task-06) | ✓ | ✓ | ✓ | ✓ | 451 |
 
 - Non-participant tüm endpoint'lerde 451.
 - `GET /voice/state` **YOK**: state attribute okuma + token'dan kurulur; ayrı endpoint eklenmez (→ [attributes.md](attributes.md)).
@@ -38,10 +37,10 @@ Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish 
 | 451 | `VOICE_ACTION_FORBIDDEN` | 403 | rol/status/uygunluk uygun değil |
 | 452 | `VOICE_ROOM_NOT_FOUND` | 404 | oda yok/silinmiş; deleteRoom idempotent yolunda da |
 | 453 | `VOICE_PARTICIPANT_NOT_FOUND` | 404 | identity odada değil; bulk'ta `skipped` |
-| 454 | `VOICE_EGRESS_NOT_FOUND` | 404 | egress id yok / zaten finalize |
+| 454 | `VOICE_EGRESS_NOT_FOUND` | 404 | kullanılmıyor (egress kapsam dışı) |
 | 455 | `VOICE_HAND_NOT_RAISED` | 409 | lower/clear'da el RAISED değil — yalnızca gerçekten uygunsuz durumlar için; hand lower/clear zaten inikse fırlatılmaz (204 no-op) |
 | 456 | `VOICE_BUDGET_EXHAUSTED` | 409 | rezerv — tetikleyici yok (kürsü sunucuda kesilmez) |
-| 457 | `VOICE_RECORDING_NOT_READY` | 409 | kayıt READY olmadan erişim |
+| 457 | `VOICE_RECORDING_NOT_READY` | 409 | kullanılmıyor (kayıt kapsam dışı) |
 
 ## Kural notları
 - D8 (revize): moderatör/creator token'da publish edebilir; ACCEPTED grant ile açılır. Kürsü süresi sunucuda zorlanmadığı için bu bir bypass değil.
