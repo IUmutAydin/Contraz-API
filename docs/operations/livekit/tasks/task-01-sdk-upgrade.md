@@ -19,7 +19,7 @@ Kapsam: sürüm yükseltme + API diff denetimi + test mock uyumu; davranış de�
    - `WebhookReceiver(apiKey, secret).receive(rawBody, authHeader)` — task-04.
    - `EgressServiceClient.startRoomCompositeEgress(room, output, layout, preset, options, audioOnly, videoOnly)` / `stopEgress` / `listEgress` — task-05.
    - `EncodingOptions` (`audioBitrate`, `audioFrequency`; `audioChannels` alanı yok) + `AudioCodec.OPUS` — task-05.
-   - `AccessToken.setAttributes` — task-03.
+   - `AccessToken.getAttributes()` mutable map (setter yok) — JWT `attributes` claim'i; task-03.
 4. [ ] `unit/service/livekit/*` `Call` mock'larını SDK uyumuna güncelle (B12).
 
 ## Kabul kriterleri

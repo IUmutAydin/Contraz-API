@@ -6,7 +6,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | Katman | Rol |
 |---|---|
 | LiveKit attributes | Voice state'in **tek gerçeği**; oda ömrü boyunca yaşar |
-| Token | İlk render: aynı attribute'lar `AccessToken.setAttributes` ile gömülü |
+| Token | İlk render: aynı attribute'lar `accessToken.getAttributes().putAll(attributes)` ile gömülü (SDK'da setter yok; mutable map `attributes` claim'ine yazılır) |
 | PG | Yalnız `voice_recordings`; voice state tutulmaz |
 | Redis | Yeni anahtar yok; mevcut participant cache değişmez |
 | Timeline | Yok; konuşma/el kaldırma geçmişi saklanmaz |
@@ -15,8 +15,8 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | Anahtar | Tip | Yazan aksiyon | Client anlamı |
 |---|---|---|---|
 | `cz.v` | şema sürümü | her attribute yazımı | uyumsuz sürümde token state'ine dön |
-| `cz.role` | CREATOR/MODERATOR/PARTICIPANT | `/voice/token` (`AccessToken.setAttributes`) | rol |
-| `cz.side` | FOR/AGAINST/OBSERVER | `/voice/token` (`AccessToken.setAttributes`) | taraf |
+| `cz.role` | CREATOR/MODERATOR/PARTICIPANT | `/voice/token` (`accessToken.getAttributes().putAll`) | rol |
+| `cz.side` | FOR/AGAINST/OBSERVER | `/voice/token` (`accessToken.getAttributes().putAll`) | taraf |
 | `cz.mic` | GRANTED/REVOKED | `/mic/grant|revoke|team|mute-all|grant-all` + D8 join grant | mic izni |
 | `cz.micBy` | userId | mic grant/revoke | izni veren/alan moderatör |
 | `cz.micAt` | unix saniye | mic grant/revoke | izin zamanı; bütçe sayacı başlangıcı |

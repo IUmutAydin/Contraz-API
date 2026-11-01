@@ -20,7 +20,7 @@ Kapsam: tek yazıcı `VoiceStateService` + `cz.*` şemasına geçiş + token att
 5. [ ] Mic grant/revoke/team/mute-all/grant-all → `VoiceStateService` üzerinden `cz.mic/cz.micBy/cz.micAt` + permission aynı çağrıda; revoke ek adım `mutePublishedTrack(cz.track, true)` (B5).
 6. [ ] `cz.track` keşfi: revoke öncesi canlı `listParticipants` → yayında track sid; attribute'da saklanır.
 7. [ ] D8 join grant: CREATOR/MODERATOR `generateToken` akışında server `updateParticipant` ile `cz.role/cz.side` + `canPublish=true` tek çağrı (rejoin'de otomatik yenilenmez, join'de yeniden verilir).
-8. [ ] `LiveKitTokenService`: `AccessToken.setAttributes(cz.v, cz.role, cz.side)`; `cz.v` şema sürümü sabiti mapper'dan gelir.
+8. [ ] `LiveKitTokenService`: `accessToken.getAttributes().putAll(mapper.toAttributes(...))` (cz.v, cz.role, cz.side); `cz.v` şema sürümü sabiti mapper'dan gelir.
 
 ## Kabul kriterleri
 
