@@ -34,6 +34,14 @@ public class VoiceController {
         return ResponseEntity.ok(voiceService.generateToken(id, currentUser.id()));
     }
 
+    @Operation(summary = "Refresh LiveKit voice token")
+    @PostMapping("/{id}/voice/token/refresh")
+    public ResponseEntity<VoiceTokenResponse> refreshVoiceToken(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        return ResponseEntity.ok(voiceService.refreshToken(id, currentUser.id()));
+    }
+
     @Operation(summary = "Grant mic to participant")
     @PostMapping("/{id}/mic/grant")
     public ResponseEntity<Void> grantMic(

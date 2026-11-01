@@ -5,6 +5,7 @@ import com.founder.debateservice.properties.LiveKitProperties;
 import com.founder.debateservice.service.livekit.LiveKitRoomService;
 import io.livekit.server.RoomServiceClient;
 import livekit.LivekitModels;
+import okhttp3.ResponseBody;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +16,10 @@ import retrofit2.Response;
 
 import java.util.List;
 
+import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND;
+import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE;
+import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_ROOM_NOT_FOUND;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -53,6 +58,28 @@ class LiveKitRoomServiceTest {
 
         assertThatThrownBy(() -> roomService.createRoom(1))
                 .isInstanceOf(VoiceException.class);
+    }
+
+    @Test
+    void createRoom_notFound_throwsVoiceRoomNotFound() throws Exception {
+        Call<LivekitModels.Room> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(404));
+        when(roomServiceClient.createRoom(anyString())).thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.createRoom(1))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ROOM_NOT_FOUND));
+    }
+
+    @Test
+    void createRoom_serverError_throwsVoiceProviderUnavailable() throws Exception {
+        Call<LivekitModels.Room> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(500));
+        when(roomServiceClient.createRoom(anyString())).thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.createRoom(1))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PROVIDER_UNAVAILABLE));
     }
 
     @Test
@@ -110,6 +137,42 @@ class LiveKitRoomServiceTest {
 
         assertThatThrownBy(() -> roomService.grantMic(1, 42))
                 .isInstanceOf(VoiceException.class);
+    }
+
+    @Test
+    void grantMic_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(404));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
+                .thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.grantMic(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
+    }
+
+    @Test
+    void revokeMic_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(404));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
+                .thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.revokeMic(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
+    }
+
+    @Test
+    void updateMicMetadata_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(404));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), anyString()))
+                .thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.updateMicMetadata(1, 42, "granted", 1))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
     }
 
     @Test
@@ -200,5 +263,9 @@ class LiveKitRoomServiceTest {
         roomService.removeParticipant(1, 5);
 
         verify(roomServiceClient).removeParticipant("debate:1", "5");
+    }
+
+    private <T> Response<T> errorResponse(int statusCode) {
+        return Response.error(statusCode, ResponseBody.create((okhttp3.MediaType) null, "LiveKit error"));
     }
 }

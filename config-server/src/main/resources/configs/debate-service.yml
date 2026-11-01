@@ -108,4 +108,4 @@ livekit:
   api-key: ${LIVEKIT_API_KEY}
   api-secret: ${LIVEKIT_API_SECRET}
   room-prefix: "debate:"
-  token-ttl-hours: ${LIVEKIT_TOKEN_TTL_HOURS}
+  token-ttl-minutes: ${LIVEKIT_TOKEN_TTL_MINUTES:15}

@@ -28,10 +28,15 @@ public class VoiceService {
     @Transactional(readOnly = true)
     public VoiceTokenResponse generateToken(Integer debateId, Integer userId) {
         debateDocumentHelper.ensureReadAccess(debateId, userId);
-        var participant = requireCachedParticipant(debateId, userId);
-        if (!"ACCEPTED".equals(participant.getStatus()) && !"CREATOR".equals(participant.getRole())) {
-            throw new ParticipantException(BusinessErrorCodes.PARTICIPATION_REQUIRED);
-        }
+        var participant = requireVoiceParticipant(debateId, userId);
+        return tokenService.generateToken(userId, debateId,
+                participant.getRole(), participant.getStatus());
+    }
+
+    @Transactional(readOnly = true)
+    public VoiceTokenResponse refreshToken(Integer debateId, Integer userId) {
+        debateDocumentHelper.ensureReadAccess(debateId, userId);
+        var participant = requireVoiceParticipant(debateId, userId);
         return tokenService.generateToken(userId, debateId,
                 participant.getRole(), participant.getStatus());
     }
@@ -139,6 +144,15 @@ public class VoiceService {
         }
 
         roomService.grantAll(debateId, grantedUserIds);
+    }
+
+    private LiveParticipantDocument requireVoiceParticipant(Integer debateId, Integer userId) {
+        var participant = participantCacheService.findCachedParticipant(debateId, userId);
+        if (participant == null
+                || (!"ACCEPTED".equals(participant.getStatus()) && !"CREATOR".equals(participant.getRole()))) {
+            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
+        }
+        return participant;
     }
 
     private LiveParticipantDocument requireCachedParticipant(Integer debateId, Integer userId) {

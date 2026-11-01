@@ -1,7 +1,9 @@
 package com.founder.debateservice.service.livekit;
 
+import com.founder.debateservice.document.redis.CachedUserProfileDocument;
 import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateservice.properties.LiveKitProperties;
+import com.founder.debateservice.service.redis.UserProfileCacheService;
 import io.livekit.server.AccessToken;
 import io.livekit.server.CanPublish;
 import io.livekit.server.CanSubscribe;
@@ -20,35 +22,48 @@ import java.time.temporal.ChronoUnit;
 public class LiveKitTokenService {
 
     private final LiveKitProperties properties;
+    private final UserProfileCacheService userProfileCacheService;
 
     public VoiceTokenResponse generateToken(Integer userId, Integer debateId,
                                             String participantRole, String participantStatus) {
         String roomName = properties.getRoomPrefix() + debateId;
-        boolean canPublish = "CREATOR".equals(participantRole) || "MODERATOR".equals(participantRole);
         boolean roomAdmin = "CREATOR".equals(participantRole);
         boolean canSubscribe = true;
 
         AccessToken token = new AccessToken(properties.getApiKey(), properties.getApiSecret());
         token.setIdentity(String.valueOf(userId));
-        token.setName(String.valueOf(userId));
-        token.setTtl(Duration.ofHours(properties.getTokenTtlHours()).toMillis());
+        token.setName(displayName(userId));
+        token.setTtl(Duration.ofMinutes(properties.getTokenTtlMinutes()).toMillis());
         token.addGrants(
                 new RoomJoin(true),
                 new RoomName(roomName),
                 new RoomAdmin(roomAdmin),
-                new CanPublish(canPublish),
+                new CanPublish(false),
                 new CanSubscribe(canSubscribe)
         );
 
-        Instant expiresAt = Instant.now().plus(properties.getTokenTtlHours(), ChronoUnit.HOURS);
+        Instant expiresAt = Instant.now().plus(properties.getTokenTtlMinutes(), ChronoUnit.MINUTES);
 
         return VoiceTokenResponse.builder()
                 .token(token.toJwt())
                 .url(properties.getUrl())
                 .roomName(roomName)
                 .expiresAt(expiresAt)
-                .canPublish(canPublish)
+                .canPublish(false)
                 .canSubscribe(canSubscribe)
                 .build();
+    }
+
+    private String displayName(Integer userId) {
+        CachedUserProfileDocument profile = userProfileCacheService.getOrLoad(userId);
+        if (profile == null) {
+            return String.valueOf(userId);
+        }
+        String name = ((profile.getFirstName() == null ? "" : profile.getFirstName())
+                + " " + (profile.getLastName() == null ? "" : profile.getLastName())).trim();
+        if (name.isBlank()) {
+            return String.valueOf(userId);
+        }
+        return name;
     }
 }

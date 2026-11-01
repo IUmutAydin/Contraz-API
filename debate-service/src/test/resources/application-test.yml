@@ -56,4 +56,4 @@ livekit:
   api-key: devkey
   api-secret: secret
   room-prefix: "debate:"
-  token-ttl-hours: 1
+  token-ttl-minutes: 15

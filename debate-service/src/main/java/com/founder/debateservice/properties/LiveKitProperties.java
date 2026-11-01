@@ -24,5 +24,5 @@ public class LiveKitProperties {
 
     private String roomPrefix = "debate:";
 
-    private int tokenTtlHours = 1;
+    private int tokenTtlMinutes = 15;
 }

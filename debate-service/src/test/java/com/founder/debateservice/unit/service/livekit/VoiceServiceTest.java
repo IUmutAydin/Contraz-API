@@ -5,7 +5,6 @@ import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.exception.error.voice.VoiceException;
 import com.founder.debateservice.exception.error.debate.DebateException;
-import com.founder.debateservice.exception.error.participant.ParticipantException;
 import com.founder.debateservice.service.livekit.LiveKitRoomService;
 import com.founder.debateservice.service.livekit.LiveKitTokenService;
 import com.founder.debateservice.service.livekit.VoiceService;
@@ -61,7 +60,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
         var expectedToken = VoiceTokenResponse.builder()
                 .token("jwt-token").url("https://livekit.example.com")
-                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(3600))
+                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
                 .canPublish(false).canSubscribe(true).build();
         when(tokenService.generateToken(42, 1, "PARTICIPANT", "ACCEPTED")).thenReturn(expectedToken);
 
@@ -72,11 +71,12 @@ class VoiceServiceTest {
     }
 
     @Test
-    void generateToken_notParticipant_throwsNotParticipant() {
+    void generateToken_notParticipant_throwsVoiceActionForbidden() {
         when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
 
         assertThatThrownBy(() -> voiceService.generateToken(1, 99))
-                .isInstanceOf(ParticipantException.class);
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
     }
 
     @Test
@@ -90,12 +90,101 @@ class VoiceServiceTest {
     }
 
     @Test
-    void generateToken_nonAcceptedParticipant_throwsNotParticipant() {
+    void generateToken_kickedParticipant_throwsVoiceActionForbidden() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "KICKED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+
+        assertThatThrownBy(() -> voiceService.generateToken(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
+    void generateToken_declinedParticipant_throwsVoiceActionForbidden() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "DECLINED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+
+        assertThatThrownBy(() -> voiceService.generateToken(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
+    void generateToken_invitedParticipant_throwsVoiceActionForbidden() {
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
         assertThatThrownBy(() -> voiceService.generateToken(1, 42))
-                .isInstanceOf(ParticipantException.class);
+                .isInstanceOf(VoiceException.class);
+    }
+
+    @Test
+    void generateToken_creatorRole_returnsToken() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "CREATOR", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+        var expectedToken = VoiceTokenResponse.builder()
+                .token("jwt-token").url("https://livekit.example.com")
+                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
+                .canPublish(false).canSubscribe(true).build();
+        when(tokenService.generateToken(42, 1, "CREATOR", "ACCEPTED")).thenReturn(expectedToken);
+
+        voiceService.generateToken(1, 42);
+
+        verify(tokenService).generateToken(42, 1, "CREATOR", "ACCEPTED");
+    }
+
+    @Test
+    void refreshToken_acceptedParticipant_returnsToken() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+        var expectedToken = VoiceTokenResponse.builder()
+                .token("refreshed-token").url("https://livekit.example.com")
+                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
+                .canPublish(false).canSubscribe(true).build();
+        when(tokenService.generateToken(42, 1, "PARTICIPANT", "ACCEPTED")).thenReturn(expectedToken);
+
+        var result = voiceService.refreshToken(1, 42);
+
+        assertThat(result.token()).isEqualTo("refreshed-token");
+        verify(debateDocumentHelper).ensureReadAccess(1, 42);
+        verify(tokenService).generateToken(42, 1, "PARTICIPANT", "ACCEPTED");
+    }
+
+    @Test
+    void refreshToken_kickedParticipant_throwsVoiceActionForbidden() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "KICKED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+
+        assertThatThrownBy(() -> voiceService.refreshToken(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
+    void refreshToken_declinedParticipant_throwsVoiceActionForbidden() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "DECLINED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+
+        assertThatThrownBy(() -> voiceService.refreshToken(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(tokenService);
+    }
+
+    @Test
+    void refreshToken_notParticipant_throwsVoiceActionForbidden() {
+        when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
+
+        assertThatThrownBy(() -> voiceService.refreshToken(1, 99))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
     }
 
     @Test

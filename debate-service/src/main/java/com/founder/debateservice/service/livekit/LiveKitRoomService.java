@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.net.HttpURLConnection;
 import java.util.List;
 import java.util.concurrent.Callable;
 
@@ -24,14 +25,14 @@ public class LiveKitRoomService {
 
     public void createRoom(Integer debateId) {
         String roomName = roomName(debateId);
-        execute("createRoom", roomName, () -> roomServiceClient.createRoom(roomName).execute());
+        execute("createRoom", roomName, Target.ROOM, () -> roomServiceClient.createRoom(roomName).execute());
         log.info("LiveKit room created: {}", roomName);
     }
 
     public void closeRoom(Integer debateId) {
         String roomName = roomName(debateId);
         try {
-            execute("deleteRoom", roomName, () -> roomServiceClient.deleteRoom(roomName).execute());
+            execute("deleteRoom", roomName, Target.ROOM, () -> roomServiceClient.deleteRoom(roomName).execute());
             log.info("LiveKit room deleted: {}", roomName);
         } catch (VoiceException e) {
             log.warn("Failed to delete LiveKit room (may be closed): {}", roomName, e);
@@ -45,7 +46,7 @@ public class LiveKitRoomService {
                 .setCanPublish(true)
                 .setCanSubscribe(true)
                 .build();
-        execute("updateParticipant", roomName,
+        execute("updateParticipant", roomName, Target.PARTICIPANT,
                 () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission).execute());
         log.info("LiveKit mic granted: room={}, user={}", roomName, identity);
     }
@@ -57,7 +58,7 @@ public class LiveKitRoomService {
                 .setCanPublish(false)
                 .setCanSubscribe(true)
                 .build();
-        execute("updateParticipant", roomName,
+        execute("updateParticipant", roomName, Target.PARTICIPANT,
                 () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission).execute());
         log.info("LiveKit mic revoked: room={}, user={}", roomName, identity);
     }
@@ -66,7 +67,7 @@ public class LiveKitRoomService {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
         String metadata = String.format("{\"mic\":\"%s\",\"by\":%d}", state, byModeratorId);
-        execute("updateParticipant", roomName,
+        execute("updateParticipant", roomName, Target.PARTICIPANT,
                 () -> roomServiceClient.updateParticipant(roomName, identity, null, metadata).execute());
         log.info("LiveKit metadata updated: room={}, user={}, state={}", roomName, identity, state);
     }
@@ -75,7 +76,7 @@ public class LiveKitRoomService {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
         String metadata = String.format("{\"handRaised\":%b}", raised);
-        execute("updateParticipant", roomName,
+        execute("updateParticipant", roomName, Target.PARTICIPANT,
                 () -> roomServiceClient.updateParticipant(roomName, identity, null, metadata).execute());
         log.info("LiveKit raise hand: room={}, user={}, raised={}", roomName, identity, raised);
     }
@@ -96,7 +97,7 @@ public class LiveKitRoomService {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
         try {
-            execute("removeParticipant", roomName,
+            execute("removeParticipant", roomName, Target.PARTICIPANT,
                     () -> roomServiceClient.removeParticipant(roomName, identity).execute());
             log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
         } catch (VoiceException e) {
@@ -104,11 +105,12 @@ public class LiveKitRoomService {
         }
     }
 
-    private <T> T execute(String operation, String roomName, Callable<Response<T>> call) {
+    private <T> T execute(String operation, String roomName, Target target, Callable<Response<T>> call) {
         try {
             Response<T> response = call.call();
             if (!response.isSuccessful()) {
-                throw new VoiceException(BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE);
+                log.error("LiveKit {} failed with HTTP status {}: room={}", operation, response.code(), roomName);
+                throw new VoiceException(resolveErrorCode(response.code(), target));
             }
             return response.body();
         } catch (VoiceException e) {
@@ -117,6 +119,21 @@ public class LiveKitRoomService {
             log.error("LiveKit {} failed: room={}", operation, roomName, e);
             throw new VoiceException(BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE, e);
         }
+    }
+
+    private BusinessErrorCodes resolveErrorCode(int statusCode, Target target) {
+        if (statusCode == HttpURLConnection.HTTP_NOT_FOUND
+                && target == Target.PARTICIPANT) {
+            return BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND;
+        }
+        if (statusCode == HttpURLConnection.HTTP_NOT_FOUND) {
+            return BusinessErrorCodes.VOICE_ROOM_NOT_FOUND;
+        }
+        return BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE;
+    }
+
+    private enum Target {
+        ROOM, PARTICIPANT
     }
 
     private String roomName(Integer debateId) {
