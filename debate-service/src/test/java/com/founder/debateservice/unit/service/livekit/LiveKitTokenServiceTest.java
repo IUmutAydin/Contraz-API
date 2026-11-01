@@ -72,10 +72,22 @@ class LiveKitTokenServiceTest {
     }
 
     @Test
-    void generateToken_allRoles_canPublishFalse() throws Exception {
+    void generateToken_creatorAndModerator_canPublishTrue() throws Exception {
         givenProfile("Jane", "Doe");
 
-        for (String role : ROLES) {
+        for (String role : List.of("CREATOR", "MODERATOR")) {
+            VoiceTokenResponse result = generateTokenFor(role);
+
+            assertThat(result.canPublish()).as(role + " response canPublish").isTrue();
+            assertThat(videoClaims(result)).as(role + " video canPublish").containsEntry("canPublish", true);
+        }
+    }
+
+    @Test
+    void generateToken_acceptedRoles_canPublishFalse() throws Exception {
+        givenProfile("Jane", "Doe");
+
+        for (String role : List.of("PARTICIPANT", "OBSERVER")) {
             VoiceTokenResponse result = generateTokenFor(role);
 
             assertThat(result.canPublish()).as(role + " response canPublish").isFalse();

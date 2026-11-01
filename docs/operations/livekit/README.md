@@ -40,11 +40,11 @@ Sunucu işleri (SFU VM ve egress VM kurulumu) task sırasından bağımsız para
 - **D1** — Kayıt her debate'de otomatik; egress `room_started` webhook'unda koşulsuz başlar.
 - **D3** — Egress ayrı VM'de çalışır; SFU VM'e egress container konmaz.
 - **D4** — Playback URL'ini file-service üretir; debate-service yalnız kısa ömürlü `playbackToken` verir, AWS SDK eklenmez.
-- **D8** — Token'da hiçbir rolde `canPublish=true` yok; CREATOR/MODERATOR join'de server grant alır.
+- **D8** — CREATOR ve MODERATOR token'da `canPublish=true` alır; ACCEPTED katılımcılar `canPublish=false` kalır, grant ile açılır.
 
 ## Kabul edilen sınırlar
 
-- Refresh/rejoin'de mic izni sıfırlanır (yeni session); izin yeniden talep edilir, D8 grant'i join'de otomatik gelir.
+- Refresh/rejoin'de mic izni sıfırlanır (yeni session); izin `/mic/grant` üzerinden yeniden talep edilir.
 - Kürsü süresi sunucuda zorlanmaz; `cz.budget`/`cz.budgetLeft` bilgi amaçlıdır, kesme kararı moderatörde.
 - "Kim odada" sorusu canlı `listParticipants` ile cevaplanır; ayrı cache tutulmaz.
 - Konuşma geçmişi/timeline/replay yok.

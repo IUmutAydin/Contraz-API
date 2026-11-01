@@ -17,7 +17,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | `cz.v` | şema sürümü | her attribute yazımı | uyumsuz sürümde token state'ine dön |
 | `cz.role` | CREATOR/MODERATOR/PARTICIPANT | `/voice/token` (`accessToken.getAttributes().putAll`) | rol |
 | `cz.side` | FOR/AGAINST/OBSERVER | `/voice/token` (`accessToken.getAttributes().putAll`) | taraf |
-| `cz.mic` | GRANTED/REVOKED | `/mic/grant|revoke|team|mute-all|grant-all` + D8 join grant | mic izni |
+| `cz.mic` | GRANTED/REVOKED | `/mic/grant|revoke|team|mute-all|grant-all` | mic izni |
 | `cz.micBy` | userId | mic grant/revoke | izni veren/alan moderatör |
 | `cz.micAt` | unix saniye | mic grant/revoke | izin zamanı; bütçe sayacı başlangıcı |
 | `cz.hand` | 0/1 | `/mic/request`, `/voice/hand/lower`, `/voice/hand/{userId}/clear` | el kaldırma ikonu |
@@ -50,7 +50,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 - Refresh/rejoin yeni participant session açar; attribute'lar session'a bağlıdır ve taşınmaz.
 - Yeni session attributes sıfır başlar: mic izni sıfırlanır, kullanıcı izni yeniden talep eder (kabul edilen sınır).
 - `cz.role`/`cz.side` ilk state token attributes'ından yeniden kurulur.
-- CREATOR/MODERATOR: join'de server grant (D8) — attributes + `canPublish=true` tek `updateParticipant`.
+- CREATOR/MODERATOR: token'da `canPublish=true` (D8 revize); join'de ek server grant verilmez.
 
 ## Client
 - [ ] `ParticipantAttributesChanged` dinle; voice UI state'ini attribute diff'inden güncelle.

@@ -129,7 +129,7 @@ class VoiceServiceTest {
         var expectedToken = VoiceTokenResponse.builder()
                 .token("jwt-token").url("https://livekit.example.com")
                 .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
-                .canPublish(false).canSubscribe(true).build();
+                .canPublish(true).canSubscribe(true).build();
         when(tokenService.generateToken(42, 1, "CREATOR", "ACCEPTED")).thenReturn(expectedToken);
 
         voiceService.generateToken(1, 42);

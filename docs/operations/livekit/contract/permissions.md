@@ -1,18 +1,17 @@
 # Sözleşme — Token Grant, Endpoint Yetkileri ve Hata Kodları
 
-Gerekçe: token transport grant'ini minimal tutulur; daha güçlü izinler yalnız server `updateParticipant` ile verilir.
+Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish içermeyen ACCEPTED katılımcı için izin yalnız server `updateParticipant` grant'i ile açılır.
 
 ## Token grant matrisi
 | Rol | RoomJoin | RoomName | CanPublish | CanSubscribe | CanPublishData | RoomAdmin | RoomRecord | CanUpdateOwnMetadata |
 |---|---|---|---|---|---|---|---|---|
-| CREATOR | ✓ | ✓ | **false** | true | false | **true** | false | false |
-| MODERATOR | ✓ | ✓ | **false** (join'de server grant → true, D8) | true | false | false | false | false |
-| ACCEPTED FOR/AGAINST | ✓ | ✓ | false | true | false | false | false | false |
-| ACCEPTED OBSERVER | ✓ | ✓ | false | true | false | false | false | false |
+| CREATOR | ✓ | ✓ | **true** | true | false | **true** | false | false |
+| MODERATOR | ✓ | ✓ | **true** | true | false | false | false | false |
+| ACCEPTED FOR/AGAINST | ✓ | ✓ | false (grant ile server → true) | true | false | false | false | false |
+| ACCEPTED OBSERVER | ✓ | ✓ | false (grant ile server → true) | true | false | false | false | false |
 | DECLINED/KICKED | ✗ → 451 | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Non-participant | ✗ → 451 | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 
-- D8: `CanPublish` hiçbir rolde token'da `true` değildir; yükseltme yalnız join'de server grant.
 - `RoomAdmin` yalnız CREATOR; `CanPublishData`/`RoomRecord`/`CanUpdateOwnMetadata` kimseye verilmez.
 
 ## Endpoint yetki matrisi (10 endpoint × 5 rol)
@@ -45,7 +44,7 @@ Gerekçe: token transport grant'ini minimal tutulur; daha güçlü izinler yaln�
 | 457 | `VOICE_RECORDING_NOT_READY` | 409 | kayıt READY olmadan erişim |
 
 ## Kural notları
-- Join'de CREATOR/MODERATOR otomatik mic grant (D8): attributes + `canPublish=true` tek `updateParticipant` → [task-03](../tasks/task-03-attributes-state.md).
+- D8 (revize): moderatör/creator token'da publish edebilir; ACCEPTED grant ile açılır. Kürsü süresi sunucuda zorlanmadığı için bu bir bypass değil.
 - Moderatör de revoke edilebilir (token ayrıcalığı yok); hariç tutulan tek rol CREATOR.
 - OBSERVER yalnız bireysel grant alır; `mic/team` yalnız FOR/AGAINST (AGENTS #28).
 - KICKED/DECLINED token alamaz (451); eski token penceresi TTL 15 dk + refresh kontrolüyle daraltılır (Y3).

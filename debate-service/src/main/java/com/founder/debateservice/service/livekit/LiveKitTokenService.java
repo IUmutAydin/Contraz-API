@@ -28,6 +28,7 @@ public class LiveKitTokenService {
                                             String participantRole, String participantStatus) {
         String roomName = properties.getRoomPrefix() + debateId;
         boolean roomAdmin = "CREATOR".equals(participantRole);
+        boolean canPublish = "CREATOR".equals(participantRole) || "MODERATOR".equals(participantRole);
         boolean canSubscribe = true;
 
         AccessToken token = new AccessToken(properties.getApiKey(), properties.getApiSecret());
@@ -38,7 +39,7 @@ public class LiveKitTokenService {
                 new RoomJoin(true),
                 new RoomName(roomName),
                 new RoomAdmin(roomAdmin),
-                new CanPublish(false),
+                new CanPublish(canPublish),
                 new CanSubscribe(canSubscribe)
         );
 
@@ -49,7 +50,7 @@ public class LiveKitTokenService {
                 .url(properties.getUrl())
                 .roomName(roomName)
                 .expiresAt(expiresAt)
-                .canPublish(false)
+                .canPublish(canPublish)
                 .canSubscribe(canSubscribe)
                 .build();
     }

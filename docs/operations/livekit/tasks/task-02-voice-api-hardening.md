@@ -22,8 +22,8 @@ Kapsam: bulk semantiği, transport sertleştirme, 45x hata taksonomisi, token TT
 6. [ ] `VoiceService.bulk*`: `@Transactional` içinden HTTP çıkar — participant snapshot'ları transaction'da topla, LiveKit çağrıları transaction dışında çalışsın.
 7. [ ] `LiveKitRoomService.revokeMic`: `canPublish=false` permission set + `mutePublishedTrack(room, identity, aktif trackSid, true)` (B5); `cz.track` keşfi task-03'te attributes'a taşınır.
 8. [ ] `VoiceService`: `muteAll`/`grantAll` her hedefe `updateMicMetadata` yazsın (task-03'te `cz.*`'a taşınır); `grantAll` ACCEPTED OBSERVER dahil, `teamMic` yalnız FOR/AGAINST (B4, Y1).
-9. [ ] `VoiceService.revokeMic`: moderatör koruması kaldırılır; hariç tutulan tek rol CREATOR (token ayrıcalığı D8 ile kalktı).
-10. [ ] `LiveKitTokenService`: tüm rollere `CanPublish(false)` (D8, Y1), `RoomAdmin` yalnız CREATOR; `CanPublishData`/`RoomRecord`/`CanUpdateOwnMetadata` grant yok; `name` = profil adı (`UserProfileCacheService`, B6).
+9. [ ] `VoiceService.revokeMic`: moderatör koruması kaldırılır; hariç tutulan tek rol CREATOR (server `updateParticipant` permission override token grant'ini ezer).
+10. [ ] `LiveKitTokenService`: `CanPublish` CREATOR/MODERATOR'a `true`, ACCEPTED'a `false` (D8 revize, Y1), `RoomAdmin` yalnız CREATOR; `CanPublishData`/`RoomRecord`/`CanUpdateOwnMetadata` grant yok; `name` = profil adı (`UserProfileCacheService`, B6).
 11. [ ] `LiveKitProperties`: `tokenTtlHours` → `tokenTtlMinutes: 15` (Y3); `AccessToken.setTtl` + `expiresAt` hesabı; config-server eş güncelle.
 12. [ ] `VoiceController` + `VoiceService`: `POST /debates/{id}/voice/token/refresh` — yeni token üretir; KICKED/DECLINED 451.
 13. [ ] `VoiceController` + `VoiceService`: `POST /debates/{id}/voice/hand/lower` — el RAISED değilse 455 (Y2).
@@ -32,7 +32,7 @@ Kapsam: bulk semantiği, transport sertleştirme, 45x hata taksonomisi, token TT
 
 - [ ] `scripts/dev.sh test-pattern "*Voice*" --service debate-service` yeşil.
 - [ ] Bulk skip testi: odada olmayan identity bulk'u kırmaz; response `skipped` içerir.
-- [ ] Token testi: her rolde `canPublish=false`, TTL 15 dk, `name` profil adı.
+- [ ] Token testi: CREATOR/MODERATOR `canPublish=true`, ACCEPTED `false`, TTL 15 dk, `name` profil adı.
 - [ ] Lower RAISED değilken 455; KICKED/DECLINED token + refresh 451.
 
 ## Yapma
