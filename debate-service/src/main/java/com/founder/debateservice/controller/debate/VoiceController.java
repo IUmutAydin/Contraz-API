@@ -80,6 +80,16 @@ public class VoiceController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Clear participant raised hand (moderator)")
+    @PostMapping("/{id}/voice/hand/{userId}/clear")
+    public ResponseEntity<Void> clearHand(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Target user ID", required = true) @PathVariable Integer userId) {
+        voiceService.clearHand(id, currentUser.id(), userId);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Grant mic to entire side")
     @PostMapping("/{id}/mic/team")
     public ResponseEntity<Void> teamMic(

@@ -5,9 +5,9 @@ import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.exception.error.voice.VoiceException;
 import com.founder.debateservice.exception.error.debate.DebateException;
-import com.founder.debateservice.service.livekit.LiveKitRoomService;
 import com.founder.debateservice.service.livekit.LiveKitTokenService;
 import com.founder.debateservice.service.livekit.VoiceService;
+import com.founder.debateservice.service.livekit.VoiceStateService;
 import com.founder.debateservice.service.document.DebateDocumentHelper;
 import com.founder.debateservice.service.redis.DebateParticipantCacheService;
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,10 @@ class VoiceServiceTest {
     private LiveKitTokenService tokenService;
 
     @Mock
-    private DebateParticipantCacheService participantCacheService;
+    private VoiceStateService voiceStateService;
 
     @Mock
-    private LiveKitRoomService roomService;
+    private DebateParticipantCacheService participantCacheService;
 
     @Mock
     private DebateDocumentHelper debateDocumentHelper;
@@ -63,12 +63,12 @@ class VoiceServiceTest {
                 .token("jwt-token").url("https://livekit.example.com")
                 .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
                 .canPublish(false).canSubscribe(true).build();
-        when(tokenService.generateToken(42, 1, "PARTICIPANT", "ACCEPTED")).thenReturn(expectedToken);
+        when(tokenService.generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED")).thenReturn(expectedToken);
 
         var result = voiceService.generateToken(1, 42);
 
         assertThat(result.token()).isEqualTo("jwt-token");
-        verify(tokenService).generateToken(42, 1, "PARTICIPANT", "ACCEPTED");
+        verify(tokenService).generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED");
     }
 
     @Test
@@ -125,34 +125,34 @@ class VoiceServiceTest {
 
     @Test
     void generateToken_creatorRole_returnsToken() {
-        var participant = buildParticipantDoc(1, 42, "FOR", "CREATOR", "ACCEPTED");
+        var participant = buildParticipantDoc(1, 42, "AGAINST", "CREATOR", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
         var expectedToken = VoiceTokenResponse.builder()
                 .token("jwt-token").url("https://livekit.example.com")
                 .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
                 .canPublish(true).canSubscribe(true).build();
-        when(tokenService.generateToken(42, 1, "CREATOR", "ACCEPTED")).thenReturn(expectedToken);
+        when(tokenService.generateToken(42, 1, "CREATOR", "AGAINST", "ACCEPTED")).thenReturn(expectedToken);
 
         voiceService.generateToken(1, 42);
 
-        verify(tokenService).generateToken(42, 1, "CREATOR", "ACCEPTED");
+        verify(tokenService).generateToken(42, 1, "CREATOR", "AGAINST", "ACCEPTED");
     }
 
     @Test
     void refreshToken_acceptedParticipant_returnsToken() {
-        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        var participant = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
         var expectedToken = VoiceTokenResponse.builder()
                 .token("refreshed-token").url("https://livekit.example.com")
                 .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
                 .canPublish(false).canSubscribe(true).build();
-        when(tokenService.generateToken(42, 1, "PARTICIPANT", "ACCEPTED")).thenReturn(expectedToken);
+        when(tokenService.generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED")).thenReturn(expectedToken);
 
         var result = voiceService.refreshToken(1, 42);
 
         assertThat(result.token()).isEqualTo("refreshed-token");
         verify(debateDocumentHelper).ensureReadAccess(1, 42);
-        verify(tokenService).generateToken(42, 1, "PARTICIPANT", "ACCEPTED");
+        verify(tokenService).generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED");
     }
 
     @Test
@@ -196,8 +196,7 @@ class VoiceServiceTest {
 
         voiceService.grantMic(1, 1, 42);
 
-        verify(roomService).grantMic(1, 42);
-        verify(roomService).updateMicMetadata(1, 42, "granted", 1);
+        verify(voiceStateService).updateMic(1, 42, true, 1);
     }
 
     @Test
@@ -206,6 +205,8 @@ class VoiceServiceTest {
 
         assertThatThrownBy(() -> voiceService.grantMic(1, 2, 42))
                 .isInstanceOf(DebateException.class);
+
+        verifyNoInteractions(voiceStateService);
     }
 
     @Test
@@ -216,30 +217,19 @@ class VoiceServiceTest {
 
         voiceService.grantMic(1, 1, 42);
 
-        verify(roomService).grantMic(1, 42);
-        verify(roomService).updateMicMetadata(1, 42, "granted", 1);
+        verify(voiceStateService).updateMic(1, 42, true, 1);
     }
 
     @Test
-    void grantMic_nonAcceptedTarget_throwsInvalidDebateStatus() {
+    void grantMic_nonAcceptedTarget_throwsVoiceActionForbidden() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
 
         assertThatThrownBy(() -> voiceService.grantMic(1, 1, 42))
                 .isInstanceOf(VoiceException.class);
-    }
 
-    @Test
-    void grantMic_callsLiveKitGrantMic() {
-        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
-        var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
-        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
-
-        voiceService.grantMic(1, 1, 42);
-
-        verify(roomService).grantMic(1, 42);
-        verify(roomService).updateMicMetadata(1, 42, "granted", 1);
+        verifyNoInteractions(voiceStateService);
     }
 
     @Test
@@ -250,8 +240,7 @@ class VoiceServiceTest {
 
         voiceService.revokeMic(1, 1, 1);
 
-        verify(roomService).revokeMic(1, 1);
-        verify(roomService).updateMicMetadata(1, 1, "revoked", 1);
+        verify(voiceStateService).updateMic(1, 1, false, 1);
     }
 
     @Test
@@ -262,8 +251,7 @@ class VoiceServiceTest {
 
         voiceService.revokeMic(1, 1, 2);
 
-        verify(roomService).revokeMic(1, 2);
-        verify(roomService).updateMicMetadata(1, 2, "revoked", 1);
+        verify(voiceStateService).updateMic(1, 2, false, 1);
     }
 
     @Test
@@ -274,37 +262,38 @@ class VoiceServiceTest {
 
         voiceService.revokeMic(1, 1, 42);
 
-        verify(roomService).revokeMic(1, 42);
-        verify(roomService).updateMicMetadata(1, 42, "revoked", 1);
+        verify(voiceStateService).updateMic(1, 42, false, 1);
     }
 
     @Test
-    void requestMic_acceptedParticipant_requestsMic() {
+    void requestMic_acceptedParticipant_raisesHand() {
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
         voiceService.requestMic(1, 42);
 
-        verify(roomService).updateRaiseHandMetadata(1, 42, true);
+        verify(voiceStateService).updateHand(1, 42, true);
     }
 
     @Test
-    void requestMic_observer_requestsMic() {
+    void requestMic_observer_raisesHand() {
         var participant = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
         voiceService.requestMic(1, 42);
 
-        verify(roomService).updateRaiseHandMetadata(1, 42, true);
+        verify(voiceStateService).updateHand(1, 42, true);
     }
 
     @Test
-    void requestMic_nonAccepted_throwsInvalidDebateStatus() {
+    void requestMic_nonAccepted_throwsVoiceActionForbidden() {
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
 
         assertThatThrownBy(() -> voiceService.requestMic(1, 42))
                 .isInstanceOf(VoiceException.class);
+
+        verifyNoInteractions(voiceStateService);
     }
 
     @Test
@@ -314,16 +303,16 @@ class VoiceServiceTest {
 
         voiceService.lowerHand(1, 42);
 
-        verify(roomService).updateRaiseHandMetadata(1, 42, false);
+        verify(voiceStateService).lowerHand(1, 42);
     }
 
     @Test
-    void lowerHand_participantNotInVoiceRoom_isNoOpWithoutLiveKitCall() {
+    void lowerHand_participantNotInVoiceRoom_isNoOpWithoutStateCall() {
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(null);
 
         assertThatCode(() -> voiceService.lowerHand(1, 42)).doesNotThrowAnyException();
 
-        verifyNoInteractions(roomService);
+        verifyNoInteractions(voiceStateService);
     }
 
     @Test
@@ -335,7 +324,38 @@ class VoiceServiceTest {
                 .isInstanceOfSatisfying(VoiceException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
 
-        verifyNoInteractions(roomService);
+        verifyNoInteractions(voiceStateService);
+    }
+
+    @Test
+    void clearHand_byModerator_clearsTargetRaisedHand() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
+
+        voiceService.clearHand(1, 1, 42);
+
+        verify(voiceStateService).lowerHand(1, 42);
+    }
+
+    @Test
+    void clearHand_targetNotCached_isNoOpWithoutStateCall() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(null);
+
+        assertThatCode(() -> voiceService.clearHand(1, 1, 42)).doesNotThrowAnyException();
+
+        verifyNoInteractions(voiceStateService);
+    }
+
+    @Test
+    void clearHand_notModerator_throwsNotCreatorOrModerator() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+
+        assertThatThrownBy(() -> voiceService.clearHand(1, 2, 42))
+                .isInstanceOf(DebateException.class);
+
+        verifyNoInteractions(voiceStateService);
     }
 
     @Test
@@ -356,10 +376,9 @@ class VoiceServiceTest {
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
-        verify(roomService).grantMic(1, 10);
-        verify(roomService).grantMic(1, 20);
-        verify(roomService).revokeMic(1, 40);
-        verify(roomService).updateMicMetadata(1, 40, "revoked", 1);
+        verify(voiceStateService).updateMic(1, 10, true, 1);
+        verify(voiceStateService).updateMic(1, 20, true, 1);
+        verify(voiceStateService).updateMic(1, 40, false, 1);
     }
 
     @Test
@@ -378,9 +397,8 @@ class VoiceServiceTest {
 
         voiceService.teamMic(1, 1, ParticipantSide.AGAINST);
 
-        verify(roomService).grantMic(1, 20);
-        verify(roomService).revokeMic(1, 10);
-        verify(roomService).updateMicMetadata(1, 10, "revoked", 1);
+        verify(voiceStateService).updateMic(1, 20, true, 1);
+        verify(voiceStateService).updateMic(1, 10, false, 1);
     }
 
     @Test
@@ -398,8 +416,8 @@ class VoiceServiceTest {
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
-        verify(roomService).grantMic(1, 10);
-        verify(roomService, never()).revokeMic(1, 99);
+        verify(voiceStateService).updateMic(1, 10, true, 1);
+        verify(voiceStateService, never()).updateMic(1, 99, false, 1);
     }
 
     @Test
@@ -417,8 +435,8 @@ class VoiceServiceTest {
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
-        verify(roomService, never()).grantMic(1, 99);
-        verify(roomService).revokeMic(1, 20);
+        verify(voiceStateService, never()).updateMic(1, 99, true, 1);
+        verify(voiceStateService).updateMic(1, 20, false, 1);
     }
 
     @Test
@@ -439,57 +457,56 @@ class VoiceServiceTest {
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
-        verify(roomService).grantMic(1, 10);
-        verify(roomService, never()).revokeMic(1, 2);
-        verify(roomService, never()).revokeMic(1, 3);
+        verify(voiceStateService).updateMic(1, 10, true, 1);
+        verify(voiceStateService, never()).updateMic(1, 2, false, 1);
+        verify(voiceStateService, never()).updateMic(1, 3, false, 1);
     }
 
     @Test
-    void teamMic_observerSide_throwsInvalidDebateStatus() {
+    void teamMic_observerSide_throwsVoiceActionForbidden() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
 
         assertThatThrownBy(() -> voiceService.teamMic(1, 1, ParticipantSide.OBSERVER))
                 .isInstanceOf(VoiceException.class);
+
+        verifyNoInteractions(voiceStateService);
     }
 
     @Test
-    void muteAll_skipsCreatorAndModerator() {
+    void muteAll_revokesEachParticipantExceptCreatorAndModerator() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1, 2));
-        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42));
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42, 43));
 
         voiceService.muteAll(1, 1);
 
-        verify(roomService).muteAll(1, List.of(42));
+        verify(voiceStateService).updateMic(1, 42, false, 1);
+        verify(voiceStateService).updateMic(1, 43, false, 1);
+        verify(voiceStateService, never()).updateMic(1, 1, false, 1);
+        verify(voiceStateService, never()).updateMic(1, 2, false, 1);
     }
 
     @Test
-    void muteAll_mutesAllAcceptedParticipants() {
+    void muteAll_singleModerator_mutesAllAcceptedParticipants() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(10, 20));
 
         voiceService.muteAll(1, 1);
 
-        verify(roomService).muteAll(1, List.of(10, 20));
+        verify(voiceStateService).updateMic(1, 10, false, 1);
+        verify(voiceStateService).updateMic(1, 20, false, 1);
     }
 
     @Test
-    void grantAll_skipsCreatorAndModerator() {
+    void grantAll_grantsEachParticipantExceptCreatorAndModerator() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1, 2));
-        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42));
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42, 43));
 
         voiceService.grantAll(1, 1);
 
-        verify(roomService).grantAll(1, List.of(42));
-    }
-
-    @Test
-    void grantAll_grantsAllAcceptedParticipants() {
-        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
-        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(10, 20));
-
-        voiceService.grantAll(1, 1);
-
-        verify(roomService).grantAll(1, List.of(10, 20));
+        verify(voiceStateService).updateMic(1, 42, true, 1);
+        verify(voiceStateService).updateMic(1, 43, true, 1);
+        verify(voiceStateService, never()).updateMic(1, 1, true, 1);
+        verify(voiceStateService, never()).updateMic(1, 2, true, 1);
     }
 
     @Test
@@ -498,10 +515,12 @@ class VoiceServiceTest {
 
         assertThatThrownBy(() -> voiceService.grantAll(1, 2))
                 .isInstanceOf(DebateException.class);
+
+        verifyNoInteractions(voiceStateService);
     }
 
     @Test
-    void teamMic_forSide_alsoMutesObservers() {
+    void teamMic_forSide_alsoRevokesObservers() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var forP = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
         var observer = buildParticipantDoc(1, 30, "OBSERVER", "PARTICIPANT", "ACCEPTED");
@@ -516,8 +535,7 @@ class VoiceServiceTest {
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
-        verify(roomService).grantMic(1, 10);
-        verify(roomService).revokeMic(1, 30);
-        verify(roomService).updateMicMetadata(1, 30, "revoked", 1);
+        verify(voiceStateService).updateMic(1, 10, true, 1);
+        verify(voiceStateService).updateMic(1, 30, false, 1);
     }
 }

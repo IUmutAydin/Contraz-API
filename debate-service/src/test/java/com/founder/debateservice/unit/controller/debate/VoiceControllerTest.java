@@ -113,4 +113,12 @@ class VoiceControllerTest {
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         verify(voiceService).lowerHand(1, USER_ID);
     }
+
+    @Test
+    void clearHand_shouldReturnNoContent() {
+        var result = voiceController.clearHand(currentUser(), 1, 99);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(voiceService).clearHand(1, USER_ID, 99);
+    }
 }

@@ -109,3 +109,4 @@ livekit:
   api-secret: ${LIVEKIT_API_SECRET}
   room-prefix: "debate:"
   token-ttl-minutes: ${LIVEKIT_TOKEN_TTL_MINUTES:15}
+  budget-seconds: ${LIVEKIT_BUDGET_SECONDS:180}

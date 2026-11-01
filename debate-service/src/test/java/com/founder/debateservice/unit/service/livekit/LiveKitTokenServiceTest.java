@@ -4,12 +4,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateservice.document.redis.CachedUserProfileDocument;
 import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
+import com.founder.debateservice.mapper.livekit.VoiceAttributesMapper;
 import com.founder.debateservice.properties.LiveKitProperties;
 import com.founder.debateservice.service.livekit.LiveKitTokenService;
 import com.founder.debateservice.service.redis.UserProfileCacheService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -44,7 +46,9 @@ class LiveKitTokenServiceTest {
         properties.setApiSecret("test-api-secret");
         properties.setRoomPrefix("debate:");
         properties.setTokenTtlMinutes(15);
-        tokenService = new LiveKitTokenService(properties, userProfileCacheService);
+        properties.setBudgetSeconds(180);
+        tokenService = new LiveKitTokenService(properties, userProfileCacheService,
+                Mappers.getMapper(VoiceAttributesMapper.class));
     }
 
     private void givenProfile(String firstName, String lastName) {
@@ -61,6 +65,11 @@ class LiveKitTokenServiceTest {
         return (Map<String, Object>) payload(response.token()).get("video");
     }
 
+    @SuppressWarnings("unchecked")
+    private Map<String, String> attributeClaims(VoiceTokenResponse response) throws Exception {
+        return (Map<String, String>) payload(response.token()).get("attributes");
+    }
+
     private Map<String, Object> payload(String jwt) throws Exception {
         byte[] decoded = Base64.getUrlDecoder().decode(jwt.split("\\.")[1]);
         return objectMapper.readValue(decoded, new TypeReference<>() {
@@ -68,7 +77,7 @@ class LiveKitTokenServiceTest {
     }
 
     private VoiceTokenResponse generateTokenFor(String role) {
-        return tokenService.generateToken(USER_ID, DEBATE_ID, role, "ACCEPTED");
+        return tokenService.generateToken(USER_ID, DEBATE_ID, role, "FOR", "ACCEPTED");
     }
 
     @Test
@@ -154,6 +163,36 @@ class LiveKitTokenServiceTest {
     }
 
     @Test
+    void generateToken_allRoles_embedInitialVoiceStateAttributes() throws Exception {
+        givenProfile("Jane", "Doe");
+
+        for (String role : ROLES) {
+            Map<String, String> attributes = attributeClaims(generateTokenFor(role));
+
+            assertThat(attributes)
+                    .as(role + " initial voice attributes")
+                    .isNotNull()
+                    .containsEntry("cz.v", "1")
+                    .containsEntry("cz.role", role)
+                    .containsEntry("cz.side", "FOR")
+                    .containsEntry("cz.mic", "REVOKED")
+                    .containsEntry("cz.hand", "0")
+                    .containsEntry("cz.budget", "180")
+                    .containsEntry("cz.budgetLeft", "180")
+                    .doesNotContainKeys("cz.micBy", "cz.micAt", "cz.handAt", "cz.track");
+        }
+    }
+
+    @Test
+    void generateToken_embedsObservedSideInAttributes() throws Exception {
+        givenProfile("Jane", "Doe");
+
+        VoiceTokenResponse result = tokenService.generateToken(USER_ID, DEBATE_ID, "PARTICIPANT", "AGAINST", "ACCEPTED");
+
+        assertThat(attributeClaims(result)).containsEntry("cz.side", "AGAINST");
+    }
+
+    @Test
     void generateToken_ttlIsFifteenMinutes() throws Exception {
         givenProfile("Jane", "Doe");
         Instant before = Instant.now();
@@ -203,7 +242,7 @@ class LiveKitTokenServiceTest {
     void generateToken_setsCorrectIdentity() throws Exception {
         when(userProfileCacheService.getOrLoad(42)).thenReturn(null);
 
-        VoiceTokenResponse result = tokenService.generateToken(42, DEBATE_ID, "CREATOR", "ACCEPTED");
+        VoiceTokenResponse result = tokenService.generateToken(42, DEBATE_ID, "CREATOR", "FOR", "ACCEPTED");
 
         assertThat(result.roomName()).isEqualTo("debate:100");
         assertThat(payload(result.token())).containsEntry("sub", "42");

@@ -21,8 +21,8 @@ import java.util.List;
 public class VoiceService {
 
     private final LiveKitTokenService tokenService;
+    private final VoiceStateService voiceStateService;
     private final DebateParticipantCacheService participantCacheService;
-    private final LiveKitRoomService roomService;
     private final DebateDocumentHelper debateDocumentHelper;
 
     @Transactional(readOnly = true)
@@ -30,7 +30,7 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, userId);
         var participant = requireVoiceParticipant(debateId, userId);
         return tokenService.generateToken(userId, debateId,
-                participant.getRole(), participant.getStatus());
+                participant.getRole(), participant.getSide(), participant.getStatus());
     }
 
     @Transactional(readOnly = true)
@@ -38,7 +38,7 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, userId);
         var participant = requireVoiceParticipant(debateId, userId);
         return tokenService.generateToken(userId, debateId,
-                participant.getRole(), participant.getStatus());
+                participant.getRole(), participant.getSide(), participant.getStatus());
     }
 
     @Transactional
@@ -51,8 +51,7 @@ public class VoiceService {
             throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
-        roomService.grantMic(debateId, targetUserId);
-        roomService.updateMicMetadata(debateId, targetUserId, "granted", moderatorId);
+        voiceStateService.updateMic(debateId, targetUserId, true, moderatorId);
     }
 
     @Transactional
@@ -62,8 +61,7 @@ public class VoiceService {
 
         requireCachedParticipant(debateId, targetUserId);
 
-        roomService.revokeMic(debateId, targetUserId);
-        roomService.updateMicMetadata(debateId, targetUserId, "revoked", moderatorId);
+        voiceStateService.updateMic(debateId, targetUserId, false, moderatorId);
     }
 
     @Transactional
@@ -74,7 +72,7 @@ public class VoiceService {
             throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
-        roomService.updateRaiseHandMetadata(debateId, userId, true);
+        voiceStateService.updateHand(debateId, userId, true);
     }
 
     public void lowerHand(Integer debateId, Integer userId) {
@@ -87,7 +85,20 @@ public class VoiceService {
             throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
-        roomService.updateRaiseHandMetadata(debateId, userId, false);
+        voiceStateService.lowerHand(debateId, userId);
+    }
+
+    @Transactional
+    public void clearHand(Integer debateId, Integer moderatorId, Integer targetUserId) {
+        debateDocumentHelper.ensureReadAccess(debateId, moderatorId);
+        requireCreatorOrModerator(debateId, moderatorId);
+
+        var target = participantCacheService.findCachedParticipant(debateId, targetUserId);
+        if (target == null) {
+            return;
+        }
+
+        voiceStateService.lowerHand(debateId, targetUserId);
     }
 
     @Transactional
@@ -104,8 +115,7 @@ public class VoiceService {
             if (p == null) continue;
             if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
 
-            roomService.grantMic(debateId, uid);
-            roomService.updateMicMetadata(debateId, uid, "granted", moderatorId);
+            voiceStateService.updateMic(debateId, uid, true, moderatorId);
         }
 
         var otherSides = side == ParticipantSide.FOR
@@ -118,8 +128,7 @@ public class VoiceService {
                 if (p == null) continue;
                 if ("CREATOR".equals(p.getRole()) || "MODERATOR".equals(p.getRole())) continue;
 
-                roomService.revokeMic(debateId, uid);
-                roomService.updateMicMetadata(debateId, uid, "revoked", moderatorId);
+                voiceStateService.updateMic(debateId, uid, false, moderatorId);
             }
         }
     }
@@ -137,7 +146,9 @@ public class VoiceService {
             mutedUserIds.add(uid);
         }
 
-        roomService.muteAll(debateId, mutedUserIds);
+        for (Integer uid : mutedUserIds) {
+            voiceStateService.updateMic(debateId, uid, false, moderatorId);
+        }
     }
 
     @Transactional
@@ -153,7 +164,9 @@ public class VoiceService {
             grantedUserIds.add(uid);
         }
 
-        roomService.grantAll(debateId, grantedUserIds);
+        for (Integer uid : grantedUserIds) {
+            voiceStateService.updateMic(debateId, uid, true, moderatorId);
+        }
     }
 
     private LiveParticipantDocument requireVoiceParticipant(Integer debateId, Integer userId) {

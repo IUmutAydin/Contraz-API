@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.net.HttpURLConnection;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 
 import retrofit2.Response;
@@ -39,46 +40,63 @@ public class LiveKitRoomService {
         }
     }
 
-    public void grantMic(Integer debateId, Integer userId) {
+    public void updateMicState(Integer debateId, Integer userId, boolean granted, Map<String, String> attributes) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        updatePermission(roomName, identity, true);
-        log.info("LiveKit mic granted: room={}, user={}", roomName, identity);
-    }
-
-    public void revokeMic(Integer debateId, Integer userId) {
-        String roomName = roomName(debateId);
-        String identity = String.valueOf(userId);
-        updatePermission(roomName, identity, false);
-        log.info("LiveKit mic revoked: room={}, user={}", roomName, identity);
-        mutePublishedAudioTrack(roomName, identity);
-    }
-
-    public void updateMicMetadata(Integer debateId, Integer userId, String state, Integer byModeratorId) {
-        String roomName = roomName(debateId);
-        String identity = String.valueOf(userId);
-        updateMicState(roomName, identity, state, byModeratorId);
-        log.info("LiveKit metadata updated: room={}, user={}, state={}", roomName, identity, state);
-    }
-
-    public void updateRaiseHandMetadata(Integer debateId, Integer userId, boolean raised) {
-        String roomName = roomName(debateId);
-        String identity = String.valueOf(userId);
-        String metadata = String.format("{\"handRaised\":%b}", raised);
+        LivekitModels.ParticipantPermission permission = micPermission(granted);
         execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, metadata).execute());
-        log.info("LiveKit raise hand: room={}, user={}, raised={}", roomName, identity, raised);
+                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission, attributes).execute());
+        log.info("LiveKit mic state updated: room={}, user={}, granted={}", roomName, identity, granted);
     }
 
-    public void muteAll(Integer debateId, List<Integer> userIds) {
-        for (Integer userId : userIds) {
-            revokeMic(debateId, userId);
-        }
+    public void updateParticipantAttributes(Integer debateId, Integer userId, Map<String, String> attributes) {
+        String roomName = roomName(debateId);
+        String identity = String.valueOf(userId);
+        execute("updateParticipant", roomName, Target.PARTICIPANT,
+                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, null, attributes).execute());
+        log.info("LiveKit participant attributes updated: room={}, user={}, keys={}", roomName, identity, attributes.keySet());
     }
 
-    public void grantAll(Integer debateId, List<Integer> userIds) {
-        for (Integer userId : userIds) {
-            grantMic(debateId, userId);
+    public Map<String, String> listParticipantAttributes(Integer debateId, Integer userId) {
+        String roomName = roomName(debateId);
+        String identity = String.valueOf(userId);
+        List<LivekitModels.ParticipantInfo> participants = execute("listParticipants", roomName, Target.ROOM,
+                () -> roomServiceClient.listParticipants(roomName).execute());
+        return participants.stream()
+                .filter(participant -> identity.equals(participant.getIdentity()))
+                .findFirst()
+                .map(LivekitModels.ParticipantInfo::getAttributesMap)
+                .orElse(Map.of());
+    }
+
+    public String listPublishedAudioTrack(Integer debateId, Integer userId) {
+        String roomName = roomName(debateId);
+        String identity = String.valueOf(userId);
+        List<LivekitModels.ParticipantInfo> participants = execute("listParticipants", roomName, Target.ROOM,
+                () -> roomServiceClient.listParticipants(roomName).execute());
+        return participants.stream()
+                .filter(participant -> identity.equals(participant.getIdentity()))
+                .flatMap(participant -> participant.getTracksList().stream())
+                .filter(track -> track.getType() == LivekitModels.TrackType.AUDIO)
+                .map(LivekitModels.TrackInfo::getSid)
+                .findFirst()
+                .orElse(null);
+    }
+
+    public void mutePublishedTrack(Integer debateId, Integer userId, String trackSid) {
+        String roomName = roomName(debateId);
+        String identity = String.valueOf(userId);
+        try {
+            execute("mutePublishedTrack", roomName, Target.PARTICIPANT,
+                    () -> roomServiceClient.mutePublishedTrack(roomName, identity, trackSid, true).execute());
+            log.info("LiveKit audio track muted: room={}, user={}, track={}", roomName, identity, trackSid);
+        } catch (VoiceException e) {
+            if (e.getErrorCode() == BusinessErrorCodes.VOICE_ROOM_NOT_FOUND
+                    || e.getErrorCode() == BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND) {
+                log.debug("Skipped audio track mute (room or participant gone): room={}, user={}", roomName, identity, e);
+                return;
+            }
+            throw e;
         }
     }
 
@@ -94,47 +112,11 @@ public class LiveKitRoomService {
         }
     }
 
-    private void updatePermission(String roomName, String identity, boolean grant) {
-        LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
-                .setCanPublish(grant)
+    private LivekitModels.ParticipantPermission micPermission(boolean granted) {
+        return LivekitModels.ParticipantPermission.newBuilder()
+                .setCanPublish(granted)
                 .setCanSubscribe(true)
                 .build();
-        execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission).execute());
-    }
-
-    private void updateMicState(String roomName, String identity, String state, Integer byModeratorId) {
-        String metadata = String.format("{\"mic\":\"%s\",\"by\":%d}", state, byModeratorId);
-        execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, metadata).execute());
-    }
-
-    private void mutePublishedAudioTrack(String roomName, String identity) {
-        try {
-            var participants = execute("listParticipants", roomName, Target.ROOM,
-                    () -> roomServiceClient.listParticipants(roomName).execute());
-            var trackSid = participants.stream()
-                    .filter(participant -> identity.equals(participant.getIdentity()))
-                    .flatMap(participant -> participant.getTracksList().stream())
-                    .filter(track -> track.getType() == LivekitModels.TrackType.AUDIO)
-                    .map(track -> track.getSid())
-                    .findFirst()
-                    .orElse(null);
-            if (trackSid == null) {
-                log.debug("No published audio track to mute: room={}, user={}", roomName, identity);
-                return;
-            }
-            execute("mutePublishedTrack", roomName, Target.PARTICIPANT,
-                    () -> roomServiceClient.mutePublishedTrack(roomName, identity, trackSid, true).execute());
-            log.info("LiveKit audio track muted: room={}, user={}, track={}", roomName, identity, trackSid);
-        } catch (VoiceException e) {
-            if (e.getErrorCode() == BusinessErrorCodes.VOICE_ROOM_NOT_FOUND
-                    || e.getErrorCode() == BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND) {
-                log.debug("Skipped audio track mute (room or participant gone): room={}, user={}", roomName, identity);
-                return;
-            }
-            throw e;
-        }
     }
 
     private <T> T execute(String operation, String roomName, Target target, Callable<Response<T>> call) {

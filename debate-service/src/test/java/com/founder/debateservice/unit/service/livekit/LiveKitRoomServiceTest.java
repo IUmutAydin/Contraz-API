@@ -9,20 +9,29 @@ import okhttp3.ResponseBody;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import retrofit2.Call;
 import retrofit2.Response;
 
 import java.util.List;
+import java.util.Map;
 
 import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND;
 import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE;
 import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_ROOM_NOT_FOUND;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class LiveKitRoomServiceTest {
@@ -105,199 +114,174 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void grantMic_callsUpdateParticipantWithCanPublishTrue() throws Exception {
+    void updateMicState_granted_sendsPermissionAndAttributesInSingleCall() throws Exception {
         Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
+                .thenReturn(mockCall);
+        Map<String, String> attributes = Map.of("cz.v", "1", "cz.mic", "GRANTED");
+
+        roomService.updateMicState(1, 42, true, attributes);
+
+        verify(roomServiceClient, never()).updateParticipant(anyString(), anyString(), isNull(), isNull(), any());
+        ArgumentCaptor<LivekitModels.ParticipantPermission> permissionCaptor =
+                ArgumentCaptor.forClass(LivekitModels.ParticipantPermission.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> attributesCaptor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"),
+                isNull(), isNull(), permissionCaptor.capture(), attributesCaptor.capture());
+        assertThat(permissionCaptor.getValue().getCanPublish()).isTrue();
+        assertThat(permissionCaptor.getValue().getCanSubscribe()).isTrue();
+        assertThat(attributesCaptor.getValue()).isEqualTo(attributes);
+    }
+
+    @Test
+    void updateMicState_revoked_sendsCanPublishFalseAndAttributes() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
                 .thenReturn(mockCall);
 
-        roomService.grantMic(1, 42);
+        roomService.updateMicState(1, 42, false, Map.of("cz.mic", "REVOKED"));
 
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"), isNull(), isNull(), any());
+        ArgumentCaptor<LivekitModels.ParticipantPermission> permissionCaptor =
+                ArgumentCaptor.forClass(LivekitModels.ParticipantPermission.class);
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"),
+                isNull(), isNull(), permissionCaptor.capture(), any());
+        assertThat(permissionCaptor.getValue().getCanPublish()).isFalse();
     }
 
     @Test
-    void revokeMic_callsUpdateParticipantWithCanPublishFalse() throws Exception {
-        stubUpdateParticipantSuccess();
-        stubListParticipants(List.of(participantWithTracks("42", videoTrack("track-2"))));
-
-        roomService.revokeMic(1, 42);
-
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"), isNull(), isNull(), any());
-        verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
-    }
-
-    @Test
-    void revokeMic_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
+    void updateMicState_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
         Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(errorResponse(404));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
                 .thenReturn(mockCall);
 
-        assertThatThrownBy(() -> roomService.revokeMic(1, 42))
+        assertThatThrownBy(() -> roomService.updateMicState(1, 42, true, Map.of()))
                 .isInstanceOfSatisfying(VoiceException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
-
-        verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
     }
 
     @Test
-    void revokeMic_withPublishedAudioTrack_mutesTrack() throws Exception {
-        stubUpdateParticipantSuccess();
-        stubListParticipants(List.of(participantWithTracks("42", audioTrack("track-1"))));
+    void updateMicState_failure_throwsVoiceException() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenThrow(new RuntimeException("API error"));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
+                .thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.updateMicState(1, 42, true, Map.of()))
+                .isInstanceOf(VoiceException.class);
+    }
+
+    @Test
+    void updateParticipantAttributes_sendsNullPermissionAndAttributesInSingleCall() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
+                .thenReturn(mockCall);
+        Map<String, String> attributes = Map.of("cz.v", "1", "cz.hand", "1");
+
+        roomService.updateParticipantAttributes(1, 42, attributes);
+
+        ArgumentCaptor<LivekitModels.ParticipantPermission> permissionCaptor =
+                ArgumentCaptor.forClass(LivekitModels.ParticipantPermission.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> attributesCaptor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"),
+                isNull(), isNull(), permissionCaptor.capture(), attributesCaptor.capture());
+        assertThat(permissionCaptor.getValue()).isNull();
+        assertThat(attributesCaptor.getValue()).isEqualTo(attributes);
+    }
+
+    @Test
+    void updateParticipantAttributes_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(404));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
+                .thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.updateParticipantAttributes(1, 42, Map.of()))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
+    }
+
+    @Test
+    void listParticipantAttributes_returnsAttributesOfIdentity() throws Exception {
+        stubListParticipants(List.of(
+                participant(List.of(), Map.of("cz.hand", "1"), "10"),
+                participant(List.of(), Map.of("cz.mic", "GRANTED"), "42")));
+
+        Map<String, String> attributes = roomService.listParticipantAttributes(1, 42);
+
+        assertThat(attributes).containsEntry("cz.mic", "GRANTED");
+    }
+
+    @Test
+    void listParticipantAttributes_identityMissing_returnsEmptyMap() throws Exception {
+        stubListParticipants(List.of(participant(List.of(), Map.of("cz.hand", "1"), "10")));
+
+        Map<String, String> attributes = roomService.listParticipantAttributes(1, 42);
+
+        assertThat(attributes).isEmpty();
+    }
+
+    @Test
+    void listPublishedAudioTrack_identityWithAudioTrack_returnsTrackSid() throws Exception {
+        stubListParticipants(List.of(participant(
+                List.of(track("track-2", LivekitModels.TrackType.VIDEO), track("track-1", LivekitModels.TrackType.AUDIO)),
+                Map.of(), "42")));
+
+        assertThat(roomService.listPublishedAudioTrack(1, 42)).isEqualTo("track-1");
+    }
+
+    @Test
+    void listPublishedAudioTrack_videoTrackOnly_returnsNull() throws Exception {
+        stubListParticipants(List.of(participant(
+                List.of(track("track-2", LivekitModels.TrackType.VIDEO)), Map.of(), "42")));
+
+        assertThat(roomService.listPublishedAudioTrack(1, 42)).isNull();
+    }
+
+    @Test
+    void listPublishedAudioTrack_otherIdentityTrack_returnsNull() throws Exception {
+        stubListParticipants(List.of(participant(
+                List.of(track("track-1", LivekitModels.TrackType.AUDIO)), Map.of(), "10")));
+
+        assertThat(roomService.listPublishedAudioTrack(1, 42)).isNull();
+    }
+
+    @Test
+    void mutePublishedTrack_mutesGivenTrackSidWithMuteTrue() throws Exception {
         stubMutePublishedTrack();
 
-        roomService.revokeMic(1, 42);
+        roomService.mutePublishedTrack(1, 42, "track-1");
 
         verify(roomServiceClient).mutePublishedTrack("debate:1", "42", "track-1", true);
     }
 
     @Test
-    void revokeMic_withoutAudioTrack_doesNotMuteTrack() throws Exception {
-        stubUpdateParticipantSuccess();
-        stubListParticipants(List.of(participantWithTracks("42", videoTrack("track-2"))));
-
-        roomService.revokeMic(1, 42);
-
-        verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
-    }
-
-    @Test
-    void revokeMic_mutedTrackForOtherIdentity_doesNotMuteTrack() throws Exception {
-        stubUpdateParticipantSuccess();
-        stubListParticipants(List.of(participantWithTracks("10", audioTrack("track-1"))));
-
-        roomService.revokeMic(1, 42);
-
-        verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
-    }
-
-    @Test
-    void revokeMic_listParticipantsNotFound_skipsMuteWithoutThrow() throws Exception {
-        stubUpdateParticipantSuccess();
-        Call<List<LivekitModels.ParticipantInfo>> listCall = mock(Call.class);
-        when(listCall.execute()).thenReturn(errorResponse(404));
-        when(roomServiceClient.listParticipants("debate:1")).thenReturn(listCall);
-
-        roomService.revokeMic(1, 42);
-
-        verify(roomServiceClient, never()).mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean());
-    }
-
-    @Test
-    void revokeMic_listParticipants_otherError_throwsVoiceException() throws Exception {
-        stubUpdateParticipantSuccess();
-        Call<List<LivekitModels.ParticipantInfo>> listCall = mock(Call.class);
-        when(listCall.execute()).thenReturn(errorResponse(500));
-        when(roomServiceClient.listParticipants("debate:1")).thenReturn(listCall);
-
-        assertThatThrownBy(() -> roomService.revokeMic(1, 42))
-                .isInstanceOf(VoiceException.class);
-    }
-
-    @Test
-    void grantMic_failure_throwsVoiceException() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenThrow(new RuntimeException("API error"));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
-                .thenReturn(mockCall);
-
-        assertThatThrownBy(() -> roomService.grantMic(1, 42))
-                .isInstanceOf(VoiceException.class);
-    }
-
-    @Test
-    void grantMic_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+    void mutePublishedTrack_roomGone_swallowsError() throws Exception {
+        Call<LivekitModels.TrackInfo> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(errorResponse(404));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
+        when(roomServiceClient.mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean()))
                 .thenReturn(mockCall);
 
-        assertThatThrownBy(() -> roomService.grantMic(1, 42))
+        roomService.mutePublishedTrack(1, 42, "track-1");
+
+        verify(roomServiceClient).mutePublishedTrack("debate:1", "42", "track-1", true);
+    }
+
+    @Test
+    void mutePublishedTrack_serverError_throwsVoiceProviderUnavailable() throws Exception {
+        Call<LivekitModels.TrackInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(500));
+        when(roomServiceClient.mutePublishedTrack(anyString(), anyString(), anyString(), anyBoolean()))
+                .thenReturn(mockCall);
+
+        assertThatThrownBy(() -> roomService.mutePublishedTrack(1, 42, "track-1"))
                 .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
-    }
-
-    @Test
-    void updateMicMetadata_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenReturn(errorResponse(404));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), anyString()))
-                .thenReturn(mockCall);
-
-        assertThatThrownBy(() -> roomService.updateMicMetadata(1, 42, "granted", 1))
-                .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
-    }
-
-    @Test
-    void updateMicMetadata_callsClientWithCorrectMetadata() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), anyString()))
-                .thenReturn(mockCall);
-
-        roomService.updateMicMetadata(1, 42, "granted", 99);
-
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"), isNull(), eq("{\"mic\":\"granted\",\"by\":99}"));
-    }
-
-    @Test
-    void updateRaiseHandMetadata_true_callsClientWithCorrectMetadata() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), anyString()))
-                .thenReturn(mockCall);
-
-        roomService.updateRaiseHandMetadata(1, 42, true);
-
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"), isNull(), eq("{\"handRaised\":true}"));
-    }
-
-    @Test
-    void updateRaiseHandMetadata_false_callsClientWithCorrectMetadata() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), anyString()))
-                .thenReturn(mockCall);
-
-        roomService.updateRaiseHandMetadata(1, 42, false);
-
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"), isNull(), eq("{\"handRaised\":false}"));
-    }
-
-    @Test
-    void muteAll_revokesEachUserMic() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
-                .thenReturn(mockCall);
-        stubListParticipants(List.of());
-
-        roomService.muteAll(1, List.of(10));
-
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("10"), isNull(), isNull(), any());
-    }
-
-    @Test
-    void muteAll_multipleUsers_revokesEach() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
-                .thenReturn(mockCall);
-        stubListParticipants(List.of());
-
-        roomService.muteAll(1, List.of(10, 20));
-
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("10"), isNull(), isNull(), any());
-        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("20"), isNull(), isNull(), any());
-    }
-
-    @Test
-    void muteAll_emptyList_doesNothing() {
-        roomService.muteAll(1, List.of());
-
-        verifyNoInteractions(roomServiceClient);
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PROVIDER_UNAVAILABLE));
     }
 
     @Test
@@ -322,13 +306,6 @@ class LiveKitRoomServiceTest {
         verify(roomServiceClient).removeParticipant("debate:1", "5");
     }
 
-    private void stubUpdateParticipantSuccess() throws Exception {
-        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
-        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
-        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any()))
-                .thenReturn(mockCall);
-    }
-
     @SuppressWarnings("unchecked")
     private void stubListParticipants(List<LivekitModels.ParticipantInfo> participants) throws Exception {
         Call<List<LivekitModels.ParticipantInfo>> listCall = (Call<List<LivekitModels.ParticipantInfo>>) mock(Call.class);
@@ -343,24 +320,22 @@ class LiveKitRoomServiceTest {
                 .thenReturn(muteCall);
     }
 
-    private LivekitModels.ParticipantInfo participantWithTracks(String identity, LivekitModels.TrackInfo track) {
-        return LivekitModels.ParticipantInfo.newBuilder()
+    private LivekitModels.ParticipantInfo participant(List<LivekitModels.TrackInfo> tracks,
+                                                      Map<String, String> attributes,
+                                                      String identity) {
+        LivekitModels.ParticipantInfo.Builder builder = LivekitModels.ParticipantInfo.newBuilder()
                 .setIdentity(identity)
-                .addTracks(track)
-                .build();
+                .putAllAttributes(attributes);
+        for (LivekitModels.TrackInfo track : tracks) {
+            builder.addTracks(track);
+        }
+        return builder.build();
     }
 
-    private LivekitModels.TrackInfo audioTrack(String trackSid) {
+    private LivekitModels.TrackInfo track(String trackSid, LivekitModels.TrackType type) {
         return LivekitModels.TrackInfo.newBuilder()
                 .setSid(trackSid)
-                .setType(LivekitModels.TrackType.AUDIO)
-                .build();
-    }
-
-    private LivekitModels.TrackInfo videoTrack(String trackSid) {
-        return LivekitModels.TrackInfo.newBuilder()
-                .setSid(trackSid)
-                .setType(LivekitModels.TrackType.VIDEO)
+                .setType(type)
                 .build();
     }
 

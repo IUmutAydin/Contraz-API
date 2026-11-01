@@ -2,6 +2,7 @@ package com.founder.debateservice.service.livekit;
 
 import com.founder.debateservice.document.redis.CachedUserProfileDocument;
 import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
+import com.founder.debateservice.mapper.livekit.VoiceAttributesMapper;
 import com.founder.debateservice.properties.LiveKitProperties;
 import com.founder.debateservice.service.redis.UserProfileCacheService;
 import io.livekit.server.AccessToken;
@@ -23,9 +24,11 @@ public class LiveKitTokenService {
 
     private final LiveKitProperties properties;
     private final UserProfileCacheService userProfileCacheService;
+    private final VoiceAttributesMapper attributesMapper;
 
     public VoiceTokenResponse generateToken(Integer userId, Integer debateId,
-                                            String participantRole, String participantStatus) {
+                                            String participantRole, String participantSide,
+                                            String participantStatus) {
         String roomName = properties.getRoomPrefix() + debateId;
         boolean roomAdmin = "CREATOR".equals(participantRole);
         boolean canPublish = "CREATOR".equals(participantRole) || "MODERATOR".equals(participantRole);
@@ -35,6 +38,7 @@ public class LiveKitTokenService {
         token.setIdentity(String.valueOf(userId));
         token.setName(displayName(userId));
         token.setTtl(Duration.ofMinutes(properties.getTokenTtlMinutes()).toMillis());
+        token.getAttributes().putAll(attributesMapper.toInitialAttributes(participantRole, participantSide, properties.getBudgetSeconds()));
         token.addGrants(
                 new RoomJoin(true),
                 new RoomName(roomName),
