@@ -1,0 +1,51 @@
+# Sözleşme — Token Grant, Endpoint Yetkileri ve Hata Kodları
+
+Gerekçe: token transport grant'ini minimal tutulur; daha güçlü izinler yalnız server `updateParticipant` ile verilir.
+
+## Token grant matrisi
+| Rol | RoomJoin | RoomName | CanPublish | CanSubscribe | CanPublishData | RoomAdmin | RoomRecord | CanUpdateOwnMetadata |
+|---|---|---|---|---|---|---|---|---|
+| CREATOR | ✓ | ✓ | **false** | true | false | **true** | false | false |
+| MODERATOR | ✓ | ✓ | **false** (join'de server grant → true, D8) | true | false | false | false | false |
+| ACCEPTED FOR/AGAINST | ✓ | ✓ | false | true | false | false | false | false |
+| ACCEPTED OBSERVER | ✓ | ✓ | false | true | false | false | false | false |
+| DECLINED/KICKED | ✗ → 451 | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Non-participant | ✗ → 451 | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+
+- D8: `CanPublish` hiçbir rolde token'da `true` değildir; yükseltme yalnız join'de server grant.
+- `RoomAdmin` yalnız CREATOR; `CanPublishData`/`RoomRecord`/`CanUpdateOwnMetadata` kimseye verilmez.
+
+## Endpoint yetki matrisi (10 endpoint × 5 rol)
+| Endpoint | CREATOR | MODERATOR | ACCEPTED (FOR/AGAINST) | ACCEPTED OBS. | KICKED/DECLINED |
+|---|---|---|---|---|---|
+| `POST /voice/token` + `/voice/token/refresh` | ✓ | ✓ | ✓ | ✓ | 451 |
+| `POST /mic/grant` | ✓ | ✓ | 451 | 451 | 451 |
+| `POST /mic/revoke` (moderatörü de kapsar, D8) | ✓ | ✓ | 451 | 451 | 451 |
+| `POST /mic/team` | ✓ | ✓ | 451 | 451 | 451 |
+| `POST /mic/mute-all` | ✓ | ✓ | 451 | 451 | 451 |
+| `POST /mic/grant-all` | ✓ | ✓ | 451 | 451 | 451 |
+| `POST /mic/request` (hand raise) | 204 no-op | 204 no-op | ✓ | ✓ | 451 |
+| `POST /voice/hand/lower` | n/a (el yok) | n/a | ✓ kendi eli | ✓ kendi eli | 451 |
+| `POST /voice/hand/{userId}/clear` | ✓ | ✓ | 451 | 451 | 451 |
+| `GET /debates/{id}/recording` (task-06) | ✓ | ✓ | ✓ | ✓ | 451 |
+
+- Non-participant tüm endpoint'lerde 451.
+- `GET /voice/state` **YOK**: state attribute okuma + token'dan kurulur; ayrı endpoint eklenmez (→ [attributes.md](attributes.md)).
+
+## Hata kodları (45x, `BusinessErrorCodes`)
+| Kod | Ad | HTTP | Ne zaman |
+|---|---|---|---|
+| 450 | `VOICE_PROVIDER_UNAVAILABLE` | 503 | LiveKit altyapı/5xx; LiveKit status kodu log + metrik |
+| 451 | `VOICE_ACTION_FORBIDDEN` | 403 | rol/status/uygunluk uygun değil |
+| 452 | `VOICE_ROOM_NOT_FOUND` | 404 | oda yok/silinmiş; deleteRoom idempotent yolunda da |
+| 453 | `VOICE_PARTICIPANT_NOT_FOUND` | 404 | identity odada değil; bulk'ta `skipped` |
+| 454 | `VOICE_EGRESS_NOT_FOUND` | 404 | egress id yok / zaten finalize |
+| 455 | `VOICE_HAND_NOT_RAISED` | 409 | lower/clear'da el RAISED değil |
+| 456 | `VOICE_BUDGET_EXHAUSTED` | 409 | rezerv — tetikleyici yok (kürsü sunucuda kesilmez) |
+| 457 | `VOICE_RECORDING_NOT_READY` | 409 | kayıt READY olmadan erişim |
+
+## Kural notları
+- Join'de CREATOR/MODERATOR otomatik mic grant (D8): attributes + `canPublish=true` tek `updateParticipant` → [task-03](../tasks/task-03-attributes-state.md).
+- Moderatör de revoke edilebilir (token ayrıcalığı yok); hariç tutulan tek rol CREATOR.
+- OBSERVER yalnız bireysel grant alır; `mic/team` yalnız FOR/AGAINST (AGENTS #28).
+- KICKED/DECLINED token alamaz (451); eski token penceresi TTL 15 dk + refresh kontrolüyle daraltılır (Y3).
