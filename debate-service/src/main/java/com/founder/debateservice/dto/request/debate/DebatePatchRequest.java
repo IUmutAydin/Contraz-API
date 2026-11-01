@@ -24,7 +24,8 @@ public record DebatePatchRequest(
         @Schema(description = "Debate format", example = "ONE_VS_ONE", nullable = true) DebateFormat format,
         @Schema(description = "Visibility level of the debate", example = "PUBLIC", nullable = true) DebateVisibility visibility,
         @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en", maxLength = 5, nullable = true) String language,
-        @Min(2) @Max(100) @Schema(description = "Maximum number of participants allowed", example = "10", nullable = true) Integer maxParticipants,
+        @Min(2) @Max(200) @Schema(description = "Maximum number of participants allowed", example = "200", nullable = true) Integer maxParticipants,
+        @Min(2) @Max(20) @Schema(description = "Maximum number of debaters (FOR + AGAINST) allowed; omitted keeps the current value", example = "20", nullable = true) Integer maxDebaters,
         @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2099-07-01T18:00:00Z", nullable = true) Instant scheduledAt,
         @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60", nullable = true) Integer durationMinutes,
         @Size(max = 300) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims", maxLength = 300, nullable = true) String rules,
@@ -34,7 +35,7 @@ public record DebatePatchRequest(
         public Settings(String title, String description, DebateFormat format, DebateVisibility visibility,
                         String language, Integer maxParticipants, Instant scheduledAt, Integer durationMinutes,
                         String rules, List<String> tags) {
-            this(title, description, format, visibility, language, maxParticipants, scheduledAt,
+            this(title, description, format, visibility, language, maxParticipants, null, scheduledAt,
                     durationMinutes, rules, tags, null);
         }
     }

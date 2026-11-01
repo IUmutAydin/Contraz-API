@@ -12,6 +12,7 @@ public enum BusinessErrorCodes {
     DEBATE_ACCESS_FORBIDDEN(402, FORBIDDEN, "You do not have access to this debate"),
     DEBATE_STATE_INVALID(403, BAD_REQUEST, "Invalid debate state for this operation"),
     DEBATE_CAPACITY_REACHED(404, CONFLICT, "Debate has reached maximum participant capacity"),
+    DEBATE_DEBATER_CAPACITY_REACHED(407, CONFLICT, "Debate has reached maximum debater capacity"),
     CREATOR_PERMISSION_REQUIRED(405, FORBIDDEN, "Only the creator can perform this action"),
     MANAGEMENT_PERMISSION_REQUIRED(406, FORBIDDEN, "Only creator or moderator can perform this action"),
     PARTICIPATION_REQUIRED(410, FORBIDDEN, "You are not a participant of this debate"),
