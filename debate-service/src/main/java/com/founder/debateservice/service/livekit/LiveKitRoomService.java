@@ -42,33 +42,22 @@ public class LiveKitRoomService {
     public void grantMic(Integer debateId, Integer userId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
-                .setCanPublish(true)
-                .setCanSubscribe(true)
-                .build();
-        execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission).execute());
+        updatePermission(roomName, identity, true);
         log.info("LiveKit mic granted: room={}, user={}", roomName, identity);
     }
 
     public void revokeMic(Integer debateId, Integer userId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
-                .setCanPublish(false)
-                .setCanSubscribe(true)
-                .build();
-        execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission).execute());
+        updatePermission(roomName, identity, false);
         log.info("LiveKit mic revoked: room={}, user={}", roomName, identity);
+        mutePublishedAudioTrack(roomName, identity);
     }
 
     public void updateMicMetadata(Integer debateId, Integer userId, String state, Integer byModeratorId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        String metadata = String.format("{\"mic\":\"%s\",\"by\":%d}", state, byModeratorId);
-        execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, metadata).execute());
+        updateMicState(roomName, identity, state, byModeratorId);
         log.info("LiveKit metadata updated: room={}, user={}, state={}", roomName, identity, state);
     }
 
@@ -102,6 +91,49 @@ public class LiveKitRoomService {
             log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
         } catch (VoiceException e) {
             log.warn("Failed to remove LiveKit participant (may have left): room={}, user={}", roomName, identity, e);
+        }
+    }
+
+    private void updatePermission(String roomName, String identity, boolean grant) {
+        LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
+                .setCanPublish(grant)
+                .setCanSubscribe(true)
+                .build();
+        execute("updateParticipant", roomName, Target.PARTICIPANT,
+                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission).execute());
+    }
+
+    private void updateMicState(String roomName, String identity, String state, Integer byModeratorId) {
+        String metadata = String.format("{\"mic\":\"%s\",\"by\":%d}", state, byModeratorId);
+        execute("updateParticipant", roomName, Target.PARTICIPANT,
+                () -> roomServiceClient.updateParticipant(roomName, identity, null, metadata).execute());
+    }
+
+    private void mutePublishedAudioTrack(String roomName, String identity) {
+        try {
+            var participants = execute("listParticipants", roomName, Target.ROOM,
+                    () -> roomServiceClient.listParticipants(roomName).execute());
+            var trackSid = participants.stream()
+                    .filter(participant -> identity.equals(participant.getIdentity()))
+                    .flatMap(participant -> participant.getTracksList().stream())
+                    .filter(track -> track.getType() == LivekitModels.TrackType.AUDIO)
+                    .map(track -> track.getSid())
+                    .findFirst()
+                    .orElse(null);
+            if (trackSid == null) {
+                log.debug("No published audio track to mute: room={}, user={}", roomName, identity);
+                return;
+            }
+            execute("mutePublishedTrack", roomName, Target.PARTICIPANT,
+                    () -> roomServiceClient.mutePublishedTrack(roomName, identity, trackSid, true).execute());
+            log.info("LiveKit audio track muted: room={}, user={}, track={}", roomName, identity, trackSid);
+        } catch (VoiceException e) {
+            if (e.getErrorCode() == BusinessErrorCodes.VOICE_ROOM_NOT_FOUND
+                    || e.getErrorCode() == BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND) {
+                log.debug("Skipped audio track mute (room or participant gone): room={}, user={}", roomName, identity);
+                return;
+            }
+            throw e;
         }
     }
 

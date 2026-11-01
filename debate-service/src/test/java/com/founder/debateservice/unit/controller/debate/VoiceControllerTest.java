@@ -1,7 +1,9 @@
 package com.founder.debateservice.unit.controller.debate;
 
 import com.founder.debateservice.controller.debate.VoiceController;
+import com.founder.debateservice.dto.request.debate.MicTeamRequest;
 import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
+import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.exception.error.voice.VoiceException;
 import com.founder.debateservice.security.UserPrincipal;
 import com.founder.debateservice.service.livekit.VoiceService;
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -77,5 +80,37 @@ class VoiceControllerTest {
         assertThatThrownBy(() -> voiceController.refreshVoiceToken(currentUser(), 1))
                 .isInstanceOfSatisfying(VoiceException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+    }
+
+    @Test
+    void teamMic_shouldReturnNoContent() {
+        var result = voiceController.teamMic(currentUser(), 1, new MicTeamRequest(ParticipantSide.FOR));
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(voiceService).teamMic(1, USER_ID, ParticipantSide.FOR);
+    }
+
+    @Test
+    void muteAll_shouldReturnNoContent() {
+        var result = voiceController.muteAll(currentUser(), 1);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(voiceService).muteAll(1, USER_ID);
+    }
+
+    @Test
+    void grantAll_shouldReturnNoContent() {
+        var result = voiceController.grantAll(currentUser(), 1);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(voiceService).grantAll(1, USER_ID);
+    }
+
+    @Test
+    void lowerHand_shouldReturnNoContent() {
+        var result = voiceController.lowerHand(currentUser(), 1);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(voiceService).lowerHand(1, USER_ID);
     }
 }

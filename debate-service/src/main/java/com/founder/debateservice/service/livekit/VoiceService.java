@@ -60,10 +60,7 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, moderatorId);
         requireCreatorOrModerator(debateId, moderatorId);
 
-        var target = requireCachedParticipant(debateId, targetUserId);
-        if ("CREATOR".equals(target.getRole()) || "MODERATOR".equals(target.getRole())) {
-            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
-        }
+        requireCachedParticipant(debateId, targetUserId);
 
         roomService.revokeMic(debateId, targetUserId);
         roomService.updateMicMetadata(debateId, targetUserId, "revoked", moderatorId);
@@ -78,6 +75,19 @@ public class VoiceService {
         }
 
         roomService.updateRaiseHandMetadata(debateId, userId, true);
+    }
+
+    public void lowerHand(Integer debateId, Integer userId) {
+        debateDocumentHelper.ensureReadAccess(debateId, userId);
+        var participant = participantCacheService.findCachedParticipant(debateId, userId);
+        if (participant == null) {
+            return;
+        }
+        if (!"ACCEPTED".equals(participant.getStatus())) {
+            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
+        }
+
+        roomService.updateRaiseHandMetadata(debateId, userId, false);
     }
 
     @Transactional

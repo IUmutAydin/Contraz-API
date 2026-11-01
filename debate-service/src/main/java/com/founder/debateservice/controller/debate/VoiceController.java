@@ -71,6 +71,15 @@ public class VoiceController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Lower hand")
+    @PostMapping("/{id}/voice/hand/lower")
+    public ResponseEntity<Void> lowerHand(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        voiceService.lowerHand(id, currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Grant mic to entire side")
     @PostMapping("/{id}/mic/team")
     public ResponseEntity<Void> teamMic(

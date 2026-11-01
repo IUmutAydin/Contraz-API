@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static com.founder.debateservice.exception.handler.BusinessErrorCodes.*;
 import static org.mockito.Mockito.*;
@@ -242,23 +243,27 @@ class VoiceServiceTest {
     }
 
     @Test
-    void revokeMic_creatorTarget_throwsInvalidDebateStatus() {
+    void revokeMic_creatorTarget_revokesMic() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 1, "FOR", "CREATOR", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 1)).thenReturn(target);
 
-        assertThatThrownBy(() -> voiceService.revokeMic(1, 1, 1))
-                .isInstanceOf(VoiceException.class);
+        voiceService.revokeMic(1, 1, 1);
+
+        verify(roomService).revokeMic(1, 1);
+        verify(roomService).updateMicMetadata(1, 1, "revoked", 1);
     }
 
     @Test
-    void revokeMic_moderatorTarget_throwsInvalidDebateStatus() {
+    void revokeMic_moderatorTarget_revokesMic() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 2, "FOR", "MODERATOR", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 2)).thenReturn(target);
 
-        assertThatThrownBy(() -> voiceService.revokeMic(1, 1, 2))
-                .isInstanceOf(VoiceException.class);
+        voiceService.revokeMic(1, 1, 2);
+
+        verify(roomService).revokeMic(1, 2);
+        verify(roomService).updateMicMetadata(1, 2, "revoked", 1);
     }
 
     @Test
@@ -300,6 +305,37 @@ class VoiceServiceTest {
 
         assertThatThrownBy(() -> voiceService.requestMic(1, 42))
                 .isInstanceOf(VoiceException.class);
+    }
+
+    @Test
+    void lowerHand_acceptedParticipant_lowersHand() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+
+        voiceService.lowerHand(1, 42);
+
+        verify(roomService).updateRaiseHandMetadata(1, 42, false);
+    }
+
+    @Test
+    void lowerHand_participantNotInVoiceRoom_isNoOpWithoutLiveKitCall() {
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(null);
+
+        assertThatCode(() -> voiceService.lowerHand(1, 42)).doesNotThrowAnyException();
+
+        verifyNoInteractions(roomService);
+    }
+
+    @Test
+    void lowerHand_notAcceptedParticipant_throwsVoiceActionForbidden() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "INVITED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+
+        assertThatThrownBy(() -> voiceService.lowerHand(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(roomService);
     }
 
     @Test
