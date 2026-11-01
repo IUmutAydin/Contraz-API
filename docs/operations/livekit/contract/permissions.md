@@ -39,7 +39,7 @@ Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish 
 | 452 | `VOICE_ROOM_NOT_FOUND` | 404 | oda yok/silinmiş; deleteRoom idempotent yolunda da |
 | 453 | `VOICE_PARTICIPANT_NOT_FOUND` | 404 | identity odada değil; bulk'ta `skipped` |
 | 454 | `VOICE_EGRESS_NOT_FOUND` | 404 | egress id yok / zaten finalize |
-| 455 | `VOICE_HAND_NOT_RAISED` | 409 | lower/clear'da el RAISED değil |
+| 455 | `VOICE_HAND_NOT_RAISED` | 409 | lower/clear'da el RAISED değil — yalnızca gerçekten uygunsuz durumlar için; hand lower/clear zaten inikse fırlatılmaz (204 no-op) |
 | 456 | `VOICE_BUDGET_EXHAUSTED` | 409 | rezerv — tetikleyici yok (kürsü sunucuda kesilmez) |
 | 457 | `VOICE_RECORDING_NOT_READY` | 409 | kayıt READY olmadan erişim |
 

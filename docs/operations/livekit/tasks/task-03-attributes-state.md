@@ -16,7 +16,7 @@ Kapsam: tek yazıcı `VoiceStateService` + `cz.*` şemasına geçiş + token att
 1. [ ] `VoiceAttributesMapper` (MapStruct): state → `Map<String,String>` `cz.*` 11 anahtar, şemayla birebir (→ attributes.md §Şema).
 2. [ ] `VoiceStateService` — tek yazıcı: `update(debateId, userId, delta, permission)` base map + delta üretip `updateParticipant(room, identity, metadata, name, permission, attributes)` **tek çağrıyla** gönderir.
 3. [ ] `LiveKitRoomService`: 6-arg `updateParticipant(..., Map<String,String> attributes)` overload; `updateMicMetadata`/`updateRaiseHandMetadata` silinir (B1 kapanır; metadata state taşımaz).
-4. [ ] Hand akışı: `requestMic` → `cz.hand=1`/`cz.handAt`; `POST /voice/hand/lower` → `cz.hand=0`; yeni `POST /voice/hand/{userId}/clear` (moderatör) → `cz.hand=0`; RAISED değilse 455 (`cz.hand` değerinden kontrol).
+4. [ ] Hand akışı: `requestMic` → `cz.hand=1`/`cz.handAt`; `POST /voice/hand/lower` → `cz.hand=0`; yeni `POST /voice/hand/{userId}/clear` (moderatör) → `cz.hand=0`; `cz.hand=0` ise **204 no-op** (455 fırlatılmaz; lower ve moderatör `clear` için aynı kural).
 5. [ ] Mic grant/revoke/team/mute-all/grant-all → `VoiceStateService` üzerinden `cz.mic/cz.micBy/cz.micAt` + permission aynı çağrıda; revoke ek adım `mutePublishedTrack(cz.track, true)` (B5).
 6. [ ] `cz.track` keşfi: revoke öncesi canlı `listParticipants` → yayında track sid; attribute'da saklanır.
 7. [ ] Token'a `cz.role`/`cz.side` gömülür (`getAttributes().putAll`); canPublish token'da rol bazlı, ek join grant'i YOK.

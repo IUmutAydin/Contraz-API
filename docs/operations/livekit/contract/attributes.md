@@ -42,8 +42,8 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | Mute-all | bağlı herkese revoke yazımı | bulk per-participant; hariç tutulan tek rol CREATOR |
 | Grant-all | bağlı herkese grant yazımı | bulk per-participant; ACCEPTED OBSERVER dahil |
 | Hand raise | `cz.hand=1`, `cz.handAt=şimdi` | izin çağrısı yok; CREATOR/MODERATOR 204 no-op |
-| Hand lower | `cz.hand=0` | izin çağrısı yok; RAISED değilse 455 |
-| Hand clear | `cz.hand=0` | izin çağrısı yok; moderatör temizliği |
+| Hand lower | `cz.hand=0` | izin çağrısı yok; zaten 0 ise no-op (204) |
+| Hand clear | `cz.hand=0` | izin çağrısı yok; moderatör temizliği; zaten 0 ise no-op (204) |
 | Bütçe uyarısı | `cz.budgetLeft` güncelleme | izin çağrısı yok; bilgi amaçlı |
 
 ## Rejoin

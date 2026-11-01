@@ -26,14 +26,14 @@ Kapsam: bulk semantiği, transport sertleştirme, 45x hata taksonomisi, token TT
 10. [ ] `LiveKitTokenService`: `CanPublish` CREATOR/MODERATOR'a `true`, ACCEPTED'a `false` (D8 revize, Y1), `RoomAdmin` yalnız CREATOR; `CanPublishData`/`RoomRecord`/`CanUpdateOwnMetadata` grant yok; `name` = profil adı (`UserProfileCacheService`, B6).
 11. [ ] `LiveKitProperties`: `tokenTtlHours` → `tokenTtlMinutes: 15` (Y3); `AccessToken.setTtl` + `expiresAt` hesabı; config-server eş güncelle.
 12. [ ] `VoiceController` + `VoiceService`: `POST /debates/{id}/voice/token/refresh` — yeni token üretir; KICKED/DECLINED 451.
-13. [ ] `VoiceController` + `VoiceService`: `POST /debates/{id}/voice/hand/lower` — el RAISED değilse 455 (Y2).
+13. [ ] `VoiceController` + `VoiceService`: `POST /debates/{id}/voice/hand/lower` — el zaten inikse **204 no-op** (455 fırlatılmaz); kullanıcı odada değilse 453 (Y2).
 
 ## Kabul kriterleri
 
 - [ ] `scripts/dev.sh test-pattern "*Voice*" --service debate-service` yeşil.
 - [ ] Bulk skip testi: odada olmayan identity bulk'u kırmaz; response `skipped` içerir.
 - [ ] Token testi: CREATOR/MODERATOR `canPublish=true`, ACCEPTED `false`, TTL 15 dk, `name` profil adı.
-- [ ] Lower RAISED değilken 455; KICKED/DECLINED token + refresh 451.
+- [ ] Lower: el zaten inikken 204 (idempotent); KICKED/DECLINED token + refresh 451.
 
 ## Yapma
 

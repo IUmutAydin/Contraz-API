@@ -48,6 +48,7 @@ Sunucu işleri (SFU VM ve egress VM kurulumu) task sırasından bağımsız para
 - Kürsü süresi sunucuda zorlanmaz; `cz.budget`/`cz.budgetLeft` bilgi amaçlıdır, kesme kararı moderatörde.
 - "Kim odada" sorusu canlı `listParticipants` ile cevaplanır; ayrı cache tutulmaz.
 - Konuşma geçmişi/timeline/replay yok.
+- Komut endpoint'leri idempotent: zaten sağlanmış durumda (el inikken lower/clear) 204 no-op; diğer hata kodları korunur.
 
 ## Mevcut durum
 
