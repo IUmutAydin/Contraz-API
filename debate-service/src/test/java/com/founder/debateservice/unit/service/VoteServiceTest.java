@@ -7,15 +7,18 @@ import com.founder.debateservice.exception.error.vote.VoteException;
 import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.exception.error.participant.ParticipantException;
 import com.founder.debateservice.mapper.event.EventMapper;
+import com.founder.debateservice.mapper.vote.MvpVoteMapper;
 import com.founder.debateservice.repository.debate.DebateOutcomeRepository;
 import com.founder.debateservice.repository.debate.DebateRepository;
 import com.founder.debateservice.repository.debate.MvpVoteRepository;
+import com.founder.debateservice.repository.debate.MvpVoteRepository.CandidateVoteCount;
 import com.founder.debateservice.repository.debate.VoteRepository;
 import com.founder.debateservice.service.core.DebateServiceHelper;
 import com.founder.debateservice.service.core.vote.VoteService;
 import com.founder.debateservice.kafka.outbox.OutboxHelper;
 import com.founder.debateservice.service.redis.DebateMvpVoteCacheService;
 import com.founder.debateservice.service.redis.DebateVoteCacheService;
+import com.founder.debateservice.service.redis.UserProfileCacheService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -25,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +49,8 @@ class VoteServiceTest {
     @Mock private MvpVoteRepository mvpVoteRepository;
     @Mock private DebateMvpVoteCacheService mvpVoteCacheService;
     @Mock private DebateVoteCacheService voteCacheService;
+    @Mock private UserProfileCacheService userProfileCacheService;
+    @Mock private MvpVoteMapper mvpVoteMapper;
 
     @InjectMocks private VoteService voteService;
 
@@ -65,6 +71,20 @@ class VoteServiceTest {
                 .id(1).debate(Debate.builder().id(debateId).title("d").build())
                 .userId(userId).side(ParticipantSide.OBSERVER)
                 .role(ParticipantRole.PARTICIPANT).status(status).build();
+    }
+
+    private CandidateVoteCount candidateCount(Integer candidateId, long voteCount) {
+        return new CandidateVoteCount() {
+            @Override
+            public Integer getCandidateId() {
+                return candidateId;
+            }
+
+            @Override
+            public long getVoteCount() {
+                return voteCount;
+            }
+        };
     }
 
     @Test
@@ -235,6 +255,8 @@ class VoteServiceTest {
         assertThat(outcomeCaptor.getValue().getForVotes()).isEqualTo(5);
         assertThat(outcomeCaptor.getValue().getAgainstVotes()).isEqualTo(3);
         verify(voteCacheService).getCachedVoteCounts(1);
+        verify(voteRepository, never()).countByDebateIdAndSide(anyInt(), any());
+        verify(mvpVoteRepository, never()).countByDebateIdGroupByCandidate(anyInt());
         verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
                 eq(com.founder.debateservice.entity.outbox.EventType.VOTE_CLOSED), any());
     }
@@ -264,6 +286,8 @@ class VoteServiceTest {
         when(helper.findActiveById(1)).thenReturn(debate);
         when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
         when(voteCacheService.getCachedVoteCounts(1)).thenReturn(null);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(0L);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(0L);
         when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         voteService.closeVote(1, 1);
@@ -271,6 +295,34 @@ class VoteServiceTest {
         var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateservice.entity.debate.DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
+        verify(voteRepository).countByDebateIdAndSide(1, ParticipantSide.FOR);
+        verify(voteRepository).countByDebateIdAndSide(1, ParticipantSide.AGAINST);
+        verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(com.founder.debateservice.entity.outbox.EventType.VOTE_CLOSED), any());
+    }
+
+    @Test
+    void closeVote_cacheMissing_shouldCountVotesFromDatabase() {
+        var debate = buildLiveDebate(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
+        when(voteCacheService.getCachedVoteCounts(1)).thenReturn(null);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.FOR)).thenReturn(5L);
+        when(voteRepository.countByDebateIdAndSide(1, ParticipantSide.AGAINST)).thenReturn(3L);
+        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        voteService.closeVote(1, 1);
+
+        var outcomeCaptor = ArgumentCaptor.forClass(com.founder.debateservice.entity.debate.DebateOutcome.class);
+        verify(outcomeRepository).save(outcomeCaptor.capture());
+        var outcome = outcomeCaptor.getValue();
+        assertThat(outcome.getForVotes()).isEqualTo(5);
+        assertThat(outcome.getAgainstVotes()).isEqualTo(3);
+        assertThat(outcome.getTotalVotesCast()).isEqualTo(8);
+        assertThat(outcome.getWinningSide()).isEqualTo(ParticipantSide.FOR);
+        assertThat(outcome.getResultType()).isEqualTo(ResultType.WINNER);
+        verify(voteRepository).countByDebateIdAndSide(1, ParticipantSide.FOR);
+        verify(voteRepository).countByDebateIdAndSide(1, ParticipantSide.AGAINST);
         verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
                 eq(com.founder.debateservice.entity.outbox.EventType.VOTE_CLOSED), any());
     }
@@ -297,6 +349,8 @@ class VoteServiceTest {
         assertThat(outcome.getForVotes()).isEqualTo(4);
         assertThat(outcome.getAgainstVotes()).isEqualTo(2);
         assertThat(outcome.getMvpVotes()).isSameAs(mvpResults);
+        verify(mvpVoteRepository).existsByDebateId(1);
+        verify(mvpVoteRepository, never()).countByDebateIdGroupByCandidate(anyInt());
     }
 
     @Test
@@ -313,18 +367,54 @@ class VoteServiceTest {
     }
 
     @Test
-    void closeVote_withMissingMvpCache_shouldPersistEmptyMvpResults() {
+    void closeVote_mvpCacheMissing_noDatabaseVotes_shouldPersistEmptyMvpResults() {
         var debate = buildLiveDebate(1);
         when(helper.findActiveById(1)).thenReturn(debate);
         when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
         when(mvpVoteRepository.existsByDebateId(1)).thenReturn(true);
         when(mvpVoteCacheService.getCachedMvpVotes(1)).thenReturn(null);
+        when(mvpVoteRepository.countByDebateIdGroupByCandidate(1)).thenReturn(List.of());
+        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         voteService.closeVote(1, 1);
 
         var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getMvpVotes()).isEmpty();
+        verify(userProfileCacheService, never()).getOrLoadBatch(any());
+        verify(mvpVoteMapper, never()).toResult(anyInt(), anyLong(), any());
+    }
+
+    @Test
+    void closeVote_mvpCacheMissing_shouldCountMvpVotesFromDatabase() {
+        var debate = buildLiveDebate(1);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.closeVoteIfValid(1)).thenReturn(1);
+        when(voteCacheService.getCachedVoteCounts(1)).thenReturn(VoteCountResponse.builder()
+                .forVotes(4).againstVotes(2).totalVotes(6).build());
+        when(mvpVoteRepository.existsByDebateId(1)).thenReturn(true);
+        when(mvpVoteCacheService.getCachedMvpVotes(1)).thenReturn(null);
+        when(mvpVoteRepository.countByDebateIdGroupByCandidate(1)).thenReturn(List.of(
+                candidateCount(20, 2L), candidateCount(10, 3L)));
+        when(userProfileCacheService.getOrLoadBatch(any())).thenReturn(Map.of());
+        when(mvpVoteMapper.toResult(eq(10), eq(3L), isNull()))
+                .thenReturn(MvpVoteResult.builder().userId(10).userName("user10").voteCount(3).build());
+        when(mvpVoteMapper.toResult(eq(20), eq(2L), isNull()))
+                .thenReturn(MvpVoteResult.builder().userId(20).userName("user20").voteCount(2).build());
+        when(outcomeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        voteService.closeVote(1, 1);
+
+        var outcomeCaptor = ArgumentCaptor.forClass(DebateOutcome.class);
+        verify(outcomeRepository).save(outcomeCaptor.capture());
+        var mvpVotes = outcomeCaptor.getValue().getMvpVotes();
+        assertThat(mvpVotes).hasSize(2);
+        assertThat(mvpVotes.get(0).getUserId()).isEqualTo(10);
+        assertThat(mvpVotes.get(0).getVoteCount()).isEqualTo(3);
+        assertThat(mvpVotes.get(1).getUserId()).isEqualTo(20);
+        assertThat(mvpVotes.get(1).getVoteCount()).isEqualTo(2);
+        verify(userProfileCacheService).getOrLoadBatch(argThat(ids ->
+                ids.size() == 2 && ids.containsAll(List.of(10, 20))));
     }
 
     @Test

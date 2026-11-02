@@ -232,9 +232,10 @@ public class DebateService {
             throw new DebateException(DEBATE_STATE_INVALID);
         }
 
-        debate.setStatus(DebateStatus.CANCELLED);
-        debate.setVoteStatus(VoteStatus.CLOSED);
-        debateRepository.save(debate);
+        int updated = debateRepository.cancelIfValid(debateId, DebateStatus.SCHEDULED, Instant.now());
+        if (updated == 0) {
+            throw new DebateException(DEBATE_STATE_INVALID);
+        }
 
         outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_CANCELLED,
                 eventMapper.toDebateCancelledEvent(

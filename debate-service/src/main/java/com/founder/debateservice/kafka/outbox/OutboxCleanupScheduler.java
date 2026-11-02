@@ -16,7 +16,7 @@ import java.time.temporal.ChronoUnit;
 @Slf4j
 public class OutboxCleanupScheduler {
 
-    @Value("${debate.scheduler.outbox-retention-hours:1}")
+    @Value("${debate.scheduler.outbox-retention-hours:24}")
     private int outboxRetentionHours;
 
     private final OutboxEventRepository outboxEventRepository;

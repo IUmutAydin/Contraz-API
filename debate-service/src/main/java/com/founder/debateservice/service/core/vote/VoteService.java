@@ -10,11 +10,14 @@ import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.exception.error.vote.VoteException;
 import com.founder.debateservice.exception.handler.BusinessErrorCodes;
 import com.founder.debateservice.mapper.event.EventMapper;
+import com.founder.debateservice.mapper.vote.MvpVoteMapper;
 import com.founder.debateservice.repository.debate.DebateOutcomeRepository;
 import com.founder.debateservice.repository.debate.DebateRepository;
+import com.founder.debateservice.repository.debate.MvpVoteRepository.CandidateVoteCount;
 import com.founder.debateservice.repository.debate.MvpVoteRepository;
 import com.founder.debateservice.repository.debate.VoteRepository;
 import com.founder.debateservice.service.core.DebateServiceHelper;
+import com.founder.debateservice.service.redis.UserProfileCacheService;
 import com.founder.debateservice.kafka.outbox.OutboxHelper;
 import com.founder.debateservice.service.redis.DebateMvpVoteCacheService;
 import com.founder.debateservice.service.redis.DebateVoteCacheService;
@@ -23,7 +26,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+
+import static java.util.Comparator.comparingLong;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +46,8 @@ public class VoteService {
     private final DebateMvpVoteCacheService mvpVoteCacheService;
     private final DebateVoteCacheService voteCacheService;
     private final MvpVoteRepository mvpVoteRepository;
+    private final UserProfileCacheService userProfileCacheService;
+    private final MvpVoteMapper mvpVoteMapper;
 
     @Transactional
     public void castVote(Integer debateId, Integer voterId, VoteRequest request) {
@@ -98,10 +108,16 @@ public class VoteService {
         }
 
         var voteCounts = voteCacheService.getCachedVoteCounts(debateId);
+        if (voteCounts == null) {
+            voteCounts = loadVoteCountsFromDatabase(debateId);
+        }
         DebateOutcome outcome = buildTeamOutcome(debate, voteCounts);
         if (mvpVoteRepository.existsByDebateId(debateId)) {
             var mvpVotes = mvpVoteCacheService.getCachedMvpVotes(debateId);
-            outcome.setMvpVotes(mvpVotes == null ? List.of() : mvpVotes);
+            if (mvpVotes == null) {
+                mvpVotes = loadMvpVotesFromDatabase(debateId);
+            }
+            outcome.setMvpVotes(mvpVotes);
         }
         outcomeRepository.save(outcome);
 
@@ -137,6 +153,41 @@ public class VoteService {
                 .againstVotes((int) againstVotes)
                 .decidedAt(Instant.now())
                 .build();
+    }
+
+    private VoteCountResponse loadVoteCountsFromDatabase(Integer debateId) {
+        long forVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.FOR);
+        long againstVotes = voteRepository.countByDebateIdAndSide(debateId, ParticipantSide.AGAINST);
+        return VoteCountResponse.builder()
+                .forVotes(forVotes)
+                .againstVotes(againstVotes)
+                .totalVotes(forVotes + againstVotes)
+                .build();
+    }
+
+    private List<MvpVoteResult> loadMvpVotesFromDatabase(Integer debateId) {
+        var voteCounts = new ArrayList<Map.Entry<Integer, Long>>();
+        for (CandidateVoteCount count : mvpVoteRepository.countByDebateIdGroupByCandidate(debateId)) {
+            voteCounts.add(Map.entry(count.getCandidateId(), count.getVoteCount()));
+        }
+        if (voteCounts.isEmpty()) {
+            return List.of();
+        }
+        voteCounts.sort(comparingLong(Map.Entry<Integer, Long>::getValue)
+                .reversed()
+                .thenComparingInt(Map.Entry::getKey));
+
+        var candidateIds = new LinkedHashSet<Integer>();
+        for (var voteCount : voteCounts) {
+            candidateIds.add(voteCount.getKey());
+        }
+        var profiles = userProfileCacheService.getOrLoadBatch(candidateIds);
+        var results = new ArrayList<MvpVoteResult>(voteCounts.size());
+        for (var voteCount : voteCounts) {
+            results.add(mvpVoteMapper.toResult(
+                    voteCount.getKey(), voteCount.getValue(), profiles.get(voteCount.getKey())));
+        }
+        return results;
     }
 
 }

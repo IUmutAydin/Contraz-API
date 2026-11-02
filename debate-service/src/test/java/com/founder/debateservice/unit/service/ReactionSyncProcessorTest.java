@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -225,5 +226,39 @@ class ReactionSyncProcessorTest {
         InOrder inOrder = inOrder(reactionCacheService);
         inOrder.verify(reactionCacheService).clearPending(1, 1);
         inOrder.verify(reactionCacheService).deleteReactionKeys(1);
+    }
+
+    @Test
+    void finalFlush_samePendingSetFlushedTwice_shouldPersistIdenticalUpsertData() {
+        var now = Instant.now();
+        var item = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
+        var profile = UserProfileDocument.builder().userId(10).firstName("A").build();
+        var embed = UserEmbed.builder().userId(10).firstName("A").build();
+
+        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item));
+        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile));
+        when(documentMapper.toUserEmbed(profile)).thenReturn(embed);
+
+        processor.finalFlush(1);
+        processor.finalFlush(1);
+
+        var captor = ArgumentCaptor.forClass(List.class);
+        verify(reactionService, times(2)).bulkSave(captor.capture());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<DebateReactionDocument>> typedCaptor =
+                (ArgumentCaptor<List<DebateReactionDocument>>) (ArgumentCaptor<?>) captor;
+        var batches = typedCaptor.getAllValues();
+        assertThat(batches).hasSize(2);
+        var first = batches.get(0);
+        var second = batches.get(1);
+        assertThat(second).hasSameSizeAs(first);
+        for (int i = 0; i < first.size(); i++) {
+            assertThat(second.get(i).getArgumentId()).isEqualTo(first.get(i).getArgumentId());
+            assertThat(second.get(i).getUser().getUserId()).isEqualTo(first.get(i).getUser().getUserId());
+            assertThat(second.get(i).getType()).isEqualTo(first.get(i).getType());
+            assertThat(second.get(i).getCreatedAt()).isEqualTo(first.get(i).getCreatedAt());
+        }
+        verify(reactionCacheService, times(2)).clearPending(1, 1);
+        verify(reactionCacheService, times(2)).deleteReactionKeys(1);
     }
 }

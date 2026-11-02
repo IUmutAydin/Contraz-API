@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -20,5 +21,15 @@ public interface MvpVoteRepository extends JpaRepository<MvpVote, Integer> {
     Optional<MvpVote> findByDebateIdAndVoterIdForUpdate(@Param("debateId") Integer debateId,
                                                          @Param("voterId") Integer voterId);
 
+    @Query("select m.candidateId as candidateId, count(m) as voteCount from MvpVote m where m.debate.id = :debateId group by m.candidateId")
+    List<CandidateVoteCount> countByDebateIdGroupByCandidate(@Param("debateId") Integer debateId);
+
     boolean existsByDebateId(Integer debateId);
+
+    interface CandidateVoteCount {
+
+        Integer getCandidateId();
+
+        long getVoteCount();
+    }
 }

@@ -90,7 +90,7 @@ redis:
 debate:
   scheduler:
     outbox-cleanup-interval-ms: 3600000
-    outbox-retention-hours: 1
+    outbox-retention-hours: 24
 
 logging:
   level:

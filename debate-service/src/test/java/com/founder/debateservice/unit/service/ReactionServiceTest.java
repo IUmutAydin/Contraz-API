@@ -120,6 +120,15 @@ class ReactionServiceTest {
     }
 
     @Test
+    void bulkSave_shouldDelegateToRepositoryUpsert() {
+        var doc = DebateReactionDocument.builder().argumentId("arg1").build();
+
+        service.bulkSave(List.of(doc));
+
+        verify(repository).bulkUpsert(List.of(doc));
+    }
+
+    @Test
     void delete_shouldDelegate() {
         service.delete(1, "arg1", 10);
 

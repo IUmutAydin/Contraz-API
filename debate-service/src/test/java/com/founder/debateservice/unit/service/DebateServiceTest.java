@@ -464,18 +464,34 @@ class DebateServiceTest {
     }
 
     @Test
-    void cancel_scheduledDebate_shouldSetCancelled() {
+    void cancel_scheduledDebate_shouldCancelViaConditionalUpdate() {
         var debate = buildDebate(1, 42, DebateStatus.SCHEDULED);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.cancelIfValid(eq(1), eq(DebateStatus.SCHEDULED), any(Instant.class))).thenReturn(1);
         when(eventMapper.toDebateCancelledEvent(any(Debate.class), anyList()))
                 .thenReturn(mock(com.founder.debateservice.event.debate.DebateCancelledEvent.class));
 
         debateService.cancel(1, 42);
 
-        assertThat(debate.getStatus()).isEqualTo(DebateStatus.CANCELLED);
-        assertThat(debate.getVoteStatus()).isEqualTo(VoteStatus.CLOSED);
+        verify(debateRepository).cancelIfValid(eq(1), eq(DebateStatus.SCHEDULED), any(Instant.class));
+        verify(debateRepository, never()).save(any());
         verify(outcomeRepository, never()).save(any());
         verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_CANCELLED), any());
+    }
+
+    @Test
+    void cancel_concurrentStateChange_shouldThrowInvalidState() {
+        var debate = buildDebate(1, 42, DebateStatus.SCHEDULED);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.cancelIfValid(eq(1), eq(DebateStatus.SCHEDULED), any(Instant.class))).thenReturn(0);
+
+        assertThatThrownBy(() -> debateService.cancel(1, 42))
+                .isInstanceOf(DebateException.class)
+                .hasMessage("Invalid debate state for this operation");
+
+        verify(debateRepository, never()).save(any());
+        verify(outcomeRepository, never()).save(any());
+        verify(outboxHelper, never()).saveOutbox(eq("1"), eq("debate"), any(), any());
     }
 
     @Test
