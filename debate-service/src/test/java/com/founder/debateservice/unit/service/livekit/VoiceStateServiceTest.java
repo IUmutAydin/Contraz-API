@@ -196,6 +196,33 @@ class VoiceStateServiceTest {
     }
 
     @Test
+    void raiseHand_lowered_writesHandKeysWithNullPermissionInSingleCall() throws Exception {
+        stubListParticipants(List.of(participantWithIdentity("42", Map.of("cz.hand", "0"))));
+        stubUpdateParticipantSuccess();
+
+        voiceStateService.raiseHand(DEBATE_ID, USER_ID);
+
+        verify(roomServiceClient, times(1)).updateParticipant(eq("debate:1"), eq("42"),
+                isNull(), isNull(), isNull(), any());
+
+        Map<String, String> attributes = capturedAttributes();
+        assertThat(attributes).containsEntry("cz.v", "1");
+        assertThat(attributes).containsEntry("cz.hand", "1");
+        assertThat(attributes.get("cz.handAt")).isNotEqualTo("0");
+    }
+
+    @Test
+    void raiseHand_alreadyRaised_noUpdateParticipantCallAndHandAtPreserved() throws Exception {
+        stubListParticipants(List.of(participantWithIdentity("42",
+                Map.of("cz.hand", "1", "cz.handAt", "1717200000"))));
+
+        voiceStateService.raiseHand(DEBATE_ID, USER_ID);
+
+        verify(roomServiceClient, never())
+                .updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any());
+    }
+
+    @Test
     void lowerHand_raised_lowersHandWithNullPermissionInSingleCall() throws Exception {
         stubListParticipants(List.of(participantWithIdentity("42", Map.of("cz.hand", "1"))));
         stubUpdateParticipantSuccess();

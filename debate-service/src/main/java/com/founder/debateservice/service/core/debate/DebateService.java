@@ -96,7 +96,6 @@ public class DebateService {
             throw new ClubException(CLUB_SCOPE_INVALID);
         }
         debate.setTags(resolveTags(request.settings().tags()));
-        enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
         outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_UPDATED,
@@ -123,7 +122,6 @@ public class DebateService {
         if (request.settings().tags() != null) {
             debate.setTags(resolveTags(request.settings().tags()));
         }
-        enforceFormatConstraints(debate);
         debateRepository.save(debate);
 
         outboxHelper.saveOutbox(String.valueOf(debate.getId()), "debate", EventType.DEBATE_UPDATED,

@@ -32,7 +32,7 @@ public class LiveKitRoomService {
 
     public void createRoom(Integer debateId, Integer maxParticipants, String metadata) {
         String roomName = roomName(debateId);
-        execute("createRoom", roomName, Target.ROOM, () -> roomServiceClient.createRoom(
+        execute("createRoom", roomName, () -> roomServiceClient.createRoom(
                 roomName, EMPTY_TIMEOUT_SECONDS, maxParticipants, null, metadata,
                 null, null, null, DEPARTURE_TIMEOUT_SECONDS).execute());
         log.info("LiveKit room created: {}", roomName);
@@ -41,35 +41,44 @@ public class LiveKitRoomService {
     public void closeRoom(Integer debateId) {
         String roomName = roomName(debateId);
         try {
-            execute("deleteRoom", roomName, Target.ROOM, () -> roomServiceClient.deleteRoom(roomName).execute());
+            execute("deleteRoom", roomName, () -> roomServiceClient.deleteRoom(roomName).execute());
             log.info("LiveKit room deleted: {}", roomName);
         } catch (VoiceException e) {
             log.warn("Failed to delete LiveKit room (may be closed): {}", roomName, e);
         }
     }
 
-    public void updateMicState(Integer debateId, Integer userId, boolean granted, Map<String, String> attributes) {
+    public boolean updateMicState(Integer debateId, Integer userId, boolean granted, Map<String, String> attributes) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
         LivekitModels.ParticipantPermission permission = micPermission(granted);
-        execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission, attributes).execute());
-        log.info("LiveKit mic state updated: room={}, user={}, granted={}", roomName, identity, granted);
+        boolean applied = executeOptional("updateParticipant", roomName,
+                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, permission, attributes).execute()) != null;
+        if (applied) {
+            log.info("LiveKit mic state updated: room={}, user={}, granted={}", roomName, identity, granted);
+        }
+        return applied;
     }
 
-    public void updateParticipantAttributes(Integer debateId, Integer userId, Map<String, String> attributes) {
+    public boolean updateParticipantAttributes(Integer debateId, Integer userId, Map<String, String> attributes) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        execute("updateParticipant", roomName, Target.PARTICIPANT,
-                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, null, attributes).execute());
-        log.info("LiveKit participant attributes updated: room={}, user={}, keys={}", roomName, identity, attributes.keySet());
+        boolean applied = executeOptional("updateParticipant", roomName,
+                () -> roomServiceClient.updateParticipant(roomName, identity, null, null, null, attributes).execute()) != null;
+        if (applied) {
+            log.info("LiveKit participant attributes updated: room={}, user={}, keys={}", roomName, identity, attributes.keySet());
+        }
+        return applied;
     }
 
     public Map<String, String> listParticipantAttributes(Integer debateId, Integer userId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        List<LivekitModels.ParticipantInfo> participants = execute("listParticipants", roomName, Target.ROOM,
+        List<LivekitModels.ParticipantInfo> participants = executeOptional("listParticipants", roomName,
                 () -> roomServiceClient.listParticipants(roomName).execute());
+        if (participants == null) {
+            return Map.of();
+        }
         return participants.stream()
                 .filter(participant -> identity.equals(participant.getIdentity()))
                 .findFirst()
@@ -79,39 +88,36 @@ public class LiveKitRoomService {
 
     public VoiceSpeakerSnapshot listSpeakers(Integer debateId) {
         String roomName = roomName(debateId);
-        try {
-            List<LivekitModels.ParticipantInfo> participants = execute("listSpeakers", roomName, Target.ROOM,
-                    () -> roomServiceClient.listParticipants(roomName).execute());
-            Set<String> grantedIdentities = new HashSet<>();
-            int activeSpeakerCount = 0;
-            for (LivekitModels.ParticipantInfo participant : participants) {
-                if (!participant.getPermission().getCanPublish()) {
-                    continue;
-                }
-                if (participant.getIdentity() != null) {
-                    grantedIdentities.add(participant.getIdentity());
-                }
-                String role = participant.getAttributesMap().get(VoiceAttributesMapper.ROLE_KEY);
-                if (!"CREATOR".equals(role) && !"MODERATOR".equals(role)) {
-                    activeSpeakerCount++;
-                }
-            }
-            return new VoiceSpeakerSnapshot(activeSpeakerCount, grantedIdentities);
-        } catch (VoiceException e) {
-            if (e.getErrorCode() == BusinessErrorCodes.VOICE_ROOM_NOT_FOUND
-                    || e.getErrorCode() == BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND) {
-                log.warn("Speaker snapshot unavailable, speaker limit is not applied: room={}", roomName, e);
-                return VoiceSpeakerSnapshot.empty();
-            }
-            throw e;
+        List<LivekitModels.ParticipantInfo> participants = executeOptional("listSpeakers", roomName,
+                () -> roomServiceClient.listParticipants(roomName).execute());
+        if (participants == null) {
+            return VoiceSpeakerSnapshot.empty();
         }
+        Set<String> grantedIdentities = new HashSet<>();
+        int activeSpeakerCount = 0;
+        for (LivekitModels.ParticipantInfo participant : participants) {
+            if (!participant.getPermission().getCanPublish()) {
+                continue;
+            }
+            if (participant.getIdentity() != null) {
+                grantedIdentities.add(participant.getIdentity());
+            }
+            String role = participant.getAttributesMap().get(VoiceAttributesMapper.ROLE_KEY);
+            if (!"CREATOR".equals(role) && !"MODERATOR".equals(role)) {
+                activeSpeakerCount++;
+            }
+        }
+        return new VoiceSpeakerSnapshot(activeSpeakerCount, grantedIdentities);
     }
 
     public String listPublishedAudioTrack(Integer debateId, Integer userId) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        List<LivekitModels.ParticipantInfo> participants = execute("listParticipants", roomName, Target.ROOM,
+        List<LivekitModels.ParticipantInfo> participants = executeOptional("listParticipants", roomName,
                 () -> roomServiceClient.listParticipants(roomName).execute());
+        if (participants == null) {
+            return null;
+        }
         return participants.stream()
                 .filter(participant -> identity.equals(participant.getIdentity()))
                 .flatMap(participant -> participant.getTracksList().stream())
@@ -124,17 +130,10 @@ public class LiveKitRoomService {
     public void mutePublishedTrack(Integer debateId, Integer userId, String trackSid) {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
-        try {
-            execute("mutePublishedTrack", roomName, Target.PARTICIPANT,
-                    () -> roomServiceClient.mutePublishedTrack(roomName, identity, trackSid, true).execute());
+        boolean muted = executeOptional("mutePublishedTrack", roomName,
+                () -> roomServiceClient.mutePublishedTrack(roomName, identity, trackSid, true).execute()) != null;
+        if (muted) {
             log.info("LiveKit audio track muted: room={}, user={}, track={}", roomName, identity, trackSid);
-        } catch (VoiceException e) {
-            if (e.getErrorCode() == BusinessErrorCodes.VOICE_ROOM_NOT_FOUND
-                    || e.getErrorCode() == BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND) {
-                log.debug("Skipped audio track mute (room or participant gone): room={}, user={}", roomName, identity, e);
-                return;
-            }
-            throw e;
         }
     }
 
@@ -142,8 +141,7 @@ public class LiveKitRoomService {
         String roomName = roomName(debateId);
         String identity = String.valueOf(userId);
         try {
-            execute("removeParticipant", roomName, Target.PARTICIPANT,
-                    () -> roomServiceClient.removeParticipant(roomName, identity).execute());
+            execute("removeParticipant", roomName, () -> roomServiceClient.removeParticipant(roomName, identity).execute());
             log.info("LiveKit participant removed: room={}, user={}", roomName, identity);
         } catch (VoiceException e) {
             log.warn("Failed to remove LiveKit participant (may have left): room={}, user={}", roomName, identity, e);
@@ -157,12 +155,12 @@ public class LiveKitRoomService {
                 .build();
     }
 
-    private <T> T execute(String operation, String roomName, Target target, Callable<Response<T>> call) {
+    private <T> T execute(String operation, String roomName, Callable<Response<T>> call) {
         try {
             Response<T> response = call.call();
             if (!response.isSuccessful()) {
                 log.error("LiveKit {} failed with HTTP status {}: room={}", operation, response.code(), roomName);
-                throw new VoiceException(resolveErrorCode(response.code(), target));
+                throw new VoiceException(BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE);
             }
             return response.body();
         } catch (VoiceException e) {
@@ -173,19 +171,24 @@ public class LiveKitRoomService {
         }
     }
 
-    private BusinessErrorCodes resolveErrorCode(int statusCode, Target target) {
-        if (statusCode == HttpURLConnection.HTTP_NOT_FOUND
-                && target == Target.PARTICIPANT) {
-            return BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND;
+    private <T> T executeOptional(String operation, String roomName, Callable<Response<T>> call) {
+        try {
+            Response<T> response = call.call();
+            if (response.isSuccessful()) {
+                return response.body();
+            }
+            if (response.code() == HttpURLConnection.HTTP_NOT_FOUND) {
+                log.debug("LiveKit {} returned 404, treated as no-op: room={}", operation, roomName);
+                return null;
+            }
+            log.error("LiveKit {} failed with HTTP status {}: room={}", operation, response.code(), roomName);
+            throw new VoiceException(BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE);
+        } catch (VoiceException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("LiveKit {} failed: room={}", operation, roomName, e);
+            throw new VoiceException(BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE, e);
         }
-        if (statusCode == HttpURLConnection.HTTP_NOT_FOUND) {
-            return BusinessErrorCodes.VOICE_ROOM_NOT_FOUND;
-        }
-        return BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE;
-    }
-
-    private enum Target {
-        ROOM, PARTICIPANT
     }
 
     private String roomName(Integer debateId) {

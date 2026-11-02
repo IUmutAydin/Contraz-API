@@ -33,14 +33,28 @@ Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish 
 ## Hata kodları (45x, `BusinessErrorCodes`)
 | Kod | Ad | HTTP | Ne zaman |
 |---|---|---|---|
-| 450 | `VOICE_PROVIDER_UNAVAILABLE` | 503 | LiveKit altyapı/5xx; LiveKit status kodu log + metrik |
-| 451 | `VOICE_ACTION_FORBIDDEN` | 403 | rol/status/uygunluk uygun değil |
-| 452 | `VOICE_ROOM_NOT_FOUND` | 404 | oda yok/silinmiş; deleteRoom idempotent yolunda da |
-| 453 | `VOICE_PARTICIPANT_NOT_FOUND` | 404 | identity odada değil; bulk'ta `skipped` |
-| 454 | `VOICE_EGRESS_NOT_FOUND` | 404 | kullanılmıyor (egress kapsam dışı) |
-| 455 | `VOICE_HAND_NOT_RAISED` | 409 | lower/clear'da el RAISED değil — yalnızca gerçekten uygunsuz durumlar için; hand lower/clear zaten inikse fırlatılmaz (204 no-op) |
-| 456 | `VOICE_BUDGET_EXHAUSTED` | 409 | rezerv — tetikleyici yok (kürsü sunucuda kesilmez) |
-| 457 | `VOICE_RECORDING_NOT_READY` | 409 | kullanılmıyor (kayıt kapsam dışı) |
+| 450 | `VOICE_PROVIDER_UNAVAILABLE` | 503 | LiveKit altyapı/5xx ve diğer başarısız LiveKit yanıtları; LiveKit status kodu log + metrik |
+| 451 | `VOICE_ACTION_FORBIDDEN` | 403 | rol/status/uygunluk uygun değil (yetki hataları) |
+| 452 | `VOICE_SPEAKER_CAPACITY_REACHED` | 409 | sahne tavanı (task-05) dolu — grantMic/team/grant-all |
+
+- 453–457 (`VOICE_PARTICIPANT_NOT_FOUND`, `VOICE_EGRESS_NOT_FOUND`, `VOICE_HAND_NOT_RAISED`, `VOICE_BUDGET_EXHAUSTED`, `VOICE_RECORDING_NOT_READY`) ve eski 452 `VOICE_ROOM_NOT_FOUND` kaldırıldı. LiveKit HTTP 404 hata değil no-op'tur (aşağıdaki matris); `execute` her başarısız yanıtta 450 fırlatır.
+
+## No-op matrisi (204, hata yok)
+LiveKit 404 (oda/katılımcı yok) ve tamamlandığı anlama gelen durumlar her zaman sessiz no-op'tur; tek yetki hatası tablo dışıdır.
+
+| Aksiyon | No-op durumu | Davranış |
+|---|---|---|
+| `mic/grant` | hedef debatte yok (cache miss) | 204; LiveKit update çağrılmaz |
+| `mic/grant` | hedef zaten granted, moderatör/creator hedefi | 204; sahne sayımı umursanmaz, grant idempotent yazılır |
+| `mic/grant` tavan dolu (452) | — | hedef granted değil ve moderatör/creator değilse 452 |
+| `mic/revoke` | hedef debatte yok (cache miss) | 204; LiveKit update çağrılmaz |
+| `mic/revoke` | hedef zaten revoked | 204; revoke idempotent yazılır |
+| `mic/team` / `grant-all` | hedef küme boş | 204; tavan kontrolü ve tüm yazımlar (diğer taraf revoke dahil) yapılmaz |
+| `mic/team` / `grant-all` | hedeflerden odada/debatte olmayanlar | sessizce atlanır (hata yok) |
+| `mic/mute-all` | oda boş | 204; çağrı yok |
+| `mic/request` (raise) | el zaten kaldırılmış | 204; `cz.handAt` korunur, yazım yok |
+| `voice/hand/lower` / `clear` | el zaten inik | 204; yazım yok |
+| **Yetki hataları (no-op değil)** | katılımcı değil / kicked / declined → **451** | token, hand ve status tabanlı hatalar korunur|
 
 ## Kapasite kodları (task-05, `BusinessErrorCodes`)
 
@@ -49,12 +63,12 @@ Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish 
 | 404 | `DEBATE_CAPACITY_REACHED` | 409 | oda tam — creator + moderator + FOR/AGAINST + OBSERVER toplamı `maxParticipants` (200) |
 | 407 | `DEBATE_DEBATER_CAPACITY_REACHED` | 409 | debater tavanı tam — FOR + AGAINST toplamı `maxDebaters` (20); observers sayılmaz |
 
-- 405/451 `CREATOR_PERMISSION_REQUIRED` / `VOICE_ACTION_FORBIDDEN` için kullanımda; konuşmacı tavanı (task-05 yarı 2) yeni kod almadı — mevcut 451 kullanılır.
+- 405/451 `CREATOR_PERMISSION_REQUIRED` / `VOICE_ACTION_FORBIDDEN` için kullanımda; konuşmacı tavanı (task-05 yarı 2) yeni 452 `VOICE_SPEAKER_CAPACITY_REACHED` kodunu kullanır.
 - Kapasite sayacı Redis'te tutulmaz; join/accept/approve FOR UPDATE satır kilidi + PG COUNT ile zorlanır.
 
 ## Kural notları
 - D8 (revize): moderatör/creator token'da publish edebilir; ACCEPTED grant ile açılır. Kürsü süresi sunucuda zorlanmadığı için bu bir bypass değil.
 - Moderatör de revoke edilebilir (token ayrıcalığı yok); hariç tutulan tek rol CREATOR.
 - OBSERVER yalnız bireysel grant alır; `mic/team` yalnız FOR/AGAINST (AGENTS #28).
-- Konuşmacı tavanı (task-05 yarı 2): sayım `listParticipants` + `permission.canPublish` üzerinden, creator/moderator hariç; aşılırsa grant/team/grant-all 451 döner, batch'te hiç uygulanmaz — kısmi grant yok.
+- Konuşmacı tavanı (task-05 yarı 2): sayım `listParticipants` + `permission.canPublish` üzerinden, creator/moderator hariç; aşılırsa grant/team/grant-all 452 döner, batch'te hiç uygulanmaz — kısmi grant yok. LiveKit odası yoksa snapshot boş döner ve tavan uygulanmaz (no-op).
 - KICKED/DECLINED token alamaz (451); eski token penceresi TTL 15 dk + refresh kontrolüyle daraltılır (Y3).

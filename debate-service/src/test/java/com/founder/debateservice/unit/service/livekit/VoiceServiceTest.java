@@ -306,6 +306,16 @@ class VoiceServiceTest {
     }
 
     @Test
+    void grantMic_targetNotInDebate_silentNoOpWithoutAnyCall() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(null);
+
+        assertThatCode(() -> voiceService.grantMic(1, 1, 42)).doesNotThrowAnyException();
+
+        verifyNoInteractions(voiceStateService, roomService);
+    }
+
+    @Test
     void grantMic_observerTarget_grantsMic() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
@@ -330,7 +340,7 @@ class VoiceServiceTest {
     }
 
     @Test
-    void grantMic_speakerCeilingFull_throwsVoiceActionForbiddenWithoutGrant() {
+    void grantMic_speakerCeilingFull_throwsSpeakerCapacityReachedWithoutGrant() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
@@ -338,7 +348,7 @@ class VoiceServiceTest {
 
         assertThatThrownBy(() -> voiceService.grantMic(1, 1, 42))
                 .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_SPEAKER_CAPACITY_REACHED));
 
         verifyNoInteractions(voiceStateService);
         verify(roomService, only()).listSpeakers(1);
@@ -381,6 +391,16 @@ class VoiceServiceTest {
     }
 
     @Test
+    void revokeMic_targetNotInDebate_silentNoOpWithoutStateCall() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(null);
+
+        assertThatCode(() -> voiceService.revokeMic(1, 1, 42)).doesNotThrowAnyException();
+
+        verifyNoInteractions(voiceStateService);
+    }
+
+    @Test
     void revokeMic_creatorTarget_revokesMic() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 1, "FOR", "CREATOR", "ACCEPTED");
@@ -420,7 +440,7 @@ class VoiceServiceTest {
 
         voiceService.requestMic(1, 42);
 
-        verify(voiceStateService).updateHand(1, 42, true);
+        verify(voiceStateService).raiseHand(1, 42);
     }
 
     @Test
@@ -430,7 +450,7 @@ class VoiceServiceTest {
 
         voiceService.requestMic(1, 42);
 
-        verify(voiceStateService).updateHand(1, 42, true);
+        verify(voiceStateService).raiseHand(1, 42);
     }
 
     @Test
@@ -572,23 +592,16 @@ class VoiceServiceTest {
     }
 
     @Test
-    void teamMic_grantsSide_skipsCacheMissWithoutException() {
+    void teamMic_emptyGrantTargetsAfterCacheFilter_isNoOpWithoutRevokes() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
                 .thenReturn(List.of(99));
         when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
-        var opposite = buildParticipantDoc(1, 20, "AGAINST", "PARTICIPANT", "ACCEPTED");
-        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.AGAINST))
-                .thenReturn(List.of(20));
-        when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(opposite);
-        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
-                .thenReturn(List.of());
-        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
-        voiceService.teamMic(1, 1, ParticipantSide.FOR);
+        assertThatCode(() -> voiceService.teamMic(1, 1, ParticipantSide.FOR)).doesNotThrowAnyException();
 
         verify(voiceStateService, never()).updateMic(1, 99, true, 1);
-        verify(voiceStateService).updateMic(1, 20, false, 1);
+        verifyNoInteractions(voiceStateService, roomService);
     }
 
     @Test
@@ -626,7 +639,7 @@ class VoiceServiceTest {
     }
 
     @Test
-    void teamMic_speakerCeilingExceeded_throwsVoiceActionForbiddenWithoutAnyAction() {
+    void teamMic_speakerCeilingExceeded_throwsSpeakerCapacityReachedWithoutAnyAction() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
         var p2 = buildParticipantDoc(1, 20, "FOR", "PARTICIPANT", "ACCEPTED");
@@ -638,10 +651,22 @@ class VoiceServiceTest {
 
         assertThatThrownBy(() -> voiceService.teamMic(1, 1, ParticipantSide.FOR))
                 .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_SPEAKER_CAPACITY_REACHED));
 
         verifyNoInteractions(voiceStateService);
         verify(roomService, only()).listSpeakers(1);
+    }
+
+    @Test
+    void teamMic_emptyTargetSet_isNoOpWithoutCapacityCheck() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
+                .thenReturn(List.of(99));
+        when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
+
+        assertThatCode(() -> voiceService.teamMic(1, 1, ParticipantSide.FOR)).doesNotThrowAnyException();
+
+        verifyNoInteractions(voiceStateService, roomService);
     }
 
     @Test
@@ -669,9 +694,23 @@ class VoiceServiceTest {
     }
 
     @Test
+    void muteAll_emptyRoom_isNoOpWithoutAnyCall() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1));
+
+        assertThatCode(() -> voiceService.muteAll(1, 1)).doesNotThrowAnyException();
+
+        verifyNoInteractions(voiceStateService, roomService);
+    }
+
+    @Test
     void grantAll_grantsEachParticipantExceptCreatorAndModerator() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1, 2));
         when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42, 43));
+        when(participantCacheService.findCachedParticipant(1, 42))
+                .thenReturn(buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED"));
+        when(participantCacheService.findCachedParticipant(1, 43))
+                .thenReturn(buildParticipantDoc(1, 43, "AGAINST", "PARTICIPANT", "ACCEPTED"));
         when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.grantAll(1, 1);
@@ -683,14 +722,43 @@ class VoiceServiceTest {
     }
 
     @Test
-    void grantAll_speakerCeilingExceeded_throwsVoiceActionForbiddenWithoutAnyAction() {
+    void grantAll_skipsTargetsMissingFromCache() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 42, 43));
+        when(participantCacheService.findCachedParticipant(1, 42))
+                .thenReturn(buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED"));
+        when(participantCacheService.findCachedParticipant(1, 43)).thenReturn(null);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
+
+        voiceService.grantAll(1, 1);
+
+        verify(voiceStateService).updateMic(1, 42, true, 1);
+        verify(voiceStateService, never()).updateMic(1, 43, true, 1);
+    }
+
+    @Test
+    void grantAll_emptyRoom_isNoOpWithoutCapacityCheck() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1));
+
+        assertThatCode(() -> voiceService.grantAll(1, 1)).doesNotThrowAnyException();
+
+        verifyNoInteractions(voiceStateService, roomService);
+    }
+
+    @Test
+    void grantAll_speakerCeilingExceeded_throwsSpeakerCapacityReachedWithoutAnyAction() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 42, 43));
+        when(participantCacheService.findCachedParticipant(1, 42))
+                .thenReturn(buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED"));
+        when(participantCacheService.findCachedParticipant(1, 43))
+                .thenReturn(buildParticipantDoc(1, 43, "AGAINST", "PARTICIPANT", "ACCEPTED"));
         when(roomService.listSpeakers(1)).thenReturn(snapshot(9));
 
         assertThatThrownBy(() -> voiceService.grantAll(1, 1))
                 .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_SPEAKER_CAPACITY_REACHED));
 
         verifyNoInteractions(voiceStateService);
         verify(roomService, only()).listSpeakers(1);

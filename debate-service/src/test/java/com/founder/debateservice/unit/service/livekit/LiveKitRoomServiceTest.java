@@ -20,9 +20,7 @@ import retrofit2.Response;
 import java.util.List;
 import java.util.Map;
 
-import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND;
 import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE;
-import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_ROOM_NOT_FOUND;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -93,7 +91,7 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void createRoom_notFound_throwsVoiceRoomNotFound() throws Exception {
+    void createRoom_notFound_throwsVoiceProviderUnavailable() throws Exception {
         Call<LivekitModels.Room> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(errorResponse(404));
         when(roomServiceClient.createRoom("debate:1", 120, 50, null, "metadata", null, null, null, 30))
@@ -101,7 +99,7 @@ class LiveKitRoomServiceTest {
 
         assertThatThrownBy(() -> roomService.createRoom(1, 50, "metadata"))
                 .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ROOM_NOT_FOUND));
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PROVIDER_UNAVAILABLE));
     }
 
     @Test
@@ -177,15 +175,26 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void updateMicState_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
+    void updateMicState_participantNotFound_returnsFalseAsNoOp() throws Exception {
         Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(errorResponse(404));
         when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
                 .thenReturn(mockCall);
 
-        assertThatThrownBy(() -> roomService.updateMicState(1, 42, true, Map.of()))
-                .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
+        boolean applied = roomService.updateMicState(1, 42, true, Map.of());
+
+        assertThat(applied).isFalse();
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"), isNull(), isNull(), any(), any());
+    }
+
+    @Test
+    void updateMicState_applied_returnsTrue() throws Exception {
+        Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.ParticipantInfo.getDefaultInstance()));
+        when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
+                .thenReturn(mockCall);
+
+        assertThat(roomService.updateMicState(1, 42, true, Map.of())).isTrue();
     }
 
     @Test
@@ -220,15 +229,16 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void updateParticipantAttributes_participantNotFound_throwsVoiceParticipantNotFound() throws Exception {
+    void updateParticipantAttributes_participantNotFound_returnsFalseAsNoOp() throws Exception {
         Call<LivekitModels.ParticipantInfo> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(errorResponse(404));
         when(roomServiceClient.updateParticipant(anyString(), anyString(), isNull(), isNull(), any(), any()))
                 .thenReturn(mockCall);
 
-        assertThatThrownBy(() -> roomService.updateParticipantAttributes(1, 42, Map.of()))
-                .isInstanceOfSatisfying(VoiceException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PARTICIPANT_NOT_FOUND));
+        boolean applied = roomService.updateParticipantAttributes(1, 42, Map.of());
+
+        assertThat(applied).isFalse();
+        verify(roomServiceClient).updateParticipant(eq("debate:1"), eq("42"), isNull(), isNull(), any(), any());
     }
 
     @Test
@@ -245,6 +255,15 @@ class LiveKitRoomServiceTest {
     @Test
     void listParticipantAttributes_identityMissing_returnsEmptyMap() throws Exception {
         stubListParticipants(List.of(participant(List.of(), Map.of("cz.hand", "1"), "10")));
+
+        Map<String, String> attributes = roomService.listParticipantAttributes(1, 42);
+
+        assertThat(attributes).isEmpty();
+    }
+
+    @Test
+    void listParticipantAttributes_roomMissing_returnsEmptyMap() throws Exception {
+        stubListParticipantsError(404);
 
         Map<String, String> attributes = roomService.listParticipantAttributes(1, 42);
 
@@ -277,6 +296,13 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
+    void listPublishedAudioTrack_roomMissing_returnsNull() throws Exception {
+        stubListParticipantsError(404);
+
+        assertThat(roomService.listPublishedAudioTrack(1, 42)).isNull();
+    }
+
+    @Test
     void listSpeakers_countsPublishingNonModeratorsExcludingCreatorAndModerator() throws Exception {
         stubListParticipants(List.of(
                 speakerParticipant("1", true, "CREATOR"),
@@ -304,9 +330,8 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void listSpeakers_roomNotFound_returnsEmptySnapshot() {
-        when(roomServiceClient.listParticipants(anyString()))
-                .thenThrow(new VoiceException(VOICE_ROOM_NOT_FOUND));
+    void listSpeakers_roomMissing_returnsEmptySnapshot() throws Exception {
+        stubListParticipantsError(404);
 
         VoiceSpeakerSnapshot snapshot = roomService.listSpeakers(1);
 
@@ -315,14 +340,12 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void listSpeakers_participantNotFound_returnsEmptySnapshot() {
-        when(roomServiceClient.listParticipants(anyString()))
-                .thenThrow(new VoiceException(VOICE_PARTICIPANT_NOT_FOUND));
+    void listSpeakers_providerError_throwsVoiceProviderUnavailable() throws Exception {
+        stubListParticipantsError(500);
 
-        VoiceSpeakerSnapshot snapshot = roomService.listSpeakers(1);
-
-        assertThat(snapshot.activeSpeakerCount()).isZero();
-        assertThat(snapshot.isGranted(42)).isFalse();
+        assertThatThrownBy(() -> roomService.listSpeakers(1))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PROVIDER_UNAVAILABLE));
     }
 
     @Test
@@ -380,10 +403,37 @@ class LiveKitRoomServiceTest {
         verify(roomServiceClient).removeParticipant("debate:1", "5");
     }
 
+    @Test
+    void removeParticipant_participantMissing_isSilentNoOp() throws Exception {
+        Call<Void> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(404));
+        when(roomServiceClient.removeParticipant(eq("debate:1"), eq("5"))).thenReturn(mockCall);
+
+        assertThatCode(() -> roomService.removeParticipant(1, 5)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void closeRoom_roomMissing_isSilentNoOp() throws Exception {
+        Call<Void> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(errorResponse(404));
+        when(roomServiceClient.deleteRoom(anyString())).thenReturn(mockCall);
+
+        assertThatCode(() -> roomService.closeRoom(1)).doesNotThrowAnyException();
+
+        verify(roomServiceClient).deleteRoom("debate:1");
+    }
+
     @SuppressWarnings("unchecked")
     private void stubListParticipants(List<LivekitModels.ParticipantInfo> participants) throws Exception {
         Call<List<LivekitModels.ParticipantInfo>> listCall = (Call<List<LivekitModels.ParticipantInfo>>) mock(Call.class);
         when(listCall.execute()).thenReturn(Response.success(participants));
+        when(roomServiceClient.listParticipants("debate:1")).thenReturn(listCall);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void stubListParticipantsError(int statusCode) throws Exception {
+        Call<List<LivekitModels.ParticipantInfo>> listCall = (Call<List<LivekitModels.ParticipantInfo>>) mock(Call.class);
+        when(listCall.execute()).thenReturn(errorResponse(statusCode));
         when(roomServiceClient.listParticipants("debate:1")).thenReturn(listCall);
     }
 

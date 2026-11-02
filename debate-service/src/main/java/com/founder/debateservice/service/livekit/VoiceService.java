@@ -82,7 +82,10 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, moderatorId);
         requireCreatorOrModerator(debateId, moderatorId);
 
-        var target = requireCachedParticipant(debateId, targetUserId);
+        var target = participantCacheService.findCachedParticipant(debateId, targetUserId);
+        if (target == null) {
+            return;
+        }
         if (!"ACCEPTED".equals(target.getStatus())) {
             throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
@@ -91,7 +94,7 @@ public class VoiceService {
             var snapshot = roomService.listSpeakers(debateId);
             if (!snapshot.isGranted(targetUserId)
                     && snapshot.activeSpeakerCount() >= properties.getMaxSpeakers()) {
-                throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
+                throw new VoiceException(BusinessErrorCodes.VOICE_SPEAKER_CAPACITY_REACHED);
             }
         }
 
@@ -103,7 +106,10 @@ public class VoiceService {
         debateDocumentHelper.ensureReadAccess(debateId, moderatorId);
         requireCreatorOrModerator(debateId, moderatorId);
 
-        requireCachedParticipant(debateId, targetUserId);
+        var target = participantCacheService.findCachedParticipant(debateId, targetUserId);
+        if (target == null) {
+            return;
+        }
 
         voiceStateService.updateMic(debateId, targetUserId, false, moderatorId);
     }
@@ -116,7 +122,7 @@ public class VoiceService {
             throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
         }
 
-        voiceStateService.updateHand(debateId, userId, true);
+        voiceStateService.raiseHand(debateId, userId);
     }
 
     public void lowerHand(Integer debateId, Integer userId) {
@@ -161,6 +167,9 @@ public class VoiceService {
             if (isModeratorRole(p)) continue;
             grantTargets.add(uid);
         }
+        if (grantTargets.isEmpty()) {
+            return;
+        }
 
         requireSpeakerCapacity(debateId, grantTargets.size());
 
@@ -195,6 +204,9 @@ public class VoiceService {
             if (modIds.contains(uid)) continue;
             mutedUserIds.add(uid);
         }
+        if (mutedUserIds.isEmpty()) {
+            return;
+        }
 
         for (Integer uid : mutedUserIds) {
             voiceStateService.updateMic(debateId, uid, false, moderatorId);
@@ -211,7 +223,11 @@ public class VoiceService {
         List<Integer> grantTargets = new ArrayList<>();
         for (Integer uid : userIds) {
             if (modIds.contains(uid)) continue;
+            if (participantCacheService.findCachedParticipant(debateId, uid) == null) continue;
             grantTargets.add(uid);
+        }
+        if (grantTargets.isEmpty()) {
+            return;
         }
 
         requireSpeakerCapacity(debateId, grantTargets.size());
@@ -252,7 +268,7 @@ public class VoiceService {
     private void requireSpeakerCapacity(Integer debateId, int targetCount) {
         var snapshot = roomService.listSpeakers(debateId);
         if (snapshot.activeSpeakerCount() + targetCount > properties.getMaxSpeakers()) {
-            throw new VoiceException(BusinessErrorCodes.VOICE_ACTION_FORBIDDEN);
+            throw new VoiceException(BusinessErrorCodes.VOICE_SPEAKER_CAPACITY_REACHED);
         }
     }
 }

@@ -38,6 +38,13 @@ public class VoiceStateService {
         }
     }
 
+    public void raiseHand(Integer debateId, Integer userId) {
+        if (isHandRaised(debateId, userId)) {
+            return;
+        }
+        updateHand(debateId, userId, true);
+    }
+
     private boolean isHandRaised(Integer debateId, Integer userId) {
         return VoiceAttributesMapper.HAND_RAISED
                 .equals(roomService.listParticipantAttributes(debateId, userId).get(VoiceAttributesMapper.HAND_KEY));

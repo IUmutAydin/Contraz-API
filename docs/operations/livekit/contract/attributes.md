@@ -21,7 +21,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | `cz.micBy` | userId | mic grant/revoke | izni veren/alan moderatör |
 | `cz.micAt` | unix saniye | mic grant/revoke | izin zamanı; bütçe sayacı başlangıcı |
 | `cz.hand` | 0/1 | `/mic/request`, `/voice/hand/lower`, `/voice/hand/{userId}/clear` | el kaldırma ikonu |
-| `cz.handAt` | unix saniye | hand raise/lower/clear | kuyruk sıralaması |
+| `cz.handAt` | unix saniye | hand raise (yalnız ilk kaldırmada)/lower/clear | kuyruk sıralaması; el zaten kaldırılmışsa korunur |
 | `cz.budget` | saniye | `/mic/grant` | verilen kürsü süresi (sunucu kesmez) |
 | `cz.budgetLeft` | saniye | `/mic/grant` (`cz.budget` ile eşit başlar) | kalan süre tabanı |
 | `cz.track` | trackSid | revoke akışında canlı `listParticipants` keşfi | `mutePublishedTrack` hedefi |
@@ -41,7 +41,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | Team mic | hedef tarafta grant yazımı | per-participant `updateParticipant`; yalnız FOR/AGAINST |
 | Mute-all | bağlı herkese revoke yazımı | bulk per-participant; hariç tutulan tek rol CREATOR |
 | Grant-all | bağlı herkese grant yazımı | bulk per-participant; ACCEPTED OBSERVER dahil |
-| Hand raise | `cz.hand=1`, `cz.handAt=şimdi` | izin çağrısı yok; CREATOR/MODERATOR 204 no-op |
+| Hand raise | `cz.hand=1`, `cz.handAt=şimdi` | izin çağrısı yok; el zaten kaldırılmışsa yazım yok (204 no-op, `cz.handAt` korunur) |
 | Hand lower | `cz.hand=0` | izin çağrısı yok; zaten 0 ise no-op (204) |
 | Hand clear | `cz.hand=0` | izin çağrısı yok; moderatör temizliği; zaten 0 ise no-op (204) |
 | Bütçe uyarısı | `cz.budgetLeft` güncelleme | izin çağrısı yok; bilgi amaçlı |

@@ -172,7 +172,7 @@ class DebateServiceTest {
         when(helper.findActiveById(1)).thenReturn(debate);
         var request = new DebateUpdateRequest(new DebateUpdateRequest.Settings(
                 "Updated", "desc2", DebateFormat.TEAM,
-                DebateVisibility.PUBLIC, "en", 4, null, 30, null, List.of()));
+                DebateVisibility.PUBLIC, "en", null, 30, null, List.of()));
         when(debateMapper.toResponse(any())).thenReturn(
                 DebateDetailResponse.builder().id(1).title("Updated").status("DRAFT")
                         .format("TEAM").visibility("PUBLIC").language("en")
@@ -220,36 +220,36 @@ class DebateServiceTest {
     }
 
     @Test
-    void update_toOneVsOne_shouldForceMaxParticipantsTo2() {
+    void update_toOneVsOne_keepsCurrentLimits() {
         var debate = Debate.builder().id(1).creatorId(42).status(DebateStatus.DRAFT)
-                .format(DebateFormat.TEAM).maxParticipants(6).build();
+                .format(DebateFormat.TEAM).maxParticipants(6).maxDebaters(20).build();
         when(helper.findActiveById(1)).thenReturn(debate);
         var request = new DebateUpdateRequest(new DebateUpdateRequest.Settings(
                 "Title", null, DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, List.of()));
+                DebateVisibility.PUBLIC, "tr", null, 60, null, List.of()));
         doAnswer(inv -> {
             var d = inv.getArgument(1, Debate.class);
             d.setFormat(DebateFormat.ONE_VS_ONE);
-            d.setMaxParticipants(6);
             return null;
         }).when(debateMapper).updateFromRequest(any(DebateUpdateRequest.Settings.class), any(Debate.class));
         when(debateMapper.toResponse(any())).thenReturn(
                 DebateDetailResponse.builder().id(1).title("Title").status("DRAFT")
                         .format("ONE_VS_ONE").visibility("PUBLIC").language("tr")
-                        .maxParticipants(2).durationMinutes(60).build());
+                        .maxParticipants(6).durationMinutes(60).build());
 
         debateService.update(1, 42, request);
 
         var debateCaptor = ArgumentCaptor.forClass(Debate.class);
         verify(debateRepository).save(debateCaptor.capture());
-        assertThat(debateCaptor.getValue().getMaxParticipants()).isEqualTo(2);
+        assertThat(debateCaptor.getValue().getMaxParticipants()).isEqualTo(6);
+        assertThat(debateCaptor.getValue().getMaxDebaters()).isEqualTo(20);
     }
 
     @Test
     void patch_draftDebate_shouldUpdateAndPublish() {
         var debate = buildDebate(1, 42, DebateStatus.DRAFT);
         when(helper.findActiveById(1)).thenReturn(debate);
-        var request = new DebatePatchRequest(new DebatePatchRequest.Settings("Patched", null, null, null, null, null, null, null, null, null));
+        var request = new DebatePatchRequest(new DebatePatchRequest.Settings("Patched", null, null, null, null, null, null, null, null));
         when(debateMapper.toResponse(any())).thenReturn(
                 DebateDetailResponse.builder().id(1).title("Patched").status("DRAFT")
                         .format("ONE_VS_ONE").visibility("PUBLIC").language("tr")
@@ -274,27 +274,27 @@ class DebateServiceTest {
     }
 
     @Test
-    void patch_toOneVsOne_shouldForceMaxParticipantsTo2() {
+    void patch_toOneVsOne_keepsCurrentLimits() {
         var debate = Debate.builder().id(1).creatorId(42).status(DebateStatus.DRAFT)
-                .format(DebateFormat.TEAM).maxParticipants(8).build();
+                .format(DebateFormat.TEAM).maxParticipants(8).maxDebaters(12).build();
         when(helper.findActiveById(1)).thenReturn(debate);
-        var request = new DebatePatchRequest(new DebatePatchRequest.Settings(null, null, DebateFormat.ONE_VS_ONE, null, null, null, null, null, null, null));
+        var request = new DebatePatchRequest(new DebatePatchRequest.Settings(null, null, DebateFormat.ONE_VS_ONE, null, null, null, null, null, null));
         doAnswer(inv -> {
             var d = inv.getArgument(1, Debate.class);
             d.setFormat(DebateFormat.ONE_VS_ONE);
-            d.setMaxParticipants(8);
             return null;
         }).when(debateMapper).patchFromRequest(any(DebatePatchRequest.Settings.class), any(Debate.class));
         when(debateMapper.toResponse(any())).thenReturn(
                 DebateDetailResponse.builder().id(1).title("Title").status("DRAFT")
                         .format("ONE_VS_ONE").visibility("PUBLIC").language("tr")
-                        .maxParticipants(2).durationMinutes(60).build());
+                        .maxParticipants(8).durationMinutes(60).build());
 
         debateService.patch(1, 42, request);
 
         var debateCaptor = ArgumentCaptor.forClass(Debate.class);
         verify(debateRepository).save(debateCaptor.capture());
-        assertThat(debateCaptor.getValue().getMaxParticipants()).isEqualTo(2);
+        assertThat(debateCaptor.getValue().getMaxParticipants()).isEqualTo(8);
+        assertThat(debateCaptor.getValue().getMaxDebaters()).isEqualTo(12);
     }
 
     @Test

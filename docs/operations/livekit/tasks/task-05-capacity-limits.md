@@ -10,6 +10,8 @@
 | `maxDebaters` | 20 | FOR + AGAINST toplamı (OBSERVER değil) |
 | `maxSpeakers` | 10 | moderatör/creator hariç canPublish grant'li aynı anda konuşanlar (`LIVEKIT_MAX_SPEAKERS`) |
 
+- `maxParticipants`/`maxDebaters` yalnızca debate **create** çağrısında set edilir (`DebateCreateRequest`); API güncellemesi ile `DebatePatchRequest`/`DebateUpdateRequest` limit alanlarını içermez ve update/patch mevcut limitleri değiştiremez.
+
 ## Zorlama noktaları
 
 | Aksiyon | Kontrol |
@@ -26,9 +28,9 @@
 |---|---|---|
 | 404 `DEBATE_CAPACITY_REACHED` (mevcut) | 409 | oda tam |
 | 407 `DEBATE_DEBATER_CAPACITY_REACHED` (yeni) | 409 | debater (FOR + AGAINST) tam |
-| 451 `VOICE_ACTION_FORBIDDEN` (mevcut) | 403 | konuşmacı tavanı tam |
+| 452 `VOICE_SPEAKER_CAPACITY_REACHED` | 409 | konuşmacı (sahne) tavanı tam — grant/team/grant-all |
 
-405 `CREATOR_PERMISSION_REQUIRED` ile çakışma yok; konuşmacı tavanı için yeni kod atanmadı, mevcut 451 kullanıldı.
+405 `CREATOR_PERMISSION_REQUIRED` ile çakışma yok; konuşmacı tavanı için eski 451 `VOICE_ACTION_FORBIDDEN` yerine 452 atanmıştır.
 
 ## UX sözleşmesi
 
@@ -39,9 +41,9 @@
 ## Konuşmacı tavanı
 
 - Sayım LiveKit `listParticipants` + `permission.canPublish` üzerinden yapılır; creator/moderator `cz.role` attribute'uyla hariç tutulur.
-- Tavan (varsayılan 10, `LIVEKIT_MAX_SPEAKERS`) aşılırsa `grantMic` 451 döner; zaten granted hedef ve creator/moderator hedef tavanı umursamaz (idempotent).
-- Batch (`mic/team`, `grant-all`): `activeSpeakerCount + hedef sayısı > maxSpeakers` ise hiçbir LiveKit çağrısı yapılmaz — kısmi grant yok.
-- Sayım-grant penceresi nedeniyle tekil grant'ta 1-2 overshoot toleransı gösterilir; 408 yerine mevcut 451 kullanıldı.
+- Tavan (varsayılan 10, `LIVEKIT_MAX_SPEAKERS`) aşılırsa `grantMic` 452 döner; zaten granted hedef ve creator/moderator hedef tavanı umursamaz (idempotent no-op).
+- Batch (`mic/team`, `grant-all`): `activeSpeakerCount + hedef sayısı > maxSpeakers` ise hiçbir LiveKit çağrısı yapılmaz — kısmi grant yok; hedef küme boşsa işlem tamamen no-op'tur (tavan kontrolü yapılmaz).
+- Sayım-grant penceresi nedeniyle tekil grant'ta 1-2 overshoot toleransı gösterilir; 408 yerine 452 atanmıştır.
 
 ## Yarış notu
 
