@@ -38,7 +38,7 @@ public class ReactionService {
     }
 
     public void bulkSave(List<DebateReactionDocument> documents) {
-        repository.bulkInsert(documents);
+        repository.bulkUpsert(documents);
     }
 
     public void bulkUpdateType(Integer debateId, List<PendingReaction> updates) {

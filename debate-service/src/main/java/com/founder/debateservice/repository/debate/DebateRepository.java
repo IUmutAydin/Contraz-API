@@ -1,6 +1,7 @@
 package com.founder.debateservice.repository.debate;
 
 import com.founder.debateservice.entity.debate.Debate;
+import com.founder.debateservice.entity.debate.DebateStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -47,5 +48,9 @@ public interface DebateRepository extends JpaRepository<Debate, Integer> {
             "d.voteStatus = CASE WHEN d.voteStatus = 'OPEN' THEN 'CLOSED' ELSE d.voteStatus END " +
             "WHERE d.id = :id AND d.status = 'LIVE'")
     int depleteIfValid(@Param("id") Integer id, @Param("now") Instant now);
+
+    @Modifying
+    @Query("UPDATE Debate d SET d.status = 'CANCELLED', d.updatedAt = :now WHERE d.id = :id AND d.status = :expected")
+    int cancelIfValid(@Param("id") Integer id, @Param("expected") DebateStatus expected, @Param("now") Instant now);
 }
 

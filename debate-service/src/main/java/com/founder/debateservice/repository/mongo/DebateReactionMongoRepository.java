@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.BulkOperations;
+import org.springframework.data.mongodb.core.FindAndReplaceOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -62,11 +63,14 @@ public class DebateReactionMongoRepository {
         return counts;
     }
 
-    public void bulkInsert(List<DebateReactionDocument> documents) {
+    public void bulkUpsert(List<DebateReactionDocument> documents) {
         if (documents == null || documents.isEmpty()) return;
         var ops = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, DebateReactionDocument.class);
         for (var doc : documents) {
-            ops.insert(doc);
+            var key = Query.query(Criteria.where("session.debateId").is(doc.getSession().getDebateId())
+                    .and("argumentId").is(doc.getArgumentId())
+                    .and("user.userId").is(doc.getUser().getUserId()));
+            ops.replaceOne(key, doc, FindAndReplaceOptions.options().upsert());
         }
         ops.execute();
     }

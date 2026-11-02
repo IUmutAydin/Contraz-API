@@ -251,7 +251,7 @@ Repository'de otomatik backup işi tanımlı değildir. Production sahibinin bac
 | Coolify control plane | Coolify'ın desteklenen backup yöntemiyle proje/kaynak/server/destination/environment metadata; secret'ları güvenli ve şifreli yedekleyin |
 | Redis ve Alloy | Redis cache yeniden kurulabilir; Alloy pozisyon volume'u kaybolunca log ingest yeniden başlayabilir |
 
-Coolify volume adı resource/stack prefix'i içerebilir. Yalnız Compose volume key'lerini değil, canlı mount'ın gerçek volume adını da kayıt altına alın. Canlı PostgreSQL/MongoDB volume'unu dosya kopyasıyla yedeklemek yerine DB-aware backup kullanın. Kafka'da 168 saat retention ve tek replica bulunması, consumer gecikmesi veya disk kaybında event replay garantisi vermez. Outbox cleanup user/debate/notification için 1 saat, file için 7 saat olarak yapılandırılmıştır.
+Coolify volume adı resource/stack prefix'i içerebilir. Yalnız Compose volume key'lerini değil, canlı mount'ın gerçek volume adını da kayıt altına alın. Canlı PostgreSQL/MongoDB volume'unu dosya kopyasıyla yedeklemek yerine DB-aware backup kullanın. Kafka'da 168 saat retention ve tek replica bulunması, consumer gecikmesi veya disk kaybında event replay garantisi vermez. Outbox cleanup user/notification için 1 saat, debate için 24 saat, file için 7 saat olarak yapılandırılmıştır; debate DB'de Debezium connector lag alarmı zorunludur çünkü lag 24 saati aşarsa silinen outbox kayıtları kalıcı event kaybıdır.
 
 Sunucu değişimi için güvenli sıra:
 
