@@ -18,9 +18,9 @@ LiveKit voice: sözleşmeler, uygulama task'ları, sunucu kurulumu.
 |---|---|---|---|
 | 1 | [task-01-sdk-upgrade.md](tasks/task-01-sdk-upgrade.md) — SDK 0.8.1 → 0.10.0 | ✅ tamam | yok |
 | 2 | [task-02-voice-api-hardening.md](tasks/task-02-voice-api-hardening.md) — API sertleştirme (B1-B10, Y1-Y3) | ✅ tamam | task-01 |
-| 3 | [task-03-attributes-state.md](tasks/task-03-attributes-state.md) — `cz.*` voice state | sırada | task-02 |
-| 4 | [task-04-room-lifecycle.md](tasks/task-04-room-lifecycle.md) — oda yaşam döngüsü (createRoom, closeRoom) | sırada | task-02 (task-03 ile paralel) |
-| 5 | [task-05-capacity-limits.md](tasks/task-05-capacity-limits.md) — kapasite limitleri (oda / debater / konuşmacı) | sırada | task-03 |
+| 3 | [task-03-attributes-state.md](tasks/task-03-attributes-state.md) — `cz.*` voice state | ✅ tamam | task-02 |
+| 4 | [task-04-room-lifecycle.md](tasks/task-04-room-lifecycle.md) — oda yaşam döngüsü (createRoom, closeRoom) | ✅ tamam | task-02 (task-03 ile paralel) |
+| 5 | [task-05-capacity-limits.md](tasks/task-05-capacity-limits.md) — kapasite limitleri (oda / debater / konuşmacı) | ✅ tamam | task-03 |
 
 Sunucu işi (SFU VM kurulumu) task sırasından bağımsız paralel yürütülür.
 
@@ -43,7 +43,20 @@ Sunucu işi (SFU VM kurulumu) task sırasından bağımsız paralel yürütülü
 
 ## Mevcut durum
 
-- SDK 0.10.0 (`debate-service/pom.xml`); token grant matrisi, 45x hata kodları ve OkHttp timeout'ları uygulandı (task-02).
-- Voice state `LiveKitRoomService.updateMicMetadata`/`updateRaiseHandMetadata`'da tek alanlı JSON replace → metotlar birbirini eziyor (B1); `cz.*` attributes şeması yok.
+- SDK 0.10.0; `cz.*` attribute şeması tek yazıcı `VoiceStateService` + `VoiceAttributesMapper` ile uygulandı, token attributes'ına gömülür (task-03, B1 kapandı).
+- Oda yaşam döngüsü explicit: token öncesi idempotent `createRoom`; COMPLETED/CANCELLED/DEPLETED'da idempotent `closeRoom`; oda yokken komutlar 204 no-op (task-04).
+- Kapasite limitleri 200/20/10 (oda/debater/konuşmacı): join/accept FOR UPDATE + PG `COUNT`; konuşmacı tavanı canlı `listParticipants` sayımı (task-05).
+- Hata sözleşmesi: voice 450/451/452 + kapasite 404/407; LiveKit 404 hata değil no-op (→ [contract/permissions.md](contract/permissions.md)).
+
+## Durum
+
+- **Tamamlanan:**
+  - SDK 0.10.0 yükseltmesi ve API diff uyarlaması (task-01).
+  - Token grant/refresh + TTL, 45x taksonominin 450/451/452'ye sadeleştirilmesi, bulk skip semantiği (task-02).
+  - `cz.*` attributes: tek yazıcı `VoiceStateService` + mapper snapshot testleri (task-03).
+  - Explicit `createRoom`/idempotent `closeRoom`, oda yok → no-op (task-04).
+  - Kapasite 200/20/10: FOR UPDATE + `COUNT`, konuşmacı tavanı `listParticipants`, integration testler (task-05).
+- **Kalan (sunucu bekliyor):** SFU VM kurulumu ve canlı 1:1 doğrulama, yük testi, Coolify'sız deploy, client sürümü (LiveKit SDK uyumu), merge.
+- **Teknik borç:** [../../roadmap/technical-debt/01-consistency-and-events.md](../../roadmap/technical-debt/01-consistency-and-events.md) — B2 closeVote cache-null fallback, B4 cancel lost update, B5 outbox retention/CDC lag, B6 reaction finalFlush idempotency.
 
 Eski `docs/roadmap/advanced-features/09-12` mimari inceleme dosyaları sözleşme (`contract/`), task (`tasks/`) ve sunucu (`server/`) dosyalarına dağıtıldı.

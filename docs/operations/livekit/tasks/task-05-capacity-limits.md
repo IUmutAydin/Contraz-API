@@ -17,7 +17,7 @@
 | Aksiyon | Kontrol |
 |---|---|
 | `join` | ACCEPTED'a giren her non-creator; oda doluysa reddedilir |
-| `accept` / `approve` | ACCEPTED'a geçmeden önce oda doluluk (FOR UPDATE'li debate okuması) |
+| `accept` / `approve` | ACCEPTED'a geçmeden önce oda doluluk (FOR UPDATE'li debate okuması); batch approve'da tavan öncesi ön kontrol |
 | `changeSide` | OBSERVER/null → FOR/AGAINST geçişte debater tavanı |
 | `invite` | kapasite kontrolü yok — davet koltuk tüketmez |
 | `grantMic` / `mic/team` / `grant-all` | konuşmacı tavanı |
@@ -44,11 +44,6 @@
 - Tavan (varsayılan 10, `LIVEKIT_MAX_SPEAKERS`) aşılırsa `grantMic` 452 döner; zaten granted hedef ve creator/moderator hedef tavanı umursamaz (idempotent no-op).
 - Batch (`mic/team`, `grant-all`): `activeSpeakerCount + hedef sayısı > maxSpeakers` ise hiçbir LiveKit çağrısı yapılmaz — kısmi grant yok; hedef küme boşsa işlem tamamen no-op'tur (tavan kontrolü yapılmaz).
 - Sayım-grant penceresi nedeniyle tekil grant'ta 1-2 overshoot toleransı gösterilir; 408 yerine 452 atanmıştır.
-
-## Yarış notu
-
-- Batch aksiyonlarda (toplu approve) tavan öncesi ön kontrol.
-- Tekil grant'ta 1-2 overshoot toleransı (COUNT ile INSERT arasındaki pencere).
 
 ## Yapma
 
