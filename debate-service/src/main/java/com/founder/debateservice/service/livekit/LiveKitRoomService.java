@@ -2,6 +2,7 @@ package com.founder.debateservice.service.livekit;
 
 import com.founder.debateservice.exception.error.voice.VoiceException;
 import com.founder.debateservice.exception.handler.BusinessErrorCodes;
+import com.founder.debateservice.mapper.livekit.VoiceAttributesMapper;
 import com.founder.debateservice.properties.LiveKitProperties;
 import io.livekit.server.RoomServiceClient;
 import livekit.LivekitModels;
@@ -10,8 +11,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.net.HttpURLConnection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 
 import retrofit2.Response;
@@ -67,6 +70,36 @@ public class LiveKitRoomService {
                 .findFirst()
                 .map(LivekitModels.ParticipantInfo::getAttributesMap)
                 .orElse(Map.of());
+    }
+
+    public VoiceSpeakerSnapshot listSpeakers(Integer debateId) {
+        String roomName = roomName(debateId);
+        try {
+            List<LivekitModels.ParticipantInfo> participants = execute("listSpeakers", roomName, Target.ROOM,
+                    () -> roomServiceClient.listParticipants(roomName).execute());
+            Set<String> grantedIdentities = new HashSet<>();
+            int activeSpeakerCount = 0;
+            for (LivekitModels.ParticipantInfo participant : participants) {
+                if (!participant.getPermission().getCanPublish()) {
+                    continue;
+                }
+                if (participant.getIdentity() != null) {
+                    grantedIdentities.add(participant.getIdentity());
+                }
+                String role = participant.getAttributesMap().get(VoiceAttributesMapper.ROLE_KEY);
+                if (!"CREATOR".equals(role) && !"MODERATOR".equals(role)) {
+                    activeSpeakerCount++;
+                }
+            }
+            return new VoiceSpeakerSnapshot(activeSpeakerCount, grantedIdentities);
+        } catch (VoiceException e) {
+            if (e.getErrorCode() == BusinessErrorCodes.VOICE_ROOM_NOT_FOUND
+                    || e.getErrorCode() == BusinessErrorCodes.VOICE_PARTICIPANT_NOT_FOUND) {
+                log.warn("Speaker snapshot unavailable, speaker limit is not applied: room={}", roomName, e);
+                return VoiceSpeakerSnapshot.empty();
+            }
+            throw e;
+        }
     }
 
     public String listPublishedAudioTrack(Integer debateId, Integer userId) {

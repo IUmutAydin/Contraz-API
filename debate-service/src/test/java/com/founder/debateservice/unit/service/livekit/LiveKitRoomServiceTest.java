@@ -1,8 +1,10 @@
 package com.founder.debateservice.unit.service.livekit;
 
 import com.founder.debateservice.exception.error.voice.VoiceException;
+import com.founder.debateservice.mapper.livekit.VoiceAttributesMapper;
 import com.founder.debateservice.properties.LiveKitProperties;
 import com.founder.debateservice.service.livekit.LiveKitRoomService;
+import com.founder.debateservice.service.livekit.VoiceSpeakerSnapshot;
 import io.livekit.server.RoomServiceClient;
 import livekit.LivekitModels;
 import okhttp3.ResponseBody;
@@ -252,6 +254,55 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
+    void listSpeakers_countsPublishingNonModeratorsExcludingCreatorAndModerator() throws Exception {
+        stubListParticipants(List.of(
+                speakerParticipant("1", true, "CREATOR"),
+                speakerParticipant("2", true, "MODERATOR"),
+                speakerParticipant("10", true, "PARTICIPANT"),
+                speakerParticipant("20", true, "PARTICIPANT"),
+                speakerParticipant("30", false, "PARTICIPANT")));
+
+        VoiceSpeakerSnapshot snapshot = roomService.listSpeakers(1);
+
+        assertThat(snapshot.activeSpeakerCount()).isEqualTo(2);
+        assertThat(snapshot.isGranted(10)).isTrue();
+        assertThat(snapshot.isGranted(1)).isTrue();
+        assertThat(snapshot.isGranted(30)).isFalse();
+    }
+
+    @Test
+    void listSpeakers_publisherWithoutRoleAttribute_isCounted() throws Exception {
+        stubListParticipants(List.of(speakerParticipant("10", true, null)));
+
+        VoiceSpeakerSnapshot snapshot = roomService.listSpeakers(1);
+
+        assertThat(snapshot.activeSpeakerCount()).isEqualTo(1);
+        assertThat(snapshot.isGranted(10)).isTrue();
+    }
+
+    @Test
+    void listSpeakers_roomNotFound_returnsEmptySnapshot() {
+        when(roomServiceClient.listParticipants(anyString()))
+                .thenThrow(new VoiceException(VOICE_ROOM_NOT_FOUND));
+
+        VoiceSpeakerSnapshot snapshot = roomService.listSpeakers(1);
+
+        assertThat(snapshot.activeSpeakerCount()).isZero();
+        assertThat(snapshot.isGranted(42)).isFalse();
+    }
+
+    @Test
+    void listSpeakers_participantNotFound_returnsEmptySnapshot() {
+        when(roomServiceClient.listParticipants(anyString()))
+                .thenThrow(new VoiceException(VOICE_PARTICIPANT_NOT_FOUND));
+
+        VoiceSpeakerSnapshot snapshot = roomService.listSpeakers(1);
+
+        assertThat(snapshot.activeSpeakerCount()).isZero();
+        assertThat(snapshot.isGranted(42)).isFalse();
+    }
+
+    @Test
     void mutePublishedTrack_mutesGivenTrackSidWithMuteTrue() throws Exception {
         stubMutePublishedTrack();
 
@@ -328,6 +379,20 @@ class LiveKitRoomServiceTest {
                 .putAllAttributes(attributes);
         for (LivekitModels.TrackInfo track : tracks) {
             builder.addTracks(track);
+        }
+        return builder.build();
+    }
+
+    private LivekitModels.ParticipantInfo speakerParticipant(String identity, boolean canPublish, String role) {
+        LivekitModels.ParticipantPermission permission = LivekitModels.ParticipantPermission.newBuilder()
+                .setCanPublish(canPublish)
+                .setCanSubscribe(true)
+                .build();
+        LivekitModels.ParticipantInfo.Builder builder = LivekitModels.ParticipantInfo.newBuilder()
+                .setIdentity(identity)
+                .setPermission(permission);
+        if (role != null) {
+            builder.putAttributes(VoiceAttributesMapper.ROLE_KEY, role);
         }
         return builder.build();
     }

@@ -49,11 +49,12 @@ Gerekçe: transport grant'leri token'da rol bazlı taşınır; token'da publish 
 | 404 | `DEBATE_CAPACITY_REACHED` | 409 | oda tam — creator + moderator + FOR/AGAINST + OBSERVER toplamı `maxParticipants` (200) |
 | 407 | `DEBATE_DEBATER_CAPACITY_REACHED` | 409 | debater tavanı tam — FOR + AGAINST toplamı `maxDebaters` (20); observers sayılmaz |
 
-- 405/451 `CREATOR_PERMISSION_REQUIRED` / `VOICE_ACTION_FORBIDDEN` için kullanımda; konuşmacı tavanı (task-05 yarı 2) 408 alır.
+- 405/451 `CREATOR_PERMISSION_REQUIRED` / `VOICE_ACTION_FORBIDDEN` için kullanımda; konuşmacı tavanı (task-05 yarı 2) yeni kod almadı — mevcut 451 kullanılır.
 - Kapasite sayacı Redis'te tutulmaz; join/accept/approve FOR UPDATE satır kilidi + PG COUNT ile zorlanır.
 
 ## Kural notları
 - D8 (revize): moderatör/creator token'da publish edebilir; ACCEPTED grant ile açılır. Kürsü süresi sunucuda zorlanmadığı için bu bir bypass değil.
 - Moderatör de revoke edilebilir (token ayrıcalığı yok); hariç tutulan tek rol CREATOR.
 - OBSERVER yalnız bireysel grant alır; `mic/team` yalnız FOR/AGAINST (AGENTS #28).
+- Konuşmacı tavanı (task-05 yarı 2): sayım `listParticipants` + `permission.canPublish` üzerinden, creator/moderator hariç; aşılırsa grant/team/grant-all 451 döner, batch'te hiç uygulanmaz — kısmi grant yok.
 - KICKED/DECLINED token alamaz (451); eski token penceresi TTL 15 dk + refresh kontrolüyle daraltılır (Y3).

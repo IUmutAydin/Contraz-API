@@ -5,19 +5,25 @@ import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
 import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.exception.error.voice.VoiceException;
 import com.founder.debateservice.exception.error.debate.DebateException;
+import com.founder.debateservice.properties.LiveKitProperties;
+import com.founder.debateservice.service.livekit.LiveKitRoomService;
 import com.founder.debateservice.service.livekit.LiveKitTokenService;
 import com.founder.debateservice.service.livekit.VoiceService;
+import com.founder.debateservice.service.livekit.VoiceSpeakerSnapshot;
 import com.founder.debateservice.service.livekit.VoiceStateService;
 import com.founder.debateservice.service.document.DebateDocumentHelper;
 import com.founder.debateservice.service.redis.DebateParticipantCacheService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -40,8 +46,16 @@ class VoiceServiceTest {
     @Mock
     private DebateDocumentHelper debateDocumentHelper;
 
-    @InjectMocks
+    @Mock
+    private LiveKitRoomService roomService;
+
     private VoiceService voiceService;
+
+    @BeforeEach
+    void setUp() {
+        voiceService = new VoiceService(tokenService, voiceStateService,
+                participantCacheService, debateDocumentHelper, roomService, new LiveKitProperties());
+    }
 
     private LiveParticipantDocument buildParticipantDoc(Integer debateId, Integer userId,
                                                         String side, String role, String status) {
@@ -193,6 +207,7 @@ class VoiceServiceTest {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.grantMic(1, 1, 42);
 
@@ -214,6 +229,7 @@ class VoiceServiceTest {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
         var target = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.grantMic(1, 1, 42);
 
@@ -230,6 +246,57 @@ class VoiceServiceTest {
                 .isInstanceOf(VoiceException.class);
 
         verifyNoInteractions(voiceStateService);
+    }
+
+    @Test
+    void grantMic_speakerCeilingFull_throwsVoiceActionForbiddenWithoutGrant() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(10));
+
+        assertThatThrownBy(() -> voiceService.grantMic(1, 1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(voiceStateService);
+        verify(roomService, only()).listSpeakers(1);
+    }
+
+    @Test
+    void grantMic_speakerCeilingFull_alreadyGrantedTarget_grantsIdempotently() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(10, 42));
+
+        voiceService.grantMic(1, 1, 42);
+
+        verify(voiceStateService).updateMic(1, 42, true, 1);
+    }
+
+    @Test
+    void grantMic_speakerCeilingFull_moderatorTarget_grantsWithoutCeilingCheck() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var target = buildParticipantDoc(1, 42, "FOR", "MODERATOR", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
+
+        voiceService.grantMic(1, 1, 42);
+
+        verify(voiceStateService).updateMic(1, 42, true, 1);
+        verifyNoInteractions(roomService);
+    }
+
+    @Test
+    void grantMic_oneSlotBelowCeiling_grantsMic() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var target = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(target);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(9));
+
+        voiceService.grantMic(1, 1, 42);
+
+        verify(voiceStateService).updateMic(1, 42, true, 1);
     }
 
     @Test
@@ -373,6 +440,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 40)).thenReturn(opposite);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
@@ -394,6 +462,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(forParticipant);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.AGAINST);
 
@@ -413,6 +482,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
@@ -432,6 +502,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(opposite);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
@@ -454,6 +525,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 3)).thenReturn(oppositeModerator);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
@@ -470,6 +542,25 @@ class VoiceServiceTest {
                 .isInstanceOf(VoiceException.class);
 
         verifyNoInteractions(voiceStateService);
+    }
+
+    @Test
+    void teamMic_speakerCeilingExceeded_throwsVoiceActionForbiddenWithoutAnyAction() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
+        var p2 = buildParticipantDoc(1, 20, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
+                .thenReturn(List.of(10, 20));
+        when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(p1);
+        when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(p2);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(9));
+
+        assertThatThrownBy(() -> voiceService.teamMic(1, 1, ParticipantSide.FOR))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(voiceStateService);
+        verify(roomService, only()).listSpeakers(1);
     }
 
     @Test
@@ -500,6 +591,7 @@ class VoiceServiceTest {
     void grantAll_grantsEachParticipantExceptCreatorAndModerator() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1, 2));
         when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 2, 42, 43));
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.grantAll(1, 1);
 
@@ -507,6 +599,20 @@ class VoiceServiceTest {
         verify(voiceStateService).updateMic(1, 43, true, 1);
         verify(voiceStateService, never()).updateMic(1, 1, true, 1);
         verify(voiceStateService, never()).updateMic(1, 2, true, 1);
+    }
+
+    @Test
+    void grantAll_speakerCeilingExceeded_throwsVoiceActionForbiddenWithoutAnyAction() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 42, 43));
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(9));
+
+        assertThatThrownBy(() -> voiceService.grantAll(1, 1))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ACTION_FORBIDDEN));
+
+        verifyNoInteractions(voiceStateService);
+        verify(roomService, only()).listSpeakers(1);
     }
 
     @Test
@@ -532,10 +638,18 @@ class VoiceServiceTest {
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of(30));
         when(participantCacheService.findCachedParticipant(1, 30)).thenReturn(observer);
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
         verify(voiceStateService).updateMic(1, 10, true, 1);
         verify(voiceStateService).updateMic(1, 30, false, 1);
+    }
+
+    private VoiceSpeakerSnapshot snapshot(int activeSpeakerCount, Integer... grantedUserIds) {
+        Set<String> granted = Arrays.stream(grantedUserIds)
+                .map(String::valueOf)
+                .collect(Collectors.toSet());
+        return new VoiceSpeakerSnapshot(activeSpeakerCount, granted);
     }
 }

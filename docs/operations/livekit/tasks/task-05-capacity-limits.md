@@ -1,6 +1,6 @@
 # task-05 — Kapasite Limitleri
 
-Ön koşul: task-03. Kapsam: oda kapasitesi, debater tavanı, konuşmacı tavanı (konuşmacı tavanı yarı 2'de).
+Ön koşul: task-03. Kapsam: oda kapasitesi, debater tavanı, konuşmacı tavanı (yarı 2 — bu dokümanda).
 
 ## Limitler
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | `maxParticipants` | 200 (varsayılan = max) | oda toplamı: creator + moderator + accepted FOR/AGAINST + accepted OBSERVER |
 | `maxDebaters` | 20 | FOR + AGAINST toplamı (OBSERVER değil) |
-| `maxSpeakers` | 10 | moderatör/creator hariç aynı anda konuşanlar (yarı 2) |
+| `maxSpeakers` | 10 | moderatör/creator hariç canPublish grant'li aynı anda konuşanlar (`LIVEKIT_MAX_SPEAKERS`) |
 
 ## Zorlama noktaları
 
@@ -18,7 +18,7 @@
 | `accept` / `approve` | ACCEPTED'a geçmeden önce oda doluluk (FOR UPDATE'li debate okuması) |
 | `changeSide` | OBSERVER/null → FOR/AGAINST geçişte debater tavanı |
 | `invite` | kapasite kontrolü yok — davet koltuk tüketmez |
-| `grantMic` / `mic/team` / `grant-all` | konuşmacı tavanı (yarı 2) |
+| `grantMic` / `mic/team` / `grant-all` | konuşmacı tavanı |
 
 ## Hata kodları
 
@@ -26,15 +26,22 @@
 |---|---|---|
 | 404 `DEBATE_CAPACITY_REACHED` (mevcut) | 409 | oda tam |
 | 407 `DEBATE_DEBATER_CAPACITY_REACHED` (yeni) | 409 | debater (FOR + AGAINST) tam |
-| konuşmacı tavanı (yarı 2) | 409 öngörü | 408 atanır |
+| 451 `VOICE_ACTION_FORBIDDEN` (mevcut) | 403 | konuşmacı tavanı tam |
 
-405 ve 451 zaten `CREATOR_PERMISSION_REQUIRED` / `VOICE_ACTION_FORBIDDEN` için kullanımda; çakışmadan kaçınılır.
+405 `CREATOR_PERMISSION_REQUIRED` ile çakışma yok; konuşmacı tavanı için yeni kod atanmadı, mevcut 451 kullanıldı.
 
 ## UX sözleşmesi
 
 - Oda kartında `x/200` gösterge (`participantCount` / `maxParticipants`).
 - Oda doluysa join 409 döner; istemci sıra önerisi / benzer oda listesi gösterir (queue altyapısı yok).
-- Sahne doluysa (yarı 2) grant butonu pasif görüntülenir.
+- Sahne doluysa grant butonu pasif görüntülenir.
+
+## Konuşmacı tavanı
+
+- Sayım LiveKit `listParticipants` + `permission.canPublish` üzerinden yapılır; creator/moderator `cz.role` attribute'uyla hariç tutulur.
+- Tavan (varsayılan 10, `LIVEKIT_MAX_SPEAKERS`) aşılırsa `grantMic` 451 döner; zaten granted hedef ve creator/moderator hedef tavanı umursamaz (idempotent).
+- Batch (`mic/team`, `grant-all`): `activeSpeakerCount + hedef sayısı > maxSpeakers` ise hiçbir LiveKit çağrısı yapılmaz — kısmi grant yok.
+- Sayım-grant penceresi nedeniyle tekil grant'ta 1-2 overshoot toleransı gösterilir; 408 yerine mevcut 451 kullanıldı.
 
 ## Yarış notu
 

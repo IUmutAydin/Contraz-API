@@ -110,3 +110,4 @@ livekit:
   room-prefix: "debate:"
   token-ttl-minutes: ${LIVEKIT_TOKEN_TTL_MINUTES:15}
   budget-seconds: ${LIVEKIT_BUDGET_SECONDS:180}
+  max-speakers: ${LIVEKIT_MAX_SPEAKERS:10}
