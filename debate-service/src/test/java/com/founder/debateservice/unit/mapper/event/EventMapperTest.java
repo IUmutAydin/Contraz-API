@@ -273,6 +273,36 @@ class EventMapperTest {
     }
 
     @Test
+    void toDebateCreatedEvent_shouldMapMaxDebatersFromEntity() {
+        var debate = Debate.builder()
+                .id(10)
+                .title("Debate")
+                .maxParticipants(50)
+                .maxDebaters(12)
+                .build();
+
+        var event = mapper.toDebateCreatedEvent(debate, 1);
+
+        assertThat(event.maxParticipants()).isEqualTo(50);
+        assertThat(event.maxDebaters()).isEqualTo(12);
+    }
+
+    @Test
+    void toDebateUpdatedEvent_shouldMapMaxDebatersFromEntity() {
+        var debate = Debate.builder()
+                .id(10)
+                .title("Debate")
+                .maxParticipants(50)
+                .maxDebaters(12)
+                .build();
+
+        var event = mapper.toDebateUpdatedEvent(debate);
+
+        assertThat(event.maxParticipants()).isEqualTo(50);
+        assertThat(event.maxDebaters()).isEqualTo(12);
+    }
+
+    @Test
     void toMvpVoteCastEvent_changedVote_shouldMapVoteAndPreviousCandidate() {
         var vote = MvpVote.builder()
                 .id(7)

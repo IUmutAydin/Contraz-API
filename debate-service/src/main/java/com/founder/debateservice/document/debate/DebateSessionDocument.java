@@ -48,6 +48,7 @@ public class DebateSessionDocument {
     private String visibility;
     private String language;
     private Integer maxParticipants;
+    private Integer maxDebaters;
     private Instant scheduledAt;
     private Instant startedAt;
     private Instant endedAt;

@@ -18,7 +18,7 @@ class DocumentMapperClubTest {
     void toClubEmbed_mapsOnlyIdTitleAndBanner() {
         var event = new DebateUpdatedEvent(1, "Debate", "Description", 42,
                 Instant.parse("2026-08-30T00:00:00Z"), "DRAFT", "TEAM", "CLUB", "tr",
-                4, null, 60, "Rules", List.of("tag"), false, 7, "Club", "banner-7");
+                4, null, 60, "Rules", List.of("tag"), false, 7, "Club", "banner-7", 20);
 
         var embed = mapper.toClubEmbed(event);
 

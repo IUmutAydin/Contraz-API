@@ -21,7 +21,8 @@ public record DebateUpdatedEvent(
         boolean deleted,
         Integer clubId,
         String clubTitle,
-        String clubBannerRef
+        String clubBannerRef,
+        Integer maxDebaters
 ) {
     public DebateUpdatedEvent(Integer debateId, String title, String description, Integer creatorId,
                               Instant createdAt, String status, String format, String visibility,
@@ -29,6 +30,6 @@ public record DebateUpdatedEvent(
                               Integer durationMinutes, String rules, List<String> tags, boolean deleted) {
         this(debateId, title, description, creatorId, createdAt, status, format, visibility, language,
                 maxParticipants, scheduledAt, durationMinutes, rules, tags, deleted,
-                null, null, null);
+                null, null, null, null);
     }
 }

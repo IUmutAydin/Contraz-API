@@ -161,6 +161,7 @@ public interface DocumentMapper {
                 .visibility(doc.getVisibility())
                 .language(doc.getLanguage())
                 .maxParticipants(doc.getMaxParticipants())
+                .maxDebaters(doc.getMaxDebaters())
                 .scheduledAt(doc.getScheduledAt())
                 .startedAt(doc.getStartedAt())
                 .endedAt(doc.getEndedAt())
