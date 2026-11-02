@@ -1,13 +1,16 @@
 package com.founder.debateservice.service.livekit;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateservice.document.redis.LiveParticipantDocument;
 import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
+import com.founder.debateservice.entity.debate.Debate;
 import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.exception.error.participant.ParticipantException;
 import com.founder.debateservice.exception.error.voice.VoiceException;
 import com.founder.debateservice.exception.handler.BusinessErrorCodes;
 import com.founder.debateservice.properties.LiveKitProperties;
+import com.founder.debateservice.repository.debate.DebateRepository;
 import com.founder.debateservice.service.document.DebateDocumentHelper;
 import com.founder.debateservice.service.redis.DebateParticipantCacheService;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -26,12 +32,15 @@ public class VoiceService {
     private final DebateParticipantCacheService participantCacheService;
     private final DebateDocumentHelper debateDocumentHelper;
     private final LiveKitRoomService roomService;
+    private final DebateRepository debateRepository;
+    private final ObjectMapper objectMapper;
     private final LiveKitProperties properties;
 
     @Transactional(readOnly = true)
     public VoiceTokenResponse generateToken(Integer debateId, Integer userId) {
         debateDocumentHelper.ensureReadAccess(debateId, userId);
         var participant = requireVoiceParticipant(debateId, userId);
+        ensureRoom(debateId);
         return tokenService.generateToken(userId, debateId,
                 participant.getRole(), participant.getSide(), participant.getStatus());
     }
@@ -40,8 +49,32 @@ public class VoiceService {
     public VoiceTokenResponse refreshToken(Integer debateId, Integer userId) {
         debateDocumentHelper.ensureReadAccess(debateId, userId);
         var participant = requireVoiceParticipant(debateId, userId);
+        ensureRoom(debateId);
         return tokenService.generateToken(userId, debateId,
                 participant.getRole(), participant.getSide(), participant.getStatus());
+    }
+
+    public Optional<VoiceRoomSettings> findRoomSettings(Integer debateId) {
+        return debateRepository.findByIdAndDeletedFalse(debateId)
+                .map(debate -> new VoiceRoomSettings(debate.getMaxParticipants(), roomMetadata(debate)));
+    }
+
+    private String roomMetadata(Debate debate) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("debateId", debate.getId());
+        snapshot.put("title", debate.getTitle());
+        snapshot.put("visibility", debate.getVisibility().name());
+        try {
+            return objectMapper.writeValueAsString(snapshot);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to serialize voice room metadata", e);
+        }
+    }
+
+    private void ensureRoom(Integer debateId) {
+        var settings = findRoomSettings(debateId)
+                .orElseThrow(() -> new DebateException(BusinessErrorCodes.DEBATE_NOT_FOUND));
+        roomService.createRoom(debateId, settings.maxParticipants(), settings.metadata());
     }
 
     @Transactional

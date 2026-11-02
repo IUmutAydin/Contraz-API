@@ -2,26 +2,33 @@ package com.founder.debateservice.unit.service.livekit;
 
 import com.founder.debateservice.document.redis.LiveParticipantDocument;
 import com.founder.debateservice.dto.response.debate.VoiceTokenResponse;
+import com.founder.debateservice.entity.debate.Debate;
+import com.founder.debateservice.entity.debate.DebateVisibility;
 import com.founder.debateservice.entity.debate.ParticipantSide;
 import com.founder.debateservice.exception.error.voice.VoiceException;
 import com.founder.debateservice.exception.error.debate.DebateException;
 import com.founder.debateservice.properties.LiveKitProperties;
+import com.founder.debateservice.repository.debate.DebateRepository;
 import com.founder.debateservice.service.livekit.LiveKitRoomService;
 import com.founder.debateservice.service.livekit.LiveKitTokenService;
 import com.founder.debateservice.service.livekit.VoiceService;
+import com.founder.debateservice.service.livekit.VoiceRoomSettings;
 import com.founder.debateservice.service.livekit.VoiceSpeakerSnapshot;
 import com.founder.debateservice.service.livekit.VoiceStateService;
 import com.founder.debateservice.service.document.DebateDocumentHelper;
 import com.founder.debateservice.service.redis.DebateParticipantCacheService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -49,12 +56,18 @@ class VoiceServiceTest {
     @Mock
     private LiveKitRoomService roomService;
 
+    @Mock
+    private DebateRepository debateRepository;
+
     private VoiceService voiceService;
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
+        objectMapper = new ObjectMapper();
         voiceService = new VoiceService(tokenService, voiceStateService,
-                participantCacheService, debateDocumentHelper, roomService, new LiveKitProperties());
+                participantCacheService, debateDocumentHelper, roomService,
+                debateRepository, objectMapper, new LiveKitProperties());
     }
 
     private LiveParticipantDocument buildParticipantDoc(Integer debateId, Integer userId,
@@ -69,20 +82,62 @@ class VoiceServiceTest {
                 .build();
     }
 
+    private Debate activeDebate() {
+        return Debate.builder()
+                .id(1)
+                .title("Test")
+                .visibility(DebateVisibility.PUBLIC)
+                .maxParticipants(2)
+                .build();
+    }
+
+    private VoiceRoomSettings expectedRoomSettings() {
+        return new VoiceRoomSettings(2,
+                "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}");
+    }
+
     @Test
     void generateToken_acceptedParticipant_returnsToken() {
         var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
-        var expectedToken = VoiceTokenResponse.builder()
-                .token("jwt-token").url("https://livekit.example.com")
-                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
-                .canPublish(false).canSubscribe(true).build();
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+        var expectedToken = tokenResponse("jwt-token");
         when(tokenService.generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED")).thenReturn(expectedToken);
 
         var result = voiceService.generateToken(1, 42);
 
         assertThat(result.token()).isEqualTo("jwt-token");
         verify(tokenService).generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED");
+    }
+
+    @Test
+    void generateToken_createsRoomBeforeGeneratingToken() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+        when(tokenService.generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED")).thenReturn(tokenResponse("jwt-token"));
+
+        voiceService.generateToken(1, 42);
+
+        var roomSettings = expectedRoomSettings();
+        InOrder inOrder = inOrder(roomService, tokenService);
+        inOrder.verify(roomService).createRoom(1, roomSettings.maxParticipants(), roomSettings.metadata());
+        inOrder.verify(tokenService).generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED");
+    }
+
+    @Test
+    void generateToken_roomCreationFails_throwsProviderUnavailableAndGeneratesNoToken() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+        doThrow(new VoiceException(VOICE_PROVIDER_UNAVAILABLE))
+                .when(roomService).createRoom(1, 2, "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}");
+
+        assertThatThrownBy(() -> voiceService.generateToken(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PROVIDER_UNAVAILABLE));
+
+        verifyNoInteractions(tokenService);
     }
 
     @Test
@@ -141,11 +196,8 @@ class VoiceServiceTest {
     void generateToken_creatorRole_returnsToken() {
         var participant = buildParticipantDoc(1, 42, "AGAINST", "CREATOR", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
-        var expectedToken = VoiceTokenResponse.builder()
-                .token("jwt-token").url("https://livekit.example.com")
-                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
-                .canPublish(true).canSubscribe(true).build();
-        when(tokenService.generateToken(42, 1, "CREATOR", "AGAINST", "ACCEPTED")).thenReturn(expectedToken);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+        when(tokenService.generateToken(42, 1, "CREATOR", "AGAINST", "ACCEPTED")).thenReturn(tokenResponse("jwt-token"));
 
         voiceService.generateToken(1, 42);
 
@@ -156,17 +208,46 @@ class VoiceServiceTest {
     void refreshToken_acceptedParticipant_returnsToken() {
         var participant = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
-        var expectedToken = VoiceTokenResponse.builder()
-                .token("refreshed-token").url("https://livekit.example.com")
-                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
-                .canPublish(false).canSubscribe(true).build();
-        when(tokenService.generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED")).thenReturn(expectedToken);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+        when(tokenService.generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED"))
+                .thenReturn(tokenResponse("refreshed-token"));
 
         var result = voiceService.refreshToken(1, 42);
 
         assertThat(result.token()).isEqualTo("refreshed-token");
         verify(debateDocumentHelper).ensureReadAccess(1, 42);
         verify(tokenService).generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED");
+    }
+
+    @Test
+    void refreshToken_createsRoomBeforeGeneratingToken() {
+        var participant = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+        when(tokenService.generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED"))
+                .thenReturn(tokenResponse("refreshed-token"));
+
+        voiceService.refreshToken(1, 42);
+
+        var roomSettings = expectedRoomSettings();
+        InOrder inOrder = inOrder(roomService, tokenService);
+        inOrder.verify(roomService).createRoom(1, roomSettings.maxParticipants(), roomSettings.metadata());
+        inOrder.verify(tokenService).generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED");
+    }
+
+    @Test
+    void refreshToken_roomCreationFails_throwsProviderUnavailableAndGeneratesNoToken() {
+        var participant = buildParticipantDoc(1, 42, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+        doThrow(new VoiceException(VOICE_PROVIDER_UNAVAILABLE))
+                .when(roomService).createRoom(1, 2, "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}");
+
+        assertThatThrownBy(() -> voiceService.refreshToken(1, 42))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PROVIDER_UNAVAILABLE));
+
+        verifyNoInteractions(tokenService);
     }
 
     @Test
@@ -644,6 +725,13 @@ class VoiceServiceTest {
 
         verify(voiceStateService).updateMic(1, 10, true, 1);
         verify(voiceStateService).updateMic(1, 30, false, 1);
+    }
+
+    private VoiceTokenResponse tokenResponse(String tokenValue) {
+        return VoiceTokenResponse.builder()
+                .token(tokenValue).url("https://livekit.example.com")
+                .roomName("debate:1").expiresAt(Instant.now().plusSeconds(900))
+                .canPublish(false).canSubscribe(true).build();
     }
 
     private VoiceSpeakerSnapshot snapshot(int activeSpeakerCount, Integer... grantedUserIds) {

@@ -8,12 +8,14 @@ Kapsam: explicit `createRoom`, token öncesi oda garantisi, idempotent closeRoom
 
 - `service/livekit/LiveKitRoomService.java` (explicit `createRoom`)
 - `service/livekit/VoiceService.java` (token öncesi oda garantisi)
+- `kafka/consumer/voice/DebateVoiceConsumer.java` (STARTED → explicit `createRoom`; event sözleşmesi korunur)
 - `unit/service/livekit/{LiveKitRoomServiceTest,VoiceServiceTest}.java`
+- `unit/kafka/consumer/voice/DebateVoiceConsumerTest.java`
 
 ## Adımlar
 
-1. [ ] `LiveKitRoomService.createRoom`: explicit parametreler — `emptyTimeout 120`, `departureTimeout 30`, `maxParticipants` (debate ayarı), `metadata` debate snapshot; idempotent (aynı roomName → aynı sonuç, 452 tolerans).
-2. [ ] `VoiceService.generateToken` + refresh: token üretmeden önce idempotent `createRoom` — sunucu `room.auto_create=false` iken ilk katılımcı `room not found` almaz (B7).
+1. [ ] `LiveKitRoomService.createRoom`: explicit parametreler — `emptyTimeout 120`, `departureTimeout 30`, `maxParticipants` (debate ayarı), `metadata` debate snapshot (`debateId`, `title`, `visibility`); aynı roomName için LiveKit createRoom natif idempotent, hata mevcut 45x/450 eşlemesiyle döner. SDK 0.10.0 Java overload'u: `createRoom(name, emptyTimeout, maxParticipants, nodeId, metadata, minPlayoutDelay, maxPlayoutDelay, syncStreams, departureTimeout)` — `nodeId`/`minPlayoutDelay`/`maxPlayoutDelay`/`syncStreams` null geçilir.
+2. [ ] `VoiceService.generateToken` + refresh: token üretmeden önce idempotent `createRoom` — sunucu `room.auto_create=false` iken ilk katılımcı `room not found` almaz (B7). `maxParticipants` + metadata `VoiceService.findRoomSettings` üzerinden Debate PG kaydından okunur.
 3. [ ] `closeRoom` idempotent: `deleteRoom` 452 → İngilizce warn + yut (mevcut davranış); `DebateVoiceConsumer` COMPLETED/CANCELLED/DEPLETED akışı korunur.
 4. [ ] Boş oda kapanışı LiveKit'e bırakılır (`empty_timeout`/`departure_timeout`); sunucu tarafı ek job/`@Scheduled` yok.
 5. [ ] "Kim odada" sorusu canlı `listParticipants` ile cevaplanır; cevap cache/Mongo kopyasına yazılmaz.

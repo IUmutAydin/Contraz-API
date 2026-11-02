@@ -8,6 +8,8 @@ import com.founder.debateservice.event.participant.ParticipantKickedEvent;
 import com.founder.debateservice.event.participant.ParticipantLeftEvent;
 import com.founder.debateservice.kafka.consumer.voice.DebateVoiceConsumer;
 import com.founder.debateservice.service.livekit.LiveKitRoomService;
+import com.founder.debateservice.service.livekit.VoiceRoomSettings;
+import com.founder.debateservice.service.livekit.VoiceService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,26 +18,45 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class DebateVoiceConsumerTest {
 
+    private static final String METADATA = "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}";
+
     @Mock
     private LiveKitRoomService roomService;
+
+    @Mock
+    private VoiceService voiceService;
 
     @InjectMocks
     private DebateVoiceConsumer consumer;
 
     @Test
-    void handleDebateStarted_callsCreateRoom() {
+    void handleDebateStarted_createsRoomWithDebateSettings() {
         var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC",
                 List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now(), List.of());
+        when(voiceService.findRoomSettings(1))
+                .thenReturn(Optional.of(new VoiceRoomSettings(2, METADATA)));
 
         consumer.handleDebateStarted(event);
 
-        verify(roomService).createRoom(1);
+        verify(roomService).createRoom(1, 2, METADATA);
+    }
+
+    @Test
+    void handleDebateStarted_debateMissing_skipsRoomCreation() {
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC",
+                List.of("tag1"), 10, Instant.now(), "LIVE", Instant.now(), List.of());
+        when(voiceService.findRoomSettings(1)).thenReturn(Optional.empty());
+
+        consumer.handleDebateStarted(event);
+
+        verifyNoInteractions(roomService);
     }
 
     @Test
@@ -91,6 +112,6 @@ class DebateVoiceConsumerTest {
 
         consumer.unknown(event);
 
-        verifyNoInteractions(roomService);
+        verifyNoInteractions(roomService, voiceService);
     }
 }

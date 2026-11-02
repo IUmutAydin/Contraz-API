@@ -24,12 +24,17 @@ import retrofit2.Response;
 @RequiredArgsConstructor
 public class LiveKitRoomService {
 
+    private static final int EMPTY_TIMEOUT_SECONDS = 120;
+    private static final int DEPARTURE_TIMEOUT_SECONDS = 30;
+
     private final LiveKitProperties properties;
     private final RoomServiceClient roomServiceClient;
 
-    public void createRoom(Integer debateId) {
+    public void createRoom(Integer debateId, Integer maxParticipants, String metadata) {
         String roomName = roomName(debateId);
-        execute("createRoom", roomName, Target.ROOM, () -> roomServiceClient.createRoom(roomName).execute());
+        execute("createRoom", roomName, Target.ROOM, () -> roomServiceClient.createRoom(
+                roomName, EMPTY_TIMEOUT_SECONDS, maxParticipants, null, metadata,
+                null, null, null, DEPARTURE_TIMEOUT_SECONDS).execute());
         log.info("LiveKit room created: {}", roomName);
     }
 

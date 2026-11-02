@@ -24,6 +24,7 @@ import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOI
 import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_PROVIDER_UNAVAILABLE;
 import static com.founder.debateservice.exception.handler.BusinessErrorCodes.VOICE_ROOM_NOT_FOUND;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -32,6 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -51,23 +53,42 @@ class LiveKitRoomServiceTest {
     }
 
     @Test
-    void createRoom_callsClientWithPrefixedName() throws Exception {
+    void createRoom_callsClientWithPrefixedNameAndExplicitTimers() throws Exception {
         Call<LivekitModels.Room> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(Response.success(LivekitModels.Room.getDefaultInstance()));
-        when(roomServiceClient.createRoom(anyString())).thenReturn(mockCall);
+        when(roomServiceClient.createRoom("debate:1", 120, 50, null, "metadata", null, null, null, 30))
+                .thenReturn(mockCall);
 
-        roomService.createRoom(1);
+        roomService.createRoom(1, 50, "metadata");
 
-        verify(roomServiceClient).createRoom("debate:1");
+        verify(roomServiceClient).createRoom(eq("debate:1"), eq(120), eq(50),
+                isNull(), eq("metadata"), isNull(), isNull(), isNull(), eq(30));
+    }
+
+    @Test
+    void createRoom_idempotent_secondCallDoesNotThrow() throws Exception {
+        Call<LivekitModels.Room> mockCall = mock(Call.class);
+        when(mockCall.execute()).thenReturn(Response.success(LivekitModels.Room.getDefaultInstance()));
+        when(roomServiceClient.createRoom("debate:1", 120, 50, null, "metadata", null, null, null, 30))
+                .thenReturn(mockCall);
+
+        assertThatCode(() -> {
+            roomService.createRoom(1, 50, "metadata");
+            roomService.createRoom(1, 50, "metadata");
+        }).doesNotThrowAnyException();
+
+        verify(roomServiceClient, times(2))
+                .createRoom("debate:1", 120, 50, null, "metadata", null, null, null, 30);
     }
 
     @Test
     void createRoom_failure_throwsVoiceException() throws Exception {
         Call<LivekitModels.Room> mockCall = mock(Call.class);
         when(mockCall.execute()).thenThrow(new RuntimeException("LiveKit unavailable"));
-        when(roomServiceClient.createRoom(anyString())).thenReturn(mockCall);
+        when(roomServiceClient.createRoom("debate:1", 120, 50, null, "metadata", null, null, null, 30))
+                .thenReturn(mockCall);
 
-        assertThatThrownBy(() -> roomService.createRoom(1))
+        assertThatThrownBy(() -> roomService.createRoom(1, 50, "metadata"))
                 .isInstanceOf(VoiceException.class);
     }
 
@@ -75,9 +96,10 @@ class LiveKitRoomServiceTest {
     void createRoom_notFound_throwsVoiceRoomNotFound() throws Exception {
         Call<LivekitModels.Room> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(errorResponse(404));
-        when(roomServiceClient.createRoom(anyString())).thenReturn(mockCall);
+        when(roomServiceClient.createRoom("debate:1", 120, 50, null, "metadata", null, null, null, 30))
+                .thenReturn(mockCall);
 
-        assertThatThrownBy(() -> roomService.createRoom(1))
+        assertThatThrownBy(() -> roomService.createRoom(1, 50, "metadata"))
                 .isInstanceOfSatisfying(VoiceException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_ROOM_NOT_FOUND));
     }
@@ -86,9 +108,10 @@ class LiveKitRoomServiceTest {
     void createRoom_serverError_throwsVoiceProviderUnavailable() throws Exception {
         Call<LivekitModels.Room> mockCall = mock(Call.class);
         when(mockCall.execute()).thenReturn(errorResponse(500));
-        when(roomServiceClient.createRoom(anyString())).thenReturn(mockCall);
+        when(roomServiceClient.createRoom("debate:1", 120, 50, null, "metadata", null, null, null, 30))
+                .thenReturn(mockCall);
 
-        assertThatThrownBy(() -> roomService.createRoom(1))
+        assertThatThrownBy(() -> roomService.createRoom(1, 50, "metadata"))
                 .isInstanceOfSatisfying(VoiceException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_PROVIDER_UNAVAILABLE));
     }
