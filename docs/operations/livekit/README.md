@@ -57,6 +57,6 @@ Sunucu işi (SFU VM kurulumu) task sırasından bağımsız paralel yürütülü
   - Explicit `createRoom`/idempotent `closeRoom`, oda yok → no-op (task-04).
   - Kapasite 200/20/10: FOR UPDATE + `COUNT`, konuşmacı tavanı `listParticipants`, integration testler (task-05).
 - **Kalan (sunucu bekliyor):** SFU VM kurulumu ve canlı 1:1 doğrulama, yük testi, Coolify'sız deploy, client sürümü (LiveKit SDK uyumu), merge.
-- **Teknik borç:** [../../roadmap/technical-debt/01-consistency-and-events.md](../../roadmap/technical-debt/01-consistency-and-events.md) — B2 closeVote cache-null fallback, B4 cancel lost update, B5 outbox retention/CDC lag, B6 reaction finalFlush idempotency.
+- Teknik borç (B2/B4/B5/B6) düzeltildi ve `main`'e merge edildi.
 
 Eski `docs/roadmap/advanced-features/09-12` mimari inceleme dosyaları sözleşme (`contract/`), task (`tasks/`) ve sunucu (`server/`) dosyalarına dağıtıldı.
