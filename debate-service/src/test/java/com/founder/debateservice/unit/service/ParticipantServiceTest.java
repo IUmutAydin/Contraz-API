@@ -443,17 +443,34 @@ class ParticipantServiceTest {
     }
 
     @Test
+    void accept_debateLockAcquiredBeforeParticipantLock() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
+        var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
+                ParticipantRole.PARTICIPANT, ParticipantStatus.INVITED);
+        when(helper.findActiveByIdForUpdate(1)).thenReturn(debate);
+        when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
+
+        participantService.accept(1, 20);
+
+        var order = inOrder(helper, participantRepository);
+        order.verify(helper).findActiveByIdForUpdate(1);
+        order.verify(participantRepository).findByDebateIdAndUserIdForUpdate(1, 20);
+    }
+
+    @Test
     void accept_alreadyAcceptedParticipant_returnsCurrentParticipantWithoutRepeatingSideEffects() {
+        var debate = buildDebate(1, 10, DebateVisibility.INVITE_ONLY, 10);
         var participant = buildParticipant(1, 1, 20, ParticipantSide.OBSERVER,
                 ParticipantRole.PARTICIPANT, ParticipantStatus.ACCEPTED);
         var response = buildParticipantResponse(1, 20, "OBSERVER", "PARTICIPANT", "ACCEPTED");
+        when(helper.findActiveByIdForUpdate(1)).thenReturn(debate);
         when(participantRepository.findByDebateIdAndUserIdForUpdate(1, 20)).thenReturn(Optional.of(participant));
         when(debateMapper.toParticipantResponse(participant)).thenReturn(response);
 
         assertThat(participantService.accept(1, 20)).isEqualTo(response);
 
         verify(participantRepository, never()).save(any(DebateParticipant.class));
-        verifyNoInteractions(helper, blockAccessGuard, userProfileCacheService, eventMapper, outboxHelper);
+        verifyNoInteractions(blockAccessGuard, userProfileCacheService, eventMapper, outboxHelper);
     }
 
     @Test

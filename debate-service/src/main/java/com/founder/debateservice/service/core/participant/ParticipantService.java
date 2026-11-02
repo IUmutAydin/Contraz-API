@@ -159,6 +159,7 @@ public class ParticipantService {
 
     @Transactional
     public ParticipantResponse accept(Integer debateId, Integer userId) {
+        var debate = helper.findActiveByIdForUpdate(debateId);
         var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
             return debateMapper.toParticipantResponse(participant);
@@ -166,7 +167,6 @@ public class ParticipantService {
         if (participant.getStatus() != ParticipantStatus.INVITED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
-        var debate = helper.findActiveByIdForUpdate(debateId);
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
         helper.checkRoomCapacity(debate);
         participant.setStatus(ParticipantStatus.ACCEPTED);
