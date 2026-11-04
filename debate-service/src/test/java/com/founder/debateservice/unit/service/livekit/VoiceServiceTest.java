@@ -554,7 +554,6 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 40)).thenReturn(opposite);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
-        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
@@ -576,7 +575,6 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(forParticipant);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
-        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.AGAINST);
 
@@ -596,7 +594,6 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 99)).thenReturn(null);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
-        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
@@ -632,7 +629,6 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 3)).thenReturn(oppositeModerator);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of());
-        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
@@ -652,22 +648,45 @@ class VoiceServiceTest {
     }
 
     @Test
-    void teamMic_speakerCeilingExceeded_throwsSpeakerCapacityReachedWithoutAnyAction() {
+    void teamMic_targetCountExceedsCeiling_throwsSpeakerCapacityReachedWithoutAnyAction() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
-        var p1 = buildParticipantDoc(1, 10, "FOR", "PARTICIPANT", "ACCEPTED");
-        var p2 = buildParticipantDoc(1, 20, "FOR", "PARTICIPANT", "ACCEPTED");
+        List<Integer> targetIds = List.of(10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20);
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
-                .thenReturn(List.of(10, 20));
-        when(participantCacheService.findCachedParticipant(1, 10)).thenReturn(p1);
-        when(participantCacheService.findCachedParticipant(1, 20)).thenReturn(p2);
-        when(roomService.listSpeakers(1)).thenReturn(snapshot(9));
+                .thenReturn(targetIds);
+        for (Integer uid : targetIds) {
+            when(participantCacheService.findCachedParticipant(1, uid))
+                    .thenReturn(buildParticipantDoc(1, uid, "FOR", "PARTICIPANT", "ACCEPTED"));
+        }
 
         assertThatThrownBy(() -> voiceService.teamMic(1, 1, ParticipantSide.FOR))
                 .isInstanceOfSatisfying(VoiceException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_SPEAKER_CAPACITY_REACHED));
 
-        verifyNoInteractions(voiceStateService);
-        verify(roomService, only()).listSpeakers(1);
+        verifyNoInteractions(voiceStateService, roomService);
+    }
+
+    @Test
+    void teamMic_targetSideHoldsAllActiveSpeakers_targetCountWithinCeiling_grantsTargetSide() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        List<Integer> targetIds = List.of(10, 11, 12, 13, 14, 15, 16);
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.FOR))
+                .thenReturn(targetIds);
+        for (Integer uid : targetIds) {
+            when(participantCacheService.findCachedParticipant(1, uid))
+                    .thenReturn(buildParticipantDoc(1, uid, "FOR", "PARTICIPANT", "ACCEPTED"));
+        }
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.AGAINST))
+                .thenReturn(List.of());
+        when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
+                .thenReturn(List.of());
+        lenient().when(roomService.listSpeakers(1)).thenReturn(snapshot(10));
+
+        assertThatCode(() -> voiceService.teamMic(1, 1, ParticipantSide.FOR)).doesNotThrowAnyException();
+
+        for (Integer uid : targetIds) {
+            verify(voiceStateService).updateMic(1, uid, true, 1);
+        }
+        verifyNoInteractions(roomService);
     }
 
     @Test
@@ -778,6 +797,43 @@ class VoiceServiceTest {
     }
 
     @Test
+    void grantAll_alreadyGrantedTargetsDoNotCountAgainstCapacity_updatesAllTargets() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        List<Integer> targetIds = List.of(30, 40, 50, 60, 70);
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 30, 40, 50, 60, 70));
+        for (Integer uid : targetIds) {
+            when(participantCacheService.findCachedParticipant(1, uid))
+                    .thenReturn(buildParticipantDoc(1, uid, "FOR", "PARTICIPANT", "ACCEPTED"));
+        }
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(8, 30, 40, 50));
+
+        voiceService.grantAll(1, 1);
+
+        for (Integer uid : targetIds) {
+            verify(voiceStateService).updateMic(1, uid, true, 1);
+        }
+    }
+
+    @Test
+    void grantAll_newGrantsExceedCeiling_throwsSpeakerCapacityReachedWithoutAnyAction() {
+        when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
+        List<Integer> targetIds = List.of(30, 40, 50, 60, 70);
+        when(participantCacheService.getAllParticipantIds(1)).thenReturn(List.of(1, 30, 40, 50, 60, 70));
+        for (Integer uid : targetIds) {
+            when(participantCacheService.findCachedParticipant(1, uid))
+                    .thenReturn(buildParticipantDoc(1, uid, "FOR", "PARTICIPANT", "ACCEPTED"));
+        }
+        when(roomService.listSpeakers(1)).thenReturn(snapshot(8));
+
+        assertThatThrownBy(() -> voiceService.grantAll(1, 1))
+                .isInstanceOfSatisfying(VoiceException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(VOICE_SPEAKER_CAPACITY_REACHED));
+
+        verifyNoInteractions(voiceStateService);
+        verify(roomService, only()).listSpeakers(1);
+    }
+
+    @Test
     void grantAll_notModerator_throwsNotCreatorOrModerator() {
         when(participantCacheService.getCreatorAndModeratorIds(1)).thenReturn(List.of(1));
 
@@ -800,7 +856,6 @@ class VoiceServiceTest {
         when(participantCacheService.getParticipantIdsBySide(1, ParticipantSide.OBSERVER))
                 .thenReturn(List.of(30));
         when(participantCacheService.findCachedParticipant(1, 30)).thenReturn(observer);
-        when(roomService.listSpeakers(1)).thenReturn(snapshot(0));
 
         voiceService.teamMic(1, 1, ParticipantSide.FOR);
 
