@@ -7,6 +7,7 @@ import com.founder.debateservice.event.debate.DebateStartedEvent;
 import com.founder.debateservice.event.participant.ParticipantKickedEvent;
 import com.founder.debateservice.event.participant.ParticipantLeftEvent;
 import com.founder.debateservice.service.livekit.LiveKitRoomService;
+import com.founder.debateservice.service.livekit.VoiceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaHandler;
@@ -20,10 +21,16 @@ import org.springframework.stereotype.Component;
 public class DebateVoiceConsumer {
 
     private final LiveKitRoomService roomService;
+    private final VoiceService voiceService;
 
     @KafkaHandler
     public void handleDebateStarted(DebateStartedEvent event) {
-        roomService.createRoom(event.debateId());
+        var settings = voiceService.findRoomSettings(event.debateId());
+        if (settings.isEmpty()) {
+            log.warn("Skipped LiveKit room creation, debate not found: id={}", event.debateId());
+            return;
+        }
+        roomService.createRoom(event.debateId(), settings.get().maxParticipants(), settings.get().metadata());
         log.info("Voice room created for debate id={}", event.debateId());
     }
 

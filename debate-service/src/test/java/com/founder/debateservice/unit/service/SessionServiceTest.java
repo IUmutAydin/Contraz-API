@@ -114,6 +114,6 @@ class SessionServiceTest {
     private DebateUpdatedEvent buildClubEvent() {
         return new DebateUpdatedEvent(1, "Updated", "Description", 10, Instant.now(),
                 "DRAFT", "ONE_VS_ONE", "CLUB", "tr", 2, null, 60, "Rules", List.of("tag"), false,
-                7, "Club", "banner");
+                7, "Club", "banner", 20);
     }
 }

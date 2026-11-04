@@ -1,5 +1,6 @@
 package com.founder.debateservice.properties;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -24,5 +25,10 @@ public class LiveKitProperties {
 
     private String roomPrefix = "debate:";
 
-    private int tokenTtlHours = 1;
+    private int tokenTtlMinutes = 15;
+
+    private int budgetSeconds = 180;
+
+    @Min(1)
+    private int maxSpeakers = 10;
 }

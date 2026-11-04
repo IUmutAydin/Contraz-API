@@ -168,35 +168,72 @@ class DebateServiceHelperTest {
     }
 
     @Test
-    void checkCapacity_notFull_shouldPass() {
-        var debate = Debate.builder().id(1).maxParticipants(4).build();
-        when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(2L);
+    void findActiveByIdForUpdate_found_shouldReturnDebate() {
+        var debate = Debate.builder().id(1).creatorId(10).build();
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(1)).thenReturn(Optional.of(debate));
 
-        helper.checkCapacity(debate);
+        var result = helper.findActiveByIdForUpdate(1);
+
+        assertThat(result).isEqualTo(debate);
     }
 
     @Test
-    void checkCapacity_nullMaxParticipants_shouldPass() {
-        var debate = Debate.builder().id(1).maxParticipants(null).build();
+    void findActiveByIdForUpdate_notFound_shouldThrow() {
+        when(debateRepository.findByIdAndDeletedFalseForUpdate(99)).thenReturn(Optional.empty());
 
-        helper.checkCapacity(debate);
-    }
-
-    @Test
-    void checkCapacity_full_shouldThrow() {
-        var debate = Debate.builder().id(1).maxParticipants(2).build();
-        when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(2L);
-
-        assertThatThrownBy(() -> helper.checkCapacity(debate))
+        assertThatThrownBy(() -> helper.findActiveByIdForUpdate(99))
                 .isInstanceOf(DebateException.class);
     }
 
     @Test
-    void checkCapacity_edgeJustBelow_shouldPass() {
-        var debate = Debate.builder().id(1).maxParticipants(2).build();
-        when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(1L);
+    void checkRoomCapacity_notFull_shouldPass() {
+        var debate = Debate.builder().id(1).maxParticipants(200).build();
+        when(participantRepository.countByDebateIdAndStatus(1, ParticipantStatus.ACCEPTED)).thenReturn(199L);
 
-        helper.checkCapacity(debate);
+        helper.checkRoomCapacity(debate);
+    }
+
+    @Test
+    void checkRoomCapacity_full_shouldThrow() {
+        var debate = Debate.builder().id(1).maxParticipants(200).build();
+        when(participantRepository.countByDebateIdAndStatus(1, ParticipantStatus.ACCEPTED)).thenReturn(200L);
+
+        assertThatThrownBy(() -> helper.checkRoomCapacity(debate))
+                .isInstanceOf(DebateException.class);
+    }
+
+    @Test
+    void checkRoomCapacity_countsEveryAcceptedParticipant() {
+        var debate = Debate.builder().id(1).maxParticipants(3).build();
+        when(participantRepository.countByDebateIdAndStatus(1, ParticipantStatus.ACCEPTED)).thenReturn(3L);
+
+        assertThatThrownBy(() -> helper.checkRoomCapacity(debate))
+                .isInstanceOf(DebateException.class);
+    }
+
+    @Test
+    void checkDebaterCapacity_notFull_shouldPass() {
+        var debate = Debate.builder().id(1).maxDebaters(20).build();
+        when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(19L);
+
+        helper.checkDebaterCapacity(debate);
+    }
+
+    @Test
+    void checkDebaterCapacity_full_shouldThrow() {
+        var debate = Debate.builder().id(1).maxDebaters(20).build();
+        when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(20L);
+
+        assertThatThrownBy(() -> helper.checkDebaterCapacity(debate))
+                .isInstanceOf(DebateException.class);
+    }
+
+    @Test
+    void checkDebaterCapacity_observersDoNotConsumeDebaterSlots() {
+        var debate = Debate.builder().id(1).maxDebaters(20).build();
+        when(participantRepository.countAcceptedByDebateIdAndSideNot(1, ParticipantSide.OBSERVER)).thenReturn(0L);
+
+        helper.checkDebaterCapacity(debate);
     }
 
     @Test

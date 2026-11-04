@@ -70,7 +70,7 @@ public class ParticipantService {
 
     @Transactional
     public ParticipantResponse join(Integer debateId, Integer userId) {
-        var debate = helper.findActiveById(debateId);
+        var debate = helper.findActiveByIdForUpdate(debateId);
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
 
         var existing = participantRepository.findByDebateIdAndUserIdForUpdate(debateId, userId);
@@ -95,6 +95,7 @@ public class ParticipantService {
             }
             var creator = debate.getCreatorId().equals(userId);
             var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate, userId);
+            ensureRoomCapacityForJoiner(debate, creator, status);
             participant.setStatus(status);
             participant.setSide(ParticipantSide.OBSERVER);
             participant.setRole(creator ? ParticipantRole.CREATOR : ParticipantRole.PARTICIPANT);
@@ -103,6 +104,7 @@ public class ParticipantService {
 
         var creator = debate.getCreatorId().equals(userId);
         var status = creator ? ParticipantStatus.ACCEPTED : resolveJoinStatus(debate, userId);
+        ensureRoomCapacityForJoiner(debate, creator, status);
         var participant = DebateParticipant.builder()
                 .debate(debate).userId(userId)
                 .side(ParticipantSide.OBSERVER)
@@ -110,6 +112,13 @@ public class ParticipantService {
                 .status(status)
                 .build();
         return saveParticipant(participant, status);
+    }
+
+    private void ensureRoomCapacityForJoiner(Debate debate, boolean creator, ParticipantStatus status) {
+        if (creator || status != ParticipantStatus.ACCEPTED) {
+            return;
+        }
+        helper.checkRoomCapacity(debate);
     }
 
     @Transactional
@@ -150,6 +159,7 @@ public class ParticipantService {
 
     @Transactional
     public ParticipantResponse accept(Integer debateId, Integer userId) {
+        var debate = helper.findActiveByIdForUpdate(debateId);
         var participant = lockedParticipant(debateId, userId);
         if (participant.getStatus() == ParticipantStatus.ACCEPTED) {
             return debateMapper.toParticipantResponse(participant);
@@ -157,8 +167,8 @@ public class ParticipantService {
         if (participant.getStatus() != ParticipantStatus.INVITED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
-        var debate = helper.findActiveById(debateId);
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
+        helper.checkRoomCapacity(debate);
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_ACCEPTED,
@@ -170,7 +180,7 @@ public class ParticipantService {
 
     @Transactional
     public ParticipantResponse approve(Integer debateId, Integer userId, Integer approverId) {
-        var debate = helper.findActiveById(debateId);
+        var debate = helper.findActiveByIdForUpdate(debateId);
         blockAccessGuard.ensureAllowed(userId, debate.getCreatorId());
         helper.checkCreatorOrModerator(debate, approverId);
         var participant = lockedParticipant(debateId, userId);
@@ -180,6 +190,7 @@ public class ParticipantService {
         if (participant.getStatus() != ParticipantStatus.JOIN_REQUESTED) {
             throw new ParticipantException(PARTICIPANT_STATE_INVALID);
         }
+        helper.checkRoomCapacity(debate);
         participant.setStatus(ParticipantStatus.ACCEPTED);
         participantRepository.save(participant);
         outboxHelper.saveOutbox(String.valueOf(debateId), "debate", EventType.PARTICIPANT_ACCEPTED,
@@ -332,7 +343,7 @@ public class ParticipantService {
         var willCountTowardCapacity = newSide == ParticipantSide.FOR
                 || newSide == ParticipantSide.AGAINST;
         if (willCountTowardCapacity && !wasCountingTowardCapacity) {
-            helper.checkCapacity(debate);
+            helper.checkDebaterCapacity(debate);
         }
         participant.setSide(newSide);
         participantRepository.save(participant);

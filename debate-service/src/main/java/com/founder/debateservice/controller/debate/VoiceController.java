@@ -34,6 +34,14 @@ public class VoiceController {
         return ResponseEntity.ok(voiceService.generateToken(id, currentUser.id()));
     }
 
+    @Operation(summary = "Refresh LiveKit voice token")
+    @PostMapping("/{id}/voice/token/refresh")
+    public ResponseEntity<VoiceTokenResponse> refreshVoiceToken(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        return ResponseEntity.ok(voiceService.refreshToken(id, currentUser.id()));
+    }
+
     @Operation(summary = "Grant mic to participant")
     @PostMapping("/{id}/mic/grant")
     public ResponseEntity<Void> grantMic(
@@ -60,6 +68,25 @@ public class VoiceController {
             @AuthenticationPrincipal UserPrincipal currentUser,
             @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
         voiceService.requestMic(id, currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Lower hand")
+    @PostMapping("/{id}/voice/hand/lower")
+    public ResponseEntity<Void> lowerHand(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id) {
+        voiceService.lowerHand(id, currentUser.id());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Clear participant raised hand (moderator)")
+    @PostMapping("/{id}/voice/hand/{userId}/clear")
+    public ResponseEntity<Void> clearHand(
+            @AuthenticationPrincipal UserPrincipal currentUser,
+            @Parameter(description = "Debate ID", required = true) @PathVariable Integer id,
+            @Parameter(description = "Target user ID", required = true) @PathVariable Integer userId) {
+        voiceService.clearHand(id, currentUser.id(), userId);
         return ResponseEntity.noContent().build();
     }
 

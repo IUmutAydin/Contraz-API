@@ -20,7 +20,8 @@ public record DebateCreatedEvent(
         List<String> tags,
         Integer clubId,
         String clubTitle,
-        String clubBannerRef
+        String clubBannerRef,
+        Integer maxDebaters
 ) {
     public DebateCreatedEvent(Integer debateId, String title, String description, Integer creatorId,
                               Integer creatorParticipantId, String status, String format, String visibility,
@@ -28,6 +29,6 @@ public record DebateCreatedEvent(
                               Integer durationMinutes, String rules, List<String> tags) {
         this(debateId, title, description, creatorId, creatorParticipantId, status, format, visibility,
                 language, maxParticipants, scheduledAt, durationMinutes, rules, tags,
-                null, null, null);
+                null, null, null, null);
     }
 }

@@ -93,7 +93,6 @@ class DebateControllerIT extends BaseIT {
                         "format": "ONE_VS_ONE",
                         "visibility": "PUBLIC",
                         "language": "tr",
-                        "maxParticipants": 2,
                         "scheduledAt": null,
                         "durationMinutes": 60,
                         "rules": null,
@@ -129,7 +128,6 @@ class DebateControllerIT extends BaseIT {
                         "format": "ONE_VS_ONE",
                         "visibility": "PUBLIC",
                         "language": "tr",
-                        "maxParticipants": 2,
                         "scheduledAt": null,
                         "durationMinutes": 60,
                         "rules": null,
@@ -306,6 +304,70 @@ class DebateControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Creator Patch Updated"))
                 .andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @Test
+    void patch_limitFieldsRemoved_keepsExistingLimits() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, max_debaters, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (15, 'Limited Debate', 1, 'DRAFT', 'TEAM', 'PUBLIC', 'tr', 5, 10, NOW())
+                """);
+        seedMongoSession(15, "Limited Debate", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(patch("/debates/15")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "settings": {
+                                        "title": "Limited Debate Patched"
+                                    }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Limited Debate Patched"))
+                .andExpect(jsonPath("$.maxParticipants").value(5))
+                .andExpect(jsonPath("$.maxDebaters").value(10));
+    }
+
+    @Test
+    void update_limitFieldsRemoved_keepsExistingLimits() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, max_debaters, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (16, 'Limited Update Debate', 1, 'DRAFT', 'TEAM', 'PUBLIC', 'tr', 5, 10, NOW())
+                """);
+        seedMongoSession(16, "Limited Update Debate", "DRAFT", "PUBLIC");
+
+        mockMvc.perform(put("/debates/16")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "settings": {
+                                        "title": "Limited Update Debate Renamed",
+                                        "description": "desc",
+                                        "format": "TEAM",
+                                        "visibility": "PUBLIC",
+                                        "language": "tr",
+                                        "scheduledAt": null,
+                                        "durationMinutes": 60,
+                                        "rules": null,
+                                        "tags": []
+                                    }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Limited Update Debate Renamed"))
+                .andExpect(jsonPath("$.maxParticipants").value(5))
+                .andExpect(jsonPath("$.maxDebaters").value(10));
     }
 
     @Test

@@ -123,7 +123,7 @@ class ClubScopeDebateServiceTest {
         debate.setClub(club(CLUB_ID));
         when(helper.findActiveById(DEBATE_ID)).thenReturn(debate);
         var request = new DebateUpdateRequest(new DebateUpdateRequest.Settings(
-                "Updated", null, DebateFormat.TEAM, DebateVisibility.CLUB, "en", 4,
+                "Updated", null, DebateFormat.TEAM, DebateVisibility.CLUB, "en",
                 null, 60, null, List.of(), CLUB_ID + 1));
 
         assertThatThrownBy(() -> debateService.update(DEBATE_ID, CREATOR_ID, request))
@@ -140,7 +140,7 @@ class ClubScopeDebateServiceTest {
         when(debateMapper.toResponse(debate)).thenReturn(null);
 
         debateService.update(DEBATE_ID, CREATOR_ID, new DebateUpdateRequest(new DebateUpdateRequest.Settings(
-                "Updated", null, DebateFormat.TEAM, DebateVisibility.CLUB, "en", 4,
+                "Updated", null, DebateFormat.TEAM, DebateVisibility.CLUB, "en",
                 null, 60, null, List.of(), CLUB_ID)));
 
         assertThat(debate.getClub().getId()).isEqualTo(CLUB_ID);
@@ -155,7 +155,7 @@ class ClubScopeDebateServiceTest {
         debate.setClub(club(CLUB_ID));
         when(helper.findActiveById(DEBATE_ID)).thenReturn(debate);
         var request = new DebatePatchRequest(new DebatePatchRequest.Settings(
-                "Patched", null, null, null, null, null, null, null, null, null, CLUB_ID + 1));
+                "Patched", null, null, null, null, null, null, null, null, CLUB_ID + 1));
 
         assertThatThrownBy(() -> debateService.patch(DEBATE_ID, CREATOR_ID, request))
                 .isInstanceOf(ClubException.class);
@@ -171,7 +171,7 @@ class ClubScopeDebateServiceTest {
         when(debateMapper.toResponse(debate)).thenReturn(null);
 
         debateService.patch(DEBATE_ID, CREATOR_ID, new DebatePatchRequest(new DebatePatchRequest.Settings(
-                "Patched", null, null, null, null, null, null, null, null, null, CLUB_ID)));
+                "Patched", null, null, null, null, null, null, null, null, CLUB_ID)));
 
         verify(helper, never()).findAcceptedClub(anyInt(), anyInt());
         verify(debateRepository).save(debate);
@@ -224,7 +224,7 @@ class ClubScopeDebateServiceTest {
     private DebateCreateRequest createSettings(DebateVisibility visibility, Integer clubId) {
         return new DebateCreateRequest(new DebateCreateRequest.Settings(
                 "Club Debate", "Description", DebateFormat.ONE_VS_ONE, visibility,
-                "tr", 2, null, 60, null, List.of(), clubId));
+                "tr", 2, null, null, 60, null, List.of(), clubId));
     }
 
     private Debate debate(Integer id, DebateVisibility visibility) {

@@ -65,7 +65,7 @@ class ClubParticipantServiceTest {
     @Test
     void join_acceptedClubMember_isAcceptedImmediately() {
         var debate = clubDebate();
-        when(helper.findActiveById(DEBATE_ID)).thenReturn(debate);
+        when(helper.findActiveByIdForUpdate(DEBATE_ID)).thenReturn(debate);
         when(helper.findAcceptedClub(CLUB_ID, USER_ID)).thenReturn(Optional.of(Club.builder().id(CLUB_ID).build()));
         when(participantRepository.findByDebateIdAndUserIdForUpdate(DEBATE_ID, USER_ID)).thenReturn(Optional.empty());
         when(participantRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -83,7 +83,7 @@ class ClubParticipantServiceTest {
     @Test
     void join_kickedClubMember_becomesJoinRequestedInsteadOfBeingBlocked() {
         var debate = clubDebate();
-        when(helper.findActiveById(DEBATE_ID)).thenReturn(debate);
+        when(helper.findActiveByIdForUpdate(DEBATE_ID)).thenReturn(debate);
         when(helper.findAcceptedClub(CLUB_ID, USER_ID)).thenReturn(Optional.empty());
         when(participantRepository.findByDebateIdAndUserIdForUpdate(DEBATE_ID, USER_ID)).thenReturn(Optional.empty());
         when(participantRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -120,7 +120,7 @@ class ClubParticipantServiceTest {
                 .id(5).debate(debate).userId(USER_ID)
                 .status(com.founder.debateservice.entity.debate.ParticipantStatus.KICKED)
                 .build();
-        when(helper.findActiveById(DEBATE_ID)).thenReturn(debate);
+        when(helper.findActiveByIdForUpdate(DEBATE_ID)).thenReturn(debate);
         when(participantRepository.findByDebateIdAndUserIdForUpdate(DEBATE_ID, USER_ID)).thenReturn(Optional.of(participant));
 
         assertThatThrownBy(() -> participantService.join(DEBATE_ID, USER_ID))
@@ -137,7 +137,7 @@ class ClubParticipantServiceTest {
                 .status(com.founder.debateservice.entity.debate.ParticipantStatus.ACCEPTED)
                 .build();
         var response = response("ACCEPTED");
-        when(helper.findActiveById(DEBATE_ID)).thenReturn(debate);
+        when(helper.findActiveByIdForUpdate(DEBATE_ID)).thenReturn(debate);
         when(participantRepository.findByDebateIdAndUserIdForUpdate(DEBATE_ID, USER_ID)).thenReturn(Optional.of(participant));
         when(debateMapper.toParticipantResponse(participant)).thenReturn(response);
 

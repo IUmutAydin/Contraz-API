@@ -44,6 +44,11 @@ public class DebateServiceHelper {
                 .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
     }
 
+    public Debate findActiveByIdForUpdate(Integer id) {
+        return debateRepository.findByIdAndDeletedFalseForUpdate(id)
+                .orElseThrow(() -> new DebateException(DEBATE_NOT_FOUND));
+    }
+
     public boolean isLive(Integer debateId) {
         return debateRepository.findByIdAndDeletedFalse(debateId)
                 .map(debate -> debate.getStatus() == DebateStatus.LIVE)
@@ -85,12 +90,19 @@ public class DebateServiceHelper {
         return Optional.of(clubRepository.getReferenceById(clubId));
     }
 
-    public void checkCapacity(Debate debate) {
-        if (debate.getMaxParticipants() == null) return;
-        long current = participantRepository.countAcceptedByDebateIdAndSideNot(
-                debate.getId(), ParticipantSide.OBSERVER);
+    public void checkRoomCapacity(Debate debate) {
+        long current = participantRepository.countByDebateIdAndStatus(
+                debate.getId(), ParticipantStatus.ACCEPTED);
         if (current >= debate.getMaxParticipants()) {
             throw new DebateException(DEBATE_CAPACITY_REACHED);
+        }
+    }
+
+    public void checkDebaterCapacity(Debate debate) {
+        long current = participantRepository.countAcceptedByDebateIdAndSideNot(
+                debate.getId(), ParticipantSide.OBSERVER);
+        if (current >= debate.getMaxDebaters()) {
+            throw new DebateException(DEBATE_DEBATER_CAPACITY_REACHED);
         }
     }
 

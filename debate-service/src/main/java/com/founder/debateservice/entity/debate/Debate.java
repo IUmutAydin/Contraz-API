@@ -69,7 +69,11 @@ public class Debate extends BaseEntity {
 
     @Builder.Default
     @Column(name = "max_participants", nullable = false)
-    private Integer maxParticipants = 2;
+    private Integer maxParticipants = 200;
+
+    @Builder.Default
+    @Column(name = "max_debaters", nullable = false)
+    private Integer maxDebaters = 20;
 
     @Column(name = "scheduled_at")
     private Instant scheduledAt;
