@@ -74,7 +74,7 @@ Handshake HTTP `401` dönerse response içindeki Gateway `AUTHENTICATION_REQUIRE
 | Oylama aç | POST /debates/{id}/vote/open (REST) | VOTE_OPENED |
 | Oylama kapat | POST /debates/{id}/vote/close (REST) | VOTE_CLOSED (team snapshot varsa) + MVP_VOTE_CLOSED (MVP snapshot varsa) |
 | Debate başlat | POST /debates/{id}/start (REST) | DEBATE_STARTED |
-| Debate bitir | POST /debates/{id}/end (REST) | DEBATE_COMPLETED |
+| Debate bitir | POST /debates/{id}/end (REST) | DEBATE_COMPLETED; oylama OPEN ise önce VOTE_CLOSED (team snapshot varsa) + MVP_VOTE_CLOSED (MVP snapshot varsa) yayınlanır |
 | Debate iptal | POST /debates/{id}/cancel (REST) | DEBATE_CANCELLED |
 | Debate güncelle | PUT/PATCH /debates/{id} (REST) | DEBATE_UPDATED |
 | Debate sil | DELETE /debates/{id} (REST) | DEBATE_DELETED |

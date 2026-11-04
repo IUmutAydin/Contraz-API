@@ -12,6 +12,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class DebateSessionControllerIT extends BaseIT {
@@ -186,24 +187,151 @@ class DebateSessionControllerIT extends BaseIT {
     }
 
     @Test
-    void end_openVote_returns400AndKeepsDebateLive() throws Exception {
+    void end_whileVotingOpen_closesVoteAndCompletesDebate() throws Exception {
         jdbcTemplate.execute("""
                 INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
                 OVERRIDING SYSTEM VALUE
-                VALUES (504, 'Open Vote Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                VALUES (520, 'Open Vote Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        redisTemplate.opsForHash().increment("debate:votes:520", "FOR", 2);
+        redisTemplate.opsForHash().increment("debate:votes:520", "AGAINST", 1);
+
+        mockMvc.perform(post("/debates/520/end")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var debateState = jdbcTemplate.queryForMap(
+                "SELECT status, vote_status FROM debates WHERE debate_id = 520");
+        assertThat(debateState.get("status")).isEqualTo("COMPLETED");
+        assertThat(debateState.get("vote_status")).isEqualTo("COMPLETED");
+
+        var outcome = jdbcTemplate.queryForMap("""
+                SELECT result_type, winning_side, for_votes, against_votes, total_votes_cast
+                FROM debate_outcomes WHERE debate_id = 520
+                """);
+        assertThat(outcome.get("result_type")).isEqualTo("WINNER");
+        assertThat(outcome.get("winning_side")).isEqualTo("FOR");
+        assertThat(outcome.get("for_votes")).isEqualTo(2);
+        assertThat(outcome.get("against_votes")).isEqualTo(1);
+        assertThat(outcome.get("total_votes_cast")).isEqualTo(3);
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 520", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '520' AND payload_type LIKE '%VoteClosedEvent%'",
+                Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '520' AND payload_type LIKE '%DebateCompletedEvent%'",
+                Integer.class)).isEqualTo(1);
+
+        var voteClosedAt = jdbcTemplate.queryForObject(
+                "SELECT created_at FROM outbox_events WHERE aggregateid = '520' AND payload_type LIKE '%VoteClosedEvent%'",
+                java.sql.Timestamp.class);
+        var debateCompletedAt = jdbcTemplate.queryForObject(
+                "SELECT created_at FROM outbox_events WHERE aggregateid = '520' AND payload_type LIKE '%DebateCompletedEvent%'",
+                java.sql.Timestamp.class);
+        assertThat(voteClosedAt).isBefore(debateCompletedAt);
+    }
+
+    @Test
+    void end_whileVotingOpen_withoutRedisSnapshot_fallsBackToPostgres() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (521, 'Fallback Vote Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (521, 521, 2, 'FOR', NOW())
+                """);
+        jdbcTemplate.execute("""
+                INSERT INTO votes (vote_id, debate_id, voter_id, side, voted_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (522, 521, 3, 'AGAINST', NOW())
+                """);
+        redisTemplate.delete("debate:votes:521");
+
+        mockMvc.perform(post("/debates/521/end")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        var outcome = jdbcTemplate.queryForMap("""
+                SELECT result_type, winning_side, for_votes, against_votes, total_votes_cast
+                FROM debate_outcomes WHERE debate_id = 521
+                """);
+        assertThat(outcome.get("result_type")).isEqualTo("DRAW");
+        assertThat(outcome.get("winning_side")).isNull();
+        assertThat(outcome.get("for_votes")).isEqualTo(1);
+        assertThat(outcome.get("against_votes")).isEqualTo(1);
+        assertThat(outcome.get("total_votes_cast")).isEqualTo(2);
+    }
+
+    @Test
+    void end_twice_secondReturnsError() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (522, 'Double End Test', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'CLOSED', NOW())
                 """);
 
-        mockMvc.perform(post("/debates/504/end")
+        mockMvc.perform(post("/debates/522/end")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/522/end")
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
                         .header("X-User-Id", "1")
                         .header("X-User-Email", "john@test.com")
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isBadRequest());
 
-        var debateState = jdbcTemplate.queryForMap(
-                "SELECT status, vote_status FROM debates WHERE debate_id = 504");
-        assertThat(debateState.get("status")).isEqualTo("LIVE");
-        assertThat(debateState.get("vote_status")).isEqualTo("OPEN");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM debate_outcomes WHERE debate_id = 522", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '522' AND payload_type LIKE '%DebateCompletedEvent%'",
+                Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '522' AND payload_type LIKE '%VoteClosedEvent%'",
+                Integer.class)).isZero();
+    }
+
+    @Test
+    void end_thenCloseVote_fails() throws Exception {
+        jdbcTemplate.execute("""
+                INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, vote_status, created_at)
+                OVERRIDING SYSTEM VALUE
+                VALUES (523, 'End Then Close', 1, 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, 'OPEN', NOW())
+                """);
+        redisTemplate.delete("debate:votes:523");
+
+        mockMvc.perform(post("/debates/523/end")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/debates/523/vote/close")
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", "1")
+                        .header("X-User-Email", "john@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.businessErrorCode").value(401));
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM outbox_events WHERE aggregateid = '523' AND payload_type LIKE '%VoteClosedEvent%'",
+                Integer.class)).isEqualTo(1);
     }
 
     @Test

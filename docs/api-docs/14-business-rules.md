@@ -26,7 +26,7 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - DRAFT / SCHEDULED → LIVE (start, CREATOR/MODERATOR)
 - LIVE → COMPLETED (end, CREATOR/MODERATOR)
 - SCHEDULED → CANCELLED (cancel, CREATOR/MODERATOR)
-- LIVE debate'te `voteStatus=OPEN` iken end yapılamaz; önce vote close yapılmalıdır
+- LIVE debate'te `voteStatus=OPEN` iken end çağrılırsa oylama mevcut closeVote akışıyla otomatik kapatılır (Redis snapshot; yoksa PG fallback) ve end devam eder
 - LIVE → DEPLETED (otomatik, son creator/moderator 300sn sonra)
 - DEPLETED client tarafından başlatılamaz ve vote close yerine geçmez
 - SİLİNMİŞ debate'ler soft-delete

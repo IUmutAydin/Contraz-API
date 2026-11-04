@@ -10,6 +10,7 @@ import com.founder.debateservice.event.debate.DebateDepletedEvent;
 import com.founder.debateservice.exception.error.club.*;
 import com.founder.debateservice.exception.error.debate.*;
 import com.founder.debateservice.exception.error.tag.TagException;
+import com.founder.debateservice.exception.error.vote.VoteException;
 import com.founder.debateservice.mapper.debate.DebateMapper;
 import com.founder.debateservice.mapper.event.EventMapper;
 import com.founder.debateservice.repository.debate.DebateOutcomeRepository;
@@ -18,6 +19,7 @@ import com.founder.debateservice.repository.debate.DebateRepository;
 import com.founder.debateservice.repository.debate.TagRepository;
 import com.founder.debateservice.service.core.DebateServiceHelper;
 import com.founder.debateservice.service.core.debate.DebateService;
+import com.founder.debateservice.service.core.vote.VoteService;
 import com.founder.debateservice.service.redis.UserProfileCacheService;
 import com.founder.debateservice.kafka.outbox.OutboxHelper;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,7 @@ class DebateServiceTest {
     @Mock private OutboxHelper outboxHelper;
     @Mock private DebateServiceHelper helper;
     @Mock private UserProfileCacheService userProfileCacheService;
+    @Mock private VoteService voteService;
 
     @InjectMocks private DebateService debateService;
 
@@ -419,21 +422,46 @@ class DebateServiceTest {
 
         verify(outcomeRepository, never()).save(any());
         verify(outboxHelper).saveOutbox(eq("1"), eq("debate"), eq(EventType.DEBATE_COMPLETED), any());
+        verifyNoInteractions(voteService);
     }
 
     @Test
-    void end_withOpenVote_shouldThrowBeforeEndingDebate() {
+    void end_withOpenVote_shouldCloseVoteThenComplete() {
         var debate = buildDebate(1, 42, DebateStatus.LIVE);
         debate.setVoteStatus(VoteStatus.OPEN);
         when(helper.findActiveById(1)).thenReturn(debate);
+        when(debateRepository.endIfValid(eq(1), any())).thenReturn(1);
+        when(outcomeRepository.findByDebateId(1)).thenReturn(Optional.of(DebateOutcome.builder()
+                .id(1)
+                .resultType(ResultType.WINNER)
+                .forVotes(2)
+                .againstVotes(1)
+                .totalVotesCast(3)
+                .build()));
+
+        debateService.end(1, 42);
+
+        var inOrder = inOrder(voteService, debateRepository, outboxHelper);
+        inOrder.verify(voteService).closeVote(1, 42);
+        inOrder.verify(debateRepository).endIfValid(eq(1), any(Instant.class));
+        inOrder.verify(outboxHelper).saveOutbox(eq("1"), eq("debate"),
+                eq(EventType.DEBATE_COMPLETED), any());
+        verify(outcomeRepository, never()).save(any());
+    }
+
+    @Test
+    void end_withOpenVote_closeVoteThrows_shouldPropagate() {
+        var debate = buildDebate(1, 42, DebateStatus.LIVE);
+        debate.setVoteStatus(VoteStatus.OPEN);
+        when(helper.findActiveById(1)).thenReturn(debate);
+        doThrow(new VoteException(VOTING_STATE_INVALID)).when(voteService).closeVote(1, 42);
 
         assertThatThrownBy(() -> debateService.end(1, 42))
-                .isInstanceOf(DebateException.class)
-                .hasMessage("Invalid debate state for this operation");
+                .isInstanceOf(VoteException.class);
 
         verify(debateRepository, never()).endIfValid(anyInt(), any());
         verify(outcomeRepository, never()).save(any());
-        verify(outboxHelper, never()).saveOutbox(anyString(), eq("debate"), any(), any());
+        verify(outboxHelper, never()).saveOutbox(anyString(), anyString(), any(), any());
     }
 
     @Test
@@ -450,6 +478,7 @@ class DebateServiceTest {
         verify(outcomeRepository).save(outcomeCaptor.capture());
         assertThat(outcomeCaptor.getValue().getResultType()).isEqualTo(ResultType.NO_CONTEST);
         assertThat(outcomeCaptor.getValue().getTotalVotesCast()).isEqualTo(0);
+        verifyNoInteractions(voteService);
     }
 
     @Test
@@ -461,6 +490,7 @@ class DebateServiceTest {
         assertThatThrownBy(() -> debateService.end(1, 42))
                 .isInstanceOf(DebateException.class);
         verify(outcomeRepository, never()).save(any());
+        verifyNoInteractions(voteService);
     }
 
     @Test

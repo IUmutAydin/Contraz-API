@@ -19,6 +19,7 @@ import com.founder.debateservice.repository.debate.TagRepository;
 import com.founder.debateservice.repository.club.ClubMembershipRepository;
 import com.founder.debateservice.event.debate.DebateDeletedEvent;
 import com.founder.debateservice.service.core.DebateServiceHelper;
+import com.founder.debateservice.service.core.vote.VoteService;
 import com.founder.debateservice.kafka.outbox.OutboxHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,7 @@ public class DebateService {
     private final OutboxHelper outboxHelper;
     private final DebateServiceHelper helper;
     private final ClubMembershipRepository clubMembershipRepository;
+    private final VoteService voteService;
 
     @Transactional
     public DebateDetailResponse create(Integer creatorId, DebateCreateRequest request) {
@@ -199,7 +201,7 @@ public class DebateService {
         var debate = helper.findActiveById(debateId);
         helper.checkCreatorOrModerator(debate, userId);
         if (debate.getVoteStatus() == VoteStatus.OPEN) {
-            throw new DebateException(DEBATE_STATE_INVALID);
+            voteService.closeVote(debateId, userId);
         }
         Instant now = Instant.now();
         int updated = debateRepository.endIfValid(debateId, now);

@@ -173,7 +173,7 @@ Tamamlanmış debate detail örneği:
 
 ### End ve cancel koşulları
 
-- `POST /debates/{id}/end`: yalnız `LIVE` debate'i bitirir ve creator/moderator çağırabilir. `voteStatus=OPEN` ise `400` (`DEBATE_STATE_INVALID`) döner; önce `/vote/close` çağrılmalıdır. Kapatılmış veya hiç açılmamış oylamada end devam eder.
+- `POST /debates/{id}/end`: yalnız `LIVE` debate'i bitirir ve creator/moderator çağırabilir. `voteStatus=OPEN` ise oylamayı mevcut closeVote akışıyla otomatik kapatır (Redis snapshot; yoksa PG fallback); `VOTE_CLOSED` ardından `DEBATE_COMPLETED` yayınlanır. Kapatılmış veya hiç açılmamış oylamada end devam eder.
 - `POST /debates/{id}/cancel`: yalnız `SCHEDULED` debate için geçerlidir ve creator/moderator çağırabilir. `DRAFT`, `LIVE`, `COMPLETED`, `CANCELLED` veya `DEPLETED` durumlarında `400` (`DEBATE_STATE_INVALID`) döner. Cancel, `DebateOutcome` oluşturmaz; `/votes` sıfır sayımlı response, `/mvp-votes` ise boş liste döndürür.
 - `DEPLETED`, son creator/moderator ayrıldıktan sonra çalışan otomatik orphan-room temizliğidir; client tarafından çağrılmaz ve manuel vote close yerine geçmez.
 
