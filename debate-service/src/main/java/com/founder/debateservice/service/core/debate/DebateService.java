@@ -270,7 +270,7 @@ public class DebateService {
 
     private void enforceFormatConstraints(Debate debate) {
         if (debate.getFormat() == DebateFormat.ONE_VS_ONE) {
-            debate.setMaxParticipants(2);
+            debate.setMaxDebaters(2);
         }
     }
 

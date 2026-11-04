@@ -25,8 +25,8 @@ public record DebateCreateRequest(
         @NotNull @Schema(description = "Debate format", example = "ONE_VS_ONE") DebateFormat format,
         @NotNull @Schema(description = "Visibility level of the debate", example = "PUBLIC") DebateVisibility visibility,
         @NotBlank @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en") String language,
-        @NotNull @Min(2) @Max(200) @Schema(description = "Maximum number of participants allowed", example = "200") Integer maxParticipants,
-        @Min(2) @Max(20) @Schema(description = "Maximum number of debaters (FOR + AGAINST) allowed; defaults to 20", example = "20", nullable = true) Integer maxDebaters,
+        @Min(2) @Max(200) @Schema(description = "Maximum total room participants (creator, moderators, debaters and observers); defaults to 200", example = "200", nullable = true) Integer maxParticipants,
+        @Min(2) @Max(20) @Schema(description = "Maximum number of debaters (FOR + AGAINST) allowed; defaults to 20; fixed to 2 for ONE_VS_ONE", example = "20", nullable = true) Integer maxDebaters,
         @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2099-07-01T18:00:00Z") Instant scheduledAt,
         @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
         @Size(max = 300) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims", maxLength = 300) String rules,
@@ -36,6 +36,9 @@ public record DebateCreateRequest(
         public Settings {
             if (maxDebaters == null) {
                 maxDebaters = 20;
+            }
+            if (maxParticipants == null) {
+                maxParticipants = 200;
             }
         }
 

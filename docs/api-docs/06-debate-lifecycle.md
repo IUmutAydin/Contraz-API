@@ -29,7 +29,7 @@ DEPLETED mekanizması için → Detay: 11-presence.md
 
 ## Oluşturma
 
-format, visibility, `maxParticipants` (2–100; observer katılımcılar bu limite dahil değildir), tags (sadece mevcut tag'lerden) ve isteğe bağlı `clubId` alınır. `CLUB` visibility kullanıldığında `clubId` zorunludur; creator ilgili club'ta accepted member olmalıdır. Club id oluşturma sonrasında PUT/PATCH ile değiştirilemez.
+format, visibility, `maxParticipants` (2–200; odadaki toplam kişi — creator, moderatör, debater ve observer dahil — sayılır; gönderilmezse varsayılan 200), `maxDebaters` (FOR + AGAINST kabul debater toplamı, 2–20; gönderilmezse varsayılan 20; `ONE_VS_ONE` formatında 2'ye sabitlenir), tags (sadece mevcut tag'lerden) ve isteğe bağlı `clubId` alınır. `CLUB` visibility kullanıldığında `clubId` zorunludur; creator ilgili club'ta accepted member olmalıdır. Club id oluşturma sonrasında PUT/PATCH ile değiştirilemez. Limit alanları (`maxParticipants`, `maxDebaters`) oluşturma sonrasında değiştirilemez; PUT ve PATCH istekleri limit alanı içermez.
 
 Create, PUT ve PATCH isteklerinde metin alanı limitleri:
 

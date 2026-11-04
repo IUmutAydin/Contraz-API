@@ -1,5 +1,8 @@
 package com.founder.debateservice.unit.mapper.debate;
 
+import com.founder.debateservice.dto.request.debate.DebateCreateRequest;
+import com.founder.debateservice.entity.debate.DebateFormat;
+import com.founder.debateservice.entity.debate.DebateVisibility;
 import com.founder.debateservice.entity.debate.DebateParticipant;
 import com.founder.debateservice.entity.debate.DebateOutcome;
 import com.founder.debateservice.entity.debate.MvpVoteResult;
@@ -59,5 +62,40 @@ class DebateMapperTest {
         assertThat(result.mvpVotes()).hasSize(1);
         assertThat(result.mvpVotes().get(0).getUserId()).isEqualTo(20);
         assertThat(result.mvpVotes().get(0).getVoteCount()).isEqualTo(5);
+    }
+
+    @Test
+    void toEntity_whenLimitFieldsMissing_shouldApplyDefaults() {
+        var settings = new DebateCreateRequest.Settings(
+                "Test Debate", null, DebateFormat.TEAM, DebateVisibility.PUBLIC, "tr", null, null, 60, null, List.of());
+
+        var debate = mapper.toEntity(settings);
+
+        assertThat(debate.getMaxParticipants()).isEqualTo(200);
+        assertThat(debate.getMaxDebaters()).isEqualTo(20);
+    }
+
+    @Test
+    void toEntity_whenLimitsProvided_shouldMapValues() {
+        var settings = new DebateCreateRequest.Settings(
+                "Test Debate", null, DebateFormat.TEAM, DebateVisibility.PUBLIC, "tr",
+                50, 12, null, 60, null, List.of(), null);
+
+        var debate = mapper.toEntity(settings);
+
+        assertThat(debate.getMaxParticipants()).isEqualTo(50);
+        assertThat(debate.getMaxDebaters()).isEqualTo(12);
+    }
+
+    @Test
+    void toEntity_oneVsOne_withNullMaxDebaters_shouldUseDefault() {
+        var settings = new DebateCreateRequest.Settings(
+                "Test Debate", null, DebateFormat.ONE_VS_ONE, DebateVisibility.PUBLIC, "tr", 200, null, null, 60, null, List.of(), null);
+
+        var debate = mapper.toEntity(settings);
+
+        assertThat(debate.getFormat()).isEqualTo(DebateFormat.ONE_VS_ONE);
+        assertThat(debate.getMaxParticipants()).isEqualTo(200);
+        assertThat(debate.getMaxDebaters()).isEqualTo(20);
     }
 }
