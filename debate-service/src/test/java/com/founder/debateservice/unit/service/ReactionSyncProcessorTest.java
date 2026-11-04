@@ -1,14 +1,21 @@
 package com.founder.debateservice.unit.service;
 
+import com.founder.debateservice.config.RedisProperties;
 import com.founder.debateservice.document.debate.DebateReactionDocument;
-import com.founder.debateservice.document.user.UserProfileDocument;
 import com.founder.debateservice.document.debate.embed.UserEmbed;
+import com.founder.debateservice.document.user.UserProfileDocument;
 import com.founder.debateservice.mapper.document.DocumentMapper;
+import com.founder.debateservice.repository.mongo.DebateReactionMongoRepository;
 import com.founder.debateservice.repository.mongo.MongoUserProfileRepository;
 import com.founder.debateservice.service.document.ReactionService;
 import com.founder.debateservice.service.redis.ReactionCacheService;
-import com.founder.debateservice.service.sync.reaction.PendingReaction;
+import com.founder.debateservice.service.sync.reaction.DebateReactionRow;
+import com.founder.debateservice.service.sync.reaction.ReactionKey;
+import com.founder.debateservice.service.sync.reaction.ReactionState;
 import com.founder.debateservice.service.sync.reaction.ReactionSyncProcessor;
+import com.founder.debateservice.service.sync.reaction.StateEntry;
+import com.founder.debateservice.service.sync.reaction.TypeChange;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -16,9 +23,17 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,239 +41,258 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class ReactionSyncProcessorTest {
 
     @Mock private ReactionCacheService reactionCacheService;
     @Mock private ReactionService reactionService;
+    @Mock private DebateReactionMongoRepository reactionRepository;
     @Mock private MongoUserProfileRepository userProfileRepository;
     @Mock private DocumentMapper documentMapper;
+    @Mock private RedisTemplate<String, Object> redisTemplate;
+    @Mock private ValueOperations<String, Object> valueOps;
+    @Mock private RedisProperties redisProperties;
 
     @InjectMocks private ReactionSyncProcessor processor;
 
+    private static final int DEBATE_ID = 1;
+    private static final String SEALED_KEY = "debate:reactions:sealed:1";
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(redisProperties.getDebateTtlSeconds()).thenReturn(7200L);
+        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        lenient().when(reactionRepository.findReactionRowsByDebate(anyInt())).thenReturn(List.of());
+    }
+
+    private ReactionState state(Map<ReactionKey, StateEntry> entries, int skippedCount) {
+        return new ReactionState(entries, skippedCount);
+    }
+
+    private Map<ReactionKey, StateEntry> entries(Object... fieldValuePairs) {
+        Map<ReactionKey, StateEntry> map = new LinkedHashMap<>();
+        for (int i = 0; i < fieldValuePairs.length; i += 4) {
+            map.put(new ReactionKey((String) fieldValuePairs[i], (Integer) fieldValuePairs[i + 1]),
+                    new StateEntry((String) fieldValuePairs[i + 2], (Instant) fieldValuePairs[i + 3]));
+        }
+        return map;
+    }
+
+    private UserProfileDocument profile(int userId, String firstName) {
+        return UserProfileDocument.builder().userId(userId).firstName(firstName).build();
+    }
+
     @Test
-    void finalFlush_emptyPending_shouldCleanKeys() {
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of());
+    void finalFlush_shouldSealBeforeReadingState() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(Map.of(), 0));
 
-        processor.finalFlush(1);
+        processor.finalFlush(DEBATE_ID);
 
-        verify(reactionCacheService).deleteReactionKeys(1);
+        InOrder inOrder = inOrder(valueOps, reactionCacheService);
+        inOrder.verify(valueOps).set(SEALED_KEY, "1", Duration.ofSeconds(7200));
+        inOrder.verify(reactionCacheService).getReactionState(DEBATE_ID);
+    }
+
+    @Test
+    void finalFlush_emptyState_shouldCleanKeysAndSkipMongo() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(Map.of(), 0));
+
+        processor.finalFlush(DEBATE_ID);
+
+        verify(reactionCacheService).deleteReactionKeys(DEBATE_ID);
+        verify(reactionRepository, never()).findReactionRowsByDebate(anyInt());
+        verifyNoInteractions(reactionService);
+        verifyNoInteractions(userProfileRepository);
+    }
+
+    @Test
+    void finalFlush_emptyStateWithSkippedEntries_shouldCleanKeysAndSkipMongo() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(Map.of(), 3));
+
+        processor.finalFlush(DEBATE_ID);
+
+        verify(reactionCacheService).deleteReactionKeys(DEBATE_ID);
         verifyNoInteractions(reactionService);
     }
 
     @Test
-    void finalFlush_addOnly_shouldBulkSave() {
-        var now = Instant.now();
-        var item1 = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
-        var item2 = new PendingReaction("ADD", "arg2", 20, "FIRE", now);
-        var item3 = new PendingReaction("ADD", "arg3", 30, "HEART", now);
-        var profile1 = UserProfileDocument.builder().userId(10).firstName("A").build();
-        var profile2 = UserProfileDocument.builder().userId(20).firstName("B").build();
-        var profile3 = UserProfileDocument.builder().userId(30).firstName("C").build();
-        var embed1 = UserEmbed.builder().userId(10).firstName("A").build();
-        var embed2 = UserEmbed.builder().userId(20).firstName("B").build();
-        var embed3 = UserEmbed.builder().userId(30).firstName("C").build();
+    void finalFlush_newEntries_shouldBulkSaveWithStateTimestampAndEmbed() {
+        var createdAt = Instant.now().minusSeconds(60);
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "FIRE", createdAt), 0));
+        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile(10, "Jane")));
+        when(documentMapper.toUserEmbed(any(UserProfileDocument.class)))
+                .thenReturn(UserEmbed.builder().userId(10).firstName("Jane").build());
 
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item1, item2, item3));
-        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile1, profile2, profile3));
-        when(documentMapper.toUserEmbed(profile1)).thenReturn(embed1);
-        when(documentMapper.toUserEmbed(profile2)).thenReturn(embed2);
-        when(documentMapper.toUserEmbed(profile3)).thenReturn(embed3);
+        processor.finalFlush(DEBATE_ID);
 
-        processor.finalFlush(1);
-
-        var captor = ArgumentCaptor.forClass(List.class);
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        ArgumentCaptor<List<DebateReactionDocument>> captor =
+                ArgumentCaptor.forClass((Class) List.class);
         verify(reactionService).bulkSave(captor.capture());
-        @SuppressWarnings("unchecked")
-        var saved = (List<DebateReactionDocument>) captor.getValue();
-        assertThat(saved).hasSize(3);
-        assertThat(saved.get(0).getArgumentId()).isEqualTo("arg1");
-        assertThat(saved.get(0).getUser().getUserId()).isEqualTo(10);
-        assertThat(saved.get(1).getArgumentId()).isEqualTo("arg2");
-        assertThat(saved.get(2).getArgumentId()).isEqualTo("arg3");
+
+        assertThat(captor.getValue()).hasSize(1);
+        var saved = captor.getValue().getFirst();
+        assertThat(saved.getArgumentId()).isEqualTo("arg1");
+        assertThat(saved.getSession().getDebateId()).isEqualTo(DEBATE_ID);
+        assertThat(saved.getUser().getUserId()).isEqualTo(10);
+        assertThat(saved.getUser().getFirstName()).isEqualTo("Jane");
+        assertThat(saved.getType()).isEqualTo("FIRE");
+        assertThat(saved.getCreatedAt()).isEqualTo(createdAt);
 
         verify(reactionService, never()).bulkUpdateType(anyInt(), anyList());
         verify(reactionService, never()).bulkDelete(anyInt(), anyList());
-        verify(reactionCacheService).clearPending(1, 3);
-        verify(reactionCacheService).deleteReactionKeys(1);
+        verify(reactionCacheService).deleteReactionKeys(DEBATE_ID);
     }
 
     @Test
-    void finalFlush_updateOnly_shouldBulkUpdate() {
-        var item1 = new PendingReaction("UPDATE", "arg1", 10, "HEART", Instant.now());
-        var item2 = new PendingReaction("UPDATE", "arg2", 20, "FIRE", Instant.now());
-
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item1, item2));
+    void finalFlush_missingProfile_shouldFallbackToUserIdOnlyEmbed() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 99, "FIRE", Instant.now()), 0));
         when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of());
 
-        processor.finalFlush(1);
+        processor.finalFlush(DEBATE_ID);
 
-        verify(reactionService).bulkUpdateType(eq(1), anyList());
-        verify(reactionService, never()).bulkSave(anyList());
-        verify(reactionService, never()).bulkDelete(anyInt(), anyList());
-        verify(reactionCacheService).clearPending(1, 2);
-        verify(reactionCacheService).deleteReactionKeys(1);
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        ArgumentCaptor<List<DebateReactionDocument>> captor =
+                ArgumentCaptor.forClass((Class) List.class);
+        verify(reactionService).bulkSave(captor.capture());
+
+        var saved = captor.getValue().getFirst();
+        assertThat(saved.getUser().getUserId()).isEqualTo(99);
+        assertThat(saved.getUser().getFirstName()).isNull();
     }
 
     @Test
-    void finalFlush_deleteOnly_shouldBulkDelete() {
-        var item1 = new PendingReaction("DELETE", "arg1", 10, null, Instant.now());
-        var item2 = new PendingReaction("DELETE", "arg2", 20, null, Instant.now());
-
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item1, item2));
-        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of());
-
-        processor.finalFlush(1);
-
-        verify(reactionService).bulkDelete(eq(1), anyList());
-        verify(reactionService, never()).bulkSave(anyList());
-        verify(reactionService, never()).bulkUpdateType(anyInt(), anyList());
-        verify(reactionCacheService).clearPending(1, 2);
-        verify(reactionCacheService).deleteReactionKeys(1);
-    }
-
-    @Test
-    void finalFlush_mixedOperations_shouldBulkAll() {
+    void finalFlush_duplicateUsers_shouldResolveProfilesOnce() {
         var now = Instant.now();
-        var addOp = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
-        var updateOp = new PendingReaction("UPDATE", "arg2", 20, "HEART", now);
-        var deleteOp = new PendingReaction("DELETE", "arg3", 30, null, now);
-        var profile = UserProfileDocument.builder().userId(10).firstName("A").build();
-        var embed = UserEmbed.builder().userId(10).firstName("A").build();
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "FIRE", now, "arg2", 10, "HEART", now, "arg3", 10, "CLAP", now), 0));
+        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile(10, "Jane")));
+        when(documentMapper.toUserEmbed(any(UserProfileDocument.class)))
+                .thenReturn(UserEmbed.builder().userId(10).firstName("Jane").build());
 
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(addOp, updateOp, deleteOp));
-        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile));
-        when(documentMapper.toUserEmbed(profile)).thenReturn(embed);
+        processor.finalFlush(DEBATE_ID);
 
-        processor.finalFlush(1);
+        verify(userProfileRepository).findByUserIdIn(Set.of(10));
+        verify(reactionService).bulkSave(anyList());
+    }
+
+    @Test
+    void finalFlush_typeChanged_shouldBulkUpdateTypeOnly() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "HEART", Instant.now()), 0));
+        when(reactionRepository.findReactionRowsByDebate(DEBATE_ID))
+                .thenReturn(List.of(new DebateReactionRow("arg1", 10, "FIRE")));
+
+        processor.finalFlush(DEBATE_ID);
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        ArgumentCaptor<List<TypeChange>> captor =
+                ArgumentCaptor.forClass((Class) List.class);
+        verify(reactionService).bulkUpdateType(eq(DEBATE_ID), captor.capture());
+
+        assertThat(captor.getValue())
+                .containsExactly(new TypeChange(new ReactionKey("arg1", 10), "HEART"));
+        verify(reactionService, never()).bulkSave(anyList());
+        verify(reactionService, never()).bulkDelete(anyInt(), anyList());
+        verifyNoInteractions(userProfileRepository);
+    }
+
+    @Test
+    void finalFlush_missingFromState_shouldBulkDelete() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "FIRE", Instant.now()), 0));
+        when(reactionRepository.findReactionRowsByDebate(DEBATE_ID)).thenReturn(List.of(
+                new DebateReactionRow("arg1", 10, "FIRE"),
+                new DebateReactionRow("arg2", 20, "HEART")));
+
+        processor.finalFlush(DEBATE_ID);
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        ArgumentCaptor<List<ReactionKey>> captor =
+                ArgumentCaptor.forClass((Class) List.class);
+        verify(reactionService).bulkDelete(eq(DEBATE_ID), captor.capture());
+
+        assertThat(captor.getValue()).containsExactly(new ReactionKey("arg2", 20));
+        verify(reactionService, never()).bulkSave(anyList());
+        verify(reactionService, never()).bulkUpdateType(anyInt(), anyList());
+    }
+
+    @Test
+    void finalFlush_matchingRows_shouldOnlyCleanKeys() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "FIRE", Instant.now()), 0));
+        when(reactionRepository.findReactionRowsByDebate(DEBATE_ID))
+                .thenReturn(List.of(new DebateReactionRow("arg1", 10, "FIRE")));
+
+        processor.finalFlush(DEBATE_ID);
+
+        verify(reactionService, never()).bulkSave(anyList());
+        verify(reactionService, never()).bulkUpdateType(anyInt(), anyList());
+        verify(reactionService, never()).bulkDelete(anyInt(), anyList());
+        verify(reactionCacheService).deleteReactionKeys(DEBATE_ID);
+    }
+
+    @Test
+    void finalFlush_skippedStateEntries_shouldSuppressDeleteReconciliation() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "FIRE", Instant.now()), 2));
+        when(reactionRepository.findReactionRowsByDebate(DEBATE_ID)).thenReturn(List.of(
+                new DebateReactionRow("arg1", 10, "FIRE"),
+                new DebateReactionRow("arg2", 20, "HEART")));
+
+        processor.finalFlush(DEBATE_ID);
+
+        verify(reactionService, never()).bulkDelete(anyInt(), anyList());
+        verify(reactionCacheService).deleteReactionKeys(DEBATE_ID);
+    }
+
+    @Test
+    void finalFlush_skippedStateEntries_shouldStillApplyInsertsAndTypeUpdates() {
+        var createdAt = Instant.now();
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "FIRE", createdAt, "arg2", 20, "HEART", createdAt), 1));
+        when(reactionRepository.findReactionRowsByDebate(DEBATE_ID))
+                .thenReturn(List.of(new DebateReactionRow("arg2", 20, "CLAP")));
+
+        processor.finalFlush(DEBATE_ID);
 
         verify(reactionService).bulkSave(anyList());
-        verify(reactionService).bulkUpdateType(eq(1), anyList());
-        verify(reactionService).bulkDelete(eq(1), anyList());
-        verify(reactionCacheService).clearPending(1, 3);
-        verify(reactionCacheService).deleteReactionKeys(1);
+        verify(reactionService).bulkUpdateType(eq(DEBATE_ID), anyList());
+        verify(reactionService, never()).bulkDelete(anyInt(), anyList());
     }
 
     @Test
-    void finalFlush_addWithMissingUser_shouldUseFallbackEmbed() {
-        var now = Instant.now();
-        var item = new PendingReaction("ADD", "arg1", 99, "LIKE", now);
-
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item));
+    void finalFlush_actualRowWithMissingIdentity_shouldSkipRowFromReconciliation() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(
+                entries("arg1", 10, "FIRE", Instant.now()), 0));
+        when(reactionRepository.findReactionRowsByDebate(DEBATE_ID)).thenReturn(List.of(
+                new DebateReactionRow("arg9", null, "HEART"),
+                new DebateReactionRow(null, 30, "HEART")));
         when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of());
 
-        processor.finalFlush(1);
+        processor.finalFlush(DEBATE_ID);
 
-        var captor = ArgumentCaptor.forClass(List.class);
-        verify(reactionService).bulkSave(captor.capture());
-        @SuppressWarnings("unchecked")
-        var saved = (List<DebateReactionDocument>) captor.getValue();
-        assertThat(saved).hasSize(1);
-        assertThat(saved.get(0).getUser().getUserId()).isEqualTo(99);
-        assertThat(saved.get(0).getUser().getFirstName()).isNull();
+        verify(reactionService).bulkSave(anyList());
+        verify(reactionService, never()).bulkDelete(anyInt(), anyList());
     }
 
     @Test
-    void finalFlush_unknownOperation_shouldSkipAndLog() {
-        var now = Instant.now();
-        var unknown = new PendingReaction("UNKNOWN", "arg1", 10, "LIKE", now);
-        var addOp = new PendingReaction("ADD", "arg2", 20, "FIRE", now);
-        var profile = UserProfileDocument.builder().userId(20).firstName("B").build();
-        var embed = UserEmbed.builder().userId(20).firstName("B").build();
+    void finalFlush_skippedEntriesWithNoValidState_shouldNotReconcileDeletes() {
+        when(reactionCacheService.getReactionState(DEBATE_ID)).thenReturn(state(Map.of(), 1));
+        when(reactionRepository.findReactionRowsByDebate(DEBATE_ID)).thenReturn(List.of());
 
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(unknown, addOp));
-        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile));
-        when(documentMapper.toUserEmbed(profile)).thenReturn(embed);
+        processor.finalFlush(DEBATE_ID);
 
-        processor.finalFlush(1);
-
-        var captor = ArgumentCaptor.forClass(List.class);
-        verify(reactionService).bulkSave(captor.capture());
-        @SuppressWarnings("unchecked")
-        var saved = (List<DebateReactionDocument>) captor.getValue();
-        assertThat(saved).hasSize(1);
-        assertThat(saved.get(0).getArgumentId()).isEqualTo("arg2");
-
-        verify(reactionCacheService).clearPending(1, 2);
-    }
-
-    @Test
-    void finalFlush_duplicateUsers_shouldResolveOnce() {
-        var now = Instant.now();
-        var item1 = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
-        var item2 = new PendingReaction("ADD", "arg2", 10, "FIRE", now);
-        var item3 = new PendingReaction("ADD", "arg3", 10, "HEART", now);
-        var profile = UserProfileDocument.builder().userId(10).firstName("A").build();
-        var embed = UserEmbed.builder().userId(10).firstName("A").build();
-
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item1, item2, item3));
-        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile));
-        when(documentMapper.toUserEmbed(profile)).thenReturn(embed);
-
-        processor.finalFlush(1);
-
-        var captor = ArgumentCaptor.forClass(List.class);
-        verify(reactionService).bulkSave(captor.capture());
-        @SuppressWarnings("unchecked")
-        var saved = (List<DebateReactionDocument>) captor.getValue();
-        assertThat(saved).hasSize(3);
-        assertThat(saved.get(0).getUser().getUserId()).isEqualTo(10);
-        assertThat(saved.get(1).getUser().getUserId()).isEqualTo(10);
-        assertThat(saved.get(2).getUser().getUserId()).isEqualTo(10);
-    }
-
-    @Test
-    void finalFlush_shouldClearPendingBeforeDeleteKeys() {
-        var now = Instant.now();
-        var item = new PendingReaction("UPDATE", "arg1", 10, "HEART", now);
-
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item));
-        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of());
-
-        processor.finalFlush(1);
-
-        InOrder inOrder = inOrder(reactionCacheService);
-        inOrder.verify(reactionCacheService).clearPending(1, 1);
-        inOrder.verify(reactionCacheService).deleteReactionKeys(1);
-    }
-
-    @Test
-    void finalFlush_samePendingSetFlushedTwice_shouldPersistIdenticalUpsertData() {
-        var now = Instant.now();
-        var item = new PendingReaction("ADD", "arg1", 10, "LIKE", now);
-        var profile = UserProfileDocument.builder().userId(10).firstName("A").build();
-        var embed = UserEmbed.builder().userId(10).firstName("A").build();
-
-        when(reactionCacheService.getPendingItems(1)).thenReturn(List.of(item));
-        when(userProfileRepository.findByUserIdIn(any())).thenReturn(List.of(profile));
-        when(documentMapper.toUserEmbed(profile)).thenReturn(embed);
-
-        processor.finalFlush(1);
-        processor.finalFlush(1);
-
-        var captor = ArgumentCaptor.forClass(List.class);
-        verify(reactionService, times(2)).bulkSave(captor.capture());
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<DebateReactionDocument>> typedCaptor =
-                (ArgumentCaptor<List<DebateReactionDocument>>) (ArgumentCaptor<?>) captor;
-        var batches = typedCaptor.getAllValues();
-        assertThat(batches).hasSize(2);
-        var first = batches.get(0);
-        var second = batches.get(1);
-        assertThat(second).hasSameSizeAs(first);
-        for (int i = 0; i < first.size(); i++) {
-            assertThat(second.get(i).getArgumentId()).isEqualTo(first.get(i).getArgumentId());
-            assertThat(second.get(i).getUser().getUserId()).isEqualTo(first.get(i).getUser().getUserId());
-            assertThat(second.get(i).getType()).isEqualTo(first.get(i).getType());
-            assertThat(second.get(i).getCreatedAt()).isEqualTo(first.get(i).getCreatedAt());
-        }
-        verify(reactionCacheService, times(2)).clearPending(1, 1);
-        verify(reactionCacheService, times(2)).deleteReactionKeys(1);
+        verify(reactionRepository, never()).findReactionRowsByDebate(anyInt());
+        verifyNoInteractions(reactionService);
     }
 }

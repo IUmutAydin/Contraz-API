@@ -1,6 +1,5 @@
 package com.founder.debateservice.service.redis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateservice.config.RedisProperties;
 import com.founder.debateservice.document.debate.ReactionType;
 import com.founder.debateservice.dto.request.debate.ReactionRequest;
@@ -8,7 +7,9 @@ import com.founder.debateservice.dto.response.debate.ReactionResponse;
 import com.founder.debateservice.dto.response.debate.ReactionResponse.UserInfo;
 import com.founder.debateservice.exception.error.reaction.ReactionException;
 import com.founder.debateservice.exception.handler.BusinessErrorCodes;
-import com.founder.debateservice.service.sync.reaction.PendingReaction;
+import com.founder.debateservice.service.sync.reaction.ReactionKey;
+import com.founder.debateservice.service.sync.reaction.ReactionState;
+import com.founder.debateservice.service.sync.reaction.StateEntry;
 import com.founder.debateservice.websocket.dto.ReactionSnapshot;
 import com.founder.debateservice.websocket.publisher.WsPublisher;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +18,6 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,74 +29,79 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ReactionCacheService {
 
-    private static final String COUNTS_KEY_PREFIX = "debate:reactions:";
-    private static final String USER_KEY_PREFIX = "debate:reaction:user:";
-    private static final String PENDING_KEY_PREFIX = "debate:reactions:pending:";
-    private static final String USERS_KEY_PREFIX = "debate:reaction:users:";
+    public static final String STATE_KEY_PREFIX = "debate:reaction:state:";
+    public static final String COUNTS_KEY_PREFIX = "debate:reactions:";
+    public static final String SEALED_KEY_PREFIX = "debate:reactions:sealed:";
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
-    private final ObjectMapper objectMapper;
     private final RedisScript<Long> addReactionScript;
     private final RedisScript<Long> updateReactionScript;
     private final RedisScript<Long> deleteReactionScript;
     private final WsPublisher wsPublisher;
 
     public ReactionResponse addReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
-        String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
+        String stateKey = STATE_KEY_PREFIX + debateId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
-        String usersKey = USERS_KEY_PREFIX + debateId;
+        String sealedKey = SEALED_KEY_PREFIX + debateId;
         String type = request.type().name();
         long ttl = redisProperties.getDebateTtlSeconds();
-
-        var pending = new PendingReaction("ADD", argumentId, userId, type, Instant.now());
-        pushPending(debateId, pending, Duration.ofSeconds(ttl));
+        Instant now = Instant.now();
 
         Long result = redisTemplate.execute(addReactionScript,
-                List.of(userHashKey, countsKey, usersKey),
-                argumentId, type, String.valueOf(ttl), userId.toString());
+                List.of(stateKey, countsKey, sealedKey),
+                argumentId, type, userId.toString(), String.valueOf(now.toEpochMilli()), String.valueOf(ttl));
         if (result == null || result == 0) {
             throw new ReactionException(BusinessErrorCodes.REACTION_ALREADY_EXISTS);
+        }
+        if (result == -1) {
+            log.warn("Reaction write rejected: debate sealed, debateId={} argId={} userId={}", debateId, argumentId, userId);
+            return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, now);
         }
 
         log.debug("Added reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, type);
         publishReactionSnapshot(debateId, argumentId, type);
-        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, pending.createdAt());
+        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, now);
     }
 
     public ReactionResponse updateReaction(Integer debateId, String argumentId, Integer userId, ReactionRequest request) {
-        String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
+        String stateKey = STATE_KEY_PREFIX + debateId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
+        String sealedKey = SEALED_KEY_PREFIX + debateId;
         String newType = request.type().name();
         long ttl = redisProperties.getDebateTtlSeconds();
 
-        var pending = new PendingReaction("UPDATE", argumentId, userId, newType, Instant.now());
-        pushPending(debateId, pending, Duration.ofSeconds(ttl));
-
         Long result = redisTemplate.execute(updateReactionScript,
-                List.of(userHashKey, countsKey), argumentId, newType, String.valueOf(ttl));
+                List.of(stateKey, countsKey, sealedKey),
+                argumentId, newType, userId.toString(), String.valueOf(ttl));
         if (result == null || result == 0) {
             throw new ReactionException(BusinessErrorCodes.REACTION_NOT_FOUND);
+        }
+        if (result == -1) {
+            log.warn("Reaction write rejected: debate sealed, debateId={} argId={} userId={}", debateId, argumentId, userId);
+            return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, Instant.now());
         }
 
         log.debug("Updated reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, newType);
         publishReactionSnapshot(debateId, argumentId, newType);
-        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, pending.createdAt());
+        return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, Instant.now());
     }
 
     public void deleteReaction(Integer debateId, String argumentId, Integer userId) {
-        String userHashKey = USER_KEY_PREFIX + debateId + ":" + userId;
+        String stateKey = STATE_KEY_PREFIX + debateId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
-        String usersKey = USERS_KEY_PREFIX + debateId;
+        String sealedKey = SEALED_KEY_PREFIX + debateId;
         long ttl = redisProperties.getDebateTtlSeconds();
 
-        var pending = new PendingReaction("DELETE", argumentId, userId, null, Instant.now());
-        pushPending(debateId, pending, Duration.ofSeconds(ttl));
-
         Long result = redisTemplate.execute(deleteReactionScript,
-                List.of(userHashKey, countsKey, usersKey), argumentId, userId.toString(), String.valueOf(ttl));
+                List.of(stateKey, countsKey, sealedKey),
+                argumentId, userId.toString(), String.valueOf(ttl));
         if (result == null || result == 0) {
             throw new ReactionException(BusinessErrorCodes.REACTION_NOT_FOUND);
+        }
+        if (result == -1) {
+            log.warn("Reaction write rejected: debate sealed, debateId={} argId={} userId={}", debateId, argumentId, userId);
+            return;
         }
 
         log.debug("Deleted reaction debateId={} argId={} userId={}", debateId, argumentId, userId);
@@ -128,52 +133,43 @@ public class ReactionCacheService {
         return result;
     }
 
-    public List<PendingReaction> getPendingItems(Integer debateId) {
-        List<Object> raw = redisTemplate.opsForList().range(PENDING_KEY_PREFIX + debateId, 0, -1);
-        if (raw == null || raw.isEmpty()) return List.of();
+    public ReactionState getReactionState(Integer debateId) {
+        Map<Object, Object> entries = redisTemplate.opsForHash().entries(STATE_KEY_PREFIX + debateId);
+        if (entries.isEmpty()) return new ReactionState(Map.of(), 0);
 
-        var items = new ArrayList<PendingReaction>();
-        for (var item : raw) {
+        Map<ReactionKey, StateEntry> state = new LinkedHashMap<>();
+        int skippedCount = 0;
+        for (var entry : entries.entrySet()) {
+            String field = entry.getKey().toString();
+            String value = entry.getValue().toString();
+            int fieldSep = field.indexOf(':');
+            int valueSep = value.indexOf('|');
+            if (fieldSep <= 0 || valueSep <= 0) {
+                skippedCount++;
+                log.warn("Skipping malformed reaction state entry for debateId={} field={}", debateId, field);
+                continue;
+            }
             try {
-                items.add(objectMapper.readValue(item.toString(), PendingReaction.class));
-            } catch (Exception e) {
-                log.error("Failed to deserialize pending reaction for debateId={}", debateId, e);
+                var key = new ReactionKey(
+                        field.substring(0, fieldSep),
+                        Integer.valueOf(field.substring(fieldSep + 1)));
+                var stateEntry = new StateEntry(
+                        value.substring(0, valueSep),
+                        Instant.ofEpochMilli(Long.parseLong(value.substring(valueSep + 1))));
+                state.put(key, stateEntry);
+            } catch (NumberFormatException e) {
+                skippedCount++;
+                log.warn("Skipping unparseable reaction state entry for debateId={} field={}", debateId, field);
             }
         }
-        return items;
-    }
-
-    public void clearPending(Integer debateId, long count) {
-        if (count <= 0) return;
-        redisTemplate.opsForList().trim(PENDING_KEY_PREFIX + debateId, count, -1);
+        return new ReactionState(state, skippedCount);
     }
 
     public void deleteReactionKeys(Integer debateId) {
-        var keys = new ArrayList<String>();
-        keys.add(COUNTS_KEY_PREFIX + debateId);
-        keys.add(PENDING_KEY_PREFIX + debateId);
-        keys.add(USERS_KEY_PREFIX + debateId);
-
-        var userIds = redisTemplate.opsForSet().members(USERS_KEY_PREFIX + debateId);
-        if (userIds != null) {
-            for (Object uid : userIds) {
-                keys.add(USER_KEY_PREFIX + debateId + ":" + uid);
-            }
-        }
-        redisTemplate.delete(keys);
-        log.info("Deleted all reaction Redis keys for debateId={}", debateId);
-    }
-
-    private void pushPending(Integer debateId, PendingReaction pending, Duration ttl) {
-        String key = PENDING_KEY_PREFIX + debateId;
-        String json;
-        try {
-            json = objectMapper.writeValueAsString(pending);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to serialize pending reaction for debateId=" + debateId, e);
-        }
-        redisTemplate.opsForList().rightPush(key, json);
-        redisTemplate.expire(key, ttl);
+        redisTemplate.delete(List.of(
+                STATE_KEY_PREFIX + debateId,
+                COUNTS_KEY_PREFIX + debateId));
+        log.info("Deleted reaction state and count keys for debateId={} (sealed key kept as no-op guard)", debateId);
     }
 
     private void publishReactionSnapshot(Integer debateId, String argumentId, String userReaction) {

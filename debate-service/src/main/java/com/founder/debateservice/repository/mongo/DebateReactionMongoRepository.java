@@ -1,7 +1,9 @@
 package com.founder.debateservice.repository.mongo;
 
 import com.founder.debateservice.document.debate.DebateReactionDocument;
-import com.founder.debateservice.service.sync.reaction.PendingReaction;
+import com.founder.debateservice.service.sync.reaction.DebateReactionRow;
+import com.founder.debateservice.service.sync.reaction.ReactionKey;
+import com.founder.debateservice.service.sync.reaction.TypeChange;
 import lombok.RequiredArgsConstructor;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
@@ -14,6 +16,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +66,23 @@ public class DebateReactionMongoRepository {
         return counts;
     }
 
+    public List<DebateReactionRow> findReactionRowsByDebate(Integer debateId) {
+        var query = Query.query(Criteria.where("session.debateId").is(debateId));
+        query.fields().include("argumentId").include("user.userId").include("type");
+        var docs = mongoTemplate.find(query, Document.class,
+                mongoTemplate.getCollectionName(DebateReactionDocument.class));
+
+        var rows = new ArrayList<DebateReactionRow>();
+        for (var doc : docs) {
+            var user = doc.get("user", Document.class);
+            rows.add(new DebateReactionRow(
+                    doc.getString("argumentId"),
+                    user == null ? null : user.getInteger("userId"),
+                    doc.getString("type")));
+        }
+        return rows;
+    }
+
     public void bulkUpsert(List<DebateReactionDocument> documents) {
         if (documents == null || documents.isEmpty()) return;
         var ops = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, DebateReactionDocument.class);
@@ -75,25 +95,25 @@ public class DebateReactionMongoRepository {
         ops.execute();
     }
 
-    public void bulkUpdateType(Integer debateId, List<PendingReaction> updates) {
-        if (updates == null || updates.isEmpty()) return;
+    public void bulkUpdateType(Integer debateId, List<TypeChange> changes) {
+        if (changes == null || changes.isEmpty()) return;
         var ops = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, DebateReactionDocument.class);
-        for (var u : updates) {
+        for (var change : changes) {
             var query = Query.query(Criteria.where("session.debateId").is(debateId)
-                    .and("argumentId").is(u.argumentId())
-                    .and("user.userId").is(u.userId()));
-            ops.updateOne(query, new Update().set("type", u.type()));
+                    .and("argumentId").is(change.key().argumentId())
+                    .and("user.userId").is(change.key().userId()));
+            ops.updateOne(query, new Update().set("type", change.newType()));
         }
         ops.execute();
     }
 
-    public void bulkDelete(Integer debateId, List<PendingReaction> deletes) {
+    public void bulkDelete(Integer debateId, List<ReactionKey> deletes) {
         if (deletes == null || deletes.isEmpty()) return;
         var ops = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, DebateReactionDocument.class);
-        for (var d : deletes) {
+        for (var key : deletes) {
             var query = Query.query(Criteria.where("session.debateId").is(debateId)
-                    .and("argumentId").is(d.argumentId())
-                    .and("user.userId").is(d.userId()));
+                    .and("argumentId").is(key.argumentId())
+                    .and("user.userId").is(key.userId()));
             ops.remove(query);
         }
         ops.execute();

@@ -4,7 +4,8 @@ import com.founder.debateservice.document.debate.DebateReactionDocument;
 import com.founder.debateservice.dto.response.debate.ReactionResponse;
 import com.founder.debateservice.mapper.document.DocumentMapper;
 import com.founder.debateservice.repository.mongo.DebateReactionMongoRepository;
-import com.founder.debateservice.service.sync.reaction.PendingReaction;
+import com.founder.debateservice.service.sync.reaction.ReactionKey;
+import com.founder.debateservice.service.sync.reaction.TypeChange;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -41,11 +42,11 @@ public class ReactionService {
         repository.bulkUpsert(documents);
     }
 
-    public void bulkUpdateType(Integer debateId, List<PendingReaction> updates) {
-        repository.bulkUpdateType(debateId, updates);
+    public void bulkUpdateType(Integer debateId, List<TypeChange> changes) {
+        repository.bulkUpdateType(debateId, changes);
     }
 
-    public void bulkDelete(Integer debateId, List<PendingReaction> deletes) {
+    public void bulkDelete(Integer debateId, List<ReactionKey> deletes) {
         repository.bulkDelete(debateId, deletes);
     }
 }

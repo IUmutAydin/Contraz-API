@@ -1,41 +1,38 @@
 package com.founder.debateservice.unit.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.founder.debateservice.config.RedisProperties;
 import com.founder.debateservice.document.debate.ReactionType;
 import com.founder.debateservice.dto.request.debate.ReactionRequest;
 import com.founder.debateservice.exception.error.reaction.ReactionException;
 import com.founder.debateservice.service.redis.ReactionCacheService;
-import com.founder.debateservice.service.sync.reaction.PendingReaction;
+import com.founder.debateservice.service.sync.reaction.ReactionKey;
+import com.founder.debateservice.service.sync.reaction.StateEntry;
 import com.founder.debateservice.websocket.dto.ReactionSnapshot;
 import com.founder.debateservice.websocket.publisher.WsPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.data.redis.core.HashOperations;
-import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.script.RedisScript;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -49,45 +46,44 @@ class ReactionCacheServiceTest {
 
     @Mock private RedisTemplate<String, Object> redisTemplate;
     @Mock private RedisProperties redisProperties;
-    @Mock private ObjectMapper objectMapper;
     @Mock private RedisScript<Long> addReactionScript;
     @Mock private RedisScript<Long> updateReactionScript;
     @Mock private RedisScript<Long> deleteReactionScript;
     @Mock private WsPublisher wsPublisher;
     @Mock private HashOperations<String, Object, Object> hashOps;
-    @Mock private SetOperations<String, Object> setOps;
-    @Mock private ListOperations<String, Object> listOps;
 
     private ReactionCacheService service;
 
     private static final int DEBATE_ID = 1;
-    private static final String ARG_ID = "arg-123";
+    private static final String ARG_ID = "550e8400-e29b-41d4-a716-446655440000";
     private static final int USER_ID = 42;
+    private static final String STATE_KEY = "debate:reaction:state:1";
+    private static final String COUNTS_KEY = "debate:reactions:1";
+    private static final String SEALED_KEY = "debate:reactions:sealed:1";
 
     @BeforeEach
-    void setUp() throws Exception {
-        service = new ReactionCacheService(redisTemplate, redisProperties, objectMapper,
+    void setUp() {
+        service = new ReactionCacheService(redisTemplate, redisProperties,
                 addReactionScript, updateReactionScript, deleteReactionScript, wsPublisher);
 
         lenient().when(redisProperties.getDebateTtlSeconds()).thenReturn(7200L);
         lenient().when(redisTemplate.opsForHash()).thenReturn(hashOps);
-        lenient().when(redisTemplate.opsForSet()).thenReturn(setOps);
-        lenient().when(redisTemplate.opsForList()).thenReturn(listOps);
-        lenient().when(redisTemplate.expire(anyString(), any(Duration.class))).thenReturn(true);
-        lenient().when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{}");
-        lenient().when(redisTemplate.execute(any(RedisScript.class), anyList(), any())).thenReturn(null);
+        lenient().when(hashOps.multiGet(anyString(), anyList())).thenReturn(List.of());
     }
 
     private ReactionRequest fireRequest() {
         return new ReactionRequest(ReactionType.FIRE);
     }
 
+    private ReactionRequest heartRequest() {
+        return new ReactionRequest(ReactionType.HEART);
+    }
+
     @Test
-    void addReaction_success_firstPush_shouldExecuteLuaAndExpirePendingOnce() throws Exception {
-        when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"ADD\"}");
-        when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
-        when(redisTemplate.execute(eq(addReactionScript), anyList(),
-                anyString(), anyString(), anyString(), anyString())).thenReturn(1L);
+    void addReaction_success_shouldExecuteLuaOnReactionKeysAndPublishSnapshot() {
+        when(redisTemplate.execute(eq(addReactionScript),
+                eq(List.of(STATE_KEY, COUNTS_KEY, SEALED_KEY)),
+                eq(ARG_ID), eq("FIRE"), eq("42"), anyString(), eq("7200"))).thenReturn(1L);
 
         var result = service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest());
 
@@ -97,92 +93,193 @@ class ReactionCacheServiceTest {
         assertThat(result.user().firstName()).isNull();
         assertThat(result.createdAt()).isNotNull();
 
-        verify(redisTemplate).execute(eq(addReactionScript), anyList(),
-                eq(ARG_ID), eq("FIRE"), eq("7200"), eq("42"));
-        verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"ADD\"}"));
-        verify(redisTemplate).expire(eq("debate:reactions:pending:1"), eq(Duration.ofSeconds(7200L)));
-        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
+        var captor = ArgumentCaptor.forClass(ReactionSnapshot.class);
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), captor.capture());
+        assertThat(captor.getValue().argumentId()).isEqualTo(ARG_ID);
+        assertThat(captor.getValue().userReaction()).isEqualTo("FIRE");
     }
 
     @Test
-    void addReaction_duplicate_shouldThrowDuplicateReaction() throws Exception {
-        when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"ADD\"}");
-        when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
+    void addReaction_success_shouldPublishGroupedCounts() {
         when(redisTemplate.execute(eq(addReactionScript), anyList(),
-                anyString(), anyString(), anyString(), anyString())).thenReturn(0L);
+                anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(1L);
+        List<Object> values = new ArrayList<>(
+                Collections.nCopies(ReactionType.values().length, null));
+        values.set(0, 3);
+        when(hashOps.multiGet(eq(COUNTS_KEY), anyList())).thenReturn(values);
+
+        service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest());
+
+        var captor = ArgumentCaptor.forClass(ReactionSnapshot.class);
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), captor.capture());
+        assertThat(captor.getValue().reactionCounts()).containsEntry("FIRE", 3);
+    }
+
+    @Test
+    void addReaction_duplicate_shouldThrowAlreadyExistsAndNotPublish() {
+        when(redisTemplate.execute(eq(addReactionScript), anyList(),
+                anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(0L);
+
+        assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
+                .isInstanceOf(ReactionException.class);
+
+        verify(wsPublisher, never()).publishToDebate(any(), anyString(), any());
+    }
+
+    @Test
+    void addReaction_sealed_shouldSilentlyReturnResponseWithoutPublish() {
+        when(redisTemplate.execute(eq(addReactionScript), anyList(),
+                anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(-1L);
+
+        var result = service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest());
+
+        assertThat(result.argumentId()).isEqualTo(ARG_ID);
+        assertThat(result.type()).isEqualTo("FIRE");
+        assertThat(result.user().userId()).isEqualTo(USER_ID);
+        verify(wsPublisher, never()).publishToDebate(any(), anyString(), any());
+    }
+
+    @Test
+    void addReaction_nullLuaResult_shouldThrowAlreadyExists() {
+        when(redisTemplate.execute(eq(addReactionScript), anyList(),
+                anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(null);
 
         assertThatThrownBy(() -> service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
                 .isInstanceOf(ReactionException.class);
     }
 
     @Test
-    void addReaction_pendingSecondPush_shouldNotExpireAgain() throws Exception {
-        when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"ADD\"}");
-        when(listOps.size("debate:reactions:pending:1")).thenReturn(2L);
-        when(redisTemplate.execute(eq(addReactionScript), anyList(),
-                anyString(), anyString(), anyString(), anyString())).thenReturn(1L);
+    void updateReaction_success_shouldExecuteLuaAndPublishNewType() {
+        when(redisTemplate.execute(eq(updateReactionScript),
+                eq(List.of(STATE_KEY, COUNTS_KEY, SEALED_KEY)),
+                eq(ARG_ID), eq("HEART"), eq("42"), eq("7200"))).thenReturn(1L);
 
-        var result = service.addReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest());
+        var result = service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, heartRequest());
 
-        assertThat(result.argumentId()).isEqualTo(ARG_ID);
-        assertThat(result.type()).isEqualTo("FIRE");
-
-        verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"ADD\"}"));
-        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
-    }
-    @Test
-    void updateReaction_success_shouldExecuteLuaAndPushPending() throws Exception {
-        when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"UPDATE\"}");
-        when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
-        when(redisTemplate.execute(eq(updateReactionScript), anyList(),
-                anyString(), anyString(), anyString())).thenReturn(1L);
-
-        var request = new ReactionRequest(ReactionType.FIRE);
-        var result = service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, request);
-
-        assertThat(result.argumentId()).isEqualTo(ARG_ID);
-        assertThat(result.type()).isEqualTo("FIRE");
+        assertThat(result.type()).isEqualTo("HEART");
         assertThat(result.user().userId()).isEqualTo(USER_ID);
 
-        verify(redisTemplate).execute(eq(updateReactionScript), anyList(), eq(ARG_ID), eq("FIRE"), anyString());
-        verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"UPDATE\"}"));
-        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
+        var captor = ArgumentCaptor.forClass(ReactionSnapshot.class);
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), captor.capture());
+        assertThat(captor.getValue().userReaction()).isEqualTo("HEART");
     }
 
     @Test
-    void updateReaction_notFound_shouldThrowReactionNotFound() throws Exception {
-        when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"UPDATE\"}");
-        when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
+    void updateReaction_notFound_shouldThrowReactionNotFound() {
         when(redisTemplate.execute(eq(updateReactionScript), anyList(),
-                anyString(), anyString(), anyString())).thenReturn(0L);
+                anyString(), anyString(), anyString(), anyString())).thenReturn(0L);
 
-        assertThatThrownBy(() -> service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, fireRequest()))
+        assertThatThrownBy(() -> service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, heartRequest()))
                 .isInstanceOf(ReactionException.class);
+
+        verify(wsPublisher, never()).publishToDebate(any(), anyString(), any());
     }
 
     @Test
-    void deleteReaction_success_shouldExecuteLuaAndPushPending() throws Exception {
-        when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"DELETE\"}");
-        when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
-        when(redisTemplate.execute(eq(deleteReactionScript), anyList(),
-                anyString(), anyString(), anyString())).thenReturn(1L);
+    void updateReaction_sealed_shouldSilentlyReturnResponseWithoutPublish() {
+        when(redisTemplate.execute(eq(updateReactionScript), anyList(),
+                anyString(), anyString(), anyString(), anyString())).thenReturn(-1L);
+
+        var result = service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, heartRequest());
+
+        assertThat(result.argumentId()).isEqualTo(ARG_ID);
+        assertThat(result.type()).isEqualTo("HEART");
+        assertThat(result.user().userId()).isEqualTo(USER_ID);
+        verify(wsPublisher, never()).publishToDebate(any(), anyString(), any());
+    }
+
+    @Test
+    void deleteReaction_success_shouldExecuteLuaAndPublishNullUserReaction() {
+        when(redisTemplate.execute(eq(deleteReactionScript),
+                eq(List.of(STATE_KEY, COUNTS_KEY, SEALED_KEY)),
+                eq(ARG_ID), eq("42"), eq("7200"))).thenReturn(1L);
 
         service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
 
-        verify(redisTemplate).execute(eq(deleteReactionScript), anyList(), eq(ARG_ID), eq("42"), anyString());
-        verify(listOps).rightPush(eq("debate:reactions:pending:1"), eq("{\"op\":\"DELETE\"}"));
-        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), any(ReactionSnapshot.class));
+        var captor = ArgumentCaptor.forClass(ReactionSnapshot.class);
+        verify(wsPublisher).publishToDebate(eq(DEBATE_ID), eq("REACTION_UPDATED"), captor.capture());
+        assertThat(captor.getValue().argumentId()).isEqualTo(ARG_ID);
+        assertThat(captor.getValue().userReaction()).isNull();
     }
 
     @Test
-    void deleteReaction_notFound_shouldThrowReactionNotFound() throws Exception {
-        when(objectMapper.writeValueAsString(any(PendingReaction.class))).thenReturn("{\"op\":\"DELETE\"}");
-        when(listOps.size("debate:reactions:pending:1")).thenReturn(1L);
+    void deleteReaction_notFound_shouldThrowReactionNotFound() {
         when(redisTemplate.execute(eq(deleteReactionScript), anyList(),
                 anyString(), anyString(), anyString())).thenReturn(0L);
 
         assertThatThrownBy(() -> service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID))
                 .isInstanceOf(ReactionException.class);
+
+        verify(wsPublisher, never()).publishToDebate(any(), anyString(), any());
+    }
+
+    @Test
+    void deleteReaction_sealed_shouldSilentlyReturnWithoutPublish() {
+        when(redisTemplate.execute(eq(deleteReactionScript), anyList(),
+                anyString(), anyString(), anyString())).thenReturn(-1L);
+
+        service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
+
+        verify(wsPublisher, never()).publishToDebate(any(), anyString(), any());
+    }
+
+    @Test
+    void getReactionState_validEntries_shouldParseKeysTypesAndTimestamps() {
+        var first = Instant.ofEpochMilli(1730000000000L);
+        var second = Instant.ofEpochMilli(1730000001000L);
+        Map<Object, Object> raw = new LinkedHashMap<>();
+        raw.put("arg1:10", "FIRE|" + first.toEpochMilli());
+        raw.put("arg2:20", "HEART|" + second.toEpochMilli());
+        when(hashOps.entries(STATE_KEY)).thenReturn(raw);
+
+        var state = service.getReactionState(DEBATE_ID);
+
+        assertThat(state.skippedCount()).isZero();
+        assertThat(state.entries()).hasSize(2);
+        assertThat(state.entries().get(new ReactionKey("arg1", 10)))
+                .isEqualTo(new StateEntry("FIRE", first));
+        assertThat(state.entries().get(new ReactionKey("arg2", 20)))
+                .isEqualTo(new StateEntry("HEART", second));
+    }
+
+    @Test
+    void getReactionState_emptyHash_shouldReturnEmptyState() {
+        when(hashOps.entries(STATE_KEY)).thenReturn(Map.of());
+
+        var state = service.getReactionState(DEBATE_ID);
+
+        assertThat(state.entries()).isEmpty();
+        assertThat(state.skippedCount()).isZero();
+    }
+
+    @Test
+    void getReactionState_malformedEntries_shouldSkipAndCountThem() {
+        Map<Object, Object> raw = new LinkedHashMap<>();
+        raw.put("noSeparator", "FIRE|1730000000000");
+        raw.put("arg1:notANumber", "FIRE|1730000000000");
+        raw.put("arg2:20", "FIREWithoutTimestamp");
+        raw.put("arg3:30", "FIRE|notALong");
+        raw.put("arg4:40", "HEART|1730000000000");
+        when(hashOps.entries(STATE_KEY)).thenReturn(raw);
+
+        var state = service.getReactionState(DEBATE_ID);
+
+        assertThat(state.skippedCount()).isEqualTo(4);
+        assertThat(state.entries()).containsOnlyKeys(new ReactionKey("arg4", 40));
+    }
+
+    @Test
+    void deleteReactionKeys_shouldDeleteStateAndCountsButKeepSeal() {
+        service.deleteReactionKeys(DEBATE_ID);
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        ArgumentCaptor<Collection<String>> captor =
+                ArgumentCaptor.forClass((Class) Collection.class);
+        verify(redisTemplate).delete(captor.capture());
+
+        assertThat(captor.getValue())
+                .containsExactly(STATE_KEY, COUNTS_KEY)
+                .doesNotContain(SEALED_KEY);
     }
 
     @Test
@@ -233,58 +330,5 @@ class ReactionCacheServiceTest {
 
         assertThat(result).containsOnlyKeys("arg2");
         assertThat(result.get("arg2")).containsEntry("FIRE", 4);
-    }
-
-    @Test
-    void getPendingItems_success_shouldDeserialize() throws Exception {
-        var pending = new PendingReaction("ADD", ARG_ID, USER_ID, "FIRE", Instant.now());
-        when(listOps.range("debate:reactions:pending:1", 0, -1)).thenReturn(List.of("{\"operation\":\"ADD\"}"));
-        when(objectMapper.readValue("{\"operation\":\"ADD\"}", PendingReaction.class)).thenReturn(pending);
-
-        var result = service.getPendingItems(DEBATE_ID);
-
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).operation()).isEqualTo("ADD");
-        assertThat(result.get(0).argumentId()).isEqualTo(ARG_ID);
-    }
-
-    @Test
-    void getPendingItems_deserializeError_shouldSkipAndContinue() throws Exception {
-        var pending = new PendingReaction("UPDATE", ARG_ID, USER_ID, "HEART", Instant.now());
-        when(listOps.range("debate:reactions:pending:1", 0, -1))
-                .thenReturn(List.of("bad-json", "{\"operation\":\"UPDATE\"}"));
-        when(objectMapper.readValue("bad-json", PendingReaction.class))
-                .thenThrow(new RuntimeException("parse error"));
-        when(objectMapper.readValue("{\"operation\":\"UPDATE\"}", PendingReaction.class))
-                .thenReturn(pending);
-
-        var result = service.getPendingItems(DEBATE_ID);
-
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).operation()).isEqualTo("UPDATE");
-    }
-
-    @Test
-    void clearPending_positiveCount_shouldTrim() {
-        service.clearPending(DEBATE_ID, 5);
-
-        verify(listOps).trim("debate:reactions:pending:1", 5, -1);
-    }
-
-    @Test
-    void clearPending_zeroOrNegative_shouldDoNothing() {
-        service.clearPending(DEBATE_ID, 0);
-
-        verify(listOps, never()).trim(anyString(), anyLong(), anyLong());
-    }
-
-    @Test
-    void deleteReactionKeys_shouldBatchDeleteAllKeysAndUserHashes() {
-        when(setOps.members("debate:reaction:users:1"))
-                .thenReturn(Set.of((Object) "42", (Object) "99"));
-
-        service.deleteReactionKeys(DEBATE_ID);
-
-        verify(redisTemplate).delete(anyCollection());
     }
 }

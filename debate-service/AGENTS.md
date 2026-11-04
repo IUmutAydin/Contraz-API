@@ -109,7 +109,7 @@ com.founder.debateservice/
 │   │   ├── PresenceService         ← Heartbeat + scheduled stale cleanup
 │   │   └── cache/                  ← CachedLiveDebate, CachedParticipant, CachedUserProfile (@Builder records)
 │   └── sync/
-│       ├── reaction/               ← PendingReaction, ReactionSyncProcessor (event-driven final flush)
+│       ├── reaction/               ← ReactionKey, StateEntry, DebateReactionRow, TypeChange, ReactionState, ReactionSyncProcessor (SEAL + Redis-truth reconciliation final flush)
 │       ├── user/                   ← UserProfileSyncService (Kafka → MongoDB + Redis)
 │       └── social/                 ← SocialRelationSyncService (Kafka → MongoDB)
 ├── util/
@@ -154,8 +154,8 @@ DebateStartedEvent (enriched) → Debezium → Kafka → DebateCacheConsumer
 ### Reaction Sync Pattern
 
 ```
-LIVE: addReaction/updateReaction/deleteReaction → ReactionCacheService (Lua atomic) → Redis + pending queue
-COMPLETED/DEPLETED/CANCELLED: ReactionFlushConsumer → finalFlush() → MongoDB bulk writes → Redis key cleanup
+LIVE: addReaction/updateReaction/deleteReaction → ReactionCacheService (Lua atomic) → reaction state + counts hash
+COMPLETED/DEPLETED/CANCELLED: ReactionFlushConsumer → finalFlush() → SEAL (sealed key) → Redis truth ↔ MongoDB reconciliation → key cleanup
 ```
 
 ---
@@ -209,9 +209,8 @@ Debate oluşturma ayarlarında nullable `clubId` bulunur. `CLUB` visibility içi
 | `presence:user:{uid}` | Hash | 60s | Heartbeat |
 | `presence:online` | Set | 60s | Online user set |
 | `debate:reactions:{id}` | Hash | 2h | Grouped counts (field: {argId}:{type}) |
-| `debate:reaction:user:{id}:{uid}` | Hash | 2h | Duplicate check (argId → type) |
-| `debate:reaction:users:{id}` | Set | 2h | Cleanup index |
-| `debate:reactions:pending:{id}` | List | 2h | MongoDB flush queue |
+| `debate:reaction:state:{id}` | Hash | 2h | Reaction state (field: {argId}:{uid} → `{type}\|{epochMillis}`) |
+| `debate:reactions:sealed:{id}` | String | flush TTL | Flush SEAL, flush sırasında reaction yazımlarını kapatır |
 | `debate:deplete:{id}` | String | 300s | Moderator absence depletion timer |
 | `ratelimit:{key}:{route}` | String | configurable | Rate limit counter |
 
@@ -289,7 +288,7 @@ Club erişimi ile debate detay erişimi ayrıdır: Club profili ve genel debate 
 | Phase 12 — File Cleanup | Debate file chain removed, profile-picture event bridge to user-service | ✅ |
 | Phase 13 — Club Scope | Local Club/Membership projection, CLUB visibility, membership-aware join, lifecycle recipient merge, minimal read-model snapshot | ✅ |
 
-**833 test** — 0 failure, 0 error
+**1123 test (879 unit + 244 IT)** — 0 failure, 0 error
 
 ---
 
