@@ -74,7 +74,7 @@ public class VoiceService {
     private void ensureRoom(Integer debateId) {
         var settings = findRoomSettings(debateId)
                 .orElseThrow(() -> new DebateException(BusinessErrorCodes.DEBATE_NOT_FOUND));
-        roomService.createRoom(debateId, settings.maxParticipants(), settings.metadata());
+        roomService.createRoom(debateId, settings.maxParticipants() + 1, settings.metadata());
     }
 
     @Transactional
@@ -92,9 +92,8 @@ public class VoiceService {
 
         if (!isModeratorRole(target)) {
             var snapshot = roomService.listSpeakers(debateId);
-            if (!snapshot.isGranted(targetUserId)
-                    && snapshot.activeSpeakerCount() >= properties.getMaxSpeakers()) {
-                throw new VoiceException(BusinessErrorCodes.VOICE_SPEAKER_CAPACITY_REACHED);
+            if (!snapshot.isGranted(targetUserId)) {
+                requireAdditionalCapacity(snapshot, 1);
             }
         }
 
@@ -171,7 +170,7 @@ public class VoiceService {
             return;
         }
 
-        requireSpeakerCapacity(debateId, grantTargets.size());
+        requireAbsoluteCapacity(grantTargets.size());
 
         for (Integer uid : grantTargets) {
             voiceStateService.updateMic(debateId, uid, true, moderatorId);
@@ -230,7 +229,14 @@ public class VoiceService {
             return;
         }
 
-        requireSpeakerCapacity(debateId, grantTargets.size());
+        var snapshot = roomService.listSpeakers(debateId);
+        var newGrantCount = 0;
+        for (Integer uid : grantTargets) {
+            if (!snapshot.isGranted(uid)) {
+                newGrantCount++;
+            }
+        }
+        requireAdditionalCapacity(snapshot, newGrantCount);
 
         for (Integer uid : grantTargets) {
             voiceStateService.updateMic(debateId, uid, true, moderatorId);
@@ -265,9 +271,14 @@ public class VoiceService {
         return "CREATOR".equals(participant.getRole()) || "MODERATOR".equals(participant.getRole());
     }
 
-    private void requireSpeakerCapacity(Integer debateId, int targetCount) {
-        var snapshot = roomService.listSpeakers(debateId);
-        if (snapshot.activeSpeakerCount() + targetCount > properties.getMaxSpeakers()) {
+    private void requireAbsoluteCapacity(int requestedSpeakers) {
+        if (requestedSpeakers > properties.getMaxSpeakers()) {
+            throw new VoiceException(BusinessErrorCodes.VOICE_SPEAKER_CAPACITY_REACHED);
+        }
+    }
+
+    private void requireAdditionalCapacity(VoiceSpeakerSnapshot snapshot, int additionalSpeakers) {
+        if (snapshot.activeSpeakerCount() + additionalSpeakers > properties.getMaxSpeakers()) {
             throw new VoiceException(BusinessErrorCodes.VOICE_SPEAKER_CAPACITY_REACHED);
         }
     }

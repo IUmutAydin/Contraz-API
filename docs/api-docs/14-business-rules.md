@@ -23,6 +23,8 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - `maxParticipants` 2–200 aralığındadır (varsayılan 200) ve odadaki toplam kişiyi — creator, moderatör, debater ve observer dahil — sayar
 - `maxDebaters` FOR + AGAINST kabul debater toplamını sınırlar; 2–20 aralığındadır (varsayılan 20), `ONE_VS_ONE` formatında 2'ye sabitlenir
 - Limit alanları (`maxParticipants`, `maxDebaters`) oluşturma sonrasında değiştirilemez; PUT/PATCH istekleri limit alanı içermez
+- Format değişimi debater limitini forma göre normalize eder: TEAM/FREE_FOR_ALL → `ONE_VS_ONE` geçişinde ACCEPTED debater (OBSERVER hariç) 2'den fazlaysa `407 DEBATE_DEBATER_CAPACITY_REACHED` döner ve hiçbir alan güncellenmez; 2 veya daha azsa `maxDebaters` 2'ye sabitlenir
+- `ONE_VS_ONE` → TEAM/FREE_FOR_ALL geçişinde `maxDebaters` varsayılan 20 olur; format değişmezse limitler korunur ve `maxParticipants` format değişiminden etkilenmez
 
 ## Durum (Debate)
 - DRAFT / SCHEDULED → LIVE (start, CREATOR/MODERATOR)

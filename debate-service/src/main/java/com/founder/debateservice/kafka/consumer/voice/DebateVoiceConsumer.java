@@ -30,7 +30,7 @@ public class DebateVoiceConsumer {
             log.warn("Skipped LiveKit room creation, debate not found: id={}", event.debateId());
             return;
         }
-        roomService.createRoom(event.debateId(), settings.get().maxParticipants(), settings.get().metadata());
+        roomService.createRoom(event.debateId(), settings.get().maxParticipants() + 1, settings.get().metadata());
         log.info("Voice room created for debate id={}", event.debateId());
     }
 

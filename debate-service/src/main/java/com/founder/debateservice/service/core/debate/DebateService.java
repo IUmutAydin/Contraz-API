@@ -37,6 +37,9 @@ import static com.founder.debateservice.exception.handler.BusinessErrorCodes.*;
 @RequiredArgsConstructor
 public class DebateService {
 
+    private static final int ONE_VS_ONE_MAX_DEBATERS = 2;
+    private static final int DEFAULT_MAX_DEBATERS = 20;
+
     private final DebateRepository debateRepository;
     private final DebateParticipantRepository participantRepository;
     private final DebateOutcomeRepository outcomeRepository;
@@ -61,7 +64,7 @@ public class DebateService {
             throw new ClubException(CLUB_SCOPE_INVALID);
         }
         debate.setTags(resolveTags(request.settings().tags()));
-        enforceFormatConstraints(debate);
+        applyFormatDebaterLimit(debate, null);
         debateRepository.save(debate);
 
         var creatorParticipant = DebateParticipant.builder()
@@ -93,10 +96,12 @@ public class DebateService {
                 && (requestedClubId == null || currentClubId.intValue() != requestedClubId.intValue()))) {
             throw new ClubException(CLUB_ID_IMMUTABLE);
         }
+        DebateFormat previousFormat = debate.getFormat();
         debateMapper.updateFromRequest(request.settings(), debate);
         if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
             throw new ClubException(CLUB_SCOPE_INVALID);
         }
+        applyFormatDebaterLimit(debate, previousFormat);
         debate.setTags(resolveTags(request.settings().tags()));
         debateRepository.save(debate);
 
@@ -117,10 +122,12 @@ public class DebateService {
                 throw new ClubException(CLUB_ID_IMMUTABLE);
             }
         }
+        DebateFormat previousFormat = debate.getFormat();
         debateMapper.patchFromRequest(request.settings(), debate);
         if (debate.getVisibility() == DebateVisibility.CLUB && debate.getClub() == null) {
             throw new ClubException(CLUB_SCOPE_INVALID);
         }
+        applyFormatDebaterLimit(debate, previousFormat);
         if (request.settings().tags() != null) {
             debate.setTags(resolveTags(request.settings().tags()));
         }
@@ -268,9 +275,24 @@ public class DebateService {
                         debate, now, recipientUserIds(debate)));
     }
 
-    private void enforceFormatConstraints(Debate debate) {
-        if (debate.getFormat() == DebateFormat.ONE_VS_ONE) {
-            debate.setMaxDebaters(2);
+    private void applyFormatDebaterLimit(Debate debate, DebateFormat previousFormat) {
+        DebateFormat requestedFormat = debate.getFormat();
+        if (requestedFormat == DebateFormat.ONE_VS_ONE) {
+            if (previousFormat == null) {
+                debate.setMaxDebaters(ONE_VS_ONE_MAX_DEBATERS);
+                return;
+            }
+            if (requestedFormat != previousFormat) {
+                if (participantRepository.countAcceptedByDebateIdAndSideNot(
+                        debate.getId(), ParticipantSide.OBSERVER) > ONE_VS_ONE_MAX_DEBATERS) {
+                    throw new DebateException(DEBATE_DEBATER_CAPACITY_REACHED);
+                }
+                debate.setMaxDebaters(ONE_VS_ONE_MAX_DEBATERS);
+            }
+            return;
+        }
+        if (previousFormat == DebateFormat.ONE_VS_ONE) {
+            debate.setMaxDebaters(DEFAULT_MAX_DEBATERS);
         }
     }
 
