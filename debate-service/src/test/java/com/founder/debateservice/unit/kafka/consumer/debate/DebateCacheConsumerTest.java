@@ -58,28 +58,29 @@ class DebateCacheConsumerTest {
     @Test
     void handleDebateStarted_shouldCacheLiveDebateAndCreatorParticipant() {
         var now = Instant.now();
-        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, now, "LIVE", now, List.of());
-        var doc = LiveDebateDocument.builder().id(1).build();
+        var event = new DebateStartedEvent(1, "Test", "ONE_VS_ONE", "PUBLIC", List.of(), 100, now,
+                "LIVE", now, List.of(), null, null, null, 200, 20);
+        var doc = LiveDebateDocument.builder().id(1).maxParticipants(200).maxDebaters(20).build();
         when(cacheMapper.toLiveDebateDocument(event)).thenReturn(doc);
 
         consumer.handleDebateStarted(event);
 
         verify(liveCacheService).cacheLiveDebate(doc);
+        assertThat(doc.getMaxParticipants()).isEqualTo(200);
+        assertThat(doc.getMaxDebaters()).isEqualTo(20);
         verify(participantCacheService).cacheParticipant(1, 100, "OBSERVER", "CREATOR", "ACCEPTED");
         verify(participantCacheService).addParticipantToSet(1, 100);
     }
 
     @Test
-    void handleDebateUpdated_liveStatus_shouldCacheLiveDebate() {
+    void handleDebateUpdated_liveStatus_shouldUpdateLiveDebate() {
         var now = Instant.now();
         var event = new DebateUpdatedEvent(1, "Title", "desc", 100, now, "LIVE", "ONE_VS_ONE", "PUBLIC",
                 "en", 2, null, 60, null, null, false);
-        var doc = LiveDebateDocument.builder().id(1).build();
-        when(cacheMapper.toLiveDebateDocument(event)).thenReturn(doc);
 
         consumer.handleDebateUpdated(event);
 
-        verify(liveCacheService).cacheLiveDebate(doc);
+        verify(liveCacheService).updateLiveDebate(event);
     }
 
     @Test
@@ -89,6 +90,7 @@ class DebateCacheConsumerTest {
 
         consumer.handleDebateUpdated(event);
 
+        verify(liveCacheService, never()).updateLiveDebate(any());
         verify(liveCacheService, never()).cacheLiveDebate(any());
     }
 

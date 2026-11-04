@@ -4,6 +4,7 @@ import com.founder.debateservice.document.redis.LiveDebateDocument;
 import com.founder.debateservice.dto.response.debate.DebateListResponse;
 import com.founder.debateservice.entity.debate.DebateFormat;
 import com.founder.debateservice.entity.debate.DebateVisibility;
+import com.founder.debateservice.event.debate.DebateUpdatedEvent;
 import com.founder.debateservice.mapper.cache.CacheMapper;
 import com.founder.debateservice.repository.redis.LiveDebateQueryRepository;
 import com.founder.debateservice.repository.redis.LiveDebateRedisRepository;
@@ -32,6 +33,17 @@ public class DebateLiveCacheService {
     public void cacheLiveDebate(LiveDebateDocument doc) {
         liveDebateRepository.save(doc);
         log.debug("Cached LIVE debate id={}", doc.getId());
+    }
+
+    public void updateLiveDebate(DebateUpdatedEvent event) {
+        var existing = liveDebateRepository.findById(event.debateId()).orElse(null);
+        if (existing == null) {
+            cacheLiveDebate(cacheMapper.toLiveDebateDocument(event));
+            return;
+        }
+        cacheMapper.updateLiveDebateDocument(event, existing);
+        liveDebateRepository.save(existing);
+        log.debug("Updated live debate cache id={}", event.debateId());
     }
 
     public void updateClubSnapshot(Integer clubId, String title, String bannerRef) {

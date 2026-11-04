@@ -6,8 +6,11 @@ import com.founder.debateservice.dto.response.debate.DebateListResponse;
 import com.founder.debateservice.dto.response.debate.ClubInfo;
 import com.founder.debateservice.event.debate.DebateStartedEvent;
 import com.founder.debateservice.event.debate.DebateUpdatedEvent;
+import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
 import java.time.Instant;
@@ -30,6 +33,9 @@ public interface CacheMapper {
     @Mapping(target = "clubTitle", expression = "java(event.clubTitle())")
     @Mapping(target = "clubBannerRef", expression = "java(event.clubBannerRef())")
     LiveDebateDocument toLiveDebateDocument(DebateUpdatedEvent event);
+
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void updateLiveDebateDocument(DebateUpdatedEvent event, @MappingTarget LiveDebateDocument doc);
 
     @Mapping(target = "id", expression = "java(debateId + \":\" + userId)")
     LiveParticipantDocument toLiveParticipantDocument(Integer debateId, Integer userId, String side, String role, String status);

@@ -42,7 +42,7 @@ class CacheMapperTest {
     void toLiveDebateDocument_fromStartedEvent_shouldKeepOnlyClubCacheSnapshot() {
         var now = Instant.parse("2025-01-01T00:00:00Z");
         var event = new DebateStartedEvent(1, "Test Debate", "ONE_VS_ONE", "CLUB", List.of(), 100,
-                now, "LIVE", now, List.of(), 7, "Club", "banner-7");
+                now, "LIVE", now, List.of(), 7, "Club", "banner-7", null, null);
 
         var result = mapper.toLiveDebateDocument(event);
 
@@ -89,6 +89,80 @@ class CacheMapperTest {
         var result = mapper.toLiveDebateDocument(event);
 
         assertThat(result.getTags()).isNull();
+    }
+
+    @Test
+    void toLiveDebateDocument_fromStartedEvent_shouldMapLimits() {
+        var now = Instant.parse("2025-01-01T00:00:00Z");
+        var event = new DebateStartedEvent(1, "Test Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 100,
+                now, "LIVE", now, List.of(), null, null, null, 200, 20);
+
+        var result = mapper.toLiveDebateDocument(event);
+
+        assertThat(result.getMaxParticipants()).isEqualTo(200);
+        assertThat(result.getMaxDebaters()).isEqualTo(20);
+    }
+
+    @Test
+    void toLiveDebateDocument_fromStartedEvent_withoutLimits_shouldMapNullLimits() {
+        var now = Instant.parse("2025-01-01T00:00:00Z");
+        var event = new DebateStartedEvent(1, "Test Debate", "ONE_VS_ONE", "PUBLIC", List.of(), 100,
+                now, "LIVE", now, List.of());
+
+        var result = mapper.toLiveDebateDocument(event);
+
+        assertThat(result.getMaxParticipants()).isNull();
+        assertThat(result.getMaxDebaters()).isNull();
+    }
+
+    @Test
+    void toLiveDebateDocument_fromUpdatedEvent_shouldMapLimits() {
+        var now = Instant.parse("2025-06-01T12:00:00Z");
+        var event = new DebateUpdatedEvent(2, "Updated Title", "Updated desc", 200, now, "LIVE", "TEAM",
+                "INVITE_ONLY", "en", 50, null, 60, "No rules", List.of("ai"), false,
+                null, null, null, 25);
+
+        var result = mapper.toLiveDebateDocument(event);
+
+        assertThat(result.getMaxParticipants()).isEqualTo(50);
+        assertThat(result.getMaxDebaters()).isEqualTo(25);
+    }
+
+    @Test
+    void updateLiveDebateDocument_withPopulatedLimits_shouldOverwriteValues() {
+        var doc = LiveDebateDocument.builder()
+                .id(1)
+                .title("Old Title")
+                .maxParticipants(200)
+                .maxDebaters(20)
+                .build();
+        var event = new DebateUpdatedEvent(1, "New Title", "desc", 100, Instant.now(), "LIVE",
+                "ONE_VS_ONE", "PUBLIC", "en", 300, null, 60, null, null, false,
+                null, null, null, 30);
+
+        mapper.updateLiveDebateDocument(event, doc);
+
+        assertThat(doc.getMaxParticipants()).isEqualTo(300);
+        assertThat(doc.getMaxDebaters()).isEqualTo(30);
+        assertThat(doc.getTitle()).isEqualTo("New Title");
+    }
+
+    @Test
+    void updateLiveDebateDocument_withNullLimits_shouldPreserveExistingValues() {
+        var doc = LiveDebateDocument.builder()
+                .id(1)
+                .title("Old Title")
+                .maxParticipants(200)
+                .maxDebaters(20)
+                .build();
+        var event = new DebateUpdatedEvent(1, "Old Title", "desc", 100, Instant.now(), "LIVE",
+                "ONE_VS_ONE", "PUBLIC", "en", null, null, 60, null, null, false);
+
+        mapper.updateLiveDebateDocument(event, doc);
+
+        assertThat(doc.getMaxParticipants()).isEqualTo(200);
+        assertThat(doc.getMaxDebaters()).isEqualTo(20);
+        assertThat(doc.getTitle()).isEqualTo("Old Title");
     }
 
     @Test
@@ -149,6 +223,21 @@ class CacheMapperTest {
         assertThat(result.creator().firstName()).isEqualTo("John");
         assertThat(result.creator().lastName()).isEqualTo("Doe");
         assertThat(result.creator().userName()).isEqualTo("johndoe");
+    }
+
+    @Test
+    void toListResponse_shouldMapLimits() {
+        var doc = LiveDebateDocument.builder()
+                .id(5)
+                .title("Mapped Debate")
+                .maxParticipants(150)
+                .maxDebaters(20)
+                .build();
+
+        var result = mapper.toListResponse(doc, null);
+
+        assertThat(result.maxParticipants()).isEqualTo(150);
+        assertThat(result.maxDebaters()).isEqualTo(20);
     }
 
     @Test

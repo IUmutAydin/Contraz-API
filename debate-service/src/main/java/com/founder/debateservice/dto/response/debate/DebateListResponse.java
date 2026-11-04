@@ -21,6 +21,8 @@ public record DebateListResponse(
     @Schema(description = "Timestamp when the debate was created", example = "2026-06-15T10:30:00Z") Instant createdAt,
     @Schema(description = "Number of participants currently in the debate", example = "7") Integer participantCount,
     @Schema(description = "Number of FOR and AGAINST accepted participants, excluding observers", example = "5") Integer sideCount,
+    @Schema(description = "total room participants (incl. observers)", example = "200") Integer maxParticipants,
+    @Schema(description = "FOR + AGAINST debaters", example = "20") Integer maxDebaters,
     @Schema(description = "Minimal club snapshot (id, title, banner) for club-scoped debates") ClubInfo club
 ) {
     @Builder

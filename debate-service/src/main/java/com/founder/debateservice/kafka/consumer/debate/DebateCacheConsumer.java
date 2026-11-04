@@ -58,7 +58,7 @@ public class DebateCacheConsumer {
     @KafkaHandler
     public void handleDebateUpdated(DebateUpdatedEvent event) {
         if ("LIVE".equals(event.status())) {
-            liveCacheService.cacheLiveDebate(cacheMapper.toLiveDebateDocument(event));
+            liveCacheService.updateLiveDebate(event);
         }
         log.info("Refreshed LIVE debate cache id={}", event.debateId());
     }

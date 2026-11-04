@@ -5,6 +5,7 @@ import com.founder.debateservice.document.redis.LiveDebateDocument;
 import com.founder.debateservice.dto.response.debate.DebateListResponse;
 import com.founder.debateservice.entity.debate.DebateFormat;
 import com.founder.debateservice.entity.debate.DebateVisibility;
+import com.founder.debateservice.event.debate.DebateUpdatedEvent;
 import com.founder.debateservice.mapper.cache.CacheMapper;
 import com.founder.debateservice.repository.redis.LiveDebateQueryRepository;
 import com.founder.debateservice.repository.redis.LiveDebateRedisRepository;
@@ -19,8 +20,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -86,6 +89,36 @@ class DebateLiveCacheServiceTest {
         service.cacheLiveDebate(doc);
 
         verify(liveDebateRepository).save(doc);
+    }
+
+    @Test
+    void updateLiveDebate_existingDocument_shouldUpdateAndSave() {
+        var existing = createDoc(1, "Existing", "ONE_VS_ONE", "PUBLIC", List.of());
+        var event = new DebateUpdatedEvent(1, "Title", "desc", 100, Instant.now(), "LIVE",
+                "ONE_VS_ONE", "PUBLIC", "en", 200, null, 60, null, null, false,
+                null, null, null, 20);
+        when(liveDebateRepository.findById(1)).thenReturn(Optional.of(existing));
+
+        service.updateLiveDebate(event);
+
+        verify(cacheMapper).updateLiveDebateDocument(event, existing);
+        verify(liveDebateRepository).save(existing);
+        verify(cacheMapper, never()).toLiveDebateDocument(any(DebateUpdatedEvent.class));
+    }
+
+    @Test
+    void updateLiveDebate_missingDocument_shouldCreateFromEvent() {
+        var event = new DebateUpdatedEvent(9, "Title", "desc", 100, Instant.now(), "LIVE",
+                "ONE_VS_ONE", "PUBLIC", "en", 200, null, 60, null, null, false,
+                null, null, null, 20);
+        var doc = createDoc(9, "New", "ONE_VS_ONE", "PUBLIC", List.of());
+        when(liveDebateRepository.findById(9)).thenReturn(Optional.empty());
+        when(cacheMapper.toLiveDebateDocument(event)).thenReturn(doc);
+
+        service.updateLiveDebate(event);
+
+        verify(liveDebateRepository).save(doc);
+        verify(cacheMapper, never()).updateLiveDebateDocument(any(), any());
     }
 
     @Test

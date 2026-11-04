@@ -47,4 +47,8 @@ public class LiveDebateDocument {
     private String clubBannerRef;
 
     private Instant createdAt;
+
+    private Integer maxParticipants;
+
+    private Integer maxDebaters;
 }
