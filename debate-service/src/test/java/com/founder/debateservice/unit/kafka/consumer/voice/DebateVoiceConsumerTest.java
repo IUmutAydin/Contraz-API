@@ -45,7 +45,7 @@ class DebateVoiceConsumerTest {
 
         consumer.handleDebateStarted(event);
 
-        verify(roomService).createRoom(1, 2, METADATA);
+        verify(roomService).createRoom(1, 3, METADATA);
     }
 
     @Test

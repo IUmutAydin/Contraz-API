@@ -74,7 +74,7 @@ public class VoiceService {
     private void ensureRoom(Integer debateId) {
         var settings = findRoomSettings(debateId)
                 .orElseThrow(() -> new DebateException(BusinessErrorCodes.DEBATE_NOT_FOUND));
-        roomService.createRoom(debateId, settings.maxParticipants(), settings.metadata());
+        roomService.createRoom(debateId, settings.maxParticipants() + 1, settings.metadata());
     }
 
     @Transactional

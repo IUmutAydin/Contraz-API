@@ -42,6 +42,15 @@ Create, PUT ve PATCH isteklerinde metin alanı limitleri:
 
 PATCH'te bu alanlar gönderilmezse mevcut değer korunur; gönderilen metinler aynı üst sınırları aşamaz.
 
+### Format değişimi
+
+PUT/PATCH'te format alanı değiştirilebilir; format değiştiğinde `maxDebaters` servis tarafında forma göre normalize edilir:
+
+- Format değişmiyorsa limitler (mevcut `maxDebaters`, `maxParticipants`) dokunulmadan korunur.
+- TEAM/FREE_FOR_ALL → `ONE_VS_ONE`: mevcut ACCEPTED debater sayısı (side=OBSERVER hariç) 2'den fazlaysa `407 DEBATE_DEBATER_CAPACITY_REACHED` (HTTP 409) döner ve debate hiçbir alan güncellenmez (transaction rollback); 2 veya daha az ise `maxDebaters` 2'ye sabitlenir.
+- `ONE_VS_ONE` → TEAM/FREE_FOR_ALL: `maxDebaters` varsayılan 20'ye döner.
+- `maxParticipants` format değişiminden hiçbir durumda etkilenmez.
+
 ## WS Event'leri
 
 Hepsi `/topic/debate/{id}` broadcast'ine, `WsSessionPayload` data tipi ile yayınlanır. Kişisel lifecycle bildirimleri notification-service tarafından ayrı notification WebSocket'inde gönderilir. Detay: 10-websocket.md ve 12-client-social-and-notifications.md
@@ -90,7 +99,7 @@ Tablo endpoint'e özgü domain hatalarını listeler. Body/query validation içi
 | Endpoint | Error Codes |
 |----------|-------------|
 | POST `/debates` | `421 CLUB_ACCESS_FORBIDDEN`, `422 CLUB_SCOPE_INVALID`, `435 TAG_NOT_FOUND` |
-| PUT/PATCH `/debates/{id}` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `405 CREATOR_PERMISSION_REQUIRED`, `422 CLUB_SCOPE_INVALID`, `423 CLUB_ID_IMMUTABLE`, `435 TAG_NOT_FOUND` |
+| PUT/PATCH `/debates/{id}` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `405 CREATOR_PERMISSION_REQUIRED`, `407 DEBATE_DEBATER_CAPACITY_REACHED`, `422 CLUB_SCOPE_INVALID`, `423 CLUB_ID_IMMUTABLE`, `435 TAG_NOT_FOUND` |
 | DELETE `/debates/{id}` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `405 CREATOR_PERMISSION_REQUIRED` |
 | GET `/debates/{id}` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
 | POST `/debates/{id}/start`, `/end`, `/cancel` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `406 MANAGEMENT_PERMISSION_REQUIRED` |

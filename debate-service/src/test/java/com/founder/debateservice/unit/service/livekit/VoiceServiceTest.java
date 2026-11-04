@@ -121,8 +121,21 @@ class VoiceServiceTest {
 
         var roomSettings = expectedRoomSettings();
         InOrder inOrder = inOrder(roomService, tokenService);
-        inOrder.verify(roomService).createRoom(1, roomSettings.maxParticipants(), roomSettings.metadata());
+        inOrder.verify(roomService).createRoom(1, roomSettings.maxParticipants() + 1, roomSettings.metadata());
         inOrder.verify(tokenService).generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED");
+    }
+
+    @Test
+    void generateToken_usesMaxParticipantsPlusOneForLiveKitRoomCapacity() {
+        var participant = buildParticipantDoc(1, 42, "FOR", "PARTICIPANT", "ACCEPTED");
+        when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
+        when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
+
+        voiceService.generateToken(1, 42);
+
+        var roomSettings = expectedRoomSettings();
+        verify(roomService).createRoom(1, roomSettings.maxParticipants() + 1, roomSettings.metadata());
+        verify(tokenService).generateToken(42, 1, "PARTICIPANT", "FOR", "ACCEPTED");
     }
 
     @Test
@@ -131,7 +144,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
         doThrow(new VoiceException(VOICE_PROVIDER_UNAVAILABLE))
-                .when(roomService).createRoom(1, 2, "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}");
+                .when(roomService).createRoom(1, 3, "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}");
 
         assertThatThrownBy(() -> voiceService.generateToken(1, 42))
                 .isInstanceOfSatisfying(VoiceException.class,
@@ -231,7 +244,7 @@ class VoiceServiceTest {
 
         var roomSettings = expectedRoomSettings();
         InOrder inOrder = inOrder(roomService, tokenService);
-        inOrder.verify(roomService).createRoom(1, roomSettings.maxParticipants(), roomSettings.metadata());
+        inOrder.verify(roomService).createRoom(1, roomSettings.maxParticipants() + 1, roomSettings.metadata());
         inOrder.verify(tokenService).generateToken(42, 1, "PARTICIPANT", "OBSERVER", "ACCEPTED");
     }
 
@@ -241,7 +254,7 @@ class VoiceServiceTest {
         when(participantCacheService.findCachedParticipant(1, 42)).thenReturn(participant);
         when(debateRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(activeDebate()));
         doThrow(new VoiceException(VOICE_PROVIDER_UNAVAILABLE))
-                .when(roomService).createRoom(1, 2, "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}");
+                .when(roomService).createRoom(1, 3, "{\"debateId\":1,\"title\":\"Test\",\"visibility\":\"PUBLIC\"}");
 
         assertThatThrownBy(() -> voiceService.refreshToken(1, 42))
                 .isInstanceOfSatisfying(VoiceException.class,
