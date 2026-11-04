@@ -119,11 +119,11 @@ class DebateServiceTest {
     }
 
     @Test
-    void create_oneVsOne_shouldForceMaxParticipantsTo2() {
+    void create_oneVsOne_shouldForceMaxDebatersTo2() {
         var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
                 "Test", "desc", DebateFormat.ONE_VS_ONE,
-                DebateVisibility.PUBLIC, "tr", 10, null, 60, null, List.of("tag1")));
-        var debate = Debate.builder().format(DebateFormat.ONE_VS_ONE).maxParticipants(10).build();
+                DebateVisibility.PUBLIC, "tr", 200, 20, null, 60, null, List.of("tag1"), null));
+        var debate = Debate.builder().format(DebateFormat.ONE_VS_ONE).maxParticipants(200).maxDebaters(20).build();
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         when(tagRepository.findByNameIgnoreCaseIn(List.of("tag1"))).thenReturn(List.of(
                 Tag.builder().id(1).name("tag1").usageCount(5).build()));
@@ -133,15 +133,17 @@ class DebateServiceTest {
 
         var debateCaptor = ArgumentCaptor.forClass(Debate.class);
         verify(debateRepository).save(debateCaptor.capture());
-        assertThat(debateCaptor.getValue().getMaxParticipants()).isEqualTo(2);
+        assertThat(debateCaptor.getValue().getMaxDebaters()).isEqualTo(2);
+        assertThat(debateCaptor.getValue().getMaxParticipants()).isEqualTo(200);
+        assertThat(debateCaptor.getValue().getMaxParticipants()).isNotEqualTo(2);
     }
 
     @Test
     void create_teamFormat_shouldKeepProvidedMaxParticipants() {
         var request = new DebateCreateRequest(new DebateCreateRequest.Settings(
                 "Test", "desc", DebateFormat.TEAM,
-                DebateVisibility.PUBLIC, "tr", 6, null, 60, null, List.of()));
-        var debate = Debate.builder().format(DebateFormat.TEAM).maxParticipants(6).build();
+                DebateVisibility.PUBLIC, "tr", 6, 20, null, 60, null, List.of(), null));
+        var debate = Debate.builder().format(DebateFormat.TEAM).maxParticipants(6).maxDebaters(20).build();
         when(debateMapper.toEntity(any(DebateCreateRequest.Settings.class))).thenReturn(debate);
         setupCreateMocks();
 
@@ -150,6 +152,7 @@ class DebateServiceTest {
         var debateCaptor = ArgumentCaptor.forClass(Debate.class);
         verify(debateRepository).save(debateCaptor.capture());
         assertThat(debateCaptor.getValue().getMaxParticipants()).isEqualTo(6);
+        assertThat(debateCaptor.getValue().getMaxDebaters()).isEqualTo(20);
     }
 
     @Test
