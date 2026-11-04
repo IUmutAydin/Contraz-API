@@ -20,7 +20,9 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - Debate invite search: kaydı olmayan veya `LEFT` participant aday olur; diğer tüm participant durumları ve creator/requester block ilişkileri sonuçtan çıkarılır
 - CREATOR kicklenemez; kendi isteğiyle ayrılabilir ve ayrıldıktan sonra CREATOR rolünü koruyarak LEFT durumuna geçer
 - CREATOR moderator rolünü kaybedemez
-- `maxParticipants` 2–100 aralığındadır (OBSERVER katılımcılar limite dahil değildir)
+- `maxParticipants` 2–200 aralığındadır (varsayılan 200) ve odadaki toplam kişiyi — creator, moderatör, debater ve observer dahil — sayar
+- `maxDebaters` FOR + AGAINST kabul debater toplamını sınırlar; 2–20 aralığındadır (varsayılan 20), `ONE_VS_ONE` formatında 2'ye sabitlenir
+- Limit alanları (`maxParticipants`, `maxDebaters`) oluşturma sonrasında değiştirilemez; PUT/PATCH istekleri limit alanı içermez
 
 ## Durum (Debate)
 - DRAFT / SCHEDULED → LIVE (start, CREATOR/MODERATOR)

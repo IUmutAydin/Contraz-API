@@ -168,7 +168,7 @@ Profil fotoğrafı ve banner alanları binary içerik veya garanti edilmiş down
 
 `DEBATE` evidence'ı doğrudan mevcut `DebateDetailResponse` yapısındadır; ayrıca `debate` wrapper'ı yoktur. Alanlar şunlardır:
 
-`id`, `title`, `description`, `status`, `format`, `visibility`, `language`, `maxParticipants`, `scheduledAt`, `startedAt`, `endedAt`, `durationMinutes`, `rules`, `tags`, `creator`, `createdAt`, `updatedAt`, `participantCount`, `sideCount`, `outcome`, `club`.
+`id`, `title`, `description`, `status`, `format`, `visibility`, `language`, `maxParticipants`, `maxDebaters`, `scheduledAt`, `startedAt`, `endedAt`, `durationMinutes`, `rules`, `tags`, `creator`, `createdAt`, `updatedAt`, `participantCount`, `sideCount`, `outcome`, `club`.
 
 `creator`, `outcome` veya `club` bazı debate'lerde `null` olabilir. Dolu `club`, yalnız `clubId`, `title` ve `bannerRef` alanlarını içeren minimal snapshot'tır. Client mevcut debate detail modelini tekrar kullanabilir; moderation için ayrı debate modeline gerek yoktur.
 

@@ -20,7 +20,7 @@ CLUB:        accepted club member ──▶ ACCEPTED
 | side change | CREATOR, MODERATOR |
 | moderator ata/kaldır | CREATOR |
 
-CREATOR kicklenemez; kendisi ayrılabilir. Ayrılınca `status=LEFT` ve `side=OBSERVER` olur, `role=CREATOR` korunur. Kapasite: `maxParticipants` 2–100 aralığındadır; observer katılımcılar limite dahil değildir.
+CREATOR kicklenemez; kendisi ayrılabilir. Ayrılınca `status=LEFT` ve `side=OBSERVER` olur, `role=CREATOR` korunur. Kapasite: `maxParticipants` 2–200 aralığındadır (varsayılan 200) ve odadaki toplam kişiyi — creator, moderatör, debater ve observer dahil — sayar.
 
 CLUB visibility'li debate'lerde club üyeliği ile debate participant lifecycle'ı ayrıdır. Accepted club member doğrudan accepted participant olur. Club'tan kicked veya accepted olmayan kullanıcı doğrudan katılamaz; join request gönderebilir veya creator/moderator tarafından invite edilebilir. Debate detayını accepted club member veya accepted debate participant okuyabilir; genel listeler açıktır.
 
