@@ -110,7 +110,7 @@ API hata zarfındaki stabil `code` alanına göre yönlendirme yapın; numeric `
 | `code` (`businessErrorCode`) | Anlamı | İstemci davranışı |
 |---|---|---|
 | `ACCOUNT_PENDING_ONBOARDING` (`308`) | Yeni provider identity | Profil, yaş ve legal kabul bilgilerini alıp onboarding endpoint'ini çağırın. |
-| `AUTH_METHOD_CONFLICT` (`312`) | Aynı email başka auth yöntemiyle kayıtlı | Hesapları otomatik bağlamayın; kullanıcıya kayıtlı giriş yöntemini kullanmasını anlatın. |
+| `AUTH_METHOD_CONFLICT` (`312`) | Aynı email zaten kayıtlı; parolalı veya başka bir provider hesabına ait olabilir | Hesapları otomatik bağlamayın; kullanıcıya mevcut hesabının kendi giriş yöntemiyle (ör. parola) giriş yapmasını ya da erişimi geri almak için destekle iletişime geçmesini gösterin. |
 | `PROVIDER_EMAIL_UNVERIFIED` (`313`) | Provider email doğrulanmamış | Doğrulanmış email sağlayan provider hesabıyla yeniden giriş isteyin. |
 | `PROVIDER_EMAIL_REQUIRED` (`314`) | Provider email claim'i yok | Email claim'i olan provider hesabı seçmesini isteyin. |
 | `PROVIDER_TOKEN_INVALID` (`315`) | Kimlik kanıtı geçersiz veya süresi dolmuş | Provider girişini yeniden başlatıp yeni token ve nonce alın. |

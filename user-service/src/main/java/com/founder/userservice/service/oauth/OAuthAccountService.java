@@ -5,6 +5,7 @@ import com.founder.userservice.dto.response.authentication.AuthenticationRespons
 import com.founder.userservice.entity.oauth.OAuthProvider;
 import com.founder.userservice.entity.outbox.EventType;
 import com.founder.userservice.entity.profile.UserProfile;
+import com.founder.userservice.entity.user.User;
 import com.founder.userservice.exception.error.authentication.AuthenticationException;
 import com.founder.userservice.exception.error.user.UserException;
 import com.founder.userservice.kafka.outbox.OutboxHelper;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 import static com.founder.userservice.exception.handler.BusinessErrorCodes.*;
 
@@ -54,10 +56,15 @@ public class OAuthAccountService {
         }
 
         validateEmailClaim(identity, true);
-        if (userRepository.existsByEmail(identity.email())) {
-            throw new AuthenticationException(AUTH_METHOD_CONFLICT);
+        var existingUser = userRepository.findByEmail(identity.email()).orElse(null);
+        if (existingUser == null) {
+            throw new AuthenticationException(ACCOUNT_PENDING_ONBOARDING);
         }
-        throw new AuthenticationException(ACCOUNT_PENDING_ONBOARDING);
+        var linkedUser = linkRotatedSubject(identity, existingUser);
+        if (linkedUser.isPresent()) {
+            return authenticationService.authenticateOAuth(linkedUser.get());
+        }
+        throw new AuthenticationException(AUTH_METHOD_CONFLICT);
     }
 
     @Transactional
@@ -74,7 +81,14 @@ public class OAuthAccountService {
         }
 
         minimumAgePolicy.requireAdult(request.birthDate());
-        if (userRepository.existsByEmail(identity.email())) {
+        var existingUser = userRepository.findByEmail(identity.email()).orElse(null);
+        if (existingUser != null) {
+            var linkedUser = linkRotatedSubject(identity, existingUser);
+            if (linkedUser.isPresent()) {
+                var response = authenticationService.authenticateOAuth(linkedUser.get());
+                legalAcceptanceService.recordAcceptedDocuments(linkedUser.get(), acceptedDocuments);
+                return response;
+            }
             throw new AuthenticationException(AUTH_METHOD_CONFLICT);
         }
         if (userRepository.existsByUserName(request.userName())) {
@@ -110,5 +124,38 @@ public class OAuthAccountService {
         if (required && (identity.email() == null || identity.email().isBlank())) {
             throw new AuthenticationException(PROVIDER_EMAIL_REQUIRED);
         }
+    }
+
+    private enum LinkRejection {
+        PASSWORD_ACCOUNT,
+        NO_SAME_PROVIDER_IDENTITY
+    }
+
+    private Optional<User> linkRotatedSubject(VerifiedOAuthIdentity identity, User user) {
+        if (user.getPassword() != null) {
+            log.warn("OAuth subject rotation link rejected [provider={}, maskedEmail={}, outcome={}]",
+                    identity.provider(), maskEmail(identity.email()), LinkRejection.PASSWORD_ACCOUNT);
+            return Optional.empty();
+        }
+        if (!oauthIdentityRepository.existsByUser_IdAndProvider(user.getId(), identity.provider())) {
+            log.warn("OAuth subject rotation link rejected [provider={}, maskedEmail={}, outcome={}]",
+                    identity.provider(), maskEmail(identity.email()), LinkRejection.NO_SAME_PROVIDER_IDENTITY);
+            return Optional.empty();
+        }
+        oauthIdentityRepository.save(identityMapper.toIdentity(identity, user));
+        log.info("OAuth identity linked after subject rotation [provider={}, userId={}]",
+                identity.provider(), user.getId());
+        return Optional.of(user);
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return "unknown";
+        }
+        var atIndex = email.indexOf('@');
+        if (atIndex <= 1) {
+            return "***" + (atIndex >= 0 ? email.substring(atIndex) : "");
+        }
+        return email.charAt(0) + "***" + email.substring(atIndex);
     }
 }

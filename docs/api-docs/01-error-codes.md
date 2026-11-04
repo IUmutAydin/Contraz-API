@@ -108,7 +108,7 @@ Kod blokları: `300–309` Authentication/account state, `310–319` User ve OAu
 | 309 | 403 | `ACCOUNT_PENDING_ACTIVATION` | Account activation is required |
 | 310 | 404 | `USER_NOT_FOUND` | User not found |
 | 311 | 409 | `USER_ALREADY_EXISTS` | User already exists |
-| 312 | 409 | `AUTH_METHOD_CONFLICT` | An account already exists with another authentication method |
+| 312 | 409 | `AUTH_METHOD_CONFLICT` | This email is already registered. Use your existing sign-in method, or contact support to restore access. |
 | 313 | 401 | `PROVIDER_EMAIL_UNVERIFIED` | Provider email is not verified |
 | 314 | 400 | `PROVIDER_EMAIL_REQUIRED` | Provider email is required |
 | 315 | 401 | `PROVIDER_TOKEN_INVALID` | Provider identity token is invalid |

@@ -19,7 +19,7 @@ public enum BusinessErrorCodes {
     ACCOUNT_PENDING_ACTIVATION(309, FORBIDDEN, "Account activation is required"),
     USER_NOT_FOUND(310, NOT_FOUND, "User not found"),
     USER_ALREADY_EXISTS(311, CONFLICT, "User already exists"),
-    AUTH_METHOD_CONFLICT(312, CONFLICT, "An account already exists with another authentication method"),
+    AUTH_METHOD_CONFLICT(312, CONFLICT, "This email is already registered. Use your existing sign-in method, or contact support to restore access."),
     PROVIDER_EMAIL_UNVERIFIED(313, UNAUTHORIZED, "Provider email is not verified"),
     PROVIDER_EMAIL_REQUIRED(314, BAD_REQUEST, "Provider email is required"),
     PROVIDER_TOKEN_INVALID(315, UNAUTHORIZED, "Provider identity token is invalid"),

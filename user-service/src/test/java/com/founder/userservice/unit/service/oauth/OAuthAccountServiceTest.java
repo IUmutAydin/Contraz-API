@@ -1,5 +1,9 @@
 package com.founder.userservice.unit.service.oauth;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.founder.userservice.dto.request.authentication.OAuthOnboardingRequest;
 import com.founder.userservice.dto.response.authentication.AuthenticationResponse;
 import com.founder.userservice.entity.oauth.OAuthIdentity;
@@ -32,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -43,6 +48,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -97,14 +103,14 @@ class OAuthAccountServiceTest {
 
         assertThat(result).isEqualTo(response);
         verify(authenticationService).authenticateOAuth(user);
-        verify(userRepository, never()).existsByEmail(any());
+        verify(userRepository, never()).findByEmail(any());
     }
 
     @Test
     void authenticate_unknownIdentityRequiresOnboarding() {
         when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
                 .thenReturn(Optional.empty());
-        when(userRepository.existsByEmail("person@example.com")).thenReturn(false);
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.empty());
 
         assertAuthenticationError(() -> accountService.authenticate(GOOGLE_IDENTITY),
                 BusinessErrorCodes.ACCOUNT_PENDING_ONBOARDING);
@@ -112,12 +118,92 @@ class OAuthAccountServiceTest {
 
     @Test
     void authenticate_existingEmailWithDifferentMethodRejectsAutomaticLinking() {
+        var existingUser = passwordUser(33);
         when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
                 .thenReturn(Optional.empty());
-        when(userRepository.existsByEmail("person@example.com")).thenReturn(true);
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
 
         assertAuthenticationError(() -> accountService.authenticate(GOOGLE_IDENTITY),
                 BusinessErrorCodes.AUTH_METHOD_CONFLICT);
+        verify(oauthIdentityRepository, never()).existsByUser_IdAndProvider(any(), any());
+        verify(oauthIdentityRepository, never()).save(any());
+        verify(authenticationService, never()).authenticateOAuth(any());
+    }
+
+    @Test
+    void authenticate_rotatedSameProviderSubjectLinksPasswordlessAccount() {
+        var existingUser = activeUser(34);
+        var rotatedIdentity = OAuthIdentity.builder().user(existingUser).provider(OAuthProvider.GOOGLE)
+                .subject("google-subject").build();
+        when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
+        when(oauthIdentityRepository.existsByUser_IdAndProvider(34, OAuthProvider.GOOGLE)).thenReturn(true);
+        when(identityMapper.toIdentity(GOOGLE_IDENTITY, existingUser)).thenReturn(rotatedIdentity);
+        when(authenticationService.authenticateOAuth(existingUser)).thenReturn(response);
+
+        var result = accountService.authenticate(GOOGLE_IDENTITY);
+
+        assertThat(result).isEqualTo(response);
+        verify(oauthIdentityRepository).save(rotatedIdentity);
+        verify(authenticationService).authenticateOAuth(existingUser);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void authenticate_rotatedSubjectWithoutSameProviderIdentityConflicts() {
+        var existingUser = activeUser(35);
+        when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
+        when(oauthIdentityRepository.existsByUser_IdAndProvider(35, OAuthProvider.GOOGLE)).thenReturn(false);
+
+        assertAuthenticationError(() -> accountService.authenticate(GOOGLE_IDENTITY),
+                BusinessErrorCodes.AUTH_METHOD_CONFLICT);
+        verify(oauthIdentityRepository, never()).save(any());
+        verify(authenticationService, never()).authenticateOAuth(any());
+    }
+
+    @Test
+    void authenticate_rotatedSubjectPasswordAccountStillConflicts() {
+        var existingUser = passwordUser(36);
+        when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
+
+        assertAuthenticationError(() -> accountService.authenticate(GOOGLE_IDENTITY),
+                BusinessErrorCodes.AUTH_METHOD_CONFLICT);
+        verify(oauthIdentityRepository, never()).existsByUser_IdAndProvider(any(), any());
+        verify(oauthIdentityRepository, never()).save(any());
+        verify(authenticationService, never()).authenticateOAuth(any());
+    }
+
+    @Test
+    void authenticate_conflictLogsMaskedEmail() {
+        var existingUser = passwordUser(37);
+        when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
+
+        assertRotationRejectionLogged(() -> accountService.authenticate(GOOGLE_IDENTITY), "PASSWORD_ACCOUNT");
+
+        verify(oauthIdentityRepository, never()).existsByUser_IdAndProvider(any(), any());
+        verify(oauthIdentityRepository, never()).save(any());
+        verify(authenticationService, never()).authenticateOAuth(any());
+    }
+
+    @Test
+    void authenticate_conflictWithoutSameProviderIdentityLogsOutcome() {
+        var existingUser = activeUser(40);
+        when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
+        when(oauthIdentityRepository.existsByUser_IdAndProvider(40, OAuthProvider.GOOGLE)).thenReturn(false);
+
+        assertRotationRejectionLogged(() -> accountService.authenticate(GOOGLE_IDENTITY),
+                "NO_SAME_PROVIDER_IDENTITY");
+
+        verify(oauthIdentityRepository, never()).save(any());
         verify(authenticationService, never()).authenticateOAuth(any());
     }
 
@@ -169,7 +255,7 @@ class OAuthAccountServiceTest {
                 .subject("google-subject").build();
         when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
                 .thenReturn(Optional.empty());
-        when(userRepository.existsByEmail("person@example.com")).thenReturn(false);
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.empty());
         when(userRepository.existsByUserName("person_44")).thenReturn(false);
         when(roleRepository.findByName("USER")).thenReturn(Optional.of(role));
         when(userMapper.toActiveUser(request, "person@example.com")).thenReturn(user);
@@ -219,17 +305,47 @@ class OAuthAccountServiceTest {
 
     @Test
     void completeOnboarding_emailAlreadyUsedByAnotherAuthMethodRejectsLinking() {
-        when(userRepository.existsByEmail("person@example.com")).thenReturn(true);
+        var existingUser = passwordUser(38);
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
+        lenient().when(oauthIdentityRepository.existsByUser_IdAndProvider(38, OAuthProvider.GOOGLE)).thenReturn(false);
 
         assertAuthenticationError(() -> accountService.completeOnboarding(GOOGLE_IDENTITY, onboardingRequest()),
                 BusinessErrorCodes.AUTH_METHOD_CONFLICT);
+        verify(oauthIdentityRepository, never()).existsByUser_IdAndProvider(any(), any());
         verify(roleRepository, never()).findByName(any());
         verify(userRepository, never()).save(any());
+        verify(userProfileRepository, never()).save(any());
+        verify(oauthIdentityRepository, never()).save(any());
+    }
+
+    @Test
+    void completeOnboarding_rotatedSameProviderSubjectLinksPasswordlessAccount() {
+        var request = onboardingRequest();
+        var existingUser = activeUser(39);
+        var rotatedIdentity = OAuthIdentity.builder().user(existingUser).provider(OAuthProvider.GOOGLE)
+                .subject("google-subject").build();
+        when(legalAcceptanceService.validateRegistrationAcceptance(request.legalAcceptance())).thenReturn(List.of());
+        when(oauthIdentityRepository.findByProviderAndSubject(OAuthProvider.GOOGLE, "google-subject"))
+                .thenReturn(Optional.empty());
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(existingUser));
+        when(oauthIdentityRepository.existsByUser_IdAndProvider(39, OAuthProvider.GOOGLE)).thenReturn(true);
+        when(identityMapper.toIdentity(GOOGLE_IDENTITY, existingUser)).thenReturn(rotatedIdentity);
+        when(authenticationService.authenticateOAuth(existingUser)).thenReturn(response);
+
+        var result = accountService.completeOnboarding(GOOGLE_IDENTITY, request);
+
+        assertThat(result).isEqualTo(response);
+        verify(oauthIdentityRepository).save(rotatedIdentity);
+        verify(authenticationService).authenticateOAuth(existingUser);
+        verify(legalAcceptanceService).recordAcceptedDocuments(existingUser, List.of());
+        verify(userRepository, never()).save(any());
+        verify(userProfileRepository, never()).save(any());
+        verify(outboxHelper, never()).saveOutbox(any(), any(), any(), any());
     }
 
     @Test
     void completeOnboarding_usernameAlreadyUsedRejectsCreation() {
-        when(userRepository.existsByEmail("person@example.com")).thenReturn(false);
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.empty());
         when(userRepository.existsByUserName("person_44")).thenReturn(true);
 
         assertThatThrownBy(() -> accountService.completeOnboarding(GOOGLE_IDENTITY, onboardingRequest()))
@@ -242,7 +358,7 @@ class OAuthAccountServiceTest {
 
     @Test
     void completeOnboarding_missingUserRoleFailsWithoutPersistingUser() {
-        when(userRepository.existsByEmail("person@example.com")).thenReturn(false);
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.empty());
         when(userRepository.existsByUserName("person_44")).thenReturn(false);
         when(roleRepository.findByName("USER")).thenReturn(Optional.empty());
 
@@ -289,6 +405,35 @@ class OAuthAccountServiceTest {
                 .accountLocked(false)
                 .roles(List.of())
                 .build();
+    }
+
+    private User passwordUser(Integer userId) {
+        var user = activeUser(userId);
+        user.setPassword("encoded-password");
+        return user;
+    }
+
+    private void assertRotationRejectionLogged(org.assertj.core.api.ThrowableAssert.ThrowingCallable action,
+                                               String expectedOutcome) {
+        var logger = (Logger) LoggerFactory.getLogger(OAuthAccountService.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        var previousLevel = logger.getLevel();
+        logger.setLevel(Level.WARN);
+        logger.addAppender(appender);
+        try {
+            assertAuthenticationError(action, BusinessErrorCodes.AUTH_METHOD_CONFLICT);
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+
+        var messages = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        assertThat(messages).anySatisfy(message -> assertThat(message)
+                .contains("maskedEmail=")
+                .contains("***")
+                .contains("outcome=" + expectedOutcome));
+        assertThat(messages).allSatisfy(message -> assertThat(message).doesNotContain("person@example.com"));
     }
 
     private void assertAuthenticationError(org.assertj.core.api.ThrowableAssert.ThrowingCallable action,

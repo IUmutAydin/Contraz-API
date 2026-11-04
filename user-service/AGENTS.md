@@ -229,28 +229,7 @@ Service.save() + OutboxHelper.saveOutbox() — same @Transactional
 
 ### BusinessErrorCodes
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| 300 | 401 | Bad credentials |
-| 301 | 400 | Activation token invalid |
-| 302 | 404 | User not found |
-| 303 | 409 | User already exists |
-| 304 | 400 | Account already activated |
-| 305 | 400 | Password mismatch |
-| 306 | 400 | Incorrect password |
-| 307 | 401 | Refresh token invalid/expired |
-| 308 | 403 | Account disabled |
-| 309 | 403 | Account locked |
-| 310 | 400 | Self social interaction |
-| 311 | 403 | Blocked user interaction |
-| 312 | 404 | Club not found |
-| 313 | 403 | Club access denied |
-| 314 | 404 | Club membership not found |
-| 315 | 409 | Club membership conflict |
-| 316 | 500 | Email send failed |
-| 317 | 400 | Validation error |
-| 318 | 409 | Data integrity error |
-| 319 | 500 | Internal error |
+Hata kodlarının tek doğru kaynağı `BusinessErrorCodes` enum'udur (`exception/handler/BusinessErrorCodes.java`). İnsan tarafından okunabilir katalog kopyası için `docs/api-docs/01-error-codes.md` içindeki `user-service` bölümüne bakın; o tablo enum ile senkron tutulur.
 
 ---
 

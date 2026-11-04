@@ -12,4 +12,6 @@ public interface OAuthIdentityRepository extends JpaRepository<OAuthIdentity, In
 
     Optional<OAuthIdentity> findByProviderAndSubjectAndUser_Id(
             OAuthProvider provider, String subject, Integer userId);
+
+    boolean existsByUser_IdAndProvider(Integer userId, OAuthProvider provider);
 }
