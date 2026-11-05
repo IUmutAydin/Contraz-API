@@ -92,6 +92,17 @@ debate:
     outbox-cleanup-interval-ms: 3600000
     outbox-retention-hours: 24
 
+reactions:
+  max-count-cells: 4096
+  popular:
+    - "🔥"
+    - "❤"
+    - "👍"
+    - "👎"
+    - "👏"
+    - "😄"
+    - "🤔"
+
 logging:
   level:
     com.founder.debateservice: ${LOG_LEVEL:INFO}

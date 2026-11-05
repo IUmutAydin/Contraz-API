@@ -86,6 +86,7 @@ com.founder.debateservice/
 ├── properties/
 │   ├── DebateProperties.java       ← Debate business config
 │   ├── RedisProperties.java        ← Redis-specific config
+│   ├── ReactionProperties.java     ← Reaction emoji cap + popular set
 │   └── LiveKitProperties.java      ← LiveKit server/token config
 ├── repository/
 │   ├── debate/                     ← 5 JPA repository
@@ -104,7 +105,8 @@ com.founder.debateservice/
 │   │   ├── DebateLiveCacheService  ← Live debate cache
 │   │   ├── DebateParticipantCacheService ← Participant cache + batch zCard
 │   │   ├── DebateVoteCacheService  ← Vote counts
-│   │   ├── ReactionCacheService    ← Redis-first write + Lua atomic + grouped counts
+│   │   ├── ReactionCacheService    ← Redis-first write + Lua atomic + cell-based cap + grouped counts
+│   │   ├── ReactionEmojiValidator  ← ICU4J emoji normalization + validation
 │   │   ├── UserProfileCacheService ← Lazy profile cache (getOrLoad/getOrLoadBatch, MongoDB fallback)
 │   │   ├── PresenceService         ← Heartbeat + scheduled stale cleanup
 │   │   └── cache/                  ← CachedLiveDebate, CachedParticipant, CachedUserProfile (@Builder records)
@@ -196,6 +198,8 @@ COMPLETED/DEPLETED/CANCELLED: ReactionFlushConsumer → finalFlush() → SEAL (s
 
 Debate oluşturma ayarlarında nullable `clubId` bulunur. `CLUB` visibility için club gerekir; club id oluşturma sonrasında PUT/PATCH ile değiştirilemez. `GET /debates` ve `GET /debates/live` club scope filtresi olmadan genel listeleme yapar.
 
+Reaction type serbest Unicode emoji'dir: tek grafem kümesi zorunlu, NFC normalize + VS16 (U+FE0F) strip uygulanır, `Cc/Cf (ZWJ hariç)/Co` ve ardışık/non-strip sonrası toplam `Mn ≥ 2` reddedilir, UTF-8 ≤ 32 byte ve ≤ 8 code point; doğrulama `ReactionEmojiValidator` (ICU4J) yapar, geçersiz girdi `REACTION_TYPE_INVALID(436)` döner. Cap `reactions.max-count-cells` yalnızca yeni counts hücresi açan ADD'leri durdurur (update hücre yaratabilir — bilinçli); cap aşımı sessiz no-op'tur. Argument listeleri popular kümesini (`reactions.popular`) döndürür; WS REACTION_UPDATED snapshot'ına aktörün o anki emojisi eklenir.
+
 ### Redis Key Yapısı
 
 | Key Pattern | Type | TTL | Açıklama |
@@ -208,7 +212,7 @@ Debate oluşturma ayarlarında nullable `clubId` bulunur. `CLUB` visibility içi
 | `user:profile:{uid}` | Hash | 12h | User profile cache |
 | `presence:user:{uid}` | Hash | 60s | Heartbeat |
 | `presence:online` | Set | 60s | Online user set |
-| `debate:reactions:{id}` | Hash | 2h | Grouped counts (field: {argId}:{type}) |
+| `debate:reactions:{id}` | Hash | 2h | Grouped counts (field: {argId}:{emoji}; yeni hücre cap'i: `reactions.max-count-cells`) |
 | `debate:reaction:state:{id}` | Hash | 2h | Reaction state (field: {argId}:{uid} → `{type}\|{epochMillis}`) |
 | `debate:reactions:sealed:{id}` | String | flush TTL | Flush SEAL, flush sırasında reaction yazımlarını kapatır |
 | `debate:deplete:{id}` | String | 300s | Moderator absence depletion timer |
@@ -288,7 +292,7 @@ Club erişimi ile debate detay erişimi ayrıdır: Club profili ve genel debate 
 | Phase 12 — File Cleanup | Debate file chain removed, profile-picture event bridge to user-service | ✅ |
 | Phase 13 — Club Scope | Local Club/Membership projection, CLUB visibility, membership-aware join, lifecycle recipient merge, minimal read-model snapshot | ✅ |
 
-**1123 test (879 unit + 244 IT)** — 0 failure, 0 error
+**1169 test (917 unit + 252 IT)** — 0 failure, 0 error
 
 ---
 

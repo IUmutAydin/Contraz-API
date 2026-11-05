@@ -1,9 +1,8 @@
 package com.founder.debateservice.dto.request.debate;
 
-import com.founder.debateservice.document.debate.ReactionType;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 
 public record ReactionRequest(
-    @NotNull @Schema(description = "Type of reaction to add or update", example = "LIKE") ReactionType type
+    @NotBlank @Schema(description = "Free-form Unicode emoji reaction", example = "🔥") String type
 ) {}

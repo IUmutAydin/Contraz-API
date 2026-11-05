@@ -33,6 +33,7 @@ public enum BusinessErrorCodes {
     REACTION_ALREADY_EXISTS(433, BAD_REQUEST, "You have already reacted to this argument"),
     REACTION_NOT_FOUND(434, NOT_FOUND, "Reaction not found"),
     TAG_NOT_FOUND(435, NOT_FOUND, "Tag not found"),
+    REACTION_TYPE_INVALID(436, BAD_REQUEST, "Reaction emoji is invalid or unsupported"),
     OBSERVER_SIDE_REQUIRED(440, FORBIDDEN, "Only OBSERVER-side participants can vote"),
     VOTING_NOT_OPEN(441, FORBIDDEN, "Voting is not open for this debate"),
     VOTING_STATE_INVALID(442, BAD_REQUEST, "Invalid voting state for this operation"),

@@ -1,12 +1,12 @@
 package com.founder.debateservice.service.redis;
 
 import com.founder.debateservice.config.RedisProperties;
-import com.founder.debateservice.document.debate.ReactionType;
 import com.founder.debateservice.dto.request.debate.ReactionRequest;
 import com.founder.debateservice.dto.response.debate.ReactionResponse;
 import com.founder.debateservice.dto.response.debate.ReactionResponse.UserInfo;
 import com.founder.debateservice.exception.error.reaction.ReactionException;
 import com.founder.debateservice.exception.handler.BusinessErrorCodes;
+import com.founder.debateservice.properties.ReactionProperties;
 import com.founder.debateservice.service.sync.reaction.ReactionKey;
 import com.founder.debateservice.service.sync.reaction.ReactionState;
 import com.founder.debateservice.service.sync.reaction.StateEntry;
@@ -35,6 +35,8 @@ public class ReactionCacheService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisProperties redisProperties;
+    private final ReactionProperties reactionProperties;
+    private final ReactionEmojiValidator reactionEmojiValidator;
     private final RedisScript<Long> addReactionScript;
     private final RedisScript<Long> updateReactionScript;
     private final RedisScript<Long> deleteReactionScript;
@@ -44,18 +46,23 @@ public class ReactionCacheService {
         String stateKey = STATE_KEY_PREFIX + debateId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
         String sealedKey = SEALED_KEY_PREFIX + debateId;
-        String type = request.type().name();
+        String type = reactionEmojiValidator.normalize(request.type());
         long ttl = redisProperties.getDebateTtlSeconds();
         Instant now = Instant.now();
 
         Long result = redisTemplate.execute(addReactionScript,
                 List.of(stateKey, countsKey, sealedKey),
-                argumentId, type, userId.toString(), String.valueOf(now.toEpochMilli()), String.valueOf(ttl));
+                argumentId, type, userId.toString(), String.valueOf(now.toEpochMilli()),
+                String.valueOf(ttl), String.valueOf(reactionProperties.getMaxCountCells()));
         if (result == null || result == 0) {
             throw new ReactionException(BusinessErrorCodes.REACTION_ALREADY_EXISTS);
         }
         if (result == -1) {
             log.warn("Reaction write rejected: debate sealed, debateId={} argId={} userId={}", debateId, argumentId, userId);
+            return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, now);
+        }
+        if (result == 3) {
+            log.warn("Reaction write rejected: distinct emoji limit reached, debateId={} argId={} userId={}", debateId, argumentId, userId);
             return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, now);
         }
 
@@ -68,7 +75,7 @@ public class ReactionCacheService {
         String stateKey = STATE_KEY_PREFIX + debateId;
         String countsKey = COUNTS_KEY_PREFIX + debateId;
         String sealedKey = SEALED_KEY_PREFIX + debateId;
-        String newType = request.type().name();
+        String newType = reactionEmojiValidator.normalize(request.type());
         long ttl = redisProperties.getDebateTtlSeconds();
 
         Long result = redisTemplate.execute(updateReactionScript,
@@ -109,25 +116,27 @@ public class ReactionCacheService {
     }
 
     public Map<String, Map<String, Integer>> getGroupedCounts(Integer debateId, List<String> argIds) {
-        ReactionType[] types = ReactionType.values();
+        List<String> popular = reactionProperties.getPopular();
+        if (argIds == null || argIds.isEmpty() || popular.isEmpty()) return Map.of();
+
         List<Object> fields = new ArrayList<>();
         for (String argId : argIds) {
-            for (ReactionType t : types) {
-                fields.add(argId + ":" + t.name());
+            for (String emoji : popular) {
+                fields.add(argId + ":" + emoji);
             }
         }
         List<Object> values = redisTemplate.opsForHash().multiGet(COUNTS_KEY_PREFIX + debateId, fields);
         if (values == null || values.isEmpty()) return Map.of();
 
         Map<String, Map<String, Integer>> result = new LinkedHashMap<>();
-        int typeLen = types.length;
+        int popularSize = popular.size();
         for (int g = 0; g < argIds.size(); g++) {
             String argId = argIds.get(g);
-            for (int t = 0; t < typeLen; t++) {
-                Object val = values.get(g * typeLen + t);
+            for (int t = 0; t < popularSize; t++) {
+                Object val = values.get(g * popularSize + t);
                 if (val == null) continue;
                 result.computeIfAbsent(argId, k -> new LinkedHashMap<>())
-                        .put(types[t].name(), Integer.parseInt(val.toString()));
+                        .put(popular.get(t), Integer.parseInt(val.toString()));
             }
         }
         return result;
@@ -174,9 +183,16 @@ public class ReactionCacheService {
 
     private void publishReactionSnapshot(Integer debateId, String argumentId, String userReaction) {
         var grouped = getGroupedCounts(debateId, List.of(argumentId));
+        Map<String, Integer> counts = new LinkedHashMap<>(grouped.getOrDefault(argumentId, Map.of()));
+        if (userReaction != null && !counts.containsKey(userReaction)) {
+            Object val = redisTemplate.opsForHash().get(COUNTS_KEY_PREFIX + debateId, argumentId + ":" + userReaction);
+            if (val != null) {
+                counts.put(userReaction, Integer.parseInt(val.toString()));
+            }
+        }
         var snapshot = ReactionSnapshot.builder()
                 .argumentId(argumentId)
-                .reactionCounts(grouped.getOrDefault(argumentId, Map.of()))
+                .reactionCounts(counts)
                 .userReaction(userReaction)
                 .build();
         wsPublisher.publishToDebate(debateId, "REACTION_UPDATED", snapshot);

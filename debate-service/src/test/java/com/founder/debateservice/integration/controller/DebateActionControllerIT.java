@@ -6,7 +6,6 @@ import com.founder.debateservice.document.debate.DebateArgumentDocument;
 import com.founder.debateservice.document.debate.DebateParticipantDocument;
 import com.founder.debateservice.document.debate.DebateReactionDocument;
 import com.founder.debateservice.document.debate.DebateSessionDocument;
-import com.founder.debateservice.document.debate.ReactionType;
 import com.founder.debateservice.document.debate.embed.ParticipantItem;
 import com.founder.debateservice.document.debate.embed.SessionEmbed;
 import com.founder.debateservice.document.debate.embed.UserEmbed;
@@ -15,7 +14,10 @@ import com.founder.debateservice.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateservice.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateservice.dto.request.debate.ReactionRequest;
 import com.founder.debateservice.dto.response.debate.ArgumentPageResponse;
+import com.founder.debateservice.document.redis.LiveDebateDocument;
+import com.founder.debateservice.repository.redis.LiveDebateRedisRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -32,6 +34,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class DebateActionControllerIT extends BaseIT {
+
+    private static final String FIRE = "\uD83D\uDD25";
+    private static final String HEART = "\u2764";
+    private static final String HEART_WITH_VS16 = "\u2764\uFE0F";
+    private static final String THUMBS_UP = "\uD83D\uDC4D";
+    private static final String THUMBS_DOWN = "\uD83D\uDC4E";
+    private static final String CLAP = "\uD83D\uDC4F";
+    private static final String SMILE = "\uD83D\uDE04";
+    private static final String THINKING = "\uD83E\uDD14";
+    private static final String UNICORN = "\uD83E\uDD84";
+    private static final String FAMILY = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66";
+    private static final String THUMBS_UP_DARK_SKIN = "\uD83D\uDC4D\uD83C\uDFFF";
+    private static final List<String> POPULAR_EMOJIS =
+            List.of(FIRE, HEART, THUMBS_UP, THUMBS_DOWN, CLAP, SMILE, THINKING);
+
+    @Autowired
+    private LiveDebateRedisRepository liveDebateRedisRepository;
 
     @Test
     void addArgument_liveDebate_acceptedParticipant_returns200() throws Exception {
@@ -195,7 +214,7 @@ class DebateActionControllerIT extends BaseIT {
 
         String argId = seedArgument(debateId, creatorId, "An argument to react to");
 
-        var request = new ReactionRequest(ReactionType.FIRE);
+        var request = new ReactionRequest(FIRE);
 
         mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -205,7 +224,7 @@ class DebateActionControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("FIRE"))
+                .andExpect(jsonPath("$.type").value(FIRE))
                 .andExpect(jsonPath("$.argumentId").value(argId))
                 .andExpect(jsonPath("$.user.userId").value(userId));
     }
@@ -222,7 +241,7 @@ class DebateActionControllerIT extends BaseIT {
 
         String argId = seedArgument(debateId, creatorId, "Argument for reaction update");
 
-        var addRequest = new ReactionRequest(ReactionType.FIRE);
+        var addRequest = new ReactionRequest(FIRE);
         mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
                 .header("X-Gateway-Secret", GATEWAY_SECRET)
                 .header("X-User-Id", String.valueOf(userId))
@@ -232,7 +251,7 @@ class DebateActionControllerIT extends BaseIT {
                 .content(toJson(addRequest)))
                 .andExpect(status().isOk());
 
-        var updateRequest = new ReactionRequest(ReactionType.HEART);
+        var updateRequest = new ReactionRequest(HEART);
         mockMvc.perform(put("/debates/{id}/argument/{argId}/react", debateId, argId)
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
                         .header("X-User-Id", String.valueOf(userId))
@@ -241,7 +260,7 @@ class DebateActionControllerIT extends BaseIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(updateRequest)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("HEART"))
+                .andExpect(jsonPath("$.type").value(HEART))
                 .andExpect(jsonPath("$.argumentId").value(argId))
                 .andExpect(jsonPath("$.user.userId").value(userId));
     }
@@ -258,7 +277,7 @@ class DebateActionControllerIT extends BaseIT {
 
         String argId = seedArgument(debateId, creatorId, "Argument for reaction delete");
 
-        var addRequest = new ReactionRequest(ReactionType.FIRE);
+        var addRequest = new ReactionRequest(FIRE);
         mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
                 .header("X-Gateway-Secret", GATEWAY_SECRET)
                 .header("X-User-Id", String.valueOf(userId))
@@ -409,7 +428,7 @@ class DebateActionControllerIT extends BaseIT {
                 .argumentId(argId)
                 .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").build())
-                .type("LIKE")
+                .type(FIRE)
                 .createdAt(Instant.now())
                 .build());
 
@@ -420,7 +439,7 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Roles", "USER"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$[0].type").value("LIKE"))
+                .andExpect(jsonPath("$[0].type").value(FIRE))
                 .andExpect(jsonPath("$[0].argumentId").value(argId))
                 .andExpect(jsonPath("$[0].user.userId").value(userId));
     }
@@ -497,9 +516,9 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                        .content(toJson(new ReactionRequest(FIRE))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("FIRE"))
+                .andExpect(jsonPath("$.type").value(FIRE))
                 .andExpect(jsonPath("$.user.userId").value(userId1));
 
         mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
@@ -508,9 +527,9 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                        .content(toJson(new ReactionRequest(HEART))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("HEART"))
+                .andExpect(jsonPath("$.type").value(HEART))
                 .andExpect(jsonPath("$.user.userId").value(userId2));
 
         mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
@@ -519,9 +538,9 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.CLAP))))
+                        .content(toJson(new ReactionRequest(CLAP))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("CLAP"))
+                .andExpect(jsonPath("$.type").value(CLAP))
                 .andExpect(jsonPath("$.user.userId").value(userId3));
     }
 
@@ -543,7 +562,7 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                        .content(toJson(new ReactionRequest(FIRE))))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
@@ -552,13 +571,13 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                        .content(toJson(new ReactionRequest(HEART))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.businessErrorCode").value(433));
     }
 
     @Test
-    void addReaction_allReactionTypes_eachReturns200() throws Exception {
+    void addReaction_popularAndBusinessEmojis_eachReturns200() throws Exception {
         int debateId = 203;
         int userId = 10;
         int creatorId = 99;
@@ -567,10 +586,13 @@ class DebateActionControllerIT extends BaseIT {
         seedParticipant(debateId, userId, "FOR");
         seedUserProfile(userId);
 
-        ReactionType[] types = ReactionType.values();
+        var emojis = new ArrayList<>(POPULAR_EMOJIS);
+        emojis.add(THUMBS_UP_DARK_SKIN);
+        emojis.add(FAMILY);
+        emojis.add(UNICORN);
 
-        for (ReactionType type : types) {
-            String argId = seedArgument(debateId, creatorId, "Argument for " + type.name());
+        for (String emoji : emojis) {
+            String argId = seedArgument(debateId, creatorId, "Argument for " + emoji);
 
             mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
                             .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -578,10 +600,142 @@ class DebateActionControllerIT extends BaseIT {
                             .header("X-User-Email", "test@test.com")
                             .header("X-User-Roles", "USER")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(toJson(new ReactionRequest(type))))
+                            .content(toJson(new ReactionRequest(emoji))))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.type").value(type.name()));
+                    .andExpect(jsonPath("$.type").value(emoji));
         }
+    }
+
+    @Test
+    void addReaction_variationSelector_returnsNormalizedEmoji() throws Exception {
+        int debateId = 210;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for VS16 normalization");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(HEART_WITH_VS16))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value(HEART));
+    }
+
+    @Test
+    void addReaction_twoEmojis_returns400ReactionTypeInvalid() throws Exception {
+        int debateId = 211;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for invalid emoji");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(FIRE + THUMBS_UP))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.businessErrorCode").value(436))
+                .andExpect(jsonPath("$.code").value("REACTION_TYPE_INVALID"));
+    }
+
+    @Test
+    void addReaction_stateValueSeparator_returns400ReactionTypeInvalid() throws Exception {
+        int debateId = 212;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for separator rejection");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"|\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.businessErrorCode").value(436));
+    }
+
+    @Test
+    void addReaction_blankType_returns400() throws Exception {
+        int debateId = 213;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for blank type");
+
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void getArguments_liveDebate_reactionCountsContainOnlyPopularEmojis() throws Exception {
+        int debateId = 214;
+        int userId = 10;
+        int creatorId = 99;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument with live counts");
+
+        redisTemplate.opsForHash().put("debate:reactions:" + debateId, argId + ":" + FIRE, "3");
+        redisTemplate.opsForHash().put("debate:reactions:" + debateId, argId + ":" + HEART, "1");
+        redisTemplate.opsForHash().put("debate:reactions:" + debateId, argId + ":" + UNICORN, "2");
+        liveDebateRedisRepository.save(LiveDebateDocument.builder()
+                .id(debateId)
+                .title("Test")
+                .status("LIVE")
+                .format("ONE_VS_ONE")
+                .visibility("PUBLIC")
+                .creatorId(creatorId)
+                .tags(List.of())
+                .createdAt(Instant.now())
+                .build());
+
+        var result = mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        var page = objectMapper.readValue(result.getResponse().getContentAsString(), ArgumentPageResponse.class);
+        var counts = page.arguments().getFirst().reactionCounts();
+        assertThat(counts).containsEntry(FIRE, 3).containsEntry(HEART, 1);
+        assertThat(counts).doesNotContainKey(UNICORN);
     }
 
     @Test
@@ -596,7 +750,7 @@ class DebateActionControllerIT extends BaseIT {
 
         String argId = seedArgument(debateId, creatorId, "Argument for update non-existent");
 
-        var request = new ReactionRequest(ReactionType.HEART);
+        var request = new ReactionRequest(HEART);
 
         mockMvc.perform(put("/debates/{id}/argument/{argId}/react", debateId, argId)
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -652,9 +806,9 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                        .content(toJson(new ReactionRequest(FIRE))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("FIRE"));
+                .andExpect(jsonPath("$.type").value(FIRE));
 
         mockMvc.perform(put("/debates/{id}/argument/{argId}/react", debateId, argId)
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -662,9 +816,9 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                        .content(toJson(new ReactionRequest(HEART))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("HEART"));
+                .andExpect(jsonPath("$.type").value(HEART));
 
         mockMvc.perform(delete("/debates/{id}/argument/{argId}/react", debateId, argId)
                         .header("X-Gateway-Secret", GATEWAY_SECRET)
@@ -679,7 +833,7 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                        .content(toJson(new ReactionRequest(FIRE))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.businessErrorCode").value(434))
                 .andExpect(jsonPath("$.code").value("REACTION_NOT_FOUND"))
@@ -715,7 +869,7 @@ class DebateActionControllerIT extends BaseIT {
                 .argumentId(argId)
                 .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(UserEmbed.builder().userId(userId1).firstName("Test").lastName("User").userName("testuser").build())
-                .type("FIRE")
+                .type(FIRE)
                 .createdAt(Instant.now())
                 .build());
 
@@ -723,7 +877,7 @@ class DebateActionControllerIT extends BaseIT {
                 .argumentId(argId)
                 .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(UserEmbed.builder().userId(userId2).firstName("Test").lastName("User").userName("testuser").build())
-                .type("HEART")
+                .type(HEART)
                 .createdAt(Instant.now())
                 .build());
 
@@ -735,7 +889,7 @@ class DebateActionControllerIT extends BaseIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[*].type").value(org.hamcrest.Matchers.containsInAnyOrder("FIRE", "HEART")));
+                .andExpect(jsonPath("$[*].type").value(org.hamcrest.Matchers.containsInAnyOrder(FIRE, HEART)));
     }
 
     @Test
@@ -755,7 +909,7 @@ class DebateActionControllerIT extends BaseIT {
                 .argumentId(argId1)
                 .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
-                .type("FIRE")
+                .type(FIRE)
                 .createdAt(Instant.now())
                 .build());
 
@@ -763,7 +917,7 @@ class DebateActionControllerIT extends BaseIT {
                 .argumentId(argId1)
                 .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(UserEmbed.builder().userId(999).firstName("Other").lastName("User").userName("other").build())
-                .type("FIRE")
+                .type(FIRE)
                 .createdAt(Instant.now())
                 .build());
 
@@ -771,7 +925,7 @@ class DebateActionControllerIT extends BaseIT {
                 .argumentId(argId1)
                 .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(UserEmbed.builder().userId(888).firstName("Another").lastName("User").userName("another").build())
-                .type("HEART")
+                .type(HEART)
                 .createdAt(Instant.now())
                 .build());
 
@@ -779,7 +933,7 @@ class DebateActionControllerIT extends BaseIT {
                 .argumentId(argId2)
                 .session(SessionEmbed.builder().debateId(debateId).build())
                 .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
-                .type("CLAP")
+                .type(CLAP)
                 .createdAt(Instant.now())
                 .build());
 
@@ -814,9 +968,9 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.FIRE))))
+                        .content(toJson(new ReactionRequest(FIRE))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("FIRE"))
+                .andExpect(jsonPath("$.type").value(FIRE))
                 .andExpect(jsonPath("$.argumentId").value(argId1));
 
         mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId2)
@@ -825,9 +979,9 @@ class DebateActionControllerIT extends BaseIT {
                         .header("X-User-Email", "test@test.com")
                         .header("X-User-Roles", "USER")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(new ReactionRequest(ReactionType.HEART))))
+                        .content(toJson(new ReactionRequest(HEART))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("HEART"))
+                .andExpect(jsonPath("$.type").value(HEART))
                 .andExpect(jsonPath("$.argumentId").value(argId2));
     }
 

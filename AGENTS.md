@@ -73,6 +73,7 @@
 | jjwt | 0.12.6 | JWT kütüphanesi |
 | AWS SDK v2 | 2.31.8 | S3-compatible storage (MinIO / Cloudflare R2) |
 | Redis OM Spring | latest | Redis document repository (debate-service) |
+| ICU4J | 74.2 | Emoji grafem cluster doğrulama + Unicode kategori kontrolü (debate-service reaction validator) |
 
 ### Authentication Flow
 
@@ -187,7 +188,7 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 ## 5. Test Özeti
 
 - **user-service:** 126 test
-- **debate-service:** 1123 test (879 unit + 244 IT)
+- **debate-service:** 1169 test (917 unit + 252 IT)
 - **file-service:** 96 test
 - **notification-service:** 43 test
 - **api-gateway:** 26 test
@@ -230,7 +231,7 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 |---------|------|----------|
 | **PG-First** | Write → PG + Outbox → Debezium → Kafka → Consumer (MongoDB/Redis) | Debate, Participant, Vote |
 | **Mongo-First** | Write → MongoDB direkt | Argument, Chat |
-| **Redis-First** | Write → Redis (LIVE) → debate lifecycle event flush → MongoDB | Reaction |
+| **Redis-First** | Write → Redis (LIVE; free-form Unicode emoji, cell-based cap) → SEAL → lifecycle flush reconciliation → MongoDB | Reaction |
 | **Read** | GET → Redis → miss → MongoDB aggregation | Tüm read endpoint'leri |
 | **Club sync** | user-service PG → Debezium → `club.events` → local PG/read-side consumers | Club ve membership projection'ları |
 | **Club banner** | file-service PG + S3 → Debezium → `club-banner.events` → user-service | Club banner ref senkronizasyonu |
