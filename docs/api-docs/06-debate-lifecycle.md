@@ -36,11 +36,13 @@ Create, PUT ve PATCH isteklerinde metin alanı limitleri:
 | Alan | Üst sınır | UI önerisi |
 |------|-----------|------------|
 | `title` | 80 karakter | Tek satırlı başlık alanı ve karakter sayacı kullanın. |
-| `description` | 120 karakter | Kısa tanıtım metni olarak düzenleyin; kalan karakteri gösterin. |
+| `description` | 400 karakter | Kısa tanıtım metni olarak düzenleyin; kalan karakteri gösterin. |
 | `rules` | 300 karakter | Kısa ve taranabilir kurallar metni için çok satırlı alan ve sayaç kullanın. |
-| `tags` | En fazla 10 öğe; her öğe 100 karakter | Yalnız mevcut tag'leri seçtirin; formda seçilebilir tag sayısını sınırlandırın. |
+| `tags` | En fazla 10 öğe; her öğe 30 karakter | Yalnız mevcut tag'leri seçtirin; formda seçilebilir tag sayısını sınırlandırın. |
 
 PATCH'te bu alanlar gönderilmezse mevcut değer korunur; gönderilen metinler aynı üst sınırları aşamaz.
+
+`durationMinutes` 1–480 dakika aralığındadır; bu aralığın dışındaki değerler reddedilir.
 
 ### Format değişimi
 
