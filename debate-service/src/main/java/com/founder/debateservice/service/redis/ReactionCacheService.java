@@ -67,7 +67,7 @@ public class ReactionCacheService {
         }
 
         log.debug("Added reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, type);
-        publishReactionSnapshot(debateId, argumentId, type);
+        publishReactionSnapshot(debateId, argumentId, userId, type);
         return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), type, now);
     }
 
@@ -90,7 +90,7 @@ public class ReactionCacheService {
         }
 
         log.debug("Updated reaction debateId={} argId={} userId={} type={}", debateId, argumentId, userId, newType);
-        publishReactionSnapshot(debateId, argumentId, newType);
+        publishReactionSnapshot(debateId, argumentId, userId, newType);
         return new ReactionResponse(argumentId, new UserInfo(userId, null, null, null, null), newType, Instant.now());
     }
 
@@ -112,7 +112,7 @@ public class ReactionCacheService {
         }
 
         log.debug("Deleted reaction debateId={} argId={} userId={}", debateId, argumentId, userId);
-        publishReactionSnapshot(debateId, argumentId, null);
+        publishReactionSnapshot(debateId, argumentId, userId, null);
     }
 
     public Map<String, Map<String, Integer>> getGroupedCounts(Integer debateId, List<String> argIds) {
@@ -185,12 +185,13 @@ public class ReactionCacheService {
         log.info("Deleted reaction state and count keys for debateId={} (sealed key kept as no-op guard)", debateId);
     }
 
-    private void publishReactionSnapshot(Integer debateId, String argumentId, String userReaction) {
+    private void publishReactionSnapshot(Integer debateId, String argumentId, Integer actorUserId, String actorEmoji) {
         var grouped = getGroupedCounts(debateId, List.of(argumentId));
         var snapshot = ReactionSnapshot.builder()
                 .argumentId(argumentId)
                 .reactionCounts(grouped.getOrDefault(argumentId, Map.of()))
-                .userReaction(userReaction)
+                .actorUserId(actorUserId)
+                .actorEmoji(actorEmoji)
                 .build();
         wsPublisher.publishToDebate(debateId, "REACTION_UPDATED", snapshot);
     }

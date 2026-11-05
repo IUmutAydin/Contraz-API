@@ -9,5 +9,6 @@ import java.util.Map;
 public record ReactionSnapshot(
         @Schema(description = "UUID of the argument the reaction belongs to") String argumentId,
         @Schema(description = "All reaction emoji counts for the argument", example = "{\"🔥\": 12}") Map<String, Integer> reactionCounts,
-        @Schema(description = "Current user's reaction emoji", example = "🔥") String userReaction
+        @Schema(description = "ID of the user who performed this reaction") Integer actorUserId,
+        @Schema(description = "Emoji the actor reacted with (null on delete)", example = "🔥") String actorEmoji
 ) {}
