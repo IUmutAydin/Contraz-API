@@ -109,7 +109,8 @@ class ReactionCacheServiceTest {
 
         var snapshot = captureSnapshot();
         assertThat(snapshot.argumentId()).isEqualTo(ARG_ID);
-        assertThat(snapshot.userReaction()).isEqualTo(FIRE);
+        assertThat(snapshot.actorUserId()).isEqualTo(USER_ID);
+        assertThat(snapshot.actorEmoji()).isEqualTo(FIRE);
         assertThat(snapshot.reactionCounts()).containsExactly(Map.entry(FIRE, 3));
     }
 
@@ -136,7 +137,8 @@ class ReactionCacheServiceTest {
         service.addReaction(DEBATE_ID, ARG_ID, USER_ID, new ReactionRequest(UNICORN));
 
         var snapshot = captureSnapshot();
-        assertThat(snapshot.userReaction()).isEqualTo(UNICORN);
+        assertThat(snapshot.actorUserId()).isEqualTo(USER_ID);
+        assertThat(snapshot.actorEmoji()).isEqualTo(UNICORN);
         assertThat(snapshot.reactionCounts()).containsEntry(UNICORN, 4).containsEntry(FIRE, 2);
         verify(redisTemplate).opsForHash();
         verify(hashOps, never()).get(anyString(), anyString());
@@ -209,7 +211,8 @@ class ReactionCacheServiceTest {
         assertThat(result.user().userId()).isEqualTo(USER_ID);
 
         var snapshot = captureSnapshot();
-        assertThat(snapshot.userReaction()).isEqualTo(HEART);
+        assertThat(snapshot.actorUserId()).isEqualTo(USER_ID);
+        assertThat(snapshot.actorEmoji()).isEqualTo(HEART);
         assertThat(snapshot.reactionCounts()).containsEntry(HEART, 2);
     }
 
@@ -222,7 +225,8 @@ class ReactionCacheServiceTest {
         service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, new ReactionRequest(UNICORN));
 
         var snapshot = captureSnapshot();
-        assertThat(snapshot.userReaction()).isEqualTo(UNICORN);
+        assertThat(snapshot.actorUserId()).isEqualTo(USER_ID);
+        assertThat(snapshot.actorEmoji()).isEqualTo(UNICORN);
         assertThat(snapshot.reactionCounts()).containsEntry(UNICORN, 1);
         verify(hashOps, never()).get(anyString(), anyString());
     }
@@ -258,7 +262,7 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void deleteReaction_success_shouldExecuteLuaAndPublishNullUserReaction() {
+    void deleteReaction_success_shouldPublishActorWithNullEmoji() {
         when(redisTemplate.execute(eq(deleteReactionScript),
                 eq(List.of(STATE_KEY, COUNTS_KEY, SEALED_KEY)),
                 eq(ARG_ID), eq("42"), eq("7200"))).thenReturn(1L);
@@ -268,7 +272,8 @@ class ReactionCacheServiceTest {
 
         var snapshot = captureSnapshot();
         assertThat(snapshot.argumentId()).isEqualTo(ARG_ID);
-        assertThat(snapshot.userReaction()).isNull();
+        assertThat(snapshot.actorUserId()).isEqualTo(USER_ID);
+        assertThat(snapshot.actorEmoji()).isNull();
         assertThat(snapshot.reactionCounts()).isEmpty();
         verify(hashOps, never()).get(anyString(), anyString());
     }
