@@ -46,13 +46,14 @@ public interface DocumentMapper {
     @Mapping(target = "reactionCounts", ignore = true)
     ArgumentResponse toArgumentResponse(DebateArgumentDocument doc);
 
-    default ArgumentResponse toArgumentResponse(DebateArgumentDocument doc, Map<String, Integer> reactionCounts) {
-        return toArgumentResponse(doc, null, reactionCounts);
+    default ArgumentResponse toArgumentResponse(DebateArgumentDocument doc, Map<String, Integer> reactionCounts, String myReaction) {
+        return toArgumentResponse(doc, null, reactionCounts, myReaction);
     }
 
     default ArgumentResponse toArgumentResponse(DebateArgumentDocument doc,
                                                 ReplyPreviewResponse replyTo,
-                                                Map<String, Integer> reactionCounts) {
+                                                Map<String, Integer> reactionCounts,
+                                                String myReaction) {
         return ArgumentResponse.builder()
                 .argumentId(doc.getArgumentId())
                 .participantId(doc.getParticipantId())
@@ -68,6 +69,7 @@ public interface DocumentMapper {
                 .createdAt(doc.getCreatedAt())
                 .updatedAt(doc.getUpdatedAt())
                 .reactionCounts(reactionCounts != null ? reactionCounts : Map.of())
+                .myReaction(myReaction)
                 .build();
     }
 

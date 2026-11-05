@@ -53,7 +53,7 @@ public class ArgumentService {
                 .createdAt(Instant.now())
                 .build();
         argumentRepository.save(arg);
-        var response = toResponse(arg, reply, Map.of());
+        var response = toResponse(arg, reply, Map.of(), null);
         wsPublisher.publishToDebate(debateId, "ARGUMENT_ADDED", response);
         return response;
     }
@@ -72,7 +72,7 @@ public class ArgumentService {
 
         argumentRepository.updateArgumentContent(debateId, argumentId, request.content(), Instant.now());
         var response = argumentRepository.findByArgumentId(debateId, argumentId)
-                .map(updated -> toResponse(debateId, updated, Map.of()))
+                .map(updated -> toResponse(debateId, updated, Map.of(), null))
                 .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
         wsPublisher.publishToDebate(debateId, "ARGUMENT_UPDATED", response);
         return response;
@@ -115,7 +115,7 @@ public class ArgumentService {
                 .orElseThrow(() -> new ArgumentException(BusinessErrorCodes.ARGUMENT_NOT_FOUND));
     }
 
-    public ArgumentPageResponse getArguments(Integer debateId, String cursor, String direction, int limit) {
+    public ArgumentPageResponse getArguments(Integer debateId, Integer userId, String cursor, String direction, int limit) {
         int capped = Math.min(Math.max(limit, 1), 100);
         int fetchLimit = capped + 1;
 
@@ -143,12 +143,18 @@ public class ArgumentService {
         }
 
         var argIds = arguments.stream().map(DebateArgumentDocument::getArgumentId).toList();
-        Map<String, Map<String, Integer>> counts = liveCacheService.isDebateCached(debateId)
-                ? reactionCacheService.getGroupedCounts(debateId, argIds)
-                : reactionService.findReactionCountsByArgumentIds(debateId, argIds);
+        Map<String, Map<String, Integer>> counts;
+        Map<String, String> myReactions;
+        if (liveCacheService.isDebateCached(debateId)) {
+            counts = reactionCacheService.getGroupedCounts(debateId, argIds);
+            myReactions = reactionCacheService.getMyReactions(debateId, argIds, userId);
+        } else {
+            counts = reactionService.findReactionCountsByArgumentIds(debateId, argIds);
+            myReactions = reactionService.findMyReactionTypesByArgumentIds(debateId, argIds, userId);
+        }
 
         return documentMapper.toArgumentPageResponse(
-                toResponses(debateId, arguments, counts),
+                toResponses(debateId, arguments, counts, myReactions),
                 hasOlder,
                 hasNewer
         );
@@ -166,30 +172,33 @@ public class ArgumentService {
 
     private ArgumentResponse toResponse(Integer debateId,
                                         DebateArgumentDocument argument,
-                                        Map<String, Integer> reactionCounts) {
+                                        Map<String, Integer> reactionCounts,
+                                        String myReaction) {
         if (argument.getReplyTo() == null) {
-            return documentMapper.toArgumentResponse(argument, reactionCounts);
+            return documentMapper.toArgumentResponse(argument, reactionCounts, myReaction);
         }
         var reply = argumentRepository.findByArgumentId(debateId, argument.getReplyTo()).orElse(null);
-        return toResponse(argument, reply, reactionCounts);
+        return toResponse(argument, reply, reactionCounts, myReaction);
     }
 
     private ArgumentResponse toResponse(DebateArgumentDocument argument,
                                         DebateArgumentDocument reply,
-                                        Map<String, Integer> reactionCounts) {
+                                        Map<String, Integer> reactionCounts,
+                                        String myReaction) {
         if (argument.getReplyTo() == null) {
-            return documentMapper.toArgumentResponse(argument, reactionCounts);
+            return documentMapper.toArgumentResponse(argument, reactionCounts, myReaction);
         }
         var preview = reply == null
                 ? documentMapper.toDeletedReplyPreview(argument.getReplyTo())
                 : documentMapper.toArgumentReplyPreview(reply);
-        return documentMapper.toArgumentResponse(argument, preview, reactionCounts);
+        return documentMapper.toArgumentResponse(argument, preview, reactionCounts, myReaction);
     }
 
     private List<ArgumentResponse> toResponses(
             Integer debateId,
             List<DebateArgumentDocument> arguments,
-            Map<String, Map<String, Integer>> counts) {
+            Map<String, Map<String, Integer>> counts,
+            Map<String, String> myReactions) {
         var replyIds = new LinkedHashSet<String>();
         for (var argument : arguments) {
             if (argument.getReplyTo() != null) {
@@ -207,7 +216,8 @@ public class ArgumentService {
             responses.add(toResponse(
                     argument,
                     repliesById.get(argument.getReplyTo()),
-                    counts.getOrDefault(argument.getArgumentId(), Map.of())));
+                    counts.getOrDefault(argument.getArgumentId(), Map.of()),
+                    myReactions.get(argument.getArgumentId())));
         }
         return responses;
     }

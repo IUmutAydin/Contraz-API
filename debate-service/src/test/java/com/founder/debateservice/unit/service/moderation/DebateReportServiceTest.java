@@ -166,7 +166,7 @@ class DebateReportServiceTest {
                 .thenReturn(List.of());
         when(argumentRepository.findArgumentsAfter(42, target.getCreatedAt(), 5))
                 .thenReturn(List.of());
-        when(documentMapper.toArgumentResponse(target, Map.of()))
+        when(documentMapper.toArgumentResponse(target, Map.of(), null))
                 .thenReturn(ArgumentResponse.builder()
                         .argumentId(target.getArgumentId())
                         .side(target.getSide())

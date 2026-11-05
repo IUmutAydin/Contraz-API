@@ -14,6 +14,7 @@ import com.founder.debateservice.dto.request.debate.ArgumentCreateRequest;
 import com.founder.debateservice.dto.request.debate.ArgumentUpdateRequest;
 import com.founder.debateservice.dto.request.debate.ReactionRequest;
 import com.founder.debateservice.dto.response.debate.ArgumentPageResponse;
+import com.founder.debateservice.dto.response.debate.ArgumentResponse;
 import com.founder.debateservice.document.redis.LiveDebateDocument;
 import com.founder.debateservice.repository.redis.LiveDebateRedisRepository;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,9 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -743,6 +746,114 @@ class DebateActionControllerIT extends BaseIT {
     }
 
     @Test
+    void getArguments_myReactionIsScopedToRequestingUser() throws Exception {
+        int debateId = 215;
+        int creatorId = 99;
+        int userA = 10;
+        int userB = 20;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipants(debateId, userA, userB);
+        seedLiveCache(debateId, creatorId);
+
+        String argOne = seedArgument(debateId, creatorId, "First argument");
+        String argTwo = seedArgument(debateId, creatorId, "Second argument");
+
+        react(debateId, argOne, userA, FIRE);
+        react(debateId, argTwo, userA, HEART);
+
+        var pageForA = fetchArguments(debateId, userA);
+        assertThat(myReactionsOf(pageForA))
+                .containsEntry(argOne, FIRE)
+                .containsEntry(argTwo, HEART)
+                .hasSize(2);
+
+        var pageForB = fetchArguments(debateId, userB);
+        assertThat(myReactionsOf(pageForB)).isEmpty();
+        assertThat(pageForB.arguments()).allSatisfy(argument ->
+                assertThat(argument.myReaction()).isNull());
+        assertThat(reactionCountsOf(pageForB, argOne)).containsEntry(FIRE, 1);
+    }
+
+    @Test
+    void getArguments_myReactionFollowsUpdateAndDelete() throws Exception {
+        int debateId = 216;
+        int creatorId = 99;
+        int userId = 10;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipant(debateId, userId, "FOR");
+        seedUserProfile(userId);
+        seedLiveCache(debateId, creatorId);
+
+        String argId = seedArgument(debateId, creatorId, "Argument for reaction lifecycle");
+
+        react(debateId, argId, userId, FIRE);
+        assertThat(myReactionsOf(fetchArguments(debateId, userId))).containsEntry(argId, FIRE);
+
+        mockMvc.perform(put("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(HEART))))
+                .andExpect(status().isOk());
+        assertThat(myReactionsOf(fetchArguments(debateId, userId))).containsEntry(argId, HEART);
+
+        mockMvc.perform(delete("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isNoContent());
+        assertThat(myReactionsOf(fetchArguments(debateId, userId))).isEmpty();
+    }
+
+    @Test
+    void getArguments_myReactionMongoFallbackIsScopedToRequestingUser() throws Exception {
+        int debateId = 217;
+        int creatorId = 99;
+        int userA = 10;
+        int userB = 20;
+
+        seedLiveDebate(debateId, creatorId);
+        seedParticipants(debateId, userA, userB);
+
+        String argOne = seedArgument(debateId, creatorId, "First persisted argument");
+        String argTwo = seedArgument(debateId, creatorId, "Second persisted argument");
+
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argOne)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(userA).firstName("Test").build())
+                .type(FIRE)
+                .createdAt(Instant.now())
+                .build());
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argTwo)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(userA).firstName("Test").build())
+                .type(HEART)
+                .createdAt(Instant.now())
+                .build());
+        mongoTemplate.save(DebateReactionDocument.builder()
+                .argumentId(argOne)
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .user(UserEmbed.builder().userId(userB).firstName("Test").build())
+                .type(THUMBS_UP)
+                .createdAt(Instant.now())
+                .build());
+
+        assertThat(myReactionsOf(fetchArguments(debateId, userA)))
+                .containsEntry(argOne, FIRE)
+                .containsEntry(argTwo, HEART)
+                .hasSize(2);
+        assertThat(myReactionsOf(fetchArguments(debateId, userB)))
+                .containsExactly(Map.entry(argOne, THUMBS_UP));
+    }
+
+    @Test
     void updateReaction_nonExistent_returnsError() throws Exception {
         int debateId = 204;
         int userId = 10;
@@ -1449,8 +1560,78 @@ class DebateActionControllerIT extends BaseIT {
         assertThat(page4.arguments()).isEmpty();
     }
 
-    private void seedLiveDebate(int debateId, int creatorId) {
-        jdbcTemplate.execute("INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at) OVERRIDING SYSTEM VALUE VALUES (" + debateId + ", 'Test', " + creatorId + ", 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())");
+    private void seedParticipants(int debateId, int... userIds) {
+        var items = new ArrayList<ParticipantItem>();
+        int participantId = 1;
+        for (int userId : userIds) {
+            jdbcTemplate.execute("INSERT INTO debate_participants (participant_id, debate_id, user_id, side, role, status, created_at) OVERRIDING SYSTEM VALUE VALUES (" + participantId + ", " + debateId + ", " + userId + ", 'FOR', 'PARTICIPANT', 'ACCEPTED', NOW())");
+            seedUserProfile(userId);
+            items.add(ParticipantItem.builder()
+                    .participantId(participantId)
+                    .user(UserEmbed.builder().userId(userId).firstName("Test").lastName("User").userName("testuser").build())
+                    .side("FOR").role("PARTICIPANT").status("ACCEPTED").build());
+            participantId++;
+        }
+        mongoTemplate.save(DebateParticipantDocument.builder()
+                .session(SessionEmbed.builder().debateId(debateId).build())
+                .participants(items)
+                .build());
+    }
+
+    private void seedLiveCache(int debateId, int creatorId) {
+        liveDebateRedisRepository.save(LiveDebateDocument.builder()
+                .id(debateId)
+                .title("Test")
+                .status("LIVE")
+                .format("ONE_VS_ONE")
+                .visibility("PUBLIC")
+                .creatorId(creatorId)
+                .tags(List.of())
+                .createdAt(Instant.now())
+                .build());
+    }
+
+    private void react(int debateId, String argId, int userId, String emoji) throws Exception {
+        mockMvc.perform(post("/debates/{id}/argument/{argId}/react", debateId, argId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(new ReactionRequest(emoji))))
+                .andExpect(status().isOk());
+    }
+
+    private ArgumentPageResponse fetchArguments(int debateId, int userId) throws Exception {
+        var result = mockMvc.perform(get("/debates/{id}/arguments", debateId)
+                        .header("X-Gateway-Secret", GATEWAY_SECRET)
+                        .header("X-User-Id", String.valueOf(userId))
+                        .header("X-User-Email", "test@test.com")
+                        .header("X-User-Roles", "USER"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readValue(result.getResponse().getContentAsString(), ArgumentPageResponse.class);
+    }
+
+    private Map<String, String> myReactionsOf(ArgumentPageResponse page) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (ArgumentResponse argument : page.arguments()) {
+            if (argument.myReaction() != null) {
+                result.put(argument.argumentId(), argument.myReaction());
+            }
+        }
+        return result;
+    }
+
+    private Map<String, Integer> reactionCountsOf(ArgumentPageResponse page, String argumentId) {
+        return page.arguments().stream()
+                .filter(argument -> argumentId.equals(argument.argumentId()))
+                .findFirst()
+                .map(ArgumentResponse::reactionCounts)
+                .orElse(Map.of());
+    }
+
+    private void seedLiveDebate(int debateId, int creatorId) {        jdbcTemplate.execute("INSERT INTO debates (debate_id, title, creator_id, status, format, visibility, language, max_participants, created_at) OVERRIDING SYSTEM VALUE VALUES (" + debateId + ", 'Test', " + creatorId + ", 'LIVE', 'ONE_VS_ONE', 'PUBLIC', 'tr', 2, NOW())");
         mongoTemplate.save(DebateSessionDocument.builder()
                 .debateId(debateId).title("Test").status("LIVE").format("ONE_VS_ONE").visibility("PUBLIC")
                 .creator(UserEmbed.builder().userId(creatorId).firstName("John").lastName("Doe").build())

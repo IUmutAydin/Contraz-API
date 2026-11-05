@@ -4,6 +4,7 @@ import com.founder.debateservice.document.debate.DebateReactionDocument;
 import com.founder.debateservice.document.debate.embed.SessionEmbed;
 import com.founder.debateservice.document.debate.embed.UserEmbed;
 import com.founder.debateservice.repository.mongo.DebateReactionMongoRepository;
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -13,10 +14,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.FindAndReplaceOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Query;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +38,36 @@ class DebateReactionMongoRepositoryTest {
 
     @Mock private BulkOperations bulkOperations;
 
+    @Mock private AggregationResults<Document> aggregationResults;
+
     @InjectMocks private DebateReactionMongoRepository repository;
+
+    @Test
+    void findMyReactionTypesByArgumentIds_shouldMapGroupedTypes() {
+        var mapped = new Document("_id", "arg1").append("type", "LIKE");
+        var missingType = new Document("_id", "arg2");
+        var missingId = new Document("type", "LIKE");
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq(DebateReactionDocument.class), eq(Document.class)))
+                .thenReturn(aggregationResults);
+        when(aggregationResults.getMappedResults()).thenReturn(List.of(mapped, missingType, missingId));
+
+        var result = repository.findMyReactionTypesByArgumentIds(1, List.of("arg1", "arg2"), 10);
+
+        assertThat(result).containsExactly(Map.entry("arg1", "LIKE"));
+
+        var aggregationCaptor = ArgumentCaptor.forClass(Aggregation.class);
+        verify(mongoTemplate).aggregate(aggregationCaptor.capture(),
+                eq(DebateReactionDocument.class), eq(Document.class));
+        assertThat(aggregationCaptor.getValue().toString())
+                .contains("session.debateId", "argumentId", "user.userId");
+    }
+
+    @Test
+    void findMyReactionTypesByArgumentIds_emptyArgumentIds_shouldNotQueryMongo() {
+        assertThat(repository.findMyReactionTypesByArgumentIds(1, List.of(), 10)).isEmpty();
+
+        verifyNoInteractions(mongoTemplate);
+    }
 
     @Test
     void bulkUpsert_emptyList_shouldNotCreateOperations() {

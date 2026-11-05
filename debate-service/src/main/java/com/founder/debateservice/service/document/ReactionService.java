@@ -30,6 +30,10 @@ public class ReactionService {
         return repository.findReactionCountsByArgumentIds(debateId, argIds);
     }
 
+    public Map<String, String> findMyReactionTypesByArgumentIds(Integer debateId, List<String> argIds, Integer userId) {
+        return repository.findMyReactionTypesByArgumentIds(debateId, argIds, userId);
+    }
+
     public void save(DebateReactionDocument document) {
         repository.save(document);
     }

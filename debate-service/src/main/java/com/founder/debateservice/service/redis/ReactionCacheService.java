@@ -19,6 +19,8 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -176,6 +178,33 @@ public class ReactionCacheService {
             }
         }
         return new ReactionState(state, skippedCount);
+    }
+
+    public Map<String, String> getMyReactions(Integer debateId, Collection<String> argIds, Integer userId) {
+        if (argIds == null || argIds.isEmpty()) return Map.of();
+
+        List<String> sortedArgIds = argIds.stream().sorted().toList();
+        List<Object> fields = new ArrayList<>(sortedArgIds.size());
+        for (String argId : sortedArgIds) {
+            fields.add(argId + ":" + userId);
+        }
+
+        List<Object> values = redisTemplate.opsForHash().multiGet(STATE_KEY_PREFIX + debateId, fields);
+        if (values == null) return Map.of();
+
+        Map<String, String> result = new LinkedHashMap<>();
+        for (int i = 0; i < sortedArgIds.size(); i++) {
+            Object rawValue = values.get(i);
+            if (rawValue == null) continue;
+            String value = rawValue.toString();
+            int valueSep = value.indexOf('|');
+            if (valueSep <= 0) {
+                log.warn("Skipping malformed my-reaction state entry for debateId={} argId={}", debateId, sortedArgIds.get(i));
+                continue;
+            }
+            result.put(sortedArgIds.get(i), value.substring(0, valueSep));
+        }
+        return result;
     }
 
     public void deleteReactionKeys(Integer debateId) {

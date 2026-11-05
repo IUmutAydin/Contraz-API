@@ -188,7 +188,7 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 ## 5. Test Özeti
 
 - **user-service:** 126 test
-- **debate-service:** 1165 test (913 unit + 252 IT)
+- **debate-service:** 1176 test (921 unit + 255 IT)
 - **file-service:** 96 test
 - **notification-service:** 43 test
 - **api-gateway:** 26 test

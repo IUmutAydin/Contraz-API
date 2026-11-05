@@ -498,23 +498,23 @@ class DebateQueryServiceTest {
     @Test
     void arguments_noCursor_shouldDelegateToArgumentService() {
         var expected = new ArgumentPageResponse(List.of(), false, false);
-        when(argumentService.getArguments(1, null, null, 10)).thenReturn(expected);
+        when(argumentService.getArguments(1, 10, null, null, 10)).thenReturn(expected);
 
         var result = debateQueryService.arguments(1, 10, null, null, 10);
 
         assertThat(result).isEqualTo(expected);
-        verify(argumentService).getArguments(1, null, null, 10);
+        verify(argumentService).getArguments(1, 10, null, null, 10);
     }
 
     @Test
     void arguments_withCursor_shouldDelegateToArgumentService() {
         var expected = new ArgumentPageResponse(List.of(), true, false);
-        when(argumentService.getArguments(1, "cursor-1", "BEFORE", 10)).thenReturn(expected);
+        when(argumentService.getArguments(1, 10, "cursor-1", "BEFORE", 10)).thenReturn(expected);
 
         var result = debateQueryService.arguments(1, 10, "cursor-1", "BEFORE", 10);
 
         assertThat(result).isEqualTo(expected);
-        verify(argumentService).getArguments(1, "cursor-1", "BEFORE", 10);
+        verify(argumentService).getArguments(1, 10, "cursor-1", "BEFORE", 10);
     }
 
     @Test

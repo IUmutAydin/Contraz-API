@@ -41,6 +41,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -48,6 +49,10 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ArgumentServiceTest {
+
+    private static final Integer USER_ID = 10;
+    private static final String FIRE = "\uD83D\uDD25";
+    private static final String HEART = "\u2764";
 
     @Mock
     private DebateArgumentMongoRepository argumentRepository;
@@ -141,7 +146,7 @@ class ArgumentServiceTest {
 
         when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(participant);
         when(helper.resolveUserEmbed(10)).thenReturn(userEmbed);
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of())))
+        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of()), isNull()))
                 .thenReturn(buildArgumentResponse("arg-uuid"));
 
         var result = service.addArgument(1, 10, request);
@@ -150,6 +155,7 @@ class ArgumentServiceTest {
         verify(helper).ensureLiveSideParticipant(1, 10);
         verify(helper).resolveUserEmbed(10);
         verify(argumentRepository).save(any(DebateArgumentDocument.class));
+        verify(documentMapper).toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of()), isNull());
         verify(wsPublisher).publishToDebate(eq(1), eq("ARGUMENT_ADDED"), any(ArgumentResponse.class));
     }
 
@@ -176,7 +182,8 @@ class ArgumentServiceTest {
         when(documentMapper.toArgumentResponse(
                 any(DebateArgumentDocument.class),
                 eq(preview),
-                eq(Map.of()))).thenReturn(response);
+                eq(Map.of()),
+                isNull())).thenReturn(response);
 
         var result = service.addArgument(1, 10, new ArgumentCreateRequest("Reply", "parent-1"));
 
@@ -228,13 +235,14 @@ class ArgumentServiceTest {
         when(helper.ensureLiveSideParticipant(1, 10)).thenReturn(buildParticipant(100, "FOR"));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(doc));
         when(argumentRepository.findByArgumentId(1, "arg-1")).thenReturn(Optional.of(updatedDoc));
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of()))).thenReturn(response);
+        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of()), isNull())).thenReturn(response);
 
         var result = service.updateArgument(1, "arg-1", 10, new ArgumentUpdateRequest("new content"));
 
         assertThat(result).isEqualTo(response);
         verify(helper).ensureLiveSideParticipant(1, 10);
         verify(argumentRepository).updateArgumentContent(eq(1), eq("arg-1"), eq("new content"), any(Instant.class));
+        verify(documentMapper).toArgumentResponse(any(DebateArgumentDocument.class), eq(Map.of()), isNull());
         verify(wsPublisher).publishToDebate(eq(1), eq("ARGUMENT_UPDATED"), any(ArgumentResponse.class));
     }
 
@@ -339,22 +347,26 @@ class ArgumentServiceTest {
         when(argumentRepository.findRecentArguments(1, 11)).thenReturn(List.of(doc1, doc2));
         when(liveCacheService.isDebateCached(1)).thenReturn(true);
         when(reactionCacheService.getGroupedCounts(1, List.of("arg-1", "arg-2")))
-                .thenReturn(Map.of("arg-1", Map.of("LIKE", 5)));
+                .thenReturn(Map.of("arg-1", Map.of(FIRE, 5)));
+        when(reactionCacheService.getMyReactions(1, List.of("arg-1", "arg-2"), USER_ID))
+                .thenReturn(Map.of("arg-1", FIRE));
         var resp1 = buildArgumentResponse("arg-1");
         var resp2 = buildArgumentResponse("arg-2");
-        when(documentMapper.toArgumentResponse(doc1, Map.of("LIKE", 5))).thenReturn(resp1);
-        when(documentMapper.toArgumentResponse(doc2, Map.of())).thenReturn(resp2);
+        when(documentMapper.toArgumentResponse(doc1, Map.of(FIRE, 5), FIRE)).thenReturn(resp1);
+        when(documentMapper.toArgumentResponse(doc2, Map.of(), null)).thenReturn(resp2);
         var expected = new ArgumentPageResponse(List.of(resp1, resp2), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        var result = service.getArguments(1, null, null, 10);
+        var result = service.getArguments(1, USER_ID, null, null, 10);
 
         assertThat(result.arguments()).hasSize(2);
         assertThat(result.hasOlder()).isFalse();
         assertThat(result.hasNewer()).isFalse();
         verify(argumentRepository).findRecentArguments(1, 11);
         verify(reactionCacheService).getGroupedCounts(1, List.of("arg-1", "arg-2"));
+        verify(reactionCacheService).getMyReactions(1, List.of("arg-1", "arg-2"), USER_ID);
         verify(reactionService, never()).findReactionCountsByArgumentIds(anyInt(), anyList());
+        verify(reactionService, never()).findMyReactionTypesByArgumentIds(anyInt(), anyList(), anyInt());
     }
 
     @Test
@@ -363,15 +375,54 @@ class ArgumentServiceTest {
         when(argumentRepository.findRecentArguments(1, 11)).thenReturn(List.of(doc1));
         when(liveCacheService.isDebateCached(1)).thenReturn(false);
         when(reactionService.findReactionCountsByArgumentIds(1, List.of("arg-1"))).thenReturn(Map.of());
+        when(reactionService.findMyReactionTypesByArgumentIds(1, List.of("arg-1"), USER_ID))
+                .thenReturn(Map.of("arg-1", HEART));
         var resp1 = buildArgumentResponse("arg-1");
-        when(documentMapper.toArgumentResponse(doc1, Map.of())).thenReturn(resp1);
+        when(documentMapper.toArgumentResponse(doc1, Map.of(), HEART)).thenReturn(resp1);
         var expected = new ArgumentPageResponse(List.of(resp1), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        service.getArguments(1, null, null, 10);
+        service.getArguments(1, USER_ID, null, null, 10);
 
         verify(reactionService).findReactionCountsByArgumentIds(1, List.of("arg-1"));
+        verify(reactionService).findMyReactionTypesByArgumentIds(1, List.of("arg-1"), USER_ID);
         verify(reactionCacheService, never()).getGroupedCounts(anyInt(), anyList());
+        verify(reactionCacheService, never()).getMyReactions(anyInt(), anyList(), anyInt());
+    }
+
+    @Test
+    void getArguments_liveWithoutOwnReaction_shouldPassNullMyReaction() {
+        var doc1 = buildArgumentDoc("arg-1", 10, "content1");
+        when(argumentRepository.findRecentArguments(1, 11)).thenReturn(List.of(doc1));
+        when(liveCacheService.isDebateCached(1)).thenReturn(true);
+        when(reactionCacheService.getGroupedCounts(1, List.of("arg-1"))).thenReturn(Map.of());
+        when(reactionCacheService.getMyReactions(1, List.of("arg-1"), USER_ID)).thenReturn(Map.of());
+        var resp1 = buildArgumentResponse("arg-1");
+        when(documentMapper.toArgumentResponse(doc1, Map.of(), null)).thenReturn(resp1);
+        var expected = new ArgumentPageResponse(List.of(resp1), false, false);
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
+
+        service.getArguments(1, USER_ID, null, null, 10);
+
+        verify(documentMapper).toArgumentResponse(doc1, Map.of(), null);
+    }
+
+    @Test
+    void getArguments_mongoFallbackWithoutOwnReaction_shouldPassNullMyReaction() {
+        var doc1 = buildArgumentDoc("arg-1", 10, "content1");
+        when(argumentRepository.findRecentArguments(1, 11)).thenReturn(List.of(doc1));
+        when(liveCacheService.isDebateCached(1)).thenReturn(false);
+        when(reactionService.findReactionCountsByArgumentIds(1, List.of("arg-1"))).thenReturn(Map.of());
+        when(reactionService.findMyReactionTypesByArgumentIds(1, List.of("arg-1"), USER_ID))
+                .thenReturn(Map.of());
+        var resp1 = buildArgumentResponse("arg-1");
+        when(documentMapper.toArgumentResponse(doc1, Map.of(), null)).thenReturn(resp1);
+        var expected = new ArgumentPageResponse(List.of(resp1), false, false);
+        when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
+
+        service.getArguments(1, USER_ID, null, null, 10);
+
+        verify(documentMapper).toArgumentResponse(doc1, Map.of(), null);
     }
 
     @Test
@@ -381,11 +432,11 @@ class ArgumentServiceTest {
         when(argumentRepository.findRecentArguments(1, 11)).thenReturn(docs);
         when(liveCacheService.isDebateCached(1)).thenReturn(false);
         when(reactionService.findReactionCountsByArgumentIds(anyInt(), anyList())).thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), any())).thenReturn(buildArgumentResponse("x"));
+        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), any(), any())).thenReturn(buildArgumentResponse("x"));
         var expected = new ArgumentPageResponse(List.of(), true, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(true), eq(false))).thenReturn(expected);
 
-        var result = service.getArguments(1, null, null, 10);
+        var result = service.getArguments(1, USER_ID, null, null, 10);
 
         assertThat(result.hasOlder()).isTrue();
         assertThat(result.hasNewer()).isFalse();
@@ -401,11 +452,11 @@ class ArgumentServiceTest {
         when(liveCacheService.isDebateCached(1)).thenReturn(false);
         when(reactionService.findReactionCountsByArgumentIds(1, List.of("older-1"))).thenReturn(Map.of());
         var resp = buildArgumentResponse("older-1");
-        when(documentMapper.toArgumentResponse(olderDoc, Map.of())).thenReturn(resp);
+        when(documentMapper.toArgumentResponse(olderDoc, Map.of(), null)).thenReturn(resp);
         var expected = new ArgumentPageResponse(List.of(resp), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        var result = service.getArguments(1, "cursor-1", "BEFORE", 10);
+        var result = service.getArguments(1, USER_ID, "cursor-1", "BEFORE", 10);
 
         assertThat(result.arguments()).hasSize(1);
         verify(argumentRepository).findArgumentsBefore(1, cursorTime, 11);
@@ -422,11 +473,11 @@ class ArgumentServiceTest {
         when(liveCacheService.isDebateCached(1)).thenReturn(false);
         when(reactionService.findReactionCountsByArgumentIds(1, List.of("newer-1"))).thenReturn(Map.of());
         var resp = buildArgumentResponse("newer-1");
-        when(documentMapper.toArgumentResponse(newerDoc, Map.of())).thenReturn(resp);
+        when(documentMapper.toArgumentResponse(newerDoc, Map.of(), null)).thenReturn(resp);
         var expected = new ArgumentPageResponse(List.of(resp), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        var result = service.getArguments(1, "cursor-1", "AFTER", 10);
+        var result = service.getArguments(1, USER_ID, "cursor-1", "AFTER", 10);
 
         assertThat(result.arguments()).hasSize(1);
         verify(argumentRepository).findArgumentsAfter(1, cursorTime, 11);
@@ -443,11 +494,11 @@ class ArgumentServiceTest {
         when(argumentRepository.findArgumentsBefore(1, cursorTime, 11)).thenReturn(docs);
         when(liveCacheService.isDebateCached(1)).thenReturn(false);
         when(reactionService.findReactionCountsByArgumentIds(anyInt(), anyList())).thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), any())).thenReturn(buildArgumentResponse("x"));
+        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), any(), any())).thenReturn(buildArgumentResponse("x"));
         var expected = new ArgumentPageResponse(List.of(), true, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(true), eq(false))).thenReturn(expected);
 
-        var result = service.getArguments(1, "cursor-1", "BEFORE", 10);
+        var result = service.getArguments(1, USER_ID, "cursor-1", "BEFORE", 10);
 
         assertThat(result.hasOlder()).isTrue();
         assertThat(result.hasNewer()).isFalse();
@@ -463,11 +514,11 @@ class ArgumentServiceTest {
         when(argumentRepository.findArgumentsAfter(1, cursorTime, 11)).thenReturn(docs);
         when(liveCacheService.isDebateCached(1)).thenReturn(false);
         when(reactionService.findReactionCountsByArgumentIds(anyInt(), anyList())).thenReturn(Map.of());
-        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), any())).thenReturn(buildArgumentResponse("x"));
+        when(documentMapper.toArgumentResponse(any(DebateArgumentDocument.class), any(), any())).thenReturn(buildArgumentResponse("x"));
         var expected = new ArgumentPageResponse(List.of(), false, true);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(true))).thenReturn(expected);
 
-        var result = service.getArguments(1, "cursor-1", "AFTER", 10);
+        var result = service.getArguments(1, USER_ID, "cursor-1", "AFTER", 10);
 
         assertThat(result.hasOlder()).isFalse();
         assertThat(result.hasNewer()).isTrue();
@@ -481,7 +532,7 @@ class ArgumentServiceTest {
         var expected = new ArgumentPageResponse(List.of(), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        service.getArguments(1, null, null, 0);
+        service.getArguments(1, USER_ID, null, null, 0);
 
         verify(argumentRepository).findRecentArguments(1, 2);
     }
@@ -494,7 +545,7 @@ class ArgumentServiceTest {
         var expected = new ArgumentPageResponse(List.of(), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        service.getArguments(1, null, null, 500);
+        service.getArguments(1, USER_ID, null, null, 500);
 
         verify(argumentRepository).findRecentArguments(1, 101);
     }
@@ -503,7 +554,7 @@ class ArgumentServiceTest {
     void getArguments_cursorNotFound_shouldThrowArgumentNotFound() {
         when(argumentRepository.findByArgumentId(1, "missing-cursor")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getArguments(1, "missing-cursor", "BEFORE", 10))
+        assertThatThrownBy(() -> service.getArguments(1, USER_ID, "missing-cursor", "BEFORE", 10))
                 .isInstanceOf(ArgumentException.class);
 
         verify(argumentRepository, never()).findArgumentsBefore(anyInt(), any(), anyInt());
@@ -521,7 +572,7 @@ class ArgumentServiceTest {
         var expected = new ArgumentPageResponse(List.of(), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        service.getArguments(1, "cursor-1", null, 10);
+        service.getArguments(1, USER_ID, "cursor-1", null, 10);
 
         verify(argumentRepository).findArgumentsBefore(1, cursorTime, 11);
         verify(argumentRepository, never()).findArgumentsAfter(anyInt(), any(), anyInt());
@@ -535,7 +586,7 @@ class ArgumentServiceTest {
         var expected = new ArgumentPageResponse(List.of(), false, false);
         when(documentMapper.toArgumentPageResponse(anyList(), eq(false), eq(false))).thenReturn(expected);
 
-        var result = service.getArguments(1, null, null, 10);
+        var result = service.getArguments(1, USER_ID, null, null, 10);
 
         assertThat(result.arguments()).isEmpty();
         assertThat(result.hasOlder()).isFalse();

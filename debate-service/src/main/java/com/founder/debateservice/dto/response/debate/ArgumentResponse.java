@@ -16,7 +16,8 @@ public record ArgumentResponse(
     @Schema(description = "Preview of the parent argument, if any") ReplyPreviewResponse replyTo,
     @Schema(description = "Timestamp when the argument was created", example = "2026-07-01T18:15:30Z") Instant createdAt,
     @Schema(description = "Timestamp when the argument was last edited", example = "2026-07-01T18:20:00Z") Instant updatedAt,
-    @Schema(description = "Reaction counts keyed by emoji", example = "{\"🔥\":12,\"👍\":2}") Map<String, Integer> reactionCounts
+    @Schema(description = "Reaction counts keyed by emoji", example = "{\"🔥\":12,\"👍\":2}") Map<String, Integer> reactionCounts,
+    @Schema(description = "Emoji of the requesting user's own reaction for this argument", example = "🔥") String myReaction
 ) {
     public record UserInfo(
         @Schema(description = "User ID", example = "5") Integer userId,

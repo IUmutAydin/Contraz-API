@@ -168,6 +168,6 @@ public class DebateQueryService {
 
     public ArgumentPageResponse arguments(Integer debateId, Integer userId, String cursor, String direction, int limit) {
         helper.ensureReadAccess(debateId, userId);
-        return argumentService.getArguments(debateId, cursor, direction, limit);
+        return argumentService.getArguments(debateId, userId, cursor, direction, limit);
     }
 }

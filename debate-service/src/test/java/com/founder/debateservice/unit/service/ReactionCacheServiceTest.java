@@ -23,6 +23,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -415,6 +416,43 @@ class ReactionCacheServiceTest {
 
         assertThat(state.skippedCount()).isEqualTo(4);
         assertThat(state.entries()).containsOnlyKeys(new ReactionKey("arg4", 40));
+    }
+
+    @Test
+    void getMyReactions_existingEntry_shouldMapTypeByArgument() {
+        when(hashOps.multiGet(STATE_KEY, List.of("arg1:" + USER_ID, "arg2:" + USER_ID)))
+                .thenReturn(Arrays.asList(FIRE + "|1730000000000", null));
+
+        var result = service.getMyReactions(DEBATE_ID, List.of("arg2", "arg1"), USER_ID);
+
+        assertThat(result).containsExactly(Map.entry("arg1", FIRE));
+        verify(hashOps).multiGet(STATE_KEY, List.of("arg1:" + USER_ID, "arg2:" + USER_ID));
+        verify(hashOps, never()).entries(STATE_KEY);
+    }
+
+    @Test
+    void getMyReactions_malformedAndMissingValues_shouldBeSkipped() {
+        when(hashOps.multiGet(STATE_KEY, List.of(
+                "arg1:" + USER_ID, "arg2:" + USER_ID, "arg3:" + USER_ID)))
+                .thenReturn(Arrays.asList(null, "noSeparator", HEART + "|1730000000000"));
+
+        var result = service.getMyReactions(DEBATE_ID, List.of("arg1", "arg2", "arg3"), USER_ID);
+
+        assertThat(result).containsExactly(Map.entry("arg3", HEART));
+    }
+
+    @Test
+    void getMyReactions_nullRedisValues_shouldReturnEmptyMap() {
+        when(hashOps.multiGet(STATE_KEY, List.of("arg1:" + USER_ID))).thenReturn(null);
+
+        assertThat(service.getMyReactions(DEBATE_ID, List.of("arg1"), USER_ID)).isEmpty();
+    }
+
+    @Test
+    void getMyReactions_emptyArgIds_shouldReturnEmptyMapWithoutRedis() {
+        assertThat(service.getMyReactions(DEBATE_ID, List.of(), USER_ID)).isEmpty();
+
+        verifyNoInteractions(hashOps);
     }
 
     @Test

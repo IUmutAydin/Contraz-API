@@ -122,11 +122,11 @@ public class DebateReportService {
         var arguments = new ArrayList<ArgumentResponse>(before.size() + after.size() + 1);
 
         for (var argument : before) {
-            arguments.add(documentMapper.toArgumentResponse(argument, Map.of()));
+            arguments.add(documentMapper.toArgumentResponse(argument, Map.of(), null));
         }
-        arguments.add(documentMapper.toArgumentResponse(target, Map.of()));
+        arguments.add(documentMapper.toArgumentResponse(target, Map.of(), null));
         for (var argument : after) {
-            arguments.add(documentMapper.toArgumentResponse(argument, Map.of()));
+            arguments.add(documentMapper.toArgumentResponse(argument, Map.of(), null));
         }
 
         var targetUserId = target.getUser() == null ? null : target.getUser().getUserId();

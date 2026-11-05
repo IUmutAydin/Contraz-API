@@ -66,6 +66,27 @@ public class DebateReactionMongoRepository {
         return counts;
     }
 
+    public Map<String, String> findMyReactionTypesByArgumentIds(Integer debateId, List<String> argumentIds, Integer userId) {
+        if (argumentIds == null || argumentIds.isEmpty()) return Map.of();
+        var agg = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("session.debateId").is(debateId)
+                        .and("argumentId").in(argumentIds)
+                        .and("user.userId").is(userId)),
+                Aggregation.group("argumentId").first("type").as("type")
+        );
+        var results = mongoTemplate.aggregate(agg, DebateReactionDocument.class, Document.class)
+                .getMappedResults();
+
+        Map<String, String> result = new LinkedHashMap<>();
+        for (var doc : results) {
+            String argId = doc.getString("_id");
+            String type = doc.getString("type");
+            if (argId == null || type == null) continue;
+            result.put(argId, type);
+        }
+        return result;
+    }
+
     public List<DebateReactionRow> findReactionRowsByDebate(Integer debateId) {
         var query = Query.query(Criteria.where("session.debateId").is(debateId));
         query.fields().include("argumentId").include("user.userId").include("type");

@@ -200,6 +200,8 @@ Debate oluşturma ayarlarında nullable `clubId` bulunur. `CLUB` visibility içi
 
 Reaction type serbest Unicode emoji'dir: tek grafem kümesi zorunlu, NFC normalize + VS16 (U+FE0F) strip uygulanır, `Cc/Cf (ZWJ hariç)/Co` ve toplam `Mn ≥ 2` (VS16 strip sonrası) reddedilir, UTF-8 ≤ 32 byte ve ≤ 8 code point; doğrulama `ReactionEmojiValidator` (ICU4J) yapar, geçersiz girdi `REACTION_TYPE_INVALID(436)` döner. Cap `reactions.max-count-cells` yalnızca yeni counts hücresi açan ADD'leri durdurur (update hücre yaratabilir — bilinçli); cap aşımı sessiz no-op'tur. Canlı okuma tüm emoji sayılarını HGETALL ile döndürür (cap ile üst-sınırlı, sıfır hücreler filtrelenir); WS REACTION_UPDATED snapshot'ı aynı tam küme içerir; payload'ta `userReaction` yok, `actorUserId` + `actorEmoji` taşınır — abone kendi tepkisini self REST response'undan bilir, broadcast'ten okumaz. Quick-bar emoji seti backend konfigürasyonuna bağlı değildir; backend tüm emojileri kabul eder.
 
+`GET /debates/{id}/arguments` REST okumasındaki her argument, isteği yapan kullanıcının kendi tepkisini `myReaction` alanında döndürür: LIVE'da `debate:reaction:state:` hash'i üzerinde tek round-trip HMGET, bu alan flush sonrası temizlendiğinde `debate_reactions` aggregation fallback kullanılır. Alan yalnız REST argument sayfa okumasında dolar; ARGUMENT_ADDED ve ARGUMENT_UPDATED WS broadcast payload'ları dahil tüm WS payload'larında `myReaction` null'dır — abone kendi tepkisini bu REST okumasından bilir, broadcast'ten okumaz. Mutation response'ları (POST/PUT argument) ve moderasyon report evidence içeriği de `myReaction` taşımaz.
+
 ### Redis Key Yapısı
 
 | Key Pattern | Type | TTL | Açıklama |
@@ -292,7 +294,7 @@ Club erişimi ile debate detay erişimi ayrıdır: Club profili ve genel debate 
 | Phase 12 — File Cleanup | Debate file chain removed, profile-picture event bridge to user-service | ✅ |
 | Phase 13 — Club Scope | Local Club/Membership projection, CLUB visibility, membership-aware join, lifecycle recipient merge, minimal read-model snapshot | ✅ |
 
-**1165 test (913 unit + 252 IT)** — 0 failure, 0 error
+**1176 test (921 unit + 255 IT)** — 0 failure, 0 error
 
 ---
 
