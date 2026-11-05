@@ -39,7 +39,7 @@ Mevcut Redis-first write yolu debate, argument veya participant varlığını do
 | Alan | Endpoint'ler | Üst sınır |
 |------|-------------|-----------|
 | Chat `content` | Chat oluşturma ve düzenleme | 200 karakter |
-| Argument `content` | Argument oluşturma ve düzenleme | 300 karakter |
+| Argument `content` | Argument oluşturma ve düzenleme | 500 karakter |
 | `replyTo` | Chat ve argument oluşturma | En fazla 36 karakter; UUID biçiminde |
 
 Chat ve argument metinleri boş olamaz. İstemci ilgili metin alanında aynı üst sınırı uygulamalı; kısa, tek fikirli mesajları destekleyen çok satırlı alan ve karakter sayacı kullanmalıdır. `replyTo` opsiyoneldir; parent kimliğini UUID string olarak gönderin. Parent'ın aynı debate içinde ve silinmemiş olması ayrıca sunucuda kontrol edilir.

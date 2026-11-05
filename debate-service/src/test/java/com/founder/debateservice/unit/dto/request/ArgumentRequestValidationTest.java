@@ -13,8 +13,8 @@ class ArgumentRequestValidationTest {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Test
-    void createRequest_acceptsThreeHundredCharacterContent() {
-        var request = new ArgumentCreateRequest("a".repeat(300), null);
+    void createRequest_acceptsFiveHundredCharacterContent() {
+        var request = new ArgumentCreateRequest("a".repeat(500), null);
 
         var violations = validator.validate(request);
 
@@ -22,8 +22,8 @@ class ArgumentRequestValidationTest {
     }
 
     @Test
-    void createRequest_rejectsContentOverThreeHundredCharacters() {
-        var request = new ArgumentCreateRequest("a".repeat(301), null);
+    void createRequest_rejectsContentOverFiveHundredCharacters() {
+        var request = new ArgumentCreateRequest("a".repeat(501), null);
 
         var violations = validator.validate(request);
 
@@ -33,8 +33,8 @@ class ArgumentRequestValidationTest {
     }
 
     @Test
-    void updateRequest_acceptsThreeHundredCharacterContent() {
-        var request = new ArgumentUpdateRequest("a".repeat(300));
+    void updateRequest_acceptsFiveHundredCharacterContent() {
+        var request = new ArgumentUpdateRequest("a".repeat(500));
 
         var violations = validator.validate(request);
 
@@ -42,8 +42,8 @@ class ArgumentRequestValidationTest {
     }
 
     @Test
-    void updateRequest_rejectsContentOverThreeHundredCharacters() {
-        var request = new ArgumentUpdateRequest("a".repeat(301));
+    void updateRequest_rejectsContentOverFiveHundredCharacters() {
+        var request = new ArgumentUpdateRequest("a".repeat(501));
 
         var violations = validator.validate(request);
 

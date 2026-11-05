@@ -21,16 +21,16 @@ public record DebateCreateRequest(
 ) {
     public record Settings(
         @NotBlank @Size(max = 80) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 80) String title,
-        @Size(max = 120) @Schema(description = "Debate description", example = "Exploring the pros and cons of AI-driven education", maxLength = 120) String description,
+        @Size(max = 400) @Schema(description = "Debate description", example = "Exploring the pros and cons of AI-driven education", maxLength = 400) String description,
         @NotNull @Schema(description = "Debate format", example = "ONE_VS_ONE") DebateFormat format,
         @NotNull @Schema(description = "Visibility level of the debate", example = "PUBLIC") DebateVisibility visibility,
         @NotBlank @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en") String language,
         @Min(2) @Max(200) @Schema(description = "Maximum total room participants (creator, moderators, debaters and observers); defaults to 200", example = "200", nullable = true) Integer maxParticipants,
         @Min(2) @Max(20) @Schema(description = "Maximum number of debaters (FOR + AGAINST) allowed; defaults to 20; fixed to 2 for ONE_VS_ONE", example = "20", nullable = true) Integer maxDebaters,
         @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2099-07-01T18:00:00Z") Instant scheduledAt,
-        @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
+        @Positive @Min(1) @Max(480) @Schema(description = "Debate duration in minutes", example = "60") Integer durationMinutes,
         @Size(max = 300) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims", maxLength = 300) String rules,
-        @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\",\"AI\"]") List<@NotBlank @Size(max = 100) String> tags,
+        @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\",\"AI\"]") List<@NotBlank @Size(max = 30) String> tags,
         @Schema(description = "Local club id when visibility is CLUB", example = "12", nullable = true) Integer clubId
     ) {
         public Settings {

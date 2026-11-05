@@ -65,12 +65,12 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 ## Tag
 - Sadece mevcut tag'ler kullanılabilir
 - Yeni tag oluşturulamaz
-- Debate başına en fazla 10 tag gönderilebilir; her tag en fazla 100 karakter olabilir
+- Debate başına en fazla 10 tag gönderilebilir; her tag en fazla 30 karakter olabilir
 
 ## Metin uzunlukları
 - Club: title 80, description 400, rules 800 karakter üst sınırı
-- Debate: title 80, description 120, rules 300 karakter üst sınırı
-- Chat ve argument: 200 karakter üst sınırı
+- Debate: title 80, description 400, rules 300 karakter üst sınırı; `durationMinutes` 1–480 dakika
+- Chat: 200 karakter; argument: 500 karakter üst sınırı
 - Profil: bio 120, education 80, location 60 karakter üst sınırı
 - Ayrıntılar ve istemci form önerileri: `02-authentication.md`, `05-clubs.md`, `06-debate-lifecycle.md`, `08-interactions.md`, `09-file-upload.md`
 

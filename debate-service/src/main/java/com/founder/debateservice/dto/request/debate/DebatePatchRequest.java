@@ -5,6 +5,7 @@ import com.founder.debateservice.entity.debate.DebateVisibility;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -19,14 +20,14 @@ public record DebatePatchRequest(
 ) {
     public record Settings(
         @Size(max = 80) @Schema(description = "Title of the debate", example = "Should AI Replace Human Teachers?", maxLength = 80, nullable = true) String title,
-        @Size(max = 120) @Schema(description = "Debate description", example = "Exploring the pros and cons of AI-driven education", maxLength = 120, nullable = true) String description,
+        @Size(max = 400) @Schema(description = "Debate description", example = "Exploring the pros and cons of AI-driven education", maxLength = 400, nullable = true) String description,
         @Schema(description = "Debate format", example = "ONE_VS_ONE", nullable = true) DebateFormat format,
         @Schema(description = "Visibility level of the debate", example = "PUBLIC", nullable = true) DebateVisibility visibility,
         @Size(min = 2, max = 5) @Pattern(regexp = "^[a-z]{2}$", message = "Language must be a valid ISO 639-1 code") @Schema(description = "ISO 639-1 language code", example = "en", maxLength = 5, nullable = true) String language,
         @Future @Schema(description = "Scheduled start time (ISO-8601 instant)", example = "2099-07-01T18:00:00Z", nullable = true) Instant scheduledAt,
-        @Positive @Min(1) @Schema(description = "Debate duration in minutes", example = "60", nullable = true) Integer durationMinutes,
+        @Positive @Min(1) @Max(480) @Schema(description = "Debate duration in minutes", example = "60", nullable = true) Integer durationMinutes,
         @Size(max = 300) @Schema(description = "Custom rules for the debate", example = "No personal attacks; cite sources for claims", maxLength = 300, nullable = true) String rules,
-        @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]", nullable = true) List<@NotBlank @Size(max = 100) String> tags,
+        @Size(max = 10) @Schema(description = "Tags for categorizing the debate", example = "[\"education\",\"technology\"]", nullable = true) List<@NotBlank @Size(max = 30) String> tags,
         @Schema(description = "Existing local club id; cannot be changed after debate creation", example = "12", nullable = true) Integer clubId
     ) {
         public Settings(
