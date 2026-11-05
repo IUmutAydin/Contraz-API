@@ -86,7 +86,7 @@ com.founder.debateservice/
 ├── properties/
 │   ├── DebateProperties.java       ← Debate business config
 │   ├── RedisProperties.java        ← Redis-specific config
-│   ├── ReactionProperties.java     ← Reaction emoji cap + popular set
+│   ├── ReactionProperties.java     ← Reaction emoji cap
 │   └── LiveKitProperties.java      ← LiveKit server/token config
 ├── repository/
 │   ├── debate/                     ← 5 JPA repository
@@ -198,7 +198,7 @@ COMPLETED/DEPLETED/CANCELLED: ReactionFlushConsumer → finalFlush() → SEAL (s
 
 Debate oluşturma ayarlarında nullable `clubId` bulunur. `CLUB` visibility için club gerekir; club id oluşturma sonrasında PUT/PATCH ile değiştirilemez. `GET /debates` ve `GET /debates/live` club scope filtresi olmadan genel listeleme yapar.
 
-Reaction type serbest Unicode emoji'dir: tek grafem kümesi zorunlu, NFC normalize + VS16 (U+FE0F) strip uygulanır, `Cc/Cf (ZWJ hariç)/Co` ve ardışık/non-strip sonrası toplam `Mn ≥ 2` reddedilir, UTF-8 ≤ 32 byte ve ≤ 8 code point; doğrulama `ReactionEmojiValidator` (ICU4J) yapar, geçersiz girdi `REACTION_TYPE_INVALID(436)` döner. Cap `reactions.max-count-cells` yalnızca yeni counts hücresi açan ADD'leri durdurur (update hücre yaratabilir — bilinçli); cap aşımı sessiz no-op'tur. Argument listeleri popular kümesini (`reactions.popular`) döndürür; WS REACTION_UPDATED snapshot'ına aktörün o anki emojisi eklenir.
+Reaction type serbest Unicode emoji'dir: tek grafem kümesi zorunlu, NFC normalize + VS16 (U+FE0F) strip uygulanır, `Cc/Cf (ZWJ hariç)/Co` ve toplam `Mn ≥ 2` (VS16 strip sonrası) reddedilir, UTF-8 ≤ 32 byte ve ≤ 8 code point; doğrulama `ReactionEmojiValidator` (ICU4J) yapar, geçersiz girdi `REACTION_TYPE_INVALID(436)` döner. Cap `reactions.max-count-cells` yalnızca yeni counts hücresi açan ADD'leri durdurur (update hücre yaratabilir — bilinçli); cap aşımı sessiz no-op'tur. Canlı okuma tüm emoji sayılarını HGETALL ile döndürür (cap ile üst-sınırlı, sıfır hücreler filtrelenir); WS REACTION_UPDATED snapshot'ı aynı tam küme içerir. Quick-bar emoji seti backend konfigürasyonuna bağlı değildir; backend tüm emojileri kabul eder.
 
 ### Redis Key Yapısı
 
@@ -292,7 +292,7 @@ Club erişimi ile debate detay erişimi ayrıdır: Club profili ve genel debate 
 | Phase 12 — File Cleanup | Debate file chain removed, profile-picture event bridge to user-service | ✅ |
 | Phase 13 — Club Scope | Local Club/Membership projection, CLUB visibility, membership-aware join, lifecycle recipient merge, minimal read-model snapshot | ✅ |
 
-**1169 test (917 unit + 252 IT)** — 0 failure, 0 error
+**1165 test (913 unit + 252 IT)** — 0 failure, 0 error
 
 ---
 

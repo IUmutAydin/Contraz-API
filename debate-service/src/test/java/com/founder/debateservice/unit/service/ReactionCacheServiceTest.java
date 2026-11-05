@@ -23,9 +23,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,27 +65,25 @@ class ReactionCacheServiceTest {
     @Mock private WsPublisher wsPublisher;
     @Mock private HashOperations<String, Object, Object> hashOps;
 
-    private ReactionProperties reactionProperties;
-    private ReactionEmojiValidator reactionEmojiValidator;
     private ReactionCacheService service;
 
     @BeforeEach
     void setUp() {
-        reactionProperties = new ReactionProperties();
-        reactionEmojiValidator = new ReactionEmojiValidator(reactionProperties);
-        service = new ReactionCacheService(redisTemplate, redisProperties, reactionProperties,
-                reactionEmojiValidator, addReactionScript, updateReactionScript, deleteReactionScript, wsPublisher);
+        service = new ReactionCacheService(redisTemplate, redisProperties, new ReactionProperties(),
+                new ReactionEmojiValidator(), addReactionScript, updateReactionScript, deleteReactionScript,
+                wsPublisher);
 
         lenient().when(redisProperties.getDebateTtlSeconds()).thenReturn(7200L);
         lenient().when(redisTemplate.opsForHash()).thenReturn(hashOps);
-        lenient().when(hashOps.multiGet(anyString(), anyList())).thenReturn(List.of());
+        lenient().when(hashOps.entries(anyString())).thenReturn(Map.of());
     }
 
-    private List<Object> popularCounts(Integer fireCount, Integer heartCount) {
-        List<Object> values = new ArrayList<>(Collections.nCopies(7, null));
-        values.set(0, fireCount);
-        values.set(1, heartCount);
-        return values;
+    private Map<Object, Object> countsHash(String... fieldValuePairs) {
+        Map<Object, Object> entries = new LinkedHashMap<>();
+        for (int i = 0; i < fieldValuePairs.length; i += 2) {
+            entries.put(fieldValuePairs[i], fieldValuePairs[i + 1]);
+        }
+        return entries;
     }
 
     private ReactionSnapshot captureSnapshot() {
@@ -101,7 +97,7 @@ class ReactionCacheServiceTest {
         when(redisTemplate.execute(eq(addReactionScript),
                 eq(List.of(STATE_KEY, COUNTS_KEY, SEALED_KEY)),
                 eq(ARG_ID), eq(FIRE), eq("42"), anyString(), eq("7200"), eq("4096"))).thenReturn(1L);
-        when(hashOps.multiGet(eq(COUNTS_KEY), anyList())).thenReturn(popularCounts(3, null));
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(ARG_ID + ":" + FIRE, "3"));
 
         var result = service.addReaction(DEBATE_ID, ARG_ID, USER_ID, new ReactionRequest(FIRE));
 
@@ -114,8 +110,7 @@ class ReactionCacheServiceTest {
         var snapshot = captureSnapshot();
         assertThat(snapshot.argumentId()).isEqualTo(ARG_ID);
         assertThat(snapshot.userReaction()).isEqualTo(FIRE);
-        assertThat(snapshot.reactionCounts()).containsEntry(FIRE, 3);
-        verify(hashOps, never()).get(anyString(), anyString());
+        assertThat(snapshot.reactionCounts()).containsExactly(Map.entry(FIRE, 3));
     }
 
     @Test
@@ -131,18 +126,21 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void addReaction_nonPopularEmoji_shouldIncludeActorEmojiFromCountsHash() {
+    void addReaction_nonPopularEmoji_shouldPublishItFromTheSameCountsRead() {
         when(redisTemplate.execute(eq(addReactionScript), anyList(),
                 anyString(), anyString(), anyString(), anyString(), anyString(), anyString())).thenReturn(1L);
-        when(hashOps.multiGet(eq(COUNTS_KEY), anyList())).thenReturn(popularCounts(null, null));
-        when(hashOps.get(COUNTS_KEY, ARG_ID + ":" + UNICORN)).thenReturn("4");
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(
+                ARG_ID + ":" + FIRE, "2",
+                ARG_ID + ":" + UNICORN, "4"));
 
         service.addReaction(DEBATE_ID, ARG_ID, USER_ID, new ReactionRequest(UNICORN));
 
         var snapshot = captureSnapshot();
         assertThat(snapshot.userReaction()).isEqualTo(UNICORN);
-        assertThat(snapshot.reactionCounts()).containsEntry(UNICORN, 4);
-        verify(hashOps).get(COUNTS_KEY, ARG_ID + ":" + UNICORN);
+        assertThat(snapshot.reactionCounts()).containsEntry(UNICORN, 4).containsEntry(FIRE, 2);
+        verify(redisTemplate).opsForHash();
+        verify(hashOps, never()).get(anyString(), anyString());
+        verify(hashOps, never()).multiGet(anyString(), anyList());
     }
 
     @Test
@@ -203,7 +201,7 @@ class ReactionCacheServiceTest {
         when(redisTemplate.execute(eq(updateReactionScript),
                 eq(List.of(STATE_KEY, COUNTS_KEY, SEALED_KEY)),
                 eq(ARG_ID), eq(HEART), eq("42"), eq("7200"))).thenReturn(1L);
-        when(hashOps.multiGet(eq(COUNTS_KEY), anyList())).thenReturn(popularCounts(null, 2));
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(ARG_ID + ":" + HEART, "2"));
 
         var result = service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, new ReactionRequest(HEART_WITH_VS16));
 
@@ -216,17 +214,17 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void updateReaction_nonPopularEmoji_shouldIncludeActorEmojiFromCountsHash() {
+    void updateReaction_nonPopularEmoji_shouldPublishItFromTheSameCountsRead() {
         when(redisTemplate.execute(eq(updateReactionScript), anyList(),
                 anyString(), anyString(), anyString(), anyString())).thenReturn(1L);
-        when(hashOps.multiGet(eq(COUNTS_KEY), anyList())).thenReturn(popularCounts(null, null));
-        when(hashOps.get(COUNTS_KEY, ARG_ID + ":" + UNICORN)).thenReturn("1");
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(ARG_ID + ":" + UNICORN, "1"));
 
         service.updateReaction(DEBATE_ID, ARG_ID, USER_ID, new ReactionRequest(UNICORN));
 
         var snapshot = captureSnapshot();
         assertThat(snapshot.userReaction()).isEqualTo(UNICORN);
         assertThat(snapshot.reactionCounts()).containsEntry(UNICORN, 1);
+        verify(hashOps, never()).get(anyString(), anyString());
     }
 
     @Test
@@ -264,13 +262,14 @@ class ReactionCacheServiceTest {
         when(redisTemplate.execute(eq(deleteReactionScript),
                 eq(List.of(STATE_KEY, COUNTS_KEY, SEALED_KEY)),
                 eq(ARG_ID), eq("42"), eq("7200"))).thenReturn(1L);
-        when(hashOps.multiGet(eq(COUNTS_KEY), anyList())).thenReturn(popularCounts(null, null));
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash());
 
         service.deleteReaction(DEBATE_ID, ARG_ID, USER_ID);
 
         var snapshot = captureSnapshot();
         assertThat(snapshot.argumentId()).isEqualTo(ARG_ID);
         assertThat(snapshot.userReaction()).isNull();
+        assertThat(snapshot.reactionCounts()).isEmpty();
         verify(hashOps, never()).get(anyString(), anyString());
     }
 
@@ -296,40 +295,60 @@ class ReactionCacheServiceTest {
     }
 
     @Test
-    void getGroupedCounts_shouldRequestPopularEmojisPerArgumentInOrder() {
-        List<Object> fields = new ArrayList<>();
-        for (String argId : List.of("arg1", "arg2")) {
-            for (String emoji : reactionProperties.getPopular()) {
-                fields.add(argId + ":" + emoji);
-            }
-        }
-        List<Object> values = new ArrayList<>(Collections.nCopies(fields.size(), null));
-        values.set(0, 5);
-        values.set(7, 3);
-        values.set(8, 2);
-        when(hashOps.multiGet(COUNTS_KEY, fields)).thenReturn(values);
+    void getGroupedCounts_shouldReturnEveryEmojiOfRequestedArguments() {
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(
+                "arg1:" + FIRE, "3",
+                "arg1:" + HEART, "1",
+                "arg2:" + UNICORN, "2",
+                "arg3:" + FIRE, "5"));
 
         var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));
 
         assertThat(result).containsOnlyKeys("arg1", "arg2");
-        assertThat(result.get("arg1")).containsEntry(FIRE, 5);
-        assertThat(result.get("arg2")).containsEntry(FIRE, 3).containsEntry(HEART, 2);
+        assertThat(result.get("arg1")).containsEntry(FIRE, 3).containsEntry(HEART, 1);
+        assertThat(result.get("arg2")).containsEntry(UNICORN, 2);
     }
 
     @Test
-    void getGroupedCounts_customPopularList_shouldUseConfiguredEmojis() {
-        reactionProperties.setPopular(List.of(UNICORN));
-        List<Object> values = new ArrayList<>(List.of((Object) 4));
-        when(hashOps.multiGet(COUNTS_KEY, List.of("arg1:" + UNICORN))).thenReturn(values);
+    void getGroupedCounts_zeroCountCells_shouldBeFiltered() {
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(
+                "arg1:" + FIRE, "0",
+                "arg1:" + HEART, "2"));
 
         var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1"));
 
-        assertThat(result.get("arg1")).containsEntry(UNICORN, 4);
+        assertThat(result.get("arg1")).containsEntry(HEART, 2);
+        assertThat(result.get("arg1")).doesNotContainKey(FIRE);
     }
 
     @Test
-    void getGroupedCounts_emptyRedis_shouldReturnEmptyMap() {
-        when(hashOps.multiGet(eq(COUNTS_KEY), anyList())).thenReturn(null);
+    void getGroupedCounts_argumentWithOnlyZeroCounts_shouldNotAppear() {
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(
+                "arg1:" + FIRE, "0",
+                "arg2:" + HEART, "1"));
+
+        var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1", "arg2"));
+
+        assertThat(result).containsOnlyKeys("arg2");
+    }
+
+    @Test
+    void getGroupedCounts_malformedFieldAndUnparseableValue_shouldBeSkipped() {
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(countsHash(
+                "noSeparator", "3",
+                ":5", "2",
+                "arg1:" + FIRE, "oops",
+                "arg1:" + HEART, "1"));
+
+        var result = service.getGroupedCounts(DEBATE_ID, List.of("arg1"));
+
+        assertThat(result).containsOnlyKeys("arg1");
+        assertThat(result.get("arg1")).containsExactly(Map.entry(HEART, 1));
+    }
+
+    @Test
+    void getGroupedCounts_emptyHash_shouldReturnEmptyMap() {
+        when(hashOps.entries(COUNTS_KEY)).thenReturn(Map.of());
 
         assertThat(service.getGroupedCounts(DEBATE_ID, List.of("arg1"))).isEmpty();
     }
@@ -338,25 +357,23 @@ class ReactionCacheServiceTest {
     void getGroupedCounts_emptyArgIds_shouldReturnEmptyMapWithoutRedis() {
         assertThat(service.getGroupedCounts(DEBATE_ID, List.of())).isEmpty();
 
-        verify(hashOps, never()).multiGet(anyString(), anyList());
+        verifyNoInteractions(hashOps);
     }
 
     @Test
-    void getGroupedCounts_emptyPopularList_shouldReturnEmptyMap() {
-        reactionProperties.setPopular(List.of());
+    void getGroupedCounts_nullArgIds_shouldReturnEmptyMapWithoutRedis() {
+        assertThat(service.getGroupedCounts(DEBATE_ID, null)).isEmpty();
 
-        assertThat(service.getGroupedCounts(DEBATE_ID, List.of("arg1"))).isEmpty();
-
-        verify(hashOps, never()).multiGet(anyString(), anyList());
+        verifyNoInteractions(hashOps);
     }
 
     @Test
     void getReactionState_validEntries_shouldParseEmojiKeysTypesAndTimestamps() {
         var first = Instant.ofEpochMilli(1730000000000L);
         var second = Instant.ofEpochMilli(1730000001000L);
-        Map<Object, Object> raw = new LinkedHashMap<>();
-        raw.put("arg1:10", FIRE + "|" + first.toEpochMilli());
-        raw.put("arg2:20", HEART + "|" + second.toEpochMilli());
+        Map<Object, Object> raw = countsHash(
+                "arg1:10", FIRE + "|" + first.toEpochMilli(),
+                "arg2:20", HEART + "|" + second.toEpochMilli());
         when(hashOps.entries(STATE_KEY)).thenReturn(raw);
 
         var state = service.getReactionState(DEBATE_ID);
@@ -381,12 +398,12 @@ class ReactionCacheServiceTest {
 
     @Test
     void getReactionState_malformedEntries_shouldSkipAndCountThem() {
-        Map<Object, Object> raw = new LinkedHashMap<>();
-        raw.put("noSeparator", FIRE + "|1730000000000");
-        raw.put("arg1:notANumber", FIRE + "|1730000000000");
-        raw.put("arg2:20", "FIREWithoutTimestamp");
-        raw.put("arg3:30", FIRE + "|notALong");
-        raw.put("arg4:40", HEART + "|1730000000000");
+        Map<Object, Object> raw = countsHash(
+                "noSeparator", FIRE + "|1730000000000",
+                "arg1:notANumber", FIRE + "|1730000000000",
+                "arg2:20", "FIREWithoutTimestamp",
+                "arg3:30", FIRE + "|notALong",
+                "arg4:40", HEART + "|1730000000000");
         when(hashOps.entries(STATE_KEY)).thenReturn(raw);
 
         var state = service.getReactionState(DEBATE_ID);

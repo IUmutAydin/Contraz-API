@@ -5,15 +5,12 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import java.util.List;
-
 @Getter
 @Setter
 @ConfigurationProperties(prefix = "reactions")
 public class ReactionProperties {
 
     private long maxCountCells = 4096;
-    private List<String> popular = List.of("🔥", "❤", "👍", "👎", "👏", "😄", "🤔");
 
     @PostConstruct
     void validateMaxCountCells() {

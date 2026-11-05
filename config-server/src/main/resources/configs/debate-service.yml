@@ -94,14 +94,6 @@ debate:
 
 reactions:
   max-count-cells: 4096
-  popular:
-    - "🔥"
-    - "❤"
-    - "👍"
-    - "👎"
-    - "👏"
-    - "😄"
-    - "🤔"
 
 logging:
   level:

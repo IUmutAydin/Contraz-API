@@ -1,12 +1,9 @@
 package com.founder.debateservice.unit.service;
 
 import com.founder.debateservice.exception.error.reaction.ReactionException;
-import com.founder.debateservice.properties.ReactionProperties;
 import com.founder.debateservice.service.redis.ReactionEmojiValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,13 +21,11 @@ class ReactionEmojiValidatorTest {
     private static final String UNICORN = "\uD83E\uDD84";
     private static final String UNICODE_16_EMOJI = "\uD83E\uDEE9";
 
-    private ReactionProperties properties;
     private ReactionEmojiValidator validator;
 
     @BeforeEach
     void setUp() {
-        properties = new ReactionProperties();
-        validator = new ReactionEmojiValidator(properties);
+        validator = new ReactionEmojiValidator();
     }
 
     @Test
@@ -164,51 +159,5 @@ class ReactionEmojiValidatorTest {
     @Test
     void normalize_unicornEmoji_shouldAccept() {
         assertThat(validator.normalize(UNICORN)).isEqualTo(UNICORN);
-    }
-
-    @Test
-    void validatePopularEmojis_defaultList_shouldRemainUnchanged() {
-        var before = List.copyOf(properties.getPopular());
-
-        validator.validatePopularEmojis();
-
-        assertThat(properties.getPopular()).isEqualTo(before);
-        assertThat(properties.getPopular()).hasSize(7);
-    }
-
-    @Test
-    void validatePopularEmojis_variationSelectorEntry_shouldBeStripped() {
-        properties.setPopular(List.of(FIRE, HEART_WITH_VS16));
-
-        validator.validatePopularEmojis();
-
-        assertThat(properties.getPopular()).containsExactly(FIRE, HEART);
-    }
-
-    @Test
-    void validatePopularEmojis_duplicateAfterNormalization_shouldBeDeduped() {
-        properties.setPopular(List.of(HEART, HEART_WITH_VS16));
-
-        validator.validatePopularEmojis();
-
-        assertThat(properties.getPopular()).containsExactly(HEART);
-    }
-
-    @Test
-    void validatePopularEmojis_invalidEntry_shouldFailFast() {
-        properties.setPopular(List.of(FIRE, FIRE + THUMBS_UP));
-
-        assertThatThrownBy(() -> validator.validatePopularEmojis())
-                .isInstanceOf(IllegalStateException.class)
-                .hasCauseInstanceOf(ReactionException.class);
-    }
-
-    @Test
-    void validatePopularEmojis_blankEntry_shouldFailFast() {
-        properties.setPopular(List.of(FIRE, " "));
-
-        assertThatThrownBy(() -> validator.validatePopularEmojis())
-                .isInstanceOf(IllegalStateException.class)
-                .hasCauseInstanceOf(ReactionException.class);
     }
 }

@@ -56,12 +56,4 @@ class ReactionPropertiesTest {
         assertThatThrownBy(() -> invokeMaxCountCellsValidation(properties))
                 .isInstanceOf(IllegalStateException.class);
     }
-
-    @Test
-    void defaultPopularList_shouldContainSevenVariationSelectorFreeEmojis() {
-        var properties = new ReactionProperties();
-
-        assertThat(properties.getPopular()).hasSize(7);
-        assertThat(properties.getPopular()).noneMatch(emoji -> emoji.contains("\uFE0F"));
-    }
 }

@@ -19,7 +19,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -116,28 +116,32 @@ public class ReactionCacheService {
     }
 
     public Map<String, Map<String, Integer>> getGroupedCounts(Integer debateId, List<String> argIds) {
-        List<String> popular = reactionProperties.getPopular();
-        if (argIds == null || argIds.isEmpty() || popular.isEmpty()) return Map.of();
+        if (argIds == null || argIds.isEmpty()) return Map.of();
 
-        List<Object> fields = new ArrayList<>();
-        for (String argId : argIds) {
-            for (String emoji : popular) {
-                fields.add(argId + ":" + emoji);
-            }
-        }
-        List<Object> values = redisTemplate.opsForHash().multiGet(COUNTS_KEY_PREFIX + debateId, fields);
-        if (values == null || values.isEmpty()) return Map.of();
+        var wanted = new HashSet<>(argIds);
+        Map<Object, Object> entries = redisTemplate.opsForHash().entries(COUNTS_KEY_PREFIX + debateId);
+        if (entries.isEmpty()) return Map.of();
 
         Map<String, Map<String, Integer>> result = new LinkedHashMap<>();
-        int popularSize = popular.size();
-        for (int g = 0; g < argIds.size(); g++) {
-            String argId = argIds.get(g);
-            for (int t = 0; t < popularSize; t++) {
-                Object val = values.get(g * popularSize + t);
-                if (val == null) continue;
-                result.computeIfAbsent(argId, k -> new LinkedHashMap<>())
-                        .put(popular.get(t), Integer.parseInt(val.toString()));
+        for (var entry : entries.entrySet()) {
+            String field = entry.getKey().toString();
+            int fieldSep = field.indexOf(':');
+            if (fieldSep <= 0) {
+                log.warn("Skipping malformed reaction count entry for debateId={} field={}", debateId, field);
+                continue;
             }
+            String argId = field.substring(0, fieldSep);
+            if (!wanted.contains(argId)) continue;
+            int count;
+            try {
+                count = Integer.parseInt(entry.getValue().toString());
+            } catch (NumberFormatException e) {
+                log.warn("Skipping unparseable reaction count entry for debateId={} field={}", debateId, field);
+                continue;
+            }
+            if (count == 0) continue;
+            result.computeIfAbsent(argId, k -> new LinkedHashMap<>())
+                    .put(field.substring(fieldSep + 1), count);
         }
         return result;
     }
@@ -183,16 +187,9 @@ public class ReactionCacheService {
 
     private void publishReactionSnapshot(Integer debateId, String argumentId, String userReaction) {
         var grouped = getGroupedCounts(debateId, List.of(argumentId));
-        Map<String, Integer> counts = new LinkedHashMap<>(grouped.getOrDefault(argumentId, Map.of()));
-        if (userReaction != null && !counts.containsKey(userReaction)) {
-            Object val = redisTemplate.opsForHash().get(COUNTS_KEY_PREFIX + debateId, argumentId + ":" + userReaction);
-            if (val != null) {
-                counts.put(userReaction, Integer.parseInt(val.toString()));
-            }
-        }
         var snapshot = ReactionSnapshot.builder()
                 .argumentId(argumentId)
-                .reactionCounts(counts)
+                .reactionCounts(grouped.getOrDefault(argumentId, Map.of()))
                 .userReaction(userReaction)
                 .build();
         wsPublisher.publishToDebate(debateId, "REACTION_UPDATED", snapshot);

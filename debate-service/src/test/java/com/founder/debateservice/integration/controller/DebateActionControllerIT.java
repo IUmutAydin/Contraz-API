@@ -46,7 +46,7 @@ class DebateActionControllerIT extends BaseIT {
     private static final String UNICORN = "\uD83E\uDD84";
     private static final String FAMILY = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66";
     private static final String THUMBS_UP_DARK_SKIN = "\uD83D\uDC4D\uD83C\uDFFF";
-    private static final List<String> POPULAR_EMOJIS =
+    private static final List<String> ACCEPTED_EMOJIS =
             List.of(FIRE, HEART, THUMBS_UP, THUMBS_DOWN, CLAP, SMILE, THINKING);
 
     @Autowired
@@ -577,7 +577,7 @@ class DebateActionControllerIT extends BaseIT {
     }
 
     @Test
-    void addReaction_popularAndBusinessEmojis_eachReturns200() throws Exception {
+    void addReaction_allAcceptedEmojis_eachReturns200() throws Exception {
         int debateId = 203;
         int userId = 10;
         int creatorId = 99;
@@ -586,7 +586,7 @@ class DebateActionControllerIT extends BaseIT {
         seedParticipant(debateId, userId, "FOR");
         seedUserProfile(userId);
 
-        var emojis = new ArrayList<>(POPULAR_EMOJIS);
+        var emojis = new ArrayList<>(ACCEPTED_EMOJIS);
         emojis.add(THUMBS_UP_DARK_SKIN);
         emojis.add(FAMILY);
         emojis.add(UNICORN);
@@ -699,7 +699,7 @@ class DebateActionControllerIT extends BaseIT {
     }
 
     @Test
-    void getArguments_liveDebate_reactionCountsContainOnlyPopularEmojis() throws Exception {
+    void getArguments_liveDebate_reactionCountsContainAllEmojiTypes() throws Exception {
         int debateId = 214;
         int userId = 10;
         int creatorId = 99;
@@ -713,6 +713,7 @@ class DebateActionControllerIT extends BaseIT {
         redisTemplate.opsForHash().put("debate:reactions:" + debateId, argId + ":" + FIRE, "3");
         redisTemplate.opsForHash().put("debate:reactions:" + debateId, argId + ":" + HEART, "1");
         redisTemplate.opsForHash().put("debate:reactions:" + debateId, argId + ":" + UNICORN, "2");
+        redisTemplate.opsForHash().put("debate:reactions:" + debateId, argId + ":" + THUMBS_UP, "0");
         liveDebateRedisRepository.save(LiveDebateDocument.builder()
                 .id(debateId)
                 .title("Test")
@@ -734,8 +735,11 @@ class DebateActionControllerIT extends BaseIT {
 
         var page = objectMapper.readValue(result.getResponse().getContentAsString(), ArgumentPageResponse.class);
         var counts = page.arguments().getFirst().reactionCounts();
-        assertThat(counts).containsEntry(FIRE, 3).containsEntry(HEART, 1);
-        assertThat(counts).doesNotContainKey(UNICORN);
+        assertThat(counts)
+                .containsEntry(FIRE, 3)
+                .containsEntry(HEART, 1)
+                .containsEntry(UNICORN, 2);
+        assertThat(counts).doesNotContainKey(THUMBS_UP);
     }
 
     @Test
