@@ -1,0 +1,4 @@
+interface:
+  display_name: "WebSocket STOMP"
+  short_description: "STOMP WebSocket proxy, handshake auth and publisher rules"
+  default_prompt: "Use $websocket-stomp to implement or review a debate/notification WebSocket flow across the gateway proxy, interceptors, and WsPublisher."

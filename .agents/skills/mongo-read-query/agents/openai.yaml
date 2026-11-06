@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mongo Read Query"
+  short_description: "MongoDB read orchestration and pagination rules"
+  default_prompt: "Use $mongo-read-query to implement or review a debate-service read endpoint with cache-first orchestration and MongoTemplate pagination."

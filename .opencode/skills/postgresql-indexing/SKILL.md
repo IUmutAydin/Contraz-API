@@ -1,101 +1,123 @@
 ---
 name: postgresql-indexing
-description: Propose and apply PostgreSQL indexes via Flyway migrations
+description: Analyze and implement PostgreSQL indexes from real repository queries, joins, filters, ordering, constraints, and execution evidence. Use for query-performance or database-index changes.
 ---
 
-## When to use
+# PostgreSQL Indexing
 
-When a new table has been created (or an existing table needs optimization) and indexing decisions need to be made. This skill guides the agent to **propose** indexes, get user approval, and generate a Flyway migration.
+## Process
 
-## Workflow
+1. **Derive from predicates — not guesses.** Read the real query paths of the tables you
+   touch: JPA repositories (`debate-service/.../repository/debate/*.java`,
+   `repository/club/`, `user-service/.../repository/{user,club,social,authentication}/`,
+   `file-service/.../repository/...`,
+   `notification-service/.../repository/notification/NotificationRepository.java`
+   keyset queries). Columns appearing in equality filters, range filters (`<`, `>`),
+   `ORDER BY`, joins, and `IN (...)` lists decide the index shape.
+2. Ship the index as a **new version migration** (rule 17 — applied scripts are never
+   retro-edited; details in the `flyway-migration` skill): `CREATE INDEX` /
+   `CREATE UNIQUE INDEX` under `<service>/src/main/resources/db/migration/`.
+3. Prove the need with `EXPLAIN (ANALYZE, BUFFERS)` on a representative dataset; record
+   the before/after plan (English text) in the change summary.
+4. Validate: `scripts/dev.sh compile <service>` then ITs (`scripts/dev.sh test-it <service>`)
+   — Testcontainers create fresh DBs and apply migrations, so index names/constraints
+   must parse on a clean schema.
 
-### 1. Analyze the table
+## Column order rule (composite indexes)
 
-Read the target table's migration file or entity class. Identify:
+Equality → Range → Sort. `WHERE club_id = ? AND status = ? ORDER BY created_at DESC`
+wants `(club_id, status, created_at)` — exactly what debate `V4__club_memberships.sql`
+and the partial active debate index implement (`idx` on `debates`).
 
-- **Primary key** — already indexed, skip
-- **Foreign key columns** — candidates for B-tree indexes (join/filter performance)
-- **UNIQUE constraint columns** — already indexed by the constraint, skip
-- **Columns used in WHERE clauses** — status, deleted, boolean flags, date ranges
-- **Columns used in ORDER BY** — created_at, scheduled_at, etc.
-- **Columns used together in queries** — candidates for composite indexes
-- **JSONB columns** — candidates for GIN indexes
-- **Text search columns** — candidates for GIN + pg_trgm
+## Partial indexes (soft-delete and lifecycle predicates)
 
-### 2. Propose indexes to the user
-
-Present a numbered list of candidate indexes with a brief reason for each. Group them by type.
-
-Example:
-
-```
-Tablo: debates
-
-Önerilen indexler:
-
-FK / Join:
-  1. idx_debates_creator_id — creator_id (FK) — kullanıcının debate'larını listeleme
-  2. idx_debates_topic_id — topic_id (FK) — konu bazlı filtreleme
-
-Filtreleme:
-  3. idx_debates_status_active — status WHERE deleted = false — aktif debate listesi
-  4. idx_debates_scheduled — scheduled_at WHERE status = 'SCHEDULED' AND deleted = false — planlanmış debate'lar
-
-Sıralama:
-  5. idx_debates_created_desc — created_at DESC WHERE deleted = false — son eklenenler
-
-Hangilerini ekleyelim? (numara veya "hepsi" veya "hiçbiri")
-```
-
-### 3. Wait for user decision
-
-Do NOT create any index without user approval. The user may:
-- Accept all
-- Accept specific ones by number
-- Reject all
-- Suggest different ones
-
-### 4. Generate Flyway migration
-
-After approval, create a migration file:
-
-**Location:** `src/main/resources/db/migration/V<next_version>__add_indexes_<table_name>.sql`
-
-**Naming:** `V<next>__add_indexes_<table>.sql` — one migration per table group, or `V<next>__add_indexes.sql` for multiple tables.
-
-### Syntax Reference
+Template style used across user-service migrations:
 
 ```sql
--- B-tree (default)
-CREATE INDEX IF NOT EXISTS idx_table_column ON table(column);
+CREATE INDEX idx_clubs_active_created_at
+    ON clubs (created_at DESC)
+    WHERE deleted = FALSE;
 
--- Composite B-tree
-CREATE INDEX IF NOT EXISTS idx_table_col1_col2 ON table(col1, col2);
-
--- Partial index (WHERE clause)
-CREATE INDEX IF NOT EXISTS idx_table_status_active
-    ON table(status) WHERE deleted = false;
-
--- Unique index
-CREATE UNIQUE INDEX IF NOT EXISTS idx_table_column ON table(column);
-
--- GIN index for JSONB
-CREATE INDEX IF NOT EXISTS idx_table_payload
-    ON table USING gin(payload);
-
--- GIN trigram for text search (requires pg_trgm extension)
-CREATE INDEX IF NOT EXISTS idx_table_name_trgm
-    ON table USING gin(name gin_trgm_ops);
+CREATE INDEX idx_follow_relations_follower_active
+    ON follow_relations (follower_user_id)
+    WHERE deleted = FALSE;
 ```
 
-**Naming convention:** `idx_<table>_<column(s)>` — use underscores, lowercase.
+Use partials when read paths only see active rows; name them
+`idx_<table>_<cols>_active` or keep the existing per-table convention.
 
-### 5. Rules
+## Current debate-service PG index inventory (transcribed from debate-service/AGENTS.md §PG Indexes)
 
-- Always use `IF NOT EXISTS` — idempotent migrations
-- PK and UNIQUE constraints already create indexes — never duplicate them
-- Partial indexes are preferred over full indexes when a boolean filter is always present (e.g., `WHERE deleted = false`)
-- Column order in composite indexes matters: most selective / most filtered column first
-- Do NOT propose indexes for tiny tables (< 1000 rows expected) unless there's a specific query pattern
-- Extensions (e.g., `pg_trgm`) must be created in a prior migration: `CREATE EXTENSION IF NOT EXISTS pg_trgm;`
-- Run `./mvnw clean package -DskipTests` after creating the migration to verify
+| Tablo | Index |
+|-------|-------|
+| `debates` | PK, uq(creator_id, title), idx(club_id,status,created_at) partial active |
+| `debate_participants` | PK, uq(debate_id, user_id), idx(debate_id, status) |
+| `votes` | PK, uq(debate_id, voter_id), idx(debate_id, side) |
+| `debate_outcomes` | PK, uq(debate_id) |
+| `tags` | PK, uq(name) |
+| `outbox_events` | PK, idx(created_at) |
+| `clubs` | PK, active(created_at), active(creator_user_id) |
+| `club_memberships` | PK, uq(club_id,user_id), idx(club_id,status), idx(club_id,status,role), idx(user_id,status) |
+
+Before extending: re-check the live migrations (`V2__core.sql`, `V4__club_memberships.sql`,
+`V5__mvp_votes.sql`, `V6__capacity_limits.sql`) — the AGENTS table is a summary, SQL wins.
+
+## Reference anchors
+
+| Pattern | Anchor |
+|---------|--------|
+| Composite unique + 3 lookup indexes | `debate-service/.../db/migration/V4__club_memberships.sql` |
+| Unique social edges + partials + CHECK | `user-service/.../V3__outbox_and_social.sql` (`uq_follow_relations_users`, `uq_block_relations_users`) |
+| Soft-delete partials | `user-service/.../V4__clubs.sql` |
+| Outbox monotonic cleanup index | debate `V3__outbox_and_tags.sql` (`idx_outbox_created`) |
+| Idempotency unique | `notification-service/.../V1__notification_inbox.sql` (`uq_notifications_event_recipient`) |
+
+## Query shapes to check before adding indexes
+
+- **Keyset cursors** (notifications `before`/`after`) — leading column is the cursor id,
+  covering the `ORDER BY id DESC LIMIT n` path.
+- **Derived finder names** in JPA repos — translate the method name to predicates and
+  confirm coverage.
+- **Status triads** — `(club_id, status)`, `(debate_id, status)` extend, don't duplicate.
+- **FK cascade children** — tables with `ON DELETE CASCADE` (membership/social) need
+  indexes on the child FK columns or parent deletes scan.
+- **Constraints double as indexes**: a UNIQUE `(club_id, user_id)` also serves
+  point lookups; do not add a redundant index for the same leading columns.
+
+## Anti-patterns
+
+- Indexing columns no query filters or sorts on (JSONB `payload` excepted — that one is
+  queried by `->>'field'` in outbox tooling rarely; prefer partial functional checks over
+  GIN unless proven).
+- Redundant prefix duplicates of an existing composite index.
+- Adding indexes as entity `@Table(indexes = ...)` instead of migrations.
+- Believing a partial index is picked without an `EXPLAIN` check showing
+  `Index Cond` + the `deleted` filter.
+
+## Anchor index (exact paths)
+
+| Item | Path |
+|------|------|
+| Debate migrations with declarations | `debate-service/src/main/resources/db/migration/V2__core.sql` (table + index base), `V4__club_memberships.sql`, `V5__mvp_votes.sql`, `V6__capacity_limits.sql` |
+| User partial-index anchors | `user-service/src/main/resources/db/migration/V3__outbox_and_social.sql`, `V4__clubs.sql` |
+| Notification idempotency unique | `notification-service/src/main/resources/db/migration/V1__notification_inbox.sql` |
+| Outbox cleanup index | `debate-service/src/main/resources/db/migration/V3__outbox_and_tags.sql`; `file-service/src/main/resources/db/migration/V3__outbox.sql` |
+| Query sources to inspect | `debate-service/src/main/java/com/founder/debateservice/repository/debate/` (5 JPA repos), `repository/club/`; `user-service/.../repository/{user,club,social,authentication,profile,oauth,moderation,legal}/`; `file-service/.../repository/{profile,club}/`; `notification-service/.../repository/notification/NotificationRepository.java` + `NotificationSpecifications.java` |
+| Keyset consumers | `notification-service/.../controller/notification/NotificationController.java` (`before`/`after`) |
+
+## Common failure modes (reject in review)
+
+- Indexing columns that no read path filters/sorts on, or skipping the
+  `EXPLAIN (ANALYZE, BUFFERS)` step for the representative query.
+- Wrong composite order (range/sort columns before equality columns) — see the ESR-style
+  ordering block; verify with the plan.
+- Adding regular indexes where the table's dominant predicate is soft delete or
+  lifecycle status — partial indexes (`WHERE deleted = FALSE`) are the established style.
+- Redundant single-column duplicates of an existing composite prefix
+  (`(club_id, status)` already serves `club_id` lookups).
+- Creating indexes via entity-time `@Table(indexes = ...)` annotations instead of
+  versioned migrations (rule 17 flow).
+- Declaring a UNIQUE without the migration-level name; named constraints keep PG and
+  Hibernate aligned for validation.
+- Widening live columns without a new `ALTER ... TYPE` migration
+  (`V9__widen_user_email.sql` is the pattern).

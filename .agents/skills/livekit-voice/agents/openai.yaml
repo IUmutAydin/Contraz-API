@@ -1,0 +1,4 @@
+interface:
+  display_name: "LiveKit Voice"
+  short_description: "LiveKit token, mic management and room lifecycle rules"
+  default_prompt: "Use $livekit-voice to implement or modify debate-service voice token, mic, hand or room lifecycle behavior."

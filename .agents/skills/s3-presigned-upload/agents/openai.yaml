@@ -1,0 +1,4 @@
+interface:
+  display_name: "S3 Presigned Upload"
+  short_description: "Presigned upload, confirm and event bridge rules"
+  default_prompt: "Use $s3-presigned-upload to implement or review a file-service presigned upload, confirm, or validation flow."

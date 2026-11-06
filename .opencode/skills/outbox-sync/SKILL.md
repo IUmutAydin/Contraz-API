@@ -1,240 +1,128 @@
 ---
 name: outbox-sync
-description: Transactional Outbox pattern for debate-service internal PG → MongoDB + Redis sync
+description: Implement or review PG-first transactional outbox flows from PostgreSQL through Debezium CDC to Kafka consumers driving MongoDB projections, Redis caches, or downstream service sync across all four data services.
 ---
 
-## When to use
-When you need to implement data sync between PostgreSQL and MongoDB within debate-service, or add direct MongoDB read/write services.
+# Outbox Sync
 
-**Note:** This skill applies to **debate-service only** (`com.founder.debateservice`). user-service does NOT have MongoDB/Redis/outbox.
+## Scope
+All four PostgreSQL services keep an outbox table and publish **only** through it:
 
-## Prerequisites
-1. Read existing entity classes in `entity/debate/`
-2. Read `.opencode/skills/document-design/SKILL.md` for MongoDB document classes
-3. Read `.opencode/skills/entity-design/SKILL.md` for entity rules
+| Service | Outbox entity | Helper + cleanup | Migration | Connector |
+|---------|---------------|------------------|-----------|-----------|
+| user-service | `user-service/.../entity/outbox/OutboxEvent.java` (+ `EventType` w/ eventClass) | `user-service/.../kafka/outbox/OutboxHelper.java`, `OutboxCleanupScheduler.java` | `V3__outbox_and_social.sql` | `debezium/register-user-outbox-connector.json` |
+| debate-service | `debate-service/.../entity/outbox/OutboxEvent.java` (EventType: 26 values, each with eventClass) | `debate-service/.../kafka/outbox/OutboxHelper.java`, `OutboxCleanupScheduler.java` | `V3__outbox_and_tags.sql` | `debezium/register-debate-outbox-connector.json` |
+| file-service | `file-service/.../entity/outbox/OutboxEvent.java` (`PROFILE_PICTURE_UPLOADED`, `CLUB_BANNER_UPLOADED`) | `file-service/.../kafka/outbox/OutboxHelper.java`, `scheduler/OutboxCleanupScheduler.java` | `V3__outbox.sql` | `debezium/register-file-outbox-connector.json` |
+| notification-service | `notification-service/.../entity/outbox/OutboxEvent.java` | `notification-service/.../kafka/outbox/OutboxHelper.java`, `OutboxCleanupScheduler.java` (7-day purge) | `V2__outbox.sql` | `debezium/register-notification-outbox-connector.json` |
 
----
+Outbox schema (Debezium EventRouter shape):
 
-## Architecture Overview
-
-debate-service uses **two data flow patterns** internally:
-
-```
-┌──────────────────────────────────────────────────────────────────┐
-│  PATTERN 1 — Outbox Sync (PG writes → MongoDB + Redis)          │
-│  Debate CRUD, participant changes, votes                        │
-│  PostgreSQL is source of truth. MongoDB/Redis get projections.  │
-├──────────────────────────────────────────────────────────────────┤
-│  PATTERN 2 — Direct MongoDB Write (PG not involved)             │
-│  Chat messages, arguments, reactions                             │
-│  MongoDB is the primary store. No PG table.                     │
-└──────────────────────────────────────────────────────────────────┘
+```sql
+CREATE TABLE outbox_events (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    aggregateid VARCHAR(255) NOT NULL,
+    aggregatetype VARCHAR(255) NOT NULL DEFAULT 'debate',
+    payload_type VARCHAR(255) NOT NULL,
+    payload JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 ```
 
-**Note:** User data sync (MongoDB UserProfileDocument + Redis CachedUserProfile) is handled via **Kafka consumer** (see `.opencode/skills/kafka-event/SKILL.md`), NOT outbox pattern.
+(Table names/columns differ slightly per service — copy the live migration of the
+target service, not this snippet.)
 
----
-
-## Service Layer Structure
-
-```
-service/
-├── core/                    # PG-First services (write to PG + outbox)
-│   ├── DebateService.java
-│   ├── ParticipantService.java
-│   └── VoteService.java
-│
-├── document/                # Mongo-First services (direct read/write)
-│   ├── debate/
-│   │   ├── ArgumentService.java      # Direct write
-│   │   ├── ChatService.java          # Direct write
-│   │   ├── ReactionService.java      # Direct write
-│   │   └── SessionService.java       # Read/write
-│   └── user/
-│       └── UserProfileDocumentService.java  # Read (populated by Kafka)
-│
-├── redis/                   # Cache services
-│   ├── DebateCacheService.java
-│   ├── UserProfileCacheService.java
-│   └── PresenceService.java
-│
-├── query/                   # Read orchestration
-│   └── DebateQueryService.java
-│
-└── sync/                    # Outbox + listeners
-    ├── outbox/
-    │   ├── OutboxHelper.java
-    │   └── OutboxProcessor.java
-    ├── listener/
-    │   ├── mongo/
-    │   │   ├── MongoDebateSessionListener.java
-    │   │   └── MongoParticipantListener.java
-    │   └── redis/
-    │       ├── RedisDebateCacheListener.java
-    │       └── RedisBroadcastListener.java
-    └── event/               # Event record classes
-```
-
----
-
-## Pattern 1 — Transactional Outbox Sync
-
-### Flow
+## Canonical write flow
 
 ```
-CoreService (PG)
-  ├── 1. Save entity to PG
-  ├── 2. OutboxHelper.publishAndSave(event) — same @Transactional
-  └── 3. Publish Spring ApplicationEvent
-
-Listener (@TransactionalEventListener AFTER_COMMIT + @Async)
-  ├── 4. Upsert MongoDB document
-  ├── 5. Update Redis cache
-  └── 6. Mark outbox_events row as processed=true
-
-OutboxProcessor (@Scheduled fallback, every 30s)
-  └── Finds unprocessed rows → processes them
+Service.save(entity)
+    + outboxHelper.saveOutbox(aggregateId, aggregateType, eventType, payloadRecord)
+    [SAME @Transactional — org.springframework.transaction.annotation.Transactional]
+        → Debezium EventRouter reads the CDC stream of the publication
+        → topic `<aggregateType>.events`  (__EventId__ = outbox UUID as Kafka header)
+        → consumer group projects into MongoDB / Redis / PG / WebSocket
 ```
 
-### OutboxHelper Usage
+- Helper signatures: `saveOutbox(String aggregateId, String aggregateType, EventType
+  eventType, Object payloadObj)`; payload JSON-serialized; the user-service variant
+  generates the outbox UUID itself (emitted later as `__EventId__`).
+- `payloadType = eventType.getEventClass().getName()` — consumers deserialize by the
+  `__TypeId__` header the router emits.
+- Social ordering key: `aggregateId = "minUserId:maxUserId"`.
+- **Never**: `KafkaTemplate` publishes in main code, splitting entity save and outbox
+  save into two transactions, or outbox rows without an accompanying entity mutation.
+- Debezium ops: `scripts/deploy-connectors.sh`, `scripts/check-connectors-health.sh`,
+  `scripts/run-cdc-bootstrap.sh`, `scripts/prepare-outbox-publications.sh`; developer
+  flow doc `docs/operations/debezium/DEBEZIUM.md`.
 
-```java
-@Service
-@RequiredArgsConstructor
-public class DebateService {
-    private final DebateRepository debateRepository;
-    private final OutboxHelper outboxHelper;
+## Projection recipe table (per consumer)
 
-    @Transactional
-    public DebateResponse create(Integer creatorId, DebateCreateRequest request) {
-        var debate = mapper.toEntity(request);
-        debate.setCreatorId(creatorId);
-        debateRepository.save(debate);
+| Service | Consumer | Group | Projection work |
+|---------|----------|-------|-----------------|
+| debate | `kafka/consumer/debate/DebateMongoConsumer.java` | `debate-mongo-sync` | `DocumentMapper` → `DebateSessionMongoRepository` (events pre-embed users) |
+| debate | `DebateCacheConsumer.java` | `debate-cache-sync` | `CacheMapper` → Redis live cache; **no MongoDB** |
+| debate | `DebateWebSocketConsumer.java` | `debate-websocket-sync` | `WsMapper` → `WsPublisher` broadcast |
+| debate | `DebateVoiceConsumer.java` | `debate-livekit-sync` | LiveKit room lifecycle |
+| debate | `kafka/consumer/reaction/ReactionFlushConsumer.java` | `debate-reaction-sync` | lifecycle final flush |
+| debate | `ClubEventConsumer.java` | `debate-club-sync` | `service/core/club/ClubSyncService` (local PG) + Mongo/Redis id-title-banner snapshots |
+| debate | `UserEventConsumer.java`, `SocialEventConsumer.java` | `user`, `debate-social-sync` | `service/sync/user/UserProfileSyncService`, `service/sync/social/SocialRelationSyncService` |
+| file | `kafka/consumer/user/UserEventConsumer.java` | `file-user-sync` | metadata cleanup on user lifecycle |
+| file | `kafka/consumer/club/ClubEventConsumer.java` | `file-club-sync` | `ClubMembershipAccess` local projection |
+| notification | `kafka/consumer/{user,social,club,debate,moderation}/*` | `notification-*-sync` | inbox rows (idempotent via `source_event_id`) |
 
-        outboxHelper.publishAndSave(
-            AggregateType.DEBATE,
-            String.valueOf(debate.getId()),
-            EventType.DEBATE_CREATED,
-            new DebateCreatedEvent(debate.getId(), creatorId, debate.getTitle(), ...)
-        );
+## Reaction — the Redis-first exception
 
-        return mapper.toResponse(debate);
-    }
-}
-```
+1. LIVE reaction writes never touch PG/outbox: `ReactionCacheService` Lua scripts keep
+   state/counts hashes (`redis-cache` skill).
+2. Terminal lifecycle events on `debate.events` (`DebateCompletedEvent`,
+   `DebateDepletedEvent`, `DebateCancelledEvent`) are picked by
+   `ReactionFlushConsumer` → `service/sync/reaction/ReactionSyncProcessor.finalFlush(debateId)`.
+3. `finalFlush` SEALs the debate (`debate:reactions:sealed:{id}`) then reconciles Redis
+   truth into `debate_reactions` and cleans the reaction keys.
+4. Late PURE-Redis writes made before SEAL are still honored; after SEAL every write
+   returns a silent no-op code instead of erroring.
 
-### Listener Template
+## Checklist for a new event
 
-```java
-@Component
-@RequiredArgsConstructor
-@Slf4j
-public class MongoDebateSessionListener {
+1. Producer record in `event/<domain>/` + `EventType` entry with its `eventClass`.
+2. All data consumers need is inside the payload (rule 23): names, urls, titles.
+3. Consumer group named `<service>-<domain>-sync` (debate internal groups keep their
+   existing names); default ignore handler for unrelated events.
+4. Error handling = the standard `DefaultErrorHandler(recoverer, FixedBackOff(2000L, 3L))`
+   from `kafka-event` skill; no per-consumer overrides.
+5. Idempotent projections: guard by business key / `__EventId__` when the target accepts
+   duplicates (notification inbox uses `uq_notifications_event_recipient`).
+6. IT per consumer over `KafkaBaseIT` + Awaitility — see `test-pattern`.
 
-    private final SessionService sessionService;
+## Anchor index (exact paths)
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async
-    public void handleDebateCreated(DebateCreatedEvent event) {
-        try {
-            sessionService.createSession(event);
-        } catch (Exception e) {
-            log.error("Failed to sync DebateCreatedEvent for debateId={}", event.debateId(), e);
-        }
-    }
-}
-```
+| Item | Path |
+|------|------|
+| user-service outbox | `user-service/src/main/java/com/founder/userservice/kafka/outbox/OutboxHelper.java`, `OutboxCleanupScheduler.java`; `entity/outbox/OutboxEvent.java`, `EventType.java`; `repository/outbox/` |
+| debate outbox | `debate-service/src/main/java/com/founder/debateservice/kafka/outbox/OutboxHelper.java`, `OutboxCleanupScheduler.java`; `entity/outbox/OutboxEvent.java`, `EventType.java` |
+| file outbox | `file-service/src/main/java/com/founder/fileservice/kafka/outbox/OutboxHelper.java`, `scheduler/OutboxCleanupScheduler.java`; `entity/outbox/` |
+| notification outbox | `notification-service/src/main/java/com/founder/notificationservice/kafka/outbox/OutboxHelper.java`, `OutboxCleanupScheduler.java`; `entity/outbox/` |
+| debate processors | `debate-service/.../service/sync/reaction/{ReactionKey,StateEntry,ReactionState,ReactionSyncProcessor,...}.java`; `service/sync/user/UserProfileSyncService.java`; `service/sync/social/SocialRelationSyncService.java`; `service/core/club/ClubSyncService.java` |
+| Connectors | `debezium/register-debate-outbox-connector.json`, `register-user-outbox-connector.json`, `register-file-outbox-connector.json`, `register-notification-outbox-connector.json` |
+| Ops scripts | `scripts/deploy-connectors.sh`, `scripts/check-connectors-health.sh`, `scripts/run-cdc-bootstrap.sh`, `scripts/prepare-outbox-publications.sh` |
+| Reference docs | `docs/operations/debezium/DEBEZIUM.md` |
+| Consumer groups (debate) | `debate-mongo-sync`, `debate-cache-sync`, `debate-websocket-sync`, `debate-livekit-sync`, `debate-reaction-sync`, `debate-social-sync` (`SocialEventConsumer`), `debate-club-sync` (`ClubEventConsumer`), `user` (`UserEventConsumer`) |
 
-Rules:
-- **ALWAYS** `@TransactionalEventListener(phase = AFTER_COMMIT)`
-- **ALWAYS** `@Async`
-- Wrap in try-catch — failure must not crash the app
-- Outbox row stays unprocessed on failure → OutboxProcessor retries
+## Common failure modes (reject in review)
 
----
-
-## Pattern 2 — Direct MongoDB Write
-
-**When:** Feature data does NOT need PostgreSQL.
-
-Examples: Chat messages, Arguments, Reactions — high-frequency, append-only.
-
-### Template
-
-```java
-@Service
-@RequiredArgsConstructor
-public class ChatService {
-
-    private final MongoTemplate mongoTemplate;
-
-    public void addMessage(Integer debateId, MessageItem message) {
-        // Aggregation pipeline or direct update via MongoTemplate
-    }
-}
-```
-
-Rules:
-- Lives in `service/document/<domain>/`
-- Uses `MongoTemplate` only — NO `MongoRepository` extend
-- No `@Transactional`
-- No outbox — this data never goes to PostgreSQL
-
----
-
-## Enum Classes
-
-### AggregateType (debate-service only — NO USER/PROFILE)
-
-```java
-public enum AggregateType {
-    DEBATE,
-    PARTICIPANT,
-    VOTE,
-    RESULT,
-    ARGUMENT,
-    REACTION,
-    CHAT
-}
-```
-
-### EventType
-
-```java
-public enum EventType {
-    DEBATE_CREATED,
-    DEBATE_UPDATED,
-    DEBATE_STARTED,
-    DEBATE_COMPLETED,
-    DEBATE_CANCELLED,
-    PARTICIPANT_JOINED,
-    PARTICIPANT_INVITED,
-    PARTICIPANT_ACCEPTED,
-    PARTICIPANT_LEFT,
-    PARTICIPANT_KICKED,
-    PARTICIPANT_REJOINED,
-    VOTE_CAST,
-    RESULT_DECIDED,
-    ARGUMENT_ADDED,
-    ARGUMENT_UPDATED,
-    REACTION_ADDED,
-    CHAT_MESSAGE_SENT,
-    CHAT_MESSAGE_EDITED,
-    CHAT_MESSAGE_DELETED
-}
-```
-
-**Note:** USER_CREATED, USER_UPDATED, USER_DELETED are NOT in this enum — they come from user-service via Kafka, not from outbox.
-
----
-
-## General Rules
-
-- **Outbox row and entity write MUST be in the same `@Transactional`**
-- **`@TransactionalEventListener(AFTER_COMMIT)`** for all DB-sync events
-- **`@Async`** on all listeners — never block the request thread
-- **Try-catch in every listener** — MongoDB/Redis failure must not crash the app
-- **Outbox is a safety net** — listeners handle events in real-time; processor is fallback only
-- **Direct Mongo services never touch outbox**
-- **Never mix core and document logic in one service**
-- **Event records are immutable** — use `record`
+- Missing the same-transaction guarantee: entity save and outbox save must commit
+  together (`@Transactional` from `org.springframework.transaction.annotation`).
+- Publishing business events with `KafkaTemplate` in production code (test doubles
+  excluded — `config/TestKafkaConfig` vs `RealKafkaConfig`).
+- Wrong `aggregateType` (no route) or renamed aggregate ids — the Debezium router
+  writes topics purely from `aggregatetype`; a typo silently drops events.
+- Non-idempotent projections (insert w/o business key guard) — at-least-once delivery
+  makes duplicates normal.
+- `payloadType` ≠ inbound event class FQCN — the `__TypeId__` pipeline depends on it
+  (`payloadType = eventType.getEventClass().getName()`).
+- Cache consumers touching MongoDB (rule 24) — only the profile-cache lazy fallback
+  exception (`UserProfileCacheService`) may, and outbox consumers never enrich payloads
+  with Mongo reads (rule 23).
+- Forgetting the retention scheduler when adding a new producer service — every outbox
+  table ships with an `OutboxCleanupScheduler` (7-day retention).
+- Reaction writes implemented as PG-first rows — LIVE reactions are Redis-first with
+  finalFlush reconciliation, per the skill's exception section.

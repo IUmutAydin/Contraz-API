@@ -1,167 +1,134 @@
 ---
 name: spring-boot-crud
-description: Create new CRUD endpoints, services, or controllers following project conventions
+description: Implement or modify Spring Boot CRUD behavior across the Contraz-API services. Use for controllers, request and response DTOs, services, repositories, validation, transactions, and soft-delete workflows.
 ---
 
-## When to use
-When you need to create a new REST endpoint, controller, or service method in any microservice.
+# Spring Boot CRUD
 
-## Prerequisites
-Before creating CRUD operations, **always read the existing code** in the target service:
-1. The corresponding entity class in `entity/<feature>/`
-2. Existing controllers/services in the same domain for patterns
-3. If the feature has a MongoDB document counterpart, also check `.opencode/skills/document-design/SKILL.md`
+## Scope
+All server-side services (`api-gateway` has no controllers). Reference anchors:
 
-Never create DTOs or endpoints based solely on assumptions.
+- `debate-service/.../controller/debate/DebateController.java`
+- `user-service/.../controller/club/ClubController.java`
+- `notification-service/.../controller/notification/NotificationController.java`
+- `debate-service/.../util/PageUtils.java`
+- `file-service/.../service/profile/ProfilePictureService.java` +
+  `FilePersistenceHelper.java` (TX/external-call split)
+- IT reference: `user-service/src/test/java/com/founder/userservice/integration/controller/club/ClubControllerIT.java`
 
-## Service-Specific Conventions
+## Controller rules (root AGENTS.md 3, 15, 19)
 
-### user-service (com.founder.userservice)
-- Controllers: `controller/` (AuthenticationController, UserController)
-- Auth: `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
-- Public endpoints: `/auth/**` (no auth required)
-- Protected endpoints: `/user/me/**` (HeaderAuth required)
-- Kafka: Publish events via `UserEventProducer`
+1. **Thin controllers** — constructor injection via `@RequiredArgsConstructor`, no
+   field `@Autowired`; controllers call services only, **never repositories**
+   (rule 15), and never return entities (MapStruct mapper response records only).
+2. Identity: `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
+   (`principal` shape: `record(Integer id, Collection<GrantedAuthority> authorities)` —
+   see `header-auth-filter` skill). Ids in path/query parameters are always target
+   domain ids, never the caller.
+3. Return conventions: `200` + body for reads and complete mutations, `204` for
+   content-less mutations (delete/kick/mic flows), `202` for accepted async flows
+   (moderation reports use `ResponseEntity.accepted()`).
+4. Validation goes on request records (`dto/request/<domain>/*` records with
+   `@NotBlank`, `@Size`, `@Pattern`, `@Email`) applied with `@Valid @RequestBody`;
+   paging via `@PageableDefault(sort = "createdAt", direction = DESC, size = …)` +
+   `@ParameterObject` (user-service club list).
+5. Swagger annotations: `@Tag(name = "...")` on the class, `@Operation` + `@Parameter`
+   per method (see `DebateController`).
+6. Writes with side effects live in services annotated with
+   `@Transactional` imported from **`org.springframework.transaction.annotation`** —
+   never jakarta (rule 19).
 
-### debate-service (com.founder.debateservice)
-- Controllers: `controller/debate/`, `controller/presence/`
-- Auth: `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
-- PG-First services: `service/core/` (writes to PG + outbox)
-- Mongo-First services: `service/document/` (writes to MongoDB directly)
-- Redis services: `service/redis/` (cache only)
-- Query orchestration: `service/query/DebateQueryService`
-- No User entity — all user references are `Integer userId`
+## Service layer conventions
 
-## Modular Co-location Rule
+- One aggregate service (`DebateService`, `ParticipantService`, `VoteService`,
+  `ClubService`, `NotificationInboxService`) + helper classes for cross-cutting reads
+  (`DebateServiceHelper`, `DebateDocumentHelper`).
+- Domain guards throw `exception/error/<domain>` exceptions mapped to
+  `BusinessErrorCodes` (see `exception-handler` skill); equality-before-permission is
+  the ordering (existence → 404, permission → 403, state → 400/409).
+- Soft delete = set `deleted`, keep the row, publish the store-appropriate event
+  (`DebateDeletedEvent` outbox, notification rows `deleted=true`…). Hard delete only
+  where the user lifecycle mandates it (user-service `DELETE /user/me` cascade).
+- Listing with filters/pagination lives in query services + repositories
+  (`service/query/DebateQueryService`), never in controllers.
+- Event publishing uses `kafka/outbox/OutboxHelper.saveOutbox` in the same TX
+  (`outbox-sync` skill).
 
-### Existing Domain → Extend existing files
+## Data-flow pattern choice (decide before writing the service)
 
-If the new entity logically belongs to an existing domain, **do NOT create new files**. Add methods to existing classes.
+| Pattern | Akış | Apply when |
+|---------|------|-----------|
+| **PG-First** | Write → PG + Outbox → Debezium → Kafka → consumer projection | everything rooted in PG entities (debate, participant, vote, club, membership, file metadata, notification inbox) |
+| **Mongo-First** | Write → MongoDB directly | debate Argument + Chat only |
+| **Redis-First** | Write → Redis (LIVE) → flush at lifecycle | reactions only (SEAL + flush) |
+| **Read** | GET → Redis → miss → Mongo aggregation (→ PG/derived fallbacks per service) | all read endpoints |
 
-### New Domain → Create new subfolder
+Mixed flows (half-PG writes for a Mongo-first aggregate) are defects — pick one
+pattern per aggregate and keep writes inside its store.
 
-If the entity is independent, create a **new subfolder** across all layers.
+## DTO + paging checklist
 
-### Domain Ownership Map
+- Request records may nest settings (`DebateCreateRequest.Settings`) and map via
+  dedicated `toEntity(...)` overloads (see `DebateMapper`); patch and full updates are
+  separate methods.
+- Paged endpoints return Spring `Page<T>` or service page responses; Mongo-backed pages
+  use `PageUtils.queryPage(mongoTemplate, query, clazz, pageable)` (count+slice) or
+  `PageUtils.slice(items, pageable)` for in-memory lists.
+- Long lists that grow unbounded use keyset cursors instead of offsets — notification
+  inbox (`list/sync` with `before`/`after` + `limit` 1-50) is the reference.
+- `unread-count` style aggregates are one value responses, not wrapped pages.
 
-#### user-service
-| Domain | Primary Entity | Owned Entities |
-|--------|---------------|----------------|
-| user | User | UserProfile, Token |
-| role | Role | — |
+## File-service special case
 
-#### debate-service
-| Domain | Primary Entity | Owned Entities |
-|--------|---------------|----------------|
-| debate | Debate | DebateParticipant, Vote, DebateOutcome, Tag |
-| outbox | OutboxEvent | — |
+External S3 HTTP never runs inside `@Transactional`: DB mutations are isolated in
+`FilePersistenceHelper`, S3 presign/HEAD/delete stays outside TX, no `@Lazy`
+self-injection (per `file-service/AGENTS.md`). See `s3-presigned-upload` skill.
 
-## Step-by-step
+## Tests (see test-pattern skill)
 
-### 1. Create Request DTOs
-Location: `src/main/java/com/founder/<service>/dto/request/`
+- Unit: service methods with mocked repositories; assert orchestration + event records.
+- IT: every endpoint + permission/error matrix (`ClubControllerIT` covers owner,
+  moderator, member, kicked, blocked, guest paths); integration failures assert exact
+  `BusinessErrorCodes` codes.
+- Run: `scripts/dev.sh test-unit <service>` → `test-it <service>` → `test <service>`.
 
-```java
-package com.founder.<service>.dto.request;
+## Anchor index (exact paths)
 
-import jakarta.validation.constraints.*;
+| Item | Path |
+|------|------|
+| Debate controllers | `debate-service/src/main/java/com/founder/debateservice/controller/debate/` — `DebateController.java`, `DebateParticipantController.java`, `DebateVoteController.java`, `DebateActionController.java`, `DebateChatController.java`, `DebateSessionController.java`, `DebateModerationController.java`, `VoiceController.java`; `controller/presence/PresenceController.java` |
+| user controllers | `user-service/src/main/java/com/founder/userservice/controller/` — `club/ClubController.java`, `user/UserController.java`, `profile/{ProfileController,UserProfileController}.java`, `social/SocialGraphController.java`, `authentication/AuthenticationController.java`, `legal/`, `moderation/`, `oauth/` |
+| notification controller | `notification-service/src/main/java/com/founder/notificationservice/controller/notification/NotificationController.java` |
+| file controllers | `file-service/src/main/java/com/founder/fileservice/controller/profile/ProfilePictureController.java`, `controller/club/ClubBannerController.java` |
+| DTO convention | records under `<pkg>/dto/request/<domain>/` (validation) and `dto/response/<domain>/` (`@Builder`) |
+| Paging utility | `debate-service/src/main/java/com/founder/debateservice/util/PageUtils.java` |
+| Query service reference | `debate-service/src/main/java/com/founder/debateservice/service/query/DebateQueryService.java` |
+| Services | `debate-service/.../service/core/{debate,participant,vote,club,tag}/`, `service/document/`, `user-service/.../service/{club,user,profile,social,authentication,email,legal,moderation,oauth}/`, `notification-service/.../service/notification/NotificationInboxService.java` |
+| IT references | `user-service/src/test/java/com/founder/userservice/integration/controller/club/ClubControllerIT.java`, `integration/controller/authentication/AuthenticationControllerIT.java`; `notification-service/src/test/.../integration/controller/notification/NotificationControllerIT.java` |
+| Transactions | `@Transactional` from `org.springframework.transaction.annotation` — audit any new service with `grep` before review |
 
-public record CreateRequest(
-    @NotBlank @Size(min = 2, max = 50)
-    String name
-) {}
-```
+Notification inbox endpoint shape (reference for cursor APIs):
+`GET /notifications` (`before`, `limit`, `unreadOnly`, `category`, `type`),
+`GET /notifications/sync?after=&before=&limit=`, `GET /notifications/unread-count`,
+`PATCH /notifications/{id}/read`, `POST /notifications/read-all?through=`,
+`DELETE /notifications`, `DELETE /notifications/{id}`.
 
-- Java `record` type only
-- Jakarta Validation annotations on every field
-- PUT request: all fields required
-- PATCH request: all fields nullable (no `@NotBlank`/`@NotNull`)
+## Common failure modes (reject in review)
 
-### 2. Create Response DTO
-Location: `src/main/java/com/founder/<service>/dto/response/`
-
-```java
-package com.founder.<service>.dto.response;
-
-import java.time.Instant;
-
-public record Response(
-    Integer id,
-    String name,
-    Instant createdAt
-) {}
-```
-
-- Java `record` with `@Builder` (via MapStruct)
-- Include `id` and `createdAt`
-- Never expose `deleted`, `updatedAt`, or `password`
-
-### 3. Create Controller
-
-```java
-@RestController
-@RequestMapping("/<domain>")
-@RequiredArgsConstructor
-@Tag(name = "<Domain>")
-public class Controller {
-
-    private final Service service;
-
-    @GetMapping
-    public ResponseEntity<Response> get(@AuthenticationPrincipal UserPrincipal currentUser) {
-        return ResponseEntity.ok(service.get(currentUser.id()));
-    }
-
-    @PostMapping
-    public ResponseEntity<Response> create(@AuthenticationPrincipal UserPrincipal currentUser,
-                                            @RequestBody @Valid CreateRequest request) {
-        return ResponseEntity.ok(service.create(currentUser.id(), request));
-    }
-}
-```
-
-Rules:
-- Always return `ResponseEntity<T>`
-- Use `@AuthenticationPrincipal UserPrincipal currentUser` → `currentUser.id()`
-- Use `@Valid` on every request body
-- Add `@Tag(name = "...")` for Swagger grouping
-
-### 4. Create Service
-
-```java
-@Service
-@RequiredArgsConstructor
-public class Service {
-
-    private final Repository repository;
-    private final Mapper mapper;
-
-    public Response get(Integer id) {
-        return mapper.toResponse(findById(id));
-    }
-
-    @Transactional
-    public Response create(Integer userId, CreateRequest request) {
-        var entity = mapper.toEntity(request);
-        repository.save(entity);
-        return mapper.toResponse(entity);
-    }
-
-    private Entity findById(Integer id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Not found"));
-    }
-}
-```
-
-Rules:
-- `@Transactional` on ALL write operations
-- Use mapper for ALL entity ↔ DTO conversions — never manual mapping
-- Soft delete only: `entity.setDeleted(true)` — never `repository.delete()`
-- Constructor injection via `@RequiredArgsConstructor`
-
-### 5. Existing File Modification Rules
-
-When adding methods to **existing** files:
-- Do NOT refactor or restructure existing working code. Only add what's needed.
-- Inject additional services/repositories via constructor injection.
+- Doing repository work in controllers or mapping entities into responses — thin
+  controller + MapStruct response records only (rule 15).
+- Accepting the caller id from a path/query parameter for the acting user —
+  `@AuthenticationPrincipal UserPrincipal.currentUser.id()` is the identity source.
+- `@Transactional` imported from jakarta instead of
+  `org.springframework.transaction.annotation` (rule 19).
+- Hard/soft delete confusion — soft delete via `deleted` for content rows; user hard
+  delete cascades are explicit user-service behaviors only.
+- Mixed store writes (PG entity + Mongo document in one flow) that no data-flow-pattern
+  row justifies — pick one pattern from the table per aggregate.
+- Returning Spring `Page` for read models whose contract is cursor-based
+  (notification inbox), or vice versa (debate list).
+- Adding validation on the service layer only — request record annotations +
+  `@Valid` are the contract boundary (validation band errors otherwise leak as
+  `INVALID_REQUEST`).
+- Skipping response-shaped metrics: `204`/`202` semantics become owner decisions like
+  `ResponseEntity.accepted()` for moderation reports.
