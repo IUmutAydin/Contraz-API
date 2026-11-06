@@ -35,7 +35,7 @@ src/main/resources/
 
 ## 4. Servis İçeriği Hakkında Özet
 
-Netflix Eureka service discovery. Tüm servisler `@EnableDiscoveryClient` ile kaydolur. Dev ortamında self-preservation disabled, registry fetch interval 5s. Config-server'dan ayarları alır.
+Netflix Eureka service discovery. `@EnableDiscoveryClient` user-service, debate-service, notification-service ve api-gateway application sınıflarında açıkça bulunur; file-service annotation kullanmaz ve classpath tabanlı auto-registration ile kaydolur. Dev ortamında self-preservation disabled. Shared config'te (`config-server configs/application.yml`) `registry-fetch-interval-seconds: 10`; api-gateway.yml bu değeri kendi tarafında 5s'e override eder. Server tarafında resolution cache/eviction interval'i 5s'tir (`response-cache-update-interval-ms: 5000`, `eviction-interval-timer-in-ms: 5000` — eureka-server.yml). Config-server'dan ayarları alır.
 
 ---
 

@@ -20,7 +20,7 @@
 | 8 | Response DTO + Cache DTO → `@Builder` |
 | 9 | **MongoTemplate** only, `MongoRepository` extend yok, sadece aggregation pipeline |
 | 10 | **Redis:** Manuel cache, `@Cacheable` yok, asla source of truth değil |
-| 11 | **Kafka:** Outbox + Debezium CDC. user-service producer + consumer, debate-service hem producer hem consumer, file-service producer. JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
+| 11 | **Kafka:** Outbox + Debezium CDC. user-service, debate-service, file-service ve notification-service hem producer hem consumer olarak outbox'tan üretir ve kendi topic'lerini tüketir; file-service `user.events`, `club.events`, `moderation.file.events` topic'lerini consume eder. JSON serialization, `DefaultErrorHandler` (3 retry → DLT) |
 | 12 | **Downstream auth:** X-Gateway-Secret doğrula, X-User-* header'larını oku, JWT yok |
 | 13 | Her servis kendi PostgreSQL veritabanı ve rolüne sahip. Production'da file ve notification ayrı DB'lerle aynı PostgreSQL instance'ını paylaşır; user ve debate ayrı instance'larda kalır |
 | 14 | Config Server: Tüm config'ler config-server'da, servisler `spring.config.import` ile alır |
@@ -49,8 +49,8 @@
 | config-server | 8888 | Merkezi konfigürasyon (native profile) | Yok |
 | eureka-server | 8761 | Service discovery | Yok |
 | api-gateway | 8080 | JWT validation, header enrichment, routing | Yok |
-| user-service | 8081 | Auth, user CRUD, profile, social graph, Club/membership, email, Kafka producer + consumer | PostgreSQL |
-| debate-service | 8088 | Debate, Club scope, participant, vote, chat, argument, reaction, presence, voice | PG + MongoDB + Redis |
+| user-service | 8081 | Auth, user CRUD, profile, social graph, Club/membership, email, moderation, OAuth (Google/Apple), legal acceptance, Kafka producer + consumer | PostgreSQL |
+| debate-service | 8088 | Debate, Club scope, participant, vote, chat, argument, reaction, presence, voice, moderation (report/content action) | PG + MongoDB + Redis |
 | file-service | 8082 | Profile picture and Club banner management via S3 presigned URLs | PostgreSQL + S3-compatible storage |
 | notification-service | 8090 | Persistent notification inbox REST API + notification WebSocket delivery | PostgreSQL |
 
@@ -72,8 +72,10 @@
 | Testcontainers | 1.21.4 | Integration testleri |
 | jjwt | 0.12.6 | JWT kütüphanesi |
 | AWS SDK v2 | 2.31.8 | S3-compatible storage (MinIO / Cloudflare R2) |
-| Redis OM Spring | latest | Redis document repository (debate-service) |
+| Redis OM Spring | 2.0.5 | Redis document repository (debate-service) |
+| LiveKit server SDK | io.livekit:livekit-server 0.10.0 | Voice room/token management (debate-service) |
 | ICU4J | 74.2 | Emoji grafem cluster doğrulama + Unicode kategori kontrolü (debate-service reaction validator) |
+| Grafana Alloy | 1.19.1 | OTLP tracing endpoint + Prometheus metrics koleksiyonu (`docker-compose.alloy.yaml` + `monitoring/alloy`; konfigürasyon `management.metrics`/`management.tracing`) |
 
 ### Authentication Flow
 
@@ -87,13 +89,18 @@ Client → JWT (sub=userId) → Gateway validate → header ekle (X-User-Id, X-U
 
 | Topic | Producer | Consumer | Error Handling |
 |-------|----------|----------|----------------|
-| `user.events` | user-service (`user`) | debate-service, file-service | 3 retry (2s) → DLT |
+| `user.events` | user-service (`user`) | debate-service, file-service, notification-service (`notification-user-sync`) | 3 retry (2s) → DLT |
 | `social.events` | user-service (`social`) | debate-service, notification-service | 3 retry (2s) → DLT |
 | `club.events` | user-service (`club`) | debate-service, file-service, notification-service | 3 retry (2s) → DLT |
 | `debate.events` | debate-service (`debate`) | debate-service, notification-service | 3 retry (2s) → DLT |
 | `profile-picture.events` | file-service (`profile-picture`) | user-service | 3 retry (2s) → DLT |
 | `club-banner.events` | file-service (`club-banner`) | user-service | 3 retry (2s) → DLT |
 | `notification.events` | notification-service (`notification`) | notification-service | 3 retry (2s) → DLT |
+| `moderation.events` | user-service + debate-service outbox | user-service (`user-moderation-sync`), notification-service (`notification-moderation-sync`) | 3 retry (2s) → DLT |
+| `moderation.debate.events` | user-service | debate-service (`debate-moderation-content-sync`) | 3 retry (2s) → DLT |
+| `moderation.file.events` | user-service | file-service (`file-moderation-content-sync`) | 3 retry (2s) → DLT |
+
+> DLT naming: her topic'in DLT'si `<topic>.DLT` şeklindedir (ör. `user.events.DLT`).
 
 ### Development Commands
 
@@ -126,9 +133,9 @@ scripts/dev.sh package debate-service
 scripts/dev.sh package-verify debate-service
 
 # Docker (from monorepo root)
-docker compose up -d postgres-user postgres-debate postgres-shared redis mongodb kafka zookeeper
+docker compose -f docker-compose.infra.yaml up -d postgres-user postgres-debate postgres-shared app-redis mongodb kafka
 docker compose up -d config-server eureka-server
-docker compose up -d api-gateway user-service debate-service file-service
+docker compose up -d api-gateway user-service debate-service file-service notification-service
 
 # Database reset (dev only, human-run; agents must not execute)
 cd debate-service && ./mvnw.cmd flyway:clean flyway:migrate
@@ -182,16 +189,19 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 | Phase 12 | file-service cleanup: debate file chain removed, profile-picture event bridge to user-service | ✅ |
 | Phase 13 | Club: user-service canonical Club/membership, debate local projection and CLUB scope, banner event flow, notification integration | ✅ |
 | Phase 14 | File-service exception normalization: common file errors for profile picture and Club banner | ✅ |
+| Phase 15 | Moderation & reporting: report CRUD, content actions, moderation event routing | ✅ |
+| Phase 16 | OAuth (Google/Apple) + legal acceptance & age gate | ✅ |
+| Phase 17 | LiveKit voice capacity limits, free-form emoji reactions (Redis-truth), content limits | ✅ |
 
 ---
 
 ## 5. Test Özeti
 
-- **user-service:** 126 test
-- **debate-service:** 1176 test (921 unit + 255 IT)
-- **file-service:** 96 test
-- **notification-service:** 43 test
-- **api-gateway:** 26 test
+- **user-service:** 386 test (290 unit [40 sınıf] + 96 IT [8 sınıf])
+- **debate-service:** 1182 test (927 unit [81 sınıf] + 255 IT [22 sınıf])
+- **file-service:** 122 test (104 unit [18 sınıf] + 18 IT [3 sınıf])
+- **notification-service:** 79 test (45 unit [18 sınıf] + 34 IT [4 sınıf])
+- **api-gateway:** 33 test (26 unit [7 sınıf] + 7 IT [2 sınıf])
 
 ### Social Graph ve Debate Access Durumu
 
@@ -212,16 +222,15 @@ Services: `debate-service`, `user-service`, `file-service`, `notification-servic
 
 | Sorun | Öncelik |
 |-------|---------|
-| Debezium connector hardcoded credentials → dedicated user + secret management | MEDIUM |
-| Kafka `auto.create.topics.enable=true` → prod'da `false` | MEDIUM |
+| Kafka topic'lerin prod'da manuel/toptan oluşturulma paritesi doğrulanmalı — dev compose'da `KAFKA_AUTO_CREATE_TOPICS_ENABLE=false`; prod broker varsayılan paritesi kontrol edilmeli | MEDIUM |
 | Bootstrap sync mekanizması yok — mevcut user'lar MongoDB'de orphan | LOW |
 
 ### Race Condition (Kabul edildi)
 
 | Sorun | Koruma |
 |-------|--------|
-| `castVote` concurrent double vote → 500 | UNIQUE constraint koruyor, WS'te 409 yapılacak |
-| `join` concurrent duplicate → 500 | UNIQUE constraint koruyor, WS'te 409 yapılacak |
+| `castVote` concurrent double vote → 500 | UNIQUE constraint koruyor; WS üzerinden 409 eşlemesi planlanmadı — mevcut davranış REST 500 olarak kalır |
+| `join` concurrent duplicate → 500 | UNIQUE constraint koruyor; WS üzerinden 409 eşlemesi planlanmadı — mevcut davranış REST 500 olarak kalır |
 
 ---
 

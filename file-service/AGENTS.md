@@ -1,7 +1,7 @@
 # AGENTS.md — file-service
 
 > Port: 8082 | Package: `com.founder.fileservice` | DB: PostgreSQL (`file_db`) + S3-compatible storage (MinIO dev / Cloudflare R2 prod)
-> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `profile-picture.events`, `club-banner.events` | Consumer: `user.events`, `club.events`
+> Kafka: **Producer + Consumer** — Producer: Outbox pattern + Debezium CDC → `profile-picture.events`, `club-banner.events` | Consumer: `user.events`, `club.events`, `moderation.file.events`
 
 ---
 
@@ -36,7 +36,7 @@ com.founder.fileservice/
 │   ├── OpenApiConfig.java                  ← Swagger/OpenAPI configuration
 │   ├── S3Config.java                       ← S3Client + S3Presigner (dynamic path-style, separate presigner endpoint)
 │   ├── S3BucketInitializer.java            ← ApplicationRunner — bucket auto-create (dev only)
-│   └── TopicConfig.java                    ← profile-picture/club-banner topic ve DLT tanımları
+│   └── TopicConfig.java                    ← profile-picture/club-banner/moderation.file topic ve DLT tanımları
 ├── controller/
 │   ├── club/ClubBannerController.java      ← Club banner endpoints
 │   └── profile/ProfilePictureController.java ← Profile picture endpoints
@@ -50,17 +50,18 @@ com.founder.fileservice/
 │   ├── FileStatus.java                     ← PENDING, COMPLETED, FAILED, DELETED (PG native enum)
 │   └── outbox/
 │       ├── OutboxEvent.java                ← Outbox event entity
-│       └── EventType.java                  ← PROFILE_PICTURE_UPLOADED, CLUB_BANNER_UPLOADED (has eventClass)
+│       └── EventType.java                  ← PROFILE_PICTURE_UPLOADED, PROFILE_PICTURE_DELETED, CLUB_BANNER_UPLOADED, CLUB_BANNER_DELETED (has eventClass)
 ├── event/
-│   ├── club/ClubBannerUploadedEvent.java   ← clubId, fileId, bannerUrl, objectKey
-│   └── profile/ProfilePictureUploadedEvent.java ← userId, profilePictureUrl, objectKey
+│   ├── club/{ClubBannerUploadedEvent,ClubBannerDeletedEvent}.java   ← upload: clubId, fileId, bannerUrl, objectKey
+│   └── profile/{ProfilePictureUploadedEvent,ProfilePictureDeletedEvent}.java ← upload: userId, profilePictureUrl, objectKey
 ├── exception/
 │   ├── error/
-│   │   ├── club/{ClubAccessDeniedException}.java
-│   │   └── file/{FileAccessDeniedException,FileNotFoundException,FileStateInvalidException,FileTooLargeException,UnsupportedFileTypeException}.java
+│   │   ├── BaseException.java
+│   │   ├── club/ClubException.java
+│   │   └── file/FileException.java
 │   └── handler/
 │       ├── BusinessErrorCodes.java         ← Domain, security and generic error codes
-│       ├── FileExceptionHandler.java       ← @Order(1), domain handler
+│       ├── DomainExceptionHandler.java     ← @Order(1), domain handler
 │       ├── GlobalExceptionHandler.java     ← @Order(), catch-all
 │       ├── ExceptionResponse.java           ← Canonical error response record
 │       ├── ErrorResponseFactory.java        ← Canonical response factory
@@ -68,9 +69,11 @@ com.founder.fileservice/
 ├── kafka/
 │   ├── consumer/
 │   │   ├── user/UserEventConsumer.java     ← @KafkaListener(user.events, groupId=file-user-sync)
-│   │   └── club/ClubEventConsumer.java     ← @KafkaListener(club.events, groupId=file-club-sync)
+│   │   ├── club/ClubEventConsumer.java     ← @KafkaListener(club.events, groupId=file-club-sync)
+│   │   └── moderation/ModerationContentActionConsumer.java ← @KafkaListener(moderation.file.events, groupId=file-moderation-content-sync)
 │   ├── inbound/
 │   │   ├── club/{ClubDeletedEvent,ClubMembershipEvent}.java
+│   │   ├── moderation/{ProfilePictureRemovalRequestedEvent,ClubBannerRemovalRequestedEvent}.java
 │   │   ├── profile/ProfileUpdatedEvent.java
 │   │   └── user/{UserCreatedEvent,UserDeactivatedEvent,UserReactivatedEvent,UserDeletedEvent,UserUpdatedEvent}.java
 │   └── outbox/
@@ -100,8 +103,9 @@ com.founder.fileservice/
 src/main/resources/
 ├── application.yml                        ← spring.application.name + config.import
 └── db/migration/
-    ├── V1__create_file_metadata_and_outbox.sql  ← file_status enum, profile_picture_metadata, outbox_events
-    └── V2__create_club_banner_metadata.sql      ← club_banner_metadata, club_membership_access ve index'ler
+    ├── V1__profile_picture_metadata.sql    ← file_status enum, profile_picture_metadata
+    ├── V2__club_banner_and_access.sql      ← club_banner_metadata, club_membership_access ve index'ler
+    └── V3__outbox.sql                       ← outbox_events
 ```
 
 ---
@@ -114,14 +118,14 @@ src/main/resources/
 | PostgreSQL 17 | Primary DB (file_db) |
 | Flyway | DB Migration |
 | MapStruct 1.6.3 | DTO ↔ Entity mapping |
-| Kafka 7.6.1 | Event producer (profile-picture.events, club-banner.events) + consumer (user.events, club.events) |
+| Kafka 7.6.1 | Event producer (profile-picture.events, club-banner.events) + consumer (user.events, club.events, moderation.file.events) |
 | AWS SDK v2 2.31.8 | S3-compatible storage (MinIO / Cloudflare R2) |
 
 ---
 
 ## 4. Servis İçeriği Hakkında Özet
 
-File-service; profil resmi ve Club banner yükleme/indirme işlemlerini presigned URL pattern'i ile yönetir. S3-compatible storage (MinIO dev / Cloudflare R2 prod) içinde yapılandırılabilir profiles bucket kullanır. Profil resmi onayı `ProfilePictureUploadedEvent`, Club banner onayı `ClubBannerUploadedEvent` üretir; user-service ilgili event'leri consume ederek UserProfile veya Club projection'ını günceller.
+File-service; profil resmi ve Club banner yükleme/indirme/silme işlemlerini presigned URL pattern'i ile yönetir. S3-compatible storage (MinIO dev / Cloudflare R2 prod) içinde yapılandırılabilir profiles bucket kullanır. Profil resmi onayı `ProfilePictureUploadedEvent`, Club banner onayı `ClubBannerUploadedEvent` üretir; moderasyon content-action consumer'ı (`moderation.file.events` → `file-moderation-content-sync`) kaldırma taleplerinde nesneyi S3'ten siler ve `ProfilePictureDeletedEvent` / `ClubBannerDeletedEvent` üretir. user-service ilgili event'leri consume ederek UserProfile veya Club projection'ını günceller.
 
 ### API Endpoints
 
@@ -129,9 +133,11 @@ File-service; profil resmi ve Club banner yükleme/indirme işlemlerini presigne
 |--------|------|------|----------|
 | POST | `/files/profile-pictures` | Header | Presigned upload URL oluştur (profil resmi) |
 | POST | `/files/profile-pictures/{fileId}/confirm` | Header | Profil resmi onayı |
+| DELETE | `/files/profile-pictures` | Header | Authenticated kullanıcının profil resmini ve S3 objesini siler |
 
 | POST | `/files/clubs/{clubId}/banner` | Header | Club banner için presigned upload URL oluştur |
 | POST | `/files/clubs/{clubId}/banner/{fileId}/confirm` | Header | Club banner upload'ını doğrula ve event üret |
+| DELETE | `/files/clubs/{clubId}/banner` | Header | Banner manager yetkisiyle club banner'ı ve S3 objesini siler |
 
 ### Entities
 
@@ -147,7 +153,9 @@ File-service; profil resmi ve Club banner yükleme/indirme işlemlerini presigne
 | Event | Trigger |
 |-------|---------|
 | ProfilePictureUploadedEvent | confirmProfilePicture() — S3 HEAD doğrulama sonrası |
+| ProfilePictureDeletedEvent | deleteProfilePicture() ve moderation content-action (ProfilePictureRemovalRequestedEvent) |
 | ClubBannerUploadedEvent | confirmClubBanner() — S3 HEAD doğrulama sonrası |
+| ClubBannerDeletedEvent | DELETE /clubs/{clubId}/banner ve moderation content-action (ClubBannerRemovalRequestedEvent) |
 
 > Event publishing flow: Service → OutboxHelper.saveOutbox() (same @Transactional) → Debezium CDC → Kafka
 
@@ -186,12 +194,16 @@ ProfilePictureService veya ClubBannerService save() + OutboxHelper.saveOutbox() 
 | 500 | 404 NOT_FOUND | File not found |
 | 501 | 413 CONTENT_TOO_LARGE | File exceeds maximum allowed size |
 | 502 | 415 UNSUPPORTED_MEDIA_TYPE | File type is not supported |
-| 503 | 403 FORBIDDEN | File access denied |
-| 504 | 403 FORBIDDEN | Club access denied |
-| 505 | 400 BAD_REQUEST | File state invalid |
-| 506 | 400 BAD_REQUEST | Validation error |
-| 507 | 409 CONFLICT | Data integrity error |
-| 508 | 500 INTERNAL_SERVER_ERROR | Internal error |
+| 503 | 403 FORBIDDEN | You do not have permission to access this file |
+| 504 | 400 BAD_REQUEST | File is not in a confirmable state |
+| 510 | 403 FORBIDDEN | Club access denied |
+| 590 | 400 BAD_REQUEST | Validation failed |
+| 591 | 409 CONFLICT | Resource conflict |
+| 592 | 500 INTERNAL_SERVER_ERROR | Unexpected server error |
+| 593 | 400 BAD_REQUEST | Request parameter is invalid |
+| 594 | 400 BAD_REQUEST | Request is invalid |
+| 595 | 401 UNAUTHORIZED | Authentication is required |
+| 596 | 403 FORBIDDEN | Access to this resource is denied |
 
 ### File Cleanup Schedulers
 
@@ -205,16 +217,17 @@ ProfilePictureService veya ClubBannerService save() + OutboxHelper.saveOutbox() 
 
 | Type | Object Key Pattern |
 |------|--------------------|
-| Profile picture | `{userId}/{uuid}.{ext}` |
-| Club banner | `clubs/{clubId}/{uuid}.{ext}` |
+| Profile picture | `users/{userId}/profile-picture` (sabit key; `ProfilePictureService` `"users/" + userId + "/profile-picture"` üretir) |
+| Club banner | `clubs/{clubId}/banner` (sabit key; `ClubBannerService` `"clubs/" + clubId + "/banner"` üretir) |
 
 ### Cross-Service Communication
 
 | Direction | Protocol | Endpoint | Purpose |
 |-----------|----------|----------|---------|
-| file-service → Kafka | Async (Debezium CDC) | `profile-picture.events` topic | Profile picture uploaded events |
-| file-service → Kafka | Async (Debezium CDC) | `club-banner.events` topic | Club banner uploaded events |
+| file-service → Kafka | Async (Debezium CDC) | `profile-picture.events` topic | Profile picture uploaded/deleted events |
+| file-service → Kafka | Async (Debezium CDC) | `club-banner.events` topic | Club banner uploaded/deleted events |
 | user-service → Kafka | Async (Debezium CDC) | `user.events`, `club.events` topics | User hard-delete and club lifecycle events → file-service sync |
+| user-service → Kafka | Async (Debezium CDC) | `moderation.file.events` topic | Moderation content-action removal requests → file-service sync |
 
 ### S3Properties Configuration
 
@@ -253,7 +266,7 @@ file:
 
 ## 6. Test Özeti ve Eksik Kısımlar
 
-**96 test** — 0 failure
+**122 test (104 unit + 18 IT, 21 sınıf)** — 0 failure
 
 ### Mevcut Testler
 
@@ -284,5 +297,4 @@ file:
 
 | # | Sorun | Öncelik |
 |---|-------|---------|
-| 1 | Debezium connector hardcoded `admin/1234` credentials — prod'da dedicated replication user gerekli | MEDIUM |
-| 2 | MinIO presigned PUT Content-Type enforcement test edilmedi — R2 geçişinde doğrulanmalı | LOW |
+| 1 | MinIO presigned PUT Content-Type enforcement test edilmedi — R2 geçişinde doğrulanmalı | LOW |
