@@ -8,7 +8,7 @@ Kapsam: deploy sırası, upgrade, sertifika, anahtar rotasyonu, triage, rollback
 |---|---|---|
 | 1 | SFU VM | UFW/portlar → `sfu-vm.md` §L0-L3; health (`curl -sf http://127.0.0.1:7880`) |
 | 2 | Config-server env | Coolify secret'lar: debate-service env'leri (`LIVEKIT_API_KEY`, `LIVEKIT_APP_SECRET`) |
-| 3 | debate-service deploy | oda yaşam döngüsü ([../tasks/task-04-room-lifecycle.md](../tasks/task-04-room-lifecycle.md)) |
+| 3 | debate-service deploy | oda yaşam döngüsü: token öncesi idempotent `createRoom`, lifecycle close, oda yok → komut 204 no-op (→ [../contract/permissions.md](../contract/permissions.md)) |
 | 4 | Canlı test | 2 client 1:1 ses; scrape 6789 ve Loki log'ları yeşil |
 
 ## Upgrade

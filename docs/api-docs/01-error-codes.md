@@ -90,6 +90,12 @@ Numeric kod aralıkları servis ve domain bazında ayrılır. Atanmış numeric 
 
 `570–579` ve `670–679` aralıklarında şu an enum kodu tanımlı değildir. `config-server` ve `eureka-server` için de uygulama business error catalog'u bulunmaz; bu servisler bu API kataloğunun dışında tutulur.
 
+## Exception hiyerarşisi ve handler eşlemesi
+
+Her servis aynı iki katmanlı exception yapısını kullanır: `exception/handler/` altında ortak altyapı (`BusinessErrorCodes`, `ExceptionResponse`, `ErrorResponseFactory`, `ErrorResponseWriter`, `DomainExceptionHandler`, `GlobalExceptionHandler`), `exception/error/` altında domain başına ayrı pakette sınıflar (debate-service'te `argument/chat/club/debate/moderation/participant/reaction/tag/voice/vote`; user-service'te `authentication/club/email/legal/moderation/oauth/social/user`) — hepsi ortak `BaseException` sınıfından türer. Domain exception, kendi `BusinessErrorCodes` değerini tek alanda taşır; response `message`'ı her zaman enum'daki statik metindir.
+
+Eşleme kuralı: `@Order(1)` ile işaretli `DomainExceptionHandler` yalnız `BaseException` sınıfını yakalar ve exception'ın `BusinessErrorCodes` değerini business code'a map eder; `@Order` (sıra verilmemiş) `GlobalExceptionHandler` ise yakalanmamış generic/validation hatalarını (`VALIDATION_ERROR`, `SERVER_ERROR`, `ACCESS_DENIED` vb.) aynı `ExceptionResponse` zarfıyla döndürür. Yeni bir hata eklerken domain paketinde exception sınıfı + enum kodu eklenir; atanmış numeric değerler client sözleşmesi olduğu için yeniden numaralandırılmaz, boşlukta yeni kod kullanılır.
+
 ## user-service
 
 Kod blokları: `300–309` Authentication/account state, `310–319` User ve OAuth identity, `320–329` Social, `330–339` Club/membership, `340–349` Email/outbox, `350–354` Moderation, `355–359` OAuth deletion/provider, `360–369` Yaş ve legal acceptance, `390–399` Common.
@@ -157,6 +163,7 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | 404 | 409 | `DebateException` | `DEBATE_CAPACITY_REACHED` | Debate has reached maximum participant capacity |
 | 405 | 403 | `DebateException` | `CREATOR_PERMISSION_REQUIRED` | Only the creator can perform this action |
 | 406 | 403 | `DebateException` | `MANAGEMENT_PERMISSION_REQUIRED` | Only creator or moderator can perform this action |
+| 407 | 409 | `DebateException` | `DEBATE_DEBATER_CAPACITY_REACHED` | Debate has reached maximum debater capacity |
 | 410 | 403 | `ParticipantException` | `PARTICIPATION_REQUIRED` | You are not a participant of this debate |
 | 411 | 409 | `ParticipantException` | `PARTICIPANT_CONFLICT` | Participant is already in this debate |
 | 412 | 403 | `ParticipantException` | `PARTICIPANT_KICKED` | Kicked participants cannot rejoin this debate |
@@ -175,13 +182,15 @@ Kod blokları: `400–409` Debate, `410–419` Participant, `420–429` Club, `4
 | 433 | 400 | `ReactionException` | `REACTION_ALREADY_EXISTS` | You have already reacted to this argument |
 | 434 | 404 | `ReactionException` | `REACTION_NOT_FOUND` | Reaction not found |
 | 435 | 404 | `TagException` | `TAG_NOT_FOUND` | Tag not found |
+| 436 | 400 | `ReactionException` | `REACTION_TYPE_INVALID` | Reaction emoji is invalid or unsupported |
 | 440 | 403 | `VoteException` | `OBSERVER_SIDE_REQUIRED` | Only OBSERVER-side participants can vote |
 | 441 | 403 | `VoteException` | `VOTING_NOT_OPEN` | Voting is not open for this debate |
 | 442 | 400 | `VoteException` | `VOTING_STATE_INVALID` | Invalid voting state for this operation |
 | 443 | 400 | `VoteException` | `SELF_VOTE_FORBIDDEN` | Participants cannot vote for themselves |
-| 444 | 400 | `VoteException` | `MVP_CANDIDATE_INELIGIBLE` | MVP candidate must be an accepted participant |
+| 444 | 400 | `VoteException` | `MVP_CANDIDATE_INELIGIBLE` | MVP candidate must be an accepted FOR or AGAINST participant |
 | 450 | 503 | `VoiceException` | `VOICE_PROVIDER_UNAVAILABLE` | Voice provider is unavailable |
 | 451 | 403 | `VoiceException` | `VOICE_ACTION_FORBIDDEN` | You are not allowed to perform this voice action |
+| 452 | 409 | `VoiceException` | `VOICE_SPEAKER_CAPACITY_REACHED` | Voice stage has reached maximum speaker capacity |
 | 470 | 400 | `ModerationException` | `MODERATION_TARGET_INVALID` | Moderation target is invalid |
 | 471 | 500 | `ModerationException` | `MODERATION_EVIDENCE_FAILED` | Failed to create moderation evidence |
 | 490 | 400 | Common | `VALIDATION_ERROR` | Validation failed |

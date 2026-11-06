@@ -27,6 +27,11 @@ Google Android/iOS native istemcileri ID token üretir. User-service imza, issue
 
 Apple Team ID, Key ID ve `.p8` private key sunucu yapılandırmasıdır; mobil binary'ye koymayın.
 
+İki operasyonel not:
+
+- Apple Private Relay'i e-posta gizleme için kullanan Apple hesapları `@privaterelay.appleid.com` relay adreslerine e-posta iletir; bu iletim yalnız user-service e-posta göndericisinin (Resend) domain doğrulaması yapılmış sender domain'inden çıkarsa çalışır. Kayıt/aktivasyon email gönderimi için sender domain SPF/DKIM doğrulaması kurulumda mutlaka tamamlanmalıdır.
+- `.p8` key ve OAuth revocation encryption key (Apple token revoke kuyruğu için) Coolify secret'ları olarak user-service ortamına provize edilir; secret yönetimi ve rolling deploy sırası için [deployment runbook](../operations/deployment/COOLIFY-SERVICE-ROLLING-DEPLOYMENT-RUNBOOK.md) izlenir.
+
 ## Nonce ve token işleme
 
 Her provider giriş denemesi için kriptografik olarak rastgele, yeni bir nonce üretin. `rawNonce` 16-256 karakter olmalıdır. Provider SDK'sına nonce değerini SDK'nın istediği biçimde verin; uygulama özgün, hash edilmemiş nonce değerini `rawNonce` olarak aynı isteğin parçası halinde backend'e gönderir. Bu nonce'ı başka giriş denemesinde tekrar kullanmayın.

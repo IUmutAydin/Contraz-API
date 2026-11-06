@@ -110,6 +110,18 @@ Dondurulmuş hesap, mevcut email ve doğru parola ile `POST /auth/authenticate` 
 
 Deactivated veya fiziksel olarak silinmiş kullanıcılar hiçbir kullanıcı arama/public profil sonucunda görünmemelidir. Downstream consumer'lar ilgili event'leri idempotent işlemeli; gecikmiş `UserUpdatedEvent` silinmiş veya anonimleştirilmiş bir kullanıcı için yeni PII projection'ı oluşturmamalıdır.
 
+### Hesap lifecycle Kafka event sözleşmeleri
+
+Bunlar client API'si değil inter-service event payload'larıdır; `user.events` topic'inden Debezium outbox flow'uyla yayınlanır ve debate/file/notification servislerinin consumer'ları içindir. Sözleşme alanları user-service event record'larından alınmıştır:
+
+| Event | Trigger | Payload alanları |
+|---|---|---|
+| `UserDeactivatedEvent` | `POST /user/me/deactivate` | `userId` |
+| `UserReactivatedEvent` | Dondurulmuş hesabın başarılı login ile `ACTIVE`'e dönmesi | `userId`, `email`, `firstName`, `lastName`, `userName`, `enabled`, `bio`, `education`, `profilePictureId`, `location` |
+| `UserDeletedEvent` | `DELETE /user/me` (hard delete) | `userId` |
+
+Store Review gereği Apple ve Google, uygulama içinde hesap silme imkânı ister; `DELETE /user/me` akışı bu zorunluluğu karşılar ve bir güncelleme bu imkânı kaldırmamalıdır. Ayrıca her iki mağaza, uygulama içinde görüntülenen privacy policy bağlantısında veri saklama/retention politikasının adresine yer verilmesini bekler; güncel saklama süreleri bu politikada açıkça tanımlanmalıdır.
+
 Club ve membership endpoint'leri için `05-clubs.md` esas alınmalıdır. Club listesi ve profili membership gerektirmez; private görünürlük yalnız join sonucunu etkiler.
 
 ## Profil Güncelleme

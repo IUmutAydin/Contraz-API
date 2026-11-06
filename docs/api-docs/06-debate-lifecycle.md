@@ -122,17 +122,23 @@ Debate canlı oturumunda sesli iletişim LiveKit SFU üzerinden gerçekleşir. T
 - CREATOR / MODERATOR → her zaman publish edebilir
 - OBSERVER → başlangıçta publish edemez, moderator izniyle mic alır
 
-### Mic Management
+`POST /debates/{id}/voice/token/refresh` → aynı sözleşmeyle yeni LiveKit JWT üretir. Refresh/rejoin'de mic izni sıfırlanır (yeni session); izin `/mic/grant` üzerinden yeniden talep edilir.
+
+### Mic ve El Yönetimi
 
 | Endpoint | Yetki | Açıklama |
 |----------|-------|----------|
 | POST /debates/{id}/mic/grant | CREATOR, MODERATOR | Belirli katılımcıya mic ver (tüm accepted katılımcılar) |
-| POST /debates/{id}/mic/revoke | CREATOR, MODERATOR | Mic geri al (CREATOR/MODERATOR geri alınamaz) |
-| POST /debates/{id}/mic/request | ACCEPTED | Mic talep et |
+| POST /debates/{id}/mic/revoke | CREATOR, MODERATOR | Mic geri al (her grant revoke edilebilir — moderatör dahil; muafiyet yalnız CREATOR) |
+| POST /debates/{id}/mic/request | ACCEPTED | Mic talep et (el kaldır) |
+| POST /debates/{id}/voice/hand/lower | ACCEPTED | Kendi kalkan eli indir |
+| POST /debates/{id}/voice/hand/{userId}/clear | CREATOR, MODERATOR | Belirli katılımcının kalkan elini temizle |
 | POST /debates/{id}/mic/team | CREATOR, MODERATOR | Tüm FOR/AGAINST tarafına mic ver (OBSERVER dahil diğer taraf mute) |
-| POST /debates/{id}/mic/mute-all | CREATOR, MODERATOR | Moderator dışındakilerin hepsini sustur |
-| POST /debates/{id}/mic/grant-all | CREATOR, MODERATOR | Tüm katılımcılara mic ver (moderator dışı) |
+| POST /debates/{id}/mic/mute-all | CREATOR, MODERATOR | Creator ve moderator dışındaki herkesi sustur |
+| POST /debates/{id}/mic/grant-all | CREATOR, MODERATOR | Creator ve moderator dışındaki tüm katılımcılara mic ver |
 
-Voice endpoint'lerinde `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `450 VOICE_PROVIDER_UNAVAILABLE` ve `451 VOICE_ACTION_FORBIDDEN` domain hataları uygulanabilir. Token endpoint'i erişimi ve participant durumunu doğrular; mic yönetim uçları creator/moderator yetkisi ister. Request validation ve auth hataları için yukarıdaki ortak client kuralı geçerlidir.
+El/komut endpoint'leri idempotenttir: el zaten inikken lower/clear 204 no-op döner. Revoke idempotenttir; moderatör verdiği grant de revoke edilebilir (moderatörün token ayrıcalığı muafiyet sağlamaz), muafiyet yalnız CREATOR grant'indedir — sözleşme: [../operations/livekit/contract/permissions.md](../operations/livekit/contract/permissions.md) (Kural notları, D8).
+
+Voice endpoint'lerinde `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `410 PARTICIPATION_REQUIRED`, `450 VOICE_PROVIDER_UNAVAILABLE` ve `451 VOICE_ACTION_FORBIDDEN` domain hataları uygulanabilir. Ayrıca konuşmacı tavanı doluyken `452 VOICE_SPEAKER_CAPACITY_REACHED` (`mic/grant`, `mic/team` ve `grant-all` işlemlerinde) dönebilir; tavan `maxSpeakers=10` (env `LIVEKIT_MAX_SPEAKERS`) değeridir ve canlı `listParticipants` sayımıyla zorlanır. Token endpoint'i erişimi ve participant durumunu doğrular; mic yönetim uçları creator/moderator yetkisi ister. Request validation ve auth hataları için yukarıdaki ortak client kuralı geçerlidir. Voice endpoint yetki ve no-op matrisleri: [../operations/livekit/contract/permissions.md](../operations/livekit/contract/permissions.md).
 
 Detay: Swagger → Voice Chat

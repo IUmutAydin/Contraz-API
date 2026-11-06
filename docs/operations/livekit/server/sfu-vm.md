@@ -1,6 +1,6 @@
 # SFU VM — LiveKit self-host kurulumu
 
-Kapsam: LiveKit server + Caddy + Alloy — tek medya VM'i. Ön koşul: DNS hazır. İşletim: [../runbook/operations.md](../runbook/operations.md) · Oda yaşam döngüsü: [../tasks/task-04-room-lifecycle.md](../tasks/task-04-room-lifecycle.md)
+Kapsam: LiveKit server + Caddy + Alloy — tek medya VM'i. Ön koşul: DNS hazır. İşletim: [../runbook/operations.md](../runbook/operations.md) · Sözleşme: [../contract/permissions.md](../contract/permissions.md)
 
 ## Topoloji
 
@@ -60,7 +60,7 @@ limit: { max_attributes_size: 8192, max_metadata_size: 8192, num_tracks: 400 }
 ```
 
 - `rtc.udp_port: 7882-7890`: mux için port aralığı vCPU sayısına yakın olmalı (8 vCPU → 9 port); tek port tüm UDP'yi tek sokete bind eder.
-- `room.auto_create: false` → token üretmeden önce idempotent `createRoom` zorunlu; aksi halde ilk katılımcı `room not found` (→ [../tasks/task-04-room-lifecycle.md](../tasks/task-04-room-lifecycle.md)).
+- `room.auto_create: false` → token üretmeden önce idempotent `createRoom` zorunlu; aksi halde ilk katılımcı `room not found` (→ [../contract/permissions.md](../contract/permissions.md)).
 - `keys`: `contraz-app` token üretimi (`LIVEKIT_API_KEY`) — rotasyon tek çift, §L5.
 - `limit`: `max_attributes_size` `cz.*` şema tavanı → [../contract/attributes.md](../contract/attributes.md); `num_tracks: 400` default (max 8000; `-1` per-CPU ölçek; 50 kişi ≈ 50 track).
 

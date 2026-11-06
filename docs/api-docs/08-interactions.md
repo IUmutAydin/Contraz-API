@@ -215,9 +215,9 @@ Yeni reply oluşturulurken parent aynı debate içinde bulunmalı ve silinmemiş
 
 `ChatMessageResponse`: `messageId`, `user`, `content`, `replyTo`, `createdAt`, `editedAt`, `deleted`.
 
-`ArgumentResponse`: `argumentId`, `participantId`, `user`, `side`, `content`, `replyTo`, `createdAt`, `updatedAt`, `reactionCounts`.
+`ArgumentResponse`: `argumentId`, `participantId`, `user`, `side`, `content`, `replyTo`, `createdAt`, `updatedAt`, `reactionCounts`, `myReaction`.
 
-Chat/argument REST response'u ile `SENT`/`EDITED` ve `ADDED`/`UPDATED` WebSocket event payload'u aynı response sözleşmesini kullanır.
+`myReaction` alanı yalnız REST argument okumasında (`GET /debates/{id}/arguments`) isteği yapan kullanıcının kendi tepkisini taşır; `ARGUMENT_ADDED`/`ARGUMENT_UPDATED` dahil tüm WebSocket payload'larında `myReaction` `null`'dır — abone kendi tepkisini bu REST okumasından bilir, broadcast'ten okumaz. Chat/argument REST response'u ile `SENT`/`EDITED` ve `ADDED`/`UPDATED` WebSocket event payload'u `myReaction` dışında aynı response sözleşmesini kullanır.
 
 ### Reaction
 
@@ -225,7 +225,9 @@ Chat/argument REST response'u ile `SENT`/`EDITED` ve `ADDED`/`UPDATED` WebSocket
 |-------|-----------------|------|
 | `REACTION_UPDATED` | POST / PUT / DELETE /debates/{id}/argument/{argId}/react | ReactionSnapshot |
 
-ReactionSnapshot: `argumentId` (String), `reactionCounts` (Map<String,Integer>), `userReaction` (String, null olabilir).
+ReactionSnapshot: `argumentId` (String), `reactionCounts` (Map<String,Integer>), `actorUserId` (Integer), `actorEmoji` (String, silmede `null`).
+
+`actorUserId` ve `actorEmoji` bu reaksiyon işlemini gerçekleştiren kullanıcıyı tanımlar; snapshot'ta `userReaction` alanı yoktur. Event debate topic'ine broadcast edildiği için actor bilgisi her subscriber'ın kendi reaksiyonu olarak yorumlanmamalıdır; kişi bazlı kesin görünüm için REST reaction cevabı ve `ArgumentResponse.myReaction` esas alınmalıdır.
 
 ### Vote
 
@@ -279,13 +281,15 @@ Tablo endpoint'e özgü domain hatalarını listeler. Geçersiz request/body ala
 | POST `/debates/{id}/argument` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `415 OBSERVER_ACTION_FORBIDDEN`, `431 ARGUMENT_NOT_FOUND` (reply hedefi bulunamazsa) |
 | PUT/DELETE `/debates/{id}/argument/{argId}` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `415 OBSERVER_ACTION_FORBIDDEN`, `430 CONTENT_OWNER_REQUIRED`, `431 ARGUMENT_NOT_FOUND` |
 | GET `/debates/{id}/argument/{argId}/reactions` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
-| POST `/debates/{id}/argument/{argId}/react` | `433 REACTION_ALREADY_EXISTS` |
-| PUT/DELETE `/debates/{id}/argument/{argId}/react` | `434 REACTION_NOT_FOUND` |
+| POST `/debates/{id}/argument/{argId}/react` | `433 REACTION_ALREADY_EXISTS`, `436 REACTION_TYPE_INVALID` (geçersiz emoji) |
+| PUT/DELETE `/debates/{id}/argument/{argId}/react` | `434 REACTION_NOT_FOUND`, `436 REACTION_TYPE_INVALID` (change'de geçersiz emoji) |
 | POST `/debates/{id}/vote` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `440 OBSERVER_SIDE_REQUIRED`, `441 VOTING_NOT_OPEN` |
 | POST `/debates/{id}/mvp-vote` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `410 PARTICIPATION_REQUIRED`, `441 VOTING_NOT_OPEN`, `443 SELF_VOTE_FORBIDDEN`, `444 MVP_CANDIDATE_INELIGIBLE` |
 | POST `/debates/{id}/vote/open`, `/vote/close` | `400 DEBATE_NOT_FOUND`, `401 DEBATE_NOT_LIVE`, `406 MANAGEMENT_PERMISSION_REQUIRED`, `442 VOTING_STATE_INVALID` |
 | GET `/debates/{id}/votes`, `/mvp-votes` | `400 DEBATE_NOT_FOUND`, `402 DEBATE_ACCESS_FORBIDDEN` |
 | POST `/debates/{id}/end`, `/cancel` | `400 DEBATE_NOT_FOUND`, `403 DEBATE_STATE_INVALID`, `406 MANAGEMENT_PERMISSION_REQUIRED` |
+
+`436 REACTION_TYPE_INVALID` `ReactionEmojiValidator` (ICU4J) emoji doğrulamasından gelir: tek grafem kümesi gerekir; NFC normalize + VS16 strip uygulanır, kontrol (`Cc/Cf (ZWJ hariç)/Co`) karakterleri ve toplam `Mn ≥ 2` (VS16 strip sonrası) reddedilir; UTF-8 32 byte ve 8 code point üst sınırı vardır. Cap (`reactions.max-count-cells`) aşımı hata döndürmez, sessiz no-op'tur.
 
 Detay: Swagger → Debate Chat, Debate Action, Debate Vote
 

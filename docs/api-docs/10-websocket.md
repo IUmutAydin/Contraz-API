@@ -7,7 +7,7 @@ Bu dosya debate-service'in oda WebSocket'ini anlatır. Kişisel notification ba�
 | Özellik | Değer |
 |---------|-------|
 | Endpoint | `/ws/debate` (SockJS fallback) |
-| Allowed origins | Configurable (default `localhost:3000`, `localhost:5173`) |
+| Allowed origins | Configurable (default `localhost:3000`, `localhost:5173`, `localhost:*` pattern) |
 | Heartbeat | 30s/30s (SimpleBroker) |
 | Auth | HTTP `Authorization: Bearer <token>` |
 
@@ -21,12 +21,13 @@ Token **HTTP handshake** sırasında gateway tarafından işlenir. Mobil/native 
 Client ──HTTP Authorization Bearer──▶ Gateway ──/api/v1/ws/debate──▶ debate-service
                             │
                  1. JWT validate
-                 2. Header ekle: X-Gateway-Secret, X-User-Id, X-User-Email, X-User-Roles
+                 2. Header set: X-Gateway-Secret, X-User-Id, X-User-Roles
+                    (client-supplied X-User-Email header'ı kaldırılır — gateway'den downstream'a e-posta header'ı hiç taşınmaz)
                             │
                             ▼
           WebSocketHandshakeInterceptor (beforeHandshake)
                  3. Gateway secret doğrula
-                 4. User header'ları → session attribute (userId, email, authorities)
+                 4. X-User-Id ve X-User-Roles → session attribute (userId, authorities)
                             │
                             ▼
           Client STOMP CONNECT frame gönderir
@@ -110,9 +111,9 @@ record WsEnvelope<T>(String event, Integer debateId, Instant timestamp, T data)
 
 ## Event Sıralaması
 
-Simple broker'da `preservePublishOrder=true` aktiftir. Sunucunun aynı client WebSocket session'ına gönderdiği mesajlar publish sırasıyla teslim edilir.
+Simple broker `preservePublishOrder=false` ile çalışır; sunucu bireysel client session'larına gönderdiği mesajlarda publish sırasını koruma garantisi vermez ve aynı session'a ardışık teslim edilen iki WS mesajı arası sıralama gözlemlenebilir şekilde değişebilir.
 
-Bu ayar global bir iş sırası oluşturmaz. Eşzamanlı REST istekleri, farklı Kafka consumer group'ları, farklı client session'ları veya reconnect sırasında kaçırılan event'ler arasında toplam sıralama garantisi yoktur. `WsEnvelope` içinde `eventId`, aggregate version veya sequence alanı bulunmadığından client REST response ve WS event'lerini idempotent işleyip gerektiğinde güncel REST snapshot'ını yeniden çekmelidir.
+Bu ayar global bir iş sırası oluşturmaz. Eşzamanlı REST istekleri, farklı Kafka consumer group'ları, farklı client session'ları veya reconnect sırasında kaçırılan event'ler arasında toplam sıralama garantisi yoktur. `WsEnvelope` içinde `eventId`, aggregate version veya sequence alanı bulunmadığından client REST response ve WS event'lerini idempotent işleyip gerektiğinde güncel REST snapshot'ını yeniden çekmelidir; state'i WS event sırasına değil REST okumasına dayandırır.
 
 ## Subscription Kanalları
 
@@ -182,9 +183,10 @@ Katılımcı event'lerinin oda payload'ında `side`, `role` ve `status` güncel 
 |------|-----|
 | `argumentId` | String |
 | `reactionCounts` | Map\<String,Integer\ |
-| `userReaction` | String |
+| `actorUserId` | Integer |
+| `actorEmoji` | String (silmede `null`) |
 
-`userReaction`, işlemi yapan kullanıcının o argümana ait reaksiyonudur ve `null` olabilir. Event debate topic'ine broadcast edildiği için bu alan her subscriber'ın kendi reaksiyonu olarak yorumlanmamalıdır; kişi bazlı kesin görünüm için REST reaction cevabı esas alınmalıdır.
+`actorUserId` ve `actorEmoji`, bu reaksiyon işlemini gerçekleştiren kullanıcıyı ve kullandığı emojiyi tanımlar; payload'ta `userReaction` alanı yoktur. Event debate topic'ine broadcast edildiği için actor bilgisi her subscriber'ın kendi reaksiyonu olarak yorumlanmamalıdır; kişi bazlı kesin görünüm için REST reaction cevabı ve `ArgumentResponse.myReaction` (yalnız REST argument okumasında dolar) esas alınmalıdır.
 
 ## Server-side Bağlantı Kapatma
 
@@ -192,7 +194,7 @@ Leave ve kick işlemlerinde önce PostgreSQL participant durumu ve outbox kaydı
 
 ### ChatMessageResponse / ArgumentResponse
 
-Chat ve argument oluşturma/düzenleme event'leri REST response ile aynı payload'u taşır. Her iki tipteki `replyTo` alanı parent UUID değil, `ReplyPreviewResponse` nesnesidir.
+Chat ve argument oluşturma/düzenleme event'leri REST response ile aynı payload'u taşır. Her iki tipteki `replyTo` alanı parent UUID değil, `ReplyPreviewResponse` nesnesidir. `ArgumentResponse.myReaction` WS payload'ında daima `null`'dur; alan yalnız `GET /debates/{id}/arguments` REST okumasında isteği yapan kullanıcının kendi tepkisiyle doldurulur.
 
 `ReplyPreviewResponse`: `id`, `user`, `side`, `content`, `createdAt`, `updatedAt`, `deleted`. Chat preview'ında `side=null` olur. Soft-delete edilmiş parent preview'ında yalnız `content` gizlenir; kullanıcı ve diğer metadata korunur. Fiziksel olarak bulunamayan parent için yalnız `id` ve `deleted=true` dönebilir.
 

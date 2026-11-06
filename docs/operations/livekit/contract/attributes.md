@@ -17,7 +17,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | `cz.v` | şema sürümü | her attribute yazımı | uyumsuz sürümde token state'ine dön |
 | `cz.role` | CREATOR/MODERATOR/PARTICIPANT | `/voice/token` (`accessToken.getAttributes().putAll`) | rol |
 | `cz.side` | FOR/AGAINST/OBSERVER | `/voice/token` (`accessToken.getAttributes().putAll`) | taraf |
-| `cz.mic` | GRANTED/REVOKED | `/mic/grant|revoke|team|mute-all|grant-all` | mic izni |
+| `cz.mic` | GRANTED/REVOKED | `/mic/grant\|revoke\|team\|mute-all\|grant-all` | mic izni |
 | `cz.micBy` | userId | mic grant/revoke | izni veren/alan moderatör |
 | `cz.micAt` | unix saniye | mic grant/revoke | izin zamanı; bütçe sayacı başlangıcı |
 | `cz.hand` | 0/1 | `/mic/request`, `/voice/hand/lower`, `/voice/hand/{userId}/clear` | el kaldırma ikonu |
@@ -27,7 +27,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | `cz.track` | trackSid | revoke akışında canlı `listParticipants` keşfi | `mutePublishedTrack` hedefi |
 
 ## Yazma kuralları
-- Server-only: `CanUpdateOwnMetadata=false` + yazma grant yok; tek yazıcı `VoiceStateService` → [task-03](../tasks/task-03-attributes-state.md).
+- Server-only: `CanUpdateOwnMetadata=false` + yazma grant yok; tek yazıcı `VoiceStateService`.
 - `updateParticipant` semantiği: `attributes` **merge**, `metadata` **replace**; metadata state taşımaz.
 - Silme yerine sıfırlama: el indirme `cz.hand=1` → `0`; alan kaldırılmaz.
 - Attribute + permission set **tek** `updateParticipant` çağrısında; iki HTTP çağrısı veto.
@@ -39,7 +39,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 | Mic grant | `cz.mic=GRANTED`, `cz.micBy`, `cz.micAt` | `updateParticipant` (attributes + `canPublish=true`, tek çağrı) |
 | Mic revoke | `cz.mic=REVOKED`, `cz.micBy`, `cz.micAt` | `updateParticipant` (`canPublish=false`) + `mutePublishedTrack` |
 | Team mic | hedef tarafta grant yazımı | per-participant `updateParticipant`; yalnız FOR/AGAINST |
-| Mute-all | bağlı herkese revoke yazımı | bulk per-participant; hariç tutulan tek rol CREATOR |
+| Mute-all | bağlı herkese revoke yazımı | bulk per-participant; hariç tutulan roller CREATOR + MODERATOR |
 | Grant-all | bağlı herkese grant yazımı | bulk per-participant; ACCEPTED OBSERVER dahil |
 | Hand raise | `cz.hand=1`, `cz.handAt=şimdi` | izin çağrısı yok; el zaten kaldırılmışsa yazım yok (204 no-op, `cz.handAt` korunur) |
 | Hand lower | `cz.hand=0` | izin çağrısı yok; zaten 0 ise no-op (204) |
@@ -61,7 +61,7 @@ Gerekçe: canlı katılımcı state'inin tek kaynağı LiveKit participant attri
 - [ ] Clock skew ±3 sn; unix saniye alanları sunucu saatine referans.
 
 ## Test
-- [ ] Mapper snapshot: her state kombinasyonu → `cz.*` map (B1 regresyon kesici), task-03 `VoiceAttributesMapperTest`.
+- [ ] Mapper snapshot: her state kombinasyonu → `cz.*` map (B1 regresyon kesici), `VoiceAttributesMapperTest`.
 - [ ] Merge semantiği: mic yazımı `cz.hand`/`cz.track` alanlarına dokunmaz.
 - [ ] Tek çağrı: `cz.mic` yazımı ve `canPublish` set aynı `updateParticipant` isteğinde.
 - [ ] Şema sürümü: `cz.v` mapper değişikliğinde artar; snapshot diff şema yapışını belirler.

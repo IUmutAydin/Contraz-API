@@ -79,6 +79,9 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 - Reaction write authenticated kullanıcı kimliğiyle yapılır
 - Mevcut write yolu debate, argument veya participant varlığını doğrulamaz
 - Redis-first write, yalnızca debate tamamlanma, depletion veya iptal event'inde MongoDB'ye flush edilir
+- Geçersiz emoji girdisi `436 REACTION_TYPE_INVALID` döndürür (ReactionEmojiValidator/ICU4J: tek grafem kümesi, NFC + VS16 strip, `Cc/Cf (ZWJ hariç)/Co` ve `Mn ≥ 2` reddi; UTF-8 32 byte, 8 code point)
+- WS `REACTION_UPDATED` payload'ı (`ReactionSnapshot`) `userReaction` taşımaz; alanlar `argumentId`, `reactionCounts`, `actorUserId`, `actorEmoji`'dir
+- `myReaction` yalnız REST argument okumasında dolar; tüm WS payload'larında `null`'dur
 
 ## Chat & Argüman
 - Chat: ACCEPTED katılımcı gönderebilir; OBSERVER dahildir
@@ -89,16 +92,29 @@ Bu dosya feature rehberlerindeki kuralları hızlı kontrol etmek içindir; clie
 
 ## Presence
 - Online = WS SUBSCRIBE /topic/debate/{id} yapmış
-- Offline = UNSUBSCRIBE veya disconnect
+- Offline = yalnızca gerçek WS disconnect; `UNSUBSCRIBE` tek başına offline yapmaz (PresenceChannelInterceptor UNSUBSCRIBE'i no-op sayar, offline `WebSocketDisconnectEvent` üzerinden session ID doğrulanarak işlenir)
 - Heartbeat REST endpoint yok — WS-driven
+- Ayrıntı: `11-presence.md`
 
 ## Voice Chat (LiveKit)
 - Token REST üzerinden alınır, gerçek ses LiveKit SFU üzerinden akar
+- Token uçları: `POST /debates/{id}/voice/token` ve `POST /debates/{id}/voice/token/refresh`
+- El uçları: `POST /debates/{id}/voice/hand/lower` (kendi eli) ve `POST /debates/{id}/voice/hand/{userId}/clear` (moderatör temizliği)
 - canPublish: CREATOR/MODERATOR her zaman, OBSERVER moderator izniyle
 - mic/grant/revoke/team/grant-all/mute-all: SADECE CREATOR + MODERATOR
 - mic/request: ACCEPTED katılımcı
 - OBSERVER moderator izniyle mic alabilir, el kaldırabilir
 - teamMic (FOR/AGAINST): seçili tarafa mic verilince diğer tüm accepted katılımcılar (OBSERVER dahil) mute edilir
+- Konuşmacı tavanı `maxSpeakers=10` (env `LIVEKIT_MAX_SPEAKERS`); `mic/grant`, `mic/team` ve `grant-all` işlemleri tavan doluyken `452 VOICE_SPEAKER_CAPACITY_REACHED` (HTTP 409) döndürür
+- El/komut endpoint'leri idempotent: el inikken lower/clear 204 no-op
+
+## Blok Erişimi
+- Block guard `DebateBlockAccessGuard` üzerinden debate-service'te uygulanır: katılım (join), davet (invite), kabul/onay (accept/approve), WS subscription, LiveKit token ve listeleme/arama akışlarında kontrol edilir
+- `join`, `accept`, `approve` ve debate read/subscription/LiveKit token erişimi requester ↔ creator block ilişkisinde `402 DEBATE_ACCESS_FORBIDDEN` döner
+- `invite` üç yönlü doğrulanır: davet eden ↔ creator, hedef ↔ creator ve hedef ↔ davet eden; ihlalde `417 INVITATION_NOT_ALLOWED` döner
+- Invite search aday listesi, hem davet eden hem creator'ın block listeleriyle filtrelenir; debate list/arama sonuçları da engellenen creator'ların debate'lerini dışlar
+- KICKED participant yeniden join veya invite ile erişim kazanamaz; yalnız creator/moderator `unkick` participant durumunu `LEFT`'e alabilir
+- Arşivlenmiş (`deleted`) debate'lerin listelerden filtrelenmesi bilinçli olarak kapsam dışıdır; mevcut listeler soft-delete filtresiyle çalışır
 
 ## Yetki Özeti
 | İşlem | Yetki |
